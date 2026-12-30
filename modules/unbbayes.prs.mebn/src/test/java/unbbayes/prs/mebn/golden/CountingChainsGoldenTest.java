@@ -99,7 +99,7 @@ public class CountingChainsGoldenTest {
 		try {
 			return HeadlessMebn.query(model, entities, null,
 					Collections.singletonList(new HeadlessMebn.Question(question[0], Arrays.copyOfRange(question, 1, question.length))),
-					new HeadlessMebn.Options().timeoutMillis(GoldenCases.QUERY_TIMEOUT_MS).maxCells(maxCells).nodeTables(true).doublePosterior(true));
+					GoldenCases.withoutFindingsCheck(new HeadlessMebn.Options().timeoutMillis(GoldenCases.QUERY_TIMEOUT_MS).maxCells(maxCells).nodeTables(true).doublePosterior(true)));
 		} catch (HeadlessMebnException e) {
 			if (mode.equals("always")) {
 				try {

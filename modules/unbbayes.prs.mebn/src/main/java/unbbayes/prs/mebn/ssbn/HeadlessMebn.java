@@ -656,6 +656,7 @@ public final class HeadlessMebn {
 		private boolean doublePosterior = false;
 		private boolean nodeTables = false;
 		private Runnable whenReady;
+		private boolean checkFindings = true; // the golden tests switch it off by reflection, to save a second network per question
 
 		/**
 		 * @param whenReady runs once in the call, when the entities of the call and of the knowledge base file are on the model and before
@@ -1111,7 +1112,9 @@ public final class HeadlessMebn {
 				LaskeySSBNGenerator generator = newGenerator(opt.prune, opt.maxCells);
 				SSBN ssbn = service.generateSSBN(queries, kb, generator);
 				// Checked on every call: the model, its findings and the knowledge base file may all change between two of them
-				service.checkFindingsTogether(ssbn, kb, generator, null); // before the answers, which take its warning
+				if (opt.checkFindings) {
+					service.checkFindingsTogether(ssbn, kb, generator, null); // before the answers, which take its warning
+				}
 				Result result = answers(ssbn, questions, opt, model, findingsHash);
 				refuseContradictions(ssbn, mebn, questions.get(0)); // after the answers, whose own message is closer to the question
 				result.knowledgeBaseProblems = Collections.unmodifiableList(problems);

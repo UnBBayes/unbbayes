@@ -390,7 +390,7 @@
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation6.plm"
   },
   {
-   "id": "StarTrek_Laxmi",
+   "id": "StarTrek_Laxmi", "checkFindings": true,
    "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
    "kb": "examples/mebn/StarTrek/KB_Laxmi.plm"
   },
