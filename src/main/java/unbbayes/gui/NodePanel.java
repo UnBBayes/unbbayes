@@ -305,9 +305,18 @@ final class NodePanel extends JPanel {
 		statesList.add(left(add));
 		if (node.getStatesSize() > 1) {
 			statesList.add(Box.createVerticalStrut(UIScale.scale(4)));
-			String order = !StateOrder.canMove(node) ? "nodePanelStateFixed" : decision ? "nodePanelOptionOrder" : "nodePanelStateOrder";
+			String stays = orderStays();
+			String order = stays != null ? stays : decision ? "nodePanelOptionOrder" : "nodePanelStateOrder";
 			statesList.add(note("statesOrder", words.getString(order)));
 		}
+	}
+
+	/** @return the key of the text that says why the states keep their order, or null when they can be moved */
+	private String orderStays() {
+		if (StateOrder.hasContinuousChild(node)) {
+			return "nodePanelStateFixed";
+		}
+		return !StateOrder.canMove(node) || canvas.hasUnfinishedLines(node) ? "nodePanelStateFixedFormula" : null;
 	}
 
 	/**
@@ -316,7 +325,7 @@ final class NodePanel extends JPanel {
 	 * @return whether it was done
 	 */
 	private boolean moveState(int from, int to) {
-		if (from == to || !isThere() || !StateOrder.canMove(node)) {
+		if (from == to || !isThere() || orderStays() != null) {
 			return false;
 		}
 		applyTypedText();
@@ -352,7 +361,7 @@ final class NodePanel extends JPanel {
 		JPanel row = new StateHandle.Row(new BorderLayout(UIScale.scale(4), 0));
 		row.setOpaque(false);
 		row.add(field, BorderLayout.CENTER);
-		if (node.getStatesSize() > 1 && StateOrder.canMove(node)) {
+		if (node.getStatesSize() > 1 && orderStays() == null) {
 			StateHandle handle = new StateHandle(statesList, index, this::moveState);
 			handle.setToolTipText(words.getString("nodePanelMoveState"));
 			JPanel beside = column(); // the dots stay beside the field, also when a reason shows under it

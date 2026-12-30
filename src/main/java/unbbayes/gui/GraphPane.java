@@ -2958,6 +2958,11 @@ public class GraphPane extends UCanvas {
 				Collections.singletonMap(node, before.getStates()));
 	}
 
+	/** @return whether the node has lines of a formula that aren't finished; they give chances in the order of its states */
+	boolean hasUnfinishedLines(Node node) {
+		return numbers != null && numbers.hasUnfinishedLines(node);
+	}
+
 	/**
 	 * As {@link #recordingNodeEdit}, for a change that moves the node's states to other places, so that <i>Undo</i> moves them
 	 * back with their numbers (#2986).

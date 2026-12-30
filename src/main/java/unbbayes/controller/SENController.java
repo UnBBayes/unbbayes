@@ -513,7 +513,7 @@ public class SENController {
 	 */
 	public void moveState(Node node, int from, int to) {
 		if (!StateOrder.canMove(node)) {
-			throw new IllegalStateException("a continuous node depends on " + node.getName());
+			throw new IllegalStateException("the states of " + node.getName() + " keep their order");
 		}
 		StateOrder.apply(singleEntityNetwork, (TreeVariable) node, StateOrder.moving(node.getStatesSize(), from, to));
 		screen.setTable(makeTable(node), node);

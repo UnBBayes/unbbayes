@@ -312,6 +312,25 @@ public class NodePanelTest {
 		});
 	}
 
+	@Test
+	public void theStatesKeepTheirOrderWhereAFormulaGivesTheProbabilitiesByPlace() throws Throwable {
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("X");
+		unbbayes.prs.bn.numeric.NumericPart part = unbbayes.prs.bn.numeric.NumericPart.discrete(
+				unbbayes.prs.bn.numeric.NumericParser.discrete("case { E = yes -> categorical([0.7, 0.3]); else -> no }",
+						java.util.Arrays.asList("yes", "no"), unbbayes.prs.bn.numeric.ParentTypes.of(Collections.emptyMap(),
+								Collections.singletonMap("E", java.util.Arrays.asList("yes", "no")))));
+		EdtTestSupport.runOnEdt(() -> unbbayes.prs.bn.numeric.NumericEdit.change(net, Collections.singletonMap(node, part),
+				"Formula", null));
+		select(node);
+		press("editStates");
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(find(columns().getNodePanel(), "moveState0"));
+			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("nodePanelStateFixedFormula"),
+					((javax.swing.JTextArea) find(columns().getNodePanel(), "statesOrder")).getText());
+		});
+	}
+
 	/** A click that makes a field refuse its text only shows why. The next click does its work. */
 	@Test
 	public void theClickThatRefusesANameDoesNothingElse() throws Throwable {

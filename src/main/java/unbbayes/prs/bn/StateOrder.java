@@ -7,6 +7,7 @@ import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.NumericPart;
 
 /**
  * Changes the order of a node's states (#2986). Every number stays with its state: in the node's own table, in the tables of
@@ -19,18 +20,30 @@ public final class StateOrder {
 	}
 
 	/**
-	 * A continuous child keeps one distribution for each state of its discrete parent, by the state's place, and nothing here
-	 * moves those.
+	 * A continuous child keeps one distribution for each state of its discrete parent, and a formula such as
+	 * {@code categorical([0.7, 0.3])} gives the node's probabilities, both by the state's place. Nothing here moves those.
 	 *
 	 * @return whether the node's states can be moved
 	 */
 	public static boolean canMove(Node node) {
+		return !hasContinuousChild(node) && !hasProbabilitiesByPlace(node);
+	}
+
+	/** @return whether a continuous node depends on this one */
+	public static boolean hasContinuousChild(Node node) {
 		for (Node child : node.getChildren()) {
 			if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
-				return false;
+				return true;
 			}
 		}
-		return true;
+		return false;
+	}
+
+	/** @return whether a formula of the node lists its probabilities in the order of the states */
+	private static boolean hasProbabilitiesByPlace(Node node) {
+		NumericPart part = node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
+		// a formula is only written this way: "categorical(" can stand nowhere else in its text
+		return part != null && !part.isNumeric() && part.getDistribution().toString().contains("categorical(");
 	}
 
 	/** @return the order that takes the state at {@code from} to {@code to}, and moves the ones between by one */
