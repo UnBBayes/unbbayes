@@ -2137,6 +2137,52 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/**
+	 * Why something wasn't added also stands in a line above the canvas. It goes with its &times;, Esc, another selected node and the next
+	 * observation; and the second click of a double-click lands on nothing (#3001).
+	 */
+	@Test
+	public void aRefusalHasALineAboveTheCanvas() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("L", 0);
+		click("E", 1, 2, 0); // E is yes whenever L is
+		Container line = (Container) find(beliefs(), "beliefsRefusal");
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(line.isVisible());
+			assertEquals(window.getStatus().getText().split(" \u00b7 ")[0], line.getAccessibleContext().getAccessibleName());
+			assertEquals("the second click observed nothing", 1, observed().size());
+			named(line, "beliefsRefusalClose").doClick(0);
+			assertFalse(line.isVisible());
+		});
+		click("E", 1);
+		click("A", -1);
+		EdtTestSupport.runOnEdt(() -> assertFalse("another node", line.isVisible()));
+		click("E", 1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(line.isVisible());
+			javax.swing.Action escape = beliefs().getActionMap().get("hideNotice");
+			assertTrue(escape.isEnabled());
+			escape.actionPerformed(null);
+			assertFalse(line.isVisible());
+			assertFalse(escape.isEnabled());
+		});
+		click("E", 1);
+		click("S", 0);
+		EdtTestSupport.runOnEdt(() -> assertFalse("the next observation", line.isVisible()));
+
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
+		click("E", 1);
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().update());
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(line.isVisible());
+			assertEquals(GuiWords.of("updateImpossible"), line.getAccessibleContext().getAccessibleName());
+			assertEquals("all that waited is taken back", 2, observed().size());
+		});
+	}
+
 	/** A state can show 0 and still be possible: it can be observed (#3001, #2923). */
 	@Test
 	public void aPossibleStateThatShowsZeroCanBeObserved() throws Throwable {

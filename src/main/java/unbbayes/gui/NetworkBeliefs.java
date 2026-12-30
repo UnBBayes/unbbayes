@@ -108,6 +108,10 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	private final BeliefsList list;
 	private final EditorColumns columns;
 	private final UpdateLine updateLine;
+	/** The line above the canvas that says why an observation wasn't added. */
+	private final UpdateLine refusal;
+	/** The selection when the line came: another one takes it away. */
+	private List<Node> selectedAtRefusal;
 
 	/** Whether <i>Beliefs</i> shows, with the cards. */
 	private boolean open;
@@ -200,7 +204,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				updates.update();
 			}
 		}, this::updateCopy);
-		JComponent middle = updateLine.above(scroll);
+		refusal = UpdateLine.closable(words, () -> { }, () -> {
+			hideRefusal();
+			canvas.requestFocusInWindow(); // the keyboard was on the line
+		});
+		refusal.setNames("beliefsRefusal");
+		JComponent middle = refusal.above(updateLine.above(scroll));
 		middle.putClientProperty(PartKeys.FIRST, canvas);
 		columns = new EditorColumns(list, middle, panel, words);
 		panel.addCloseListener(e -> {
@@ -248,12 +257,28 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 			@Override
 			public boolean isEnabled() {
-				return notice != null; // otherwise the key is free for something else
+				return notice != null || refusal.isVisible(); // otherwise the key is free for something else
 			}
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
+				hideRefusal();
 				hideNotice();
+			}
+		});
+		// in the panel, Esc takes the line first: these are nearer to the keyboard than the panel's own Esc, which closes it
+		details.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "hideRefusal");
+		details.getActionMap().put("hideRefusal", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isEnabled() {
+				return refusal.isVisible();
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				hideRefusal();
 			}
 		});
 		window.addPropertyChangeListener(NetworkWindow.PERCENT_TEXT, e -> {
@@ -445,6 +470,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		window.getGraphPane().closeFilter();
 		canvas.setShownOnly(null, Collections.emptyList()); // at once: the filter's window tells it later
 		hideNotice();
+		hideRefusal();
 		steps.forgetLastSaid();
 		compilation = window.getController().getSENController().getCompilations();
 	}
@@ -679,7 +705,23 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				updateLine.offerCopy(can.isEnabled() ? null : (String) can.getValue(Action.SHORT_DESCRIPTION));
 			}
 		}
-		updateLine.setVisible(waits);
+		updateLine.setVisible(waits && !refusal.isVisible()); // the refusal takes its place
+	}
+
+	/** Says above the canvas and in the status line why an observation wasn't added. */
+	private void sayRefused(String sentence) {
+		refusal.setSentence(sentence, null, null);
+		selectedAtRefusal = canvas.getSelectedNodes();
+		refusal.setVisible(true);
+		showUpdateLine();
+		say(sentence);
+	}
+
+	private void hideRefusal() {
+		if (refusal.isVisible()) {
+			refusal.setVisible(false);
+			showUpdateLine();
+		}
 	}
 
 	UpdateLine getUpdateLine() {
@@ -912,6 +954,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		if (!canvas.getSelectedNodes().equals(selectedAtNotice)) {
 			hideNotice();
 		}
+		if (!canvas.getSelectedNodes().equals(selectedAtRefusal)) {
+			hideRefusal();
+		}
 		if (!canvas.isPressed()) { // otherwise it opens with a click: a drag leaves the panel as it is, so that the canvas keeps its width
 			openPanel();
 		}
@@ -1068,6 +1113,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			return;
 		}
 		hideNotice();
+		hideRefusal();
 		shown.read();
 		canvas.beliefsChanged();
 		refresh();
@@ -1144,6 +1190,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	@Override
+	public void refusedTogether(Map<TreeVariable, Observation> refused, ImpossibleEvidenceException why) {
+		refusedNow = true;
+		refused.forEach((node, observation) -> tellThePanel(node, observation, why));
+		sayRefused(words.getString("updateImpossible"));
+	}
+
+	@Override
 	public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 		refusedNow = true;
 		tellThePanel(node, observation, why);
@@ -1159,7 +1212,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			what = MessageFormat.format(words.getString(observation.isNot() ? "refusedStateNot" : "refusedState"), name,
 					node.getStateAt(observation.getState()));
 		}
-		say(MessageFormat.format(words.getString(why.isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"), what));
+		String sentence = MessageFormat.format(words.getString(why.isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"), what);
+		if (observation.getNumber() != null) {
+			say(sentence); // its panel says it beside the field
+		} else {
+			sayRefused(sentence);
+		}
 	}
 
 	@Override

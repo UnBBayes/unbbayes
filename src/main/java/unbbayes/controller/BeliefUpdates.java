@@ -84,6 +84,15 @@ public class BeliefUpdates {
 		void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why);
 
 		/**
+		 * Several new observations, the ones that waited for <i>Update</i> or those of a file, can't all be true together, so none
+		 * of them was added. Those they should replace stay.
+		 * @param refused what was to be added, by node
+		 */
+		default void refusedTogether(Map<TreeVariable, Observation> refused, ImpossibleEvidenceException why) {
+			refused.forEach((node, observation) -> refused(node, observation, why));
+		}
+
+		/**
 		 * What was observed of a number can't be used, so it wasn't added. As in {@link #refused}, the one it should replace stays.
 		 * Only a window that gave its {@link WindowAnswer} can observe numbers, so others need not have this method.
 		 * @param why a {@link NumericModelException}, or a {@link TableTooLargeException} if its ends would make a table too large;
@@ -563,6 +572,9 @@ public class BeliefUpdates {
 			Debug.println(getClass(), "The beliefs could not be updated", result.failure);
 			window.failed(result.failure);
 		}
+		if (result.together != null) {
+			window.refusedTogether(result.together, result.togetherWhy);
+		}
 		for (Refusal refusal : result.refusals) {
 			if (refusal.why instanceof ImpossibleEvidenceException) {
 				window.refused(refusal.node, refusal.observation, (ImpossibleEvidenceException) refusal.why);
@@ -613,6 +625,9 @@ public class BeliefUpdates {
 		/** The calculation on a copy that the beliefs come from; null if no number was observed. */
 		private ObservedNumbers numbers;
 		private final List<Refusal> refusals = new ArrayList<Refusal>();
+		/** New observations that are left out together; null if none are. */
+		private Map<TreeVariable, Observation> together;
+		private ImpossibleEvidenceException togetherWhy;
 		private Throwable failure;
 		private long nanos;
 		/** What {@link Window#calculate} gave. */
@@ -633,7 +648,8 @@ public class BeliefUpdates {
 
 	/**
 	 * Goes from one set of observations to another. If there is no answer for all of them, it goes on from those that stay
-	 * and adds the new ones one by one. Each that has no answer together with those before it is left out.
+	 * and leaves out what is new: all of it if several new observations can't all be true, else one by one, each that has no
+	 * answer together with those before it.
 	 * @param first whether to calculate the beliefs without any observation before that
 	 */
 	private Result calculate(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
@@ -651,7 +667,7 @@ public class BeliefUpdates {
 				start = System.nanoTime();
 			}
 			RuntimeException why = first && after.isEmpty() ? null : propagate(algorithm, after, result);
-			result.counted = why == null ? after : addOneByOne(algorithm, before, after, result);
+			result.counted = why == null ? after : leaveOut(algorithm, before, after, why, result);
 			if (why != null) { // the last try may have been one that was left out
 				why = propagate(algorithm, result.counted, result);
 				if (why != null) {
@@ -662,6 +678,7 @@ public class BeliefUpdates {
 		} catch (Exception | StackOverflowError | OutOfMemoryError e) {
 			result.failure = e; // the next update enters everything again, whatever the engine holds now
 			result.refusals.clear();
+			result.together = null;
 		}
 		result.nanos = System.nanoTime() - start;
 		if (result.failure == null) {
@@ -670,9 +687,25 @@ public class BeliefUpdates {
 			} catch (Exception | StackOverflowError | OutOfMemoryError e) {
 				result.failure = e;
 				result.refusals.clear();
+				result.together = null;
 			}
 		}
 		return result;
+	}
+
+	/** @return what counts after an update that has no answer with all the new observations */
+	private Map<TreeVariable, Observation> leaveOut(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
+			Map<TreeVariable, Observation> after, RuntimeException why, Result result) {
+		Map<TreeVariable, Observation> added = new LinkedHashMap<TreeVariable, Observation>(after);
+		added.entrySet().removeIf(each -> each.getValue().equals(before.get(each.getKey())));
+		if (added.size() < 2 || !(why instanceof ImpossibleEvidenceException) || ((ImpossibleEvidenceException) why).isTooImprobable()) {
+			return addOneByOne(algorithm, before, after, result);
+		}
+		result.together = added;
+		result.togetherWhy = (ImpossibleEvidenceException) why;
+		Map<TreeVariable, Observation> old = new LinkedHashMap<TreeVariable, Observation>(before);
+		old.keySet().retainAll(after.keySet()); // what was taken back stays taken back
+		return old;
 	}
 
 	/** @return the observations that have an answer together */
