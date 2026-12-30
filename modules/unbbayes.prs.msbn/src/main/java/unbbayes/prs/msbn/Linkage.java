@@ -1,5 +1,6 @@
 package unbbayes.prs.msbn;
 
+import unbbayes.prs.SameName;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -84,7 +85,7 @@ public class Linkage {
 						removeLink(link);
 						retirou = true;
 					} else {
-						if (c.getParent() != null && c.getParent().getNodes().containsAll(c.getNodes())) {
+						if (c.getParent() != null && SameName.containsAll(c.getParent().getNodes(), c.getNodes())) {
 							removeLink(link);
 							retirou = true;
 						}	
@@ -98,14 +99,14 @@ public class Linkage {
 		for (int i = linkList.size()-1; i >=0; i--) {
 			Link link = linkList.get(i);
 			Clique c = link.getClique();
-			if (c.getParent() != null && c.getParent().getNodes().containsAll(c.getNodes())) {
+			if (c.getParent() != null && SameName.containsAll(c.getParent().getNodes(), c.getNodes())) {
 				removeLink(link);
 				continue;																
 			}
 			
 			for (int j = c.getChildrenSize()-1; j>=0; j--) {
 				Clique c2 = c.getChildAt(j);
-				if (c2.getNodes().containsAll(c.getNodes())) {
+				if (SameName.containsAll(c2.getNodes(), c.getNodes())) {
 					replaceWithChild(c, c2);
 					removeLink(link);
 					break;					
@@ -141,7 +142,7 @@ public class Linkage {
 			Clique c = link.getClique();
 			for (int j = cliquesN2.size()-1; j>=0; j--) {
 				Clique c2 = (Clique) cliquesN2.get(j);
-				if (c2.getNodes().containsAll(c.getNodes())) {
+				if (SameName.containsAll(c2.getNodes(), c.getNodes())) {
 					link.setHost1(c2);
 					break;
 				}
@@ -274,7 +275,7 @@ public class Linkage {
 			PotentialTable oldRedTab = (PotentialTable) sep.getProbabilityFunction().clone();
 			
 			 ArrayList<Node> toDie = SetToolkit.clone(sep.getClique2().getNodes());
-			toDie.removeAll(sep.getNodes());
+			SameName.removeAll(toDie, sep.getNodes());
 			PotentialTable tA =
 				(PotentialTable) sep.getClique2().getProbabilityFunction().clone();
 				
