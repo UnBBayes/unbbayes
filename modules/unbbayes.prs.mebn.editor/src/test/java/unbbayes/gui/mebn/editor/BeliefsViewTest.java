@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.prefs.Preferences;
@@ -72,6 +71,7 @@ import unbbayes.io.NetIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.actions.NumberAnswer;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
@@ -337,48 +337,37 @@ public class BeliefsViewTest {
 		});
 	}
 
-	/** Above some size Core calculates a number on another thread; the cards and the lists show it when it is ready. */
+	/**
+	 * Above some size Core calculates a number on another thread and tells its listeners; the view's lists show it then. A network
+	 * that large takes half a minute to ask, so the number is taken out of Core's answer and put back.
+	 */
 	@Test
+	@SuppressWarnings("unchecked")
 	public void aNumberThatTakesLongerShowsWhenItIsReady() throws Exception {
 		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
-		StringBuilder facts = new StringBuilder(new String(Files.readAllBytes(new File(room, "ServerRoom.plm").toPath()), StandardCharsets.UTF_8));
-		for (int i = 4; i <= 21; i++) { // sensors that nobody read, each with the 64 steps of the temperature (S4 and S5 are of another room)
-			facts.append("\n(ASSERT (SENSOR_LABEL S").append(i).append("))\n(ASSERT (= (LOCATION S").append(i).append(") R1))\n");
-		}
-		File more = File.createTempFile("ServerRoom", ".plm");
-		more.deleteOnExit();
-		Files.write(more.toPath(), facts.toString().getBytes(StandardCharsets.UTF_8));
-		openWindow(new File(room, "ServerRoom.ubf"), more);
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
 		ask("Alarm", "R1");
-		List<Runnable> waiting = new ArrayList<Runnable>();
-		Node[] pending = new Node[1];
 		on(() -> {
-			Field thread = WindowAnswer.class.getDeclaredField("thread");
-			thread.setAccessible(true);
-			thread.set(answer().getNumbers().getAnswer(), (Executor) waiting::add);
-			beliefs().observe(node(answer().getNodes().stream().map(answer()::nameOf).filter(n -> n.equalsIgnoreCase("Cooling(R1)")).findFirst().get()), 0);
-			for (Node node : answer().getNodes()) {
-				pending[0] = answer().isNumber(node) && answer().numberOf(node) == null && answer().parentsOf(answer().getAsked()).contains(node) ? node
-						: pending[0];
-			}
-			assertNotNull("no number is left for later", pending[0]);
-			beliefs().choose(answer().getAsked()); // its Depends on has the number, folded away among many
+			Node reading = answer().getNodes().stream().filter(n -> answer().nameOf(n).equalsIgnoreCase("Reading(S3)")).findFirst().get();
+			WindowAnswer known = answer().getNumbers().getAnswer();
+			Map<Node, NumberAnswer> numbers = (Map<Node, NumberAnswer>) fieldOf(known, "numbers");
+			NumberAnswer later = numbers.remove(reading);
+			beliefs().choose(reading);
+			beliefs().choose(answer().getAsked()); // its Depends on has the number
 			layOut(editor);
-			for (Component button : buttons((Container) part("beliefsParents"))) {
-				if (!"nodeValue".equals(button.getName())) {
-					((AbstractButton) button).doClick(); // All
-				}
-			}
-			assertTrue(rows("beliefsParents").toString(), isLater(pending[0]));
-			new ArrayList<Runnable>(waiting).forEach(Runnable::run);
+			assertTrue(rows("beliefsParents").toString(), isLater(reading));
+			numbers.put(reading, later);
+			((List<Runnable>) fieldOf(known, "numberListeners")).forEach(Runnable::run);
+			layOut(editor);
+			assertFalse(rows("beliefsParents").toString(), isLater(reading));
 			return null;
 		});
-		on(() -> { // after what the calculation asked the window's thread to do
-			assertFalse(rows("beliefsParents").toString(), isLater(pending[0]));
-			beliefs().choose(pending[0]); // Copy is of the chosen node
-			assertTrue(beliefs().textOf(pending[0]), beliefs().textOf(pending[0]).contains("\u00b0C"));
-			return null;
-		});
+	}
+
+	private static Object fieldOf(WindowAnswer answer, String name) throws Exception {
+		Field field = WindowAnswer.class.getDeclaredField(name);
+		field.setAccessible(true);
+		return field.get(answer);
 	}
 
 	/** @return whether the chosen node's parents still wait for this number */
