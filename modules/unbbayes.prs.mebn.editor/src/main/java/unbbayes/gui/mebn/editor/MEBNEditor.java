@@ -67,6 +67,7 @@ import unbbayes.controller.NetworkController;
 import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.UCanvas;
 import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UShape;
@@ -364,7 +365,7 @@ public class MEBNEditor extends JPanel {
 		arrangePlace.add(arrange); // a grid bag centres it in the title's height
 		above.add(arrangePlace, BorderLayout.EAST);
 		canvasPage.add(above, BorderLayout.NORTH);
-		dock = new TableDock(canvasScroll, words, new TableHost());
+		dock = new TableDock(new CanvasCorner(canvasScroll, canvas, words), words, new TableHost());
 		controller.beforeDeleting(this::closeTableOf);
 		canvasPage.add(dock, BorderLayout.CENTER);
 		centre.add(canvasPage, CANVAS);
@@ -385,6 +386,9 @@ public class MEBNEditor extends JPanel {
 		view.add(beliefs, BELIEFS);
 		page.add(view, BorderLayout.CENTER);
 		header.views.addChangeListener(e -> showView());
+		for (UCanvas shown : new UCanvas[] { canvas, map.getCanvas(), beliefs.getCanvas() }) {
+			shown.addPropertyChangeListener(UCanvas.ZOOM_PROPERTY, e -> sayZoom());
+		}
 		header.ask.addActionListener(e -> openAsk());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
 		header.knowledgeBase.addActionListener(
@@ -569,6 +573,7 @@ public class MEBNEditor extends JPanel {
 			}
 			sayBeliefs();
 			showColumnButtons();
+			sayZoom();
 			return;
 		}
 		showCentre();
@@ -589,6 +594,23 @@ public class MEBNEditor extends JPanel {
 		showColumnButtons();
 	}
 
+	/** @return the canvas that is shown, or null on the page of an empty model */
+	UCanvas getZoomCanvas() {
+		if (showsBeliefs()) {
+			return beliefs.getCanvas();
+		}
+		if (controller.getCurrentMFrag() == null) {
+			return null;
+		}
+		return isMap() ? map.getCanvas() : canvas;
+	}
+
+	/** The zoom of the shown canvas, on the right of the status line. */
+	private void sayZoom() {
+		UCanvas shown = getZoomCanvas();
+		status.setValue(shown == null ? null : CanvasZoom.format(shown.getZoom()));
+	}
+
 	private boolean isMap() {
 		return header.views.getSelectedIndex() == 1;
 	}
@@ -602,6 +624,7 @@ public class MEBNEditor extends JPanel {
 			toolsAndNote.add(notePlace, BorderLayout.CENTER);
 		}
 		cards.show(centre, empty ? EMPTY : isMap() ? MAP : CANVAS);
+		sayZoom();
 	}
 
 	/** The map marks the MFrag that is selected, or the one with the selected nodes. */

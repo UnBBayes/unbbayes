@@ -15,6 +15,8 @@ import javax.swing.JInternalFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
+import javax.swing.event.MenuEvent;
+import javax.swing.event.MenuListener;
 
 import unbbayes.draw.UCanvas;
 import unbbayes.gui.util.Shortcuts;
@@ -77,7 +79,7 @@ public final class ZoomMenuItems {
 	 */
 	public static Map<Command, JMenuItem> addTo(JMenu menu, ResourceBundle resource,
 			final EditMenu.WindowSupplier windows) {
-		Map<Command, JMenuItem> items = new EnumMap<Command, JMenuItem>(Command.class);
+		final Map<Command, JMenuItem> items = new EnumMap<Command, JMenuItem>(Command.class);
 		for (final Command command : Command.values()) {
 			JMenuItem item = new JMenuItem(new AbstractAction(resource.getString(command.getTextKey())) {
 				private static final long serialVersionUID = 1L;
@@ -91,6 +93,25 @@ public final class ZoomMenuItems {
 			items.put(command, item);
 			menu.add(item);
 		}
+		menu.addMenuListener(new MenuListener() {
+			public void menuSelected(MenuEvent e) {
+				enable(canvasOf(windows.getSelectedWindow()) != null);
+			}
+
+			public void menuDeselected(MenuEvent e) {
+				enable(true); // a disabled item would not take its key
+			}
+
+			public void menuCanceled(MenuEvent e) {
+				enable(true);
+			}
+
+			private void enable(boolean enabled) {
+				for (JMenuItem item : items.values()) {
+					item.setEnabled(enabled);
+				}
+			}
+		});
 		return items;
 	}
 
@@ -125,11 +146,14 @@ public final class ZoomMenuItems {
 
 	/**
 	 * @param window an internal window, may be null
-	 * @return the canvas that it shows, or null if it is not a network window
+	 * @return the canvas that it shows, or null if it shows none
 	 */
 	static UCanvas canvasOf(JInternalFrame window) {
 		if (window instanceof NetworkWindow) {
 			return ((NetworkWindow) window).getShownCanvas();
+		}
+		if (window instanceof ZoomableWindow) {
+			return ((ZoomableWindow) window).getZoomCanvas();
 		}
 		return null;
 	}
