@@ -36,6 +36,7 @@ public class LearningStartPageTest {
 		private final JTextField field = new JTextField("kept");
 		private String line, problem;
 		private Runnable changed;
+		private boolean tellsAtOnce;
 
 		Step(String name) {
 			this.name = name;
@@ -64,6 +65,9 @@ public class LearningStartPageTest {
 		@Override
 		public void onChange(Runnable run) {
 			changed = run;
+			if (tellsAtOnce) {
+				run.run();
+			}
 		}
 	}
 
@@ -166,6 +170,20 @@ public class LearningStartPageTest {
 			button(page, "resume").doClick(0);
 			assertFalse(page.isOnStart());
 			assertEquals(1, page.getStep());
+		});
+	}
+
+	@Test
+	public void aNewTaskStartsAtItsFirstStep() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			LearningPage page = page();
+			page.start("Learn a network", Arrays.asList(new Step("Data"), new Step("Variables")), null);
+			page.open(1);
+			// a step may say it changed as soon as the page listens to it
+			Step only = new Step("Data");
+			only.tellsAtOnce = true;
+			page.start("Learn a network", Collections.singletonList(only), null);
+			assertEquals(0, page.getStep());
 		});
 	}
 

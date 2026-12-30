@@ -154,6 +154,7 @@ public class LearningPage extends JPanel {
 		steps = new ArrayList<LearningStep>(taskSteps);
 		task = name;
 		file = path;
+		current = 0;
 		JPanel middle = (JPanel) stepArea.getParent();
 		if (rail != null) {
 			middle.remove(rail);
