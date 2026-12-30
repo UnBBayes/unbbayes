@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import unbbayes.draw.UShape;
+import unbbayes.draw.CanvasZoom;
 import java.awt.Rectangle;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -2185,6 +2187,12 @@ public class PNEditionPane extends JPanel {
 		}
 	}
 
+	/** @return where the selected node is drawn on the canvas, or null */
+	private Rectangle selectedShapeBox() {
+		UShape shape = netWindow.getGraphPane().getSelectedShape();
+		return shape == null ? null : CanvasZoom.toView(shape.getBounds(), netWindow.getGraphPane().getZoom());
+	}
+
 	/** Puts the canvas in this pane, in the window of Core 5.0 with its tools above it. */
 	void showCanvas(Component canvas) {
 		if (modelTools == null) {
@@ -2198,8 +2206,11 @@ public class PNEditionPane extends JPanel {
 			tableDock = new ModelTableDock(canvasPlace, resource);
 			canvasHolder = new JPanel(new BorderLayout());
 			// the line that says why the network didn't compile stands between the tools and the canvas
-			JComponent withKeys = KeysLine.model(netWindow.getGraphPane(), resource).under(canvasHolder);
-			canvasPlace.add(tableDock.getRefusalLine().above(withKeys), BorderLayout.CENTER);
+			if (netWindow.getJspGraph() instanceof CanvasScrollPane) {
+				((CanvasScrollPane) netWindow.getJspGraph()).setKeys(KeysLine.model(netWindow.getGraphPane(), resource).onlyIn(canvasHolder),
+						this::selectedShapeBox);
+			}
+			canvasPlace.add(tableDock.getRefusalLine().above(canvasHolder), BorderLayout.CENTER);
 			tableDock.setWhenRefused(shown -> {
 				if (modelHeader != null) {
 					modelHeader.setSeeBeliefsMain(!shown);
