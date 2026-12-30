@@ -109,6 +109,19 @@
       "column": "Now"
     },
     {
+      "id": "learning-2.0.0",
+      "project": "learning",
+      "name": "Learning 2.0.0 · Learning as a page with steps",
+      "column": "Now",
+      "tracking": 1160
+    },
+    {
+      "id": "prowl2-new-design",
+      "project": "mebn",
+      "name": "PR-OWL 2 · The new design for UnBBayes 5",
+      "column": "Now"
+    },
+    {
       "id": "mebn-1.27.0",
       "project": "mebn",
       "name": "MEBN 1.27.0 · Repairs of wrong and missing answers",
@@ -123,8 +136,44 @@
     {
       "id": "core-5.1",
       "project": "core",
-      "name": "Core 5.1 · Shared parts for Learning 2.0",
+      "name": "Core 5.1 · Fixes and small additions after 5.0",
       "column": "Next"
+    },
+    {
+      "id": "learning-2.1.0",
+      "project": "learning",
+      "name": "Learning 2.1 · Compare two learned networks",
+      "column": "Next"
+    },
+    {
+      "id": "unbminer-2.0.0",
+      "project": "plugins",
+      "name": "UnBMiner 2.0 · One window for each data set",
+      "column": "Next"
+    },
+    {
+      "id": "oobn-2.0.0",
+      "project": "plugins",
+      "name": "OOBN 2.0 · A new class editor",
+      "column": "Later"
+    },
+    {
+      "id": "metaphor-2.0.0",
+      "project": "plugins",
+      "name": "Metaphor 2.0 · One ranked list of diagnoses",
+      "column": "Later"
+    },
+    {
+      "id": "mln-2.0.0",
+      "project": "plugins",
+      "name": "MLN 2.0 · One Run button and results in a table",
+      "column": "Later"
+    },
+    {
+      "id": "prm-2.0.0",
+      "project": "plugins",
+      "name": "PRM 2.0 · PRM and PRM (RU) in one",
+      "column": "Later"
     },
     {
       "id": "core-5.2",
@@ -167,13 +216,6 @@
       "project": "python",
       "name": "Python 0.2.0 · Wheels and notebooks",
       "column": "Next"
-    },
-    {
-      "id": "learning-2.0.0",
-      "project": "learning",
-      "name": "Learning 2.0.0 · Learning as a page with steps",
-      "column": "Next",
-      "tracking": 1160
     },
     {
       "id": "desktop-editions",
