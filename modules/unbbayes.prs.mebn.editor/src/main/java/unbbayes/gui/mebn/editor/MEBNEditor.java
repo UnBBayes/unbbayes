@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.editor;
 
 import unbbayes.prs.mebn.NodeNumber;
 import java.io.File;
+import java.io.IOException;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -79,6 +80,8 @@ import unbbayes.draw.UShapeLine;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
+import unbbayes.util.Debug;
+import unbbayes.gui.OpenedExample;
 import unbbayes.gui.PartKeys;
 import unbbayes.gui.SidePanel;
 import unbbayes.gui.StatusLine;
@@ -411,6 +414,7 @@ public class MEBNEditor extends JPanel {
 		header.ask.addActionListener(e -> openAsk());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
 		addHierarchyListener(e -> sayExampleHasEvidence()); // Core says which example it is after the editor is made
+		addHierarchyListener(e -> offerExampleQuestion());
 		header.knowledgeBase.addActionListener(
 				e -> knowledgeBaseMenu().show(header.knowledgeBase, 0, header.knowledgeBase.getHeight()));
 		page.add(status, BorderLayout.SOUTH);
@@ -1924,6 +1928,7 @@ public class MEBNEditor extends JPanel {
 		}
 		if (queryPanel == null) {
 			queryPanel = new QueryPanel(words, evidence, entities, new QueryCommands());
+			suggestQuestion();
 		}
 		if (!asking) {
 			Object selected = tabPanel instanceof EvidencePanel ? tabPanel.getElement() : controller.getSelection();
@@ -2009,6 +2014,7 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void ask(ResidentNode node, List<String> names) {
+			exampleQuestion = null; // there has been an answer's worth of work with it
 			MEBNEditor.this.ask(node, names);
 		}
 
@@ -3047,6 +3053,103 @@ public class MEBNEditor extends JPanel {
 				status.setText(status.getText().equals(moved) ? moved + " " + said : said, words.get("show"),
 						() -> header.knowledgeBase.doClick());
 			});
+		}
+	}
+
+	/** The question to try of the example that was opened, until it is asked; null without one. */
+	private transient ExampleQuestion exampleQuestion;
+	private boolean lookedForQuestion;
+	/** Whether a click has filled the form with it, so that its entities are there to be looked for. */
+	private boolean usedQuestion;
+
+	/**
+	 * Offers the question that the example comes with (#4747): the MFrag of its node opens, and <i>Ask</i> beside it where
+	 * there is room.
+	 */
+	private void offerExampleQuestion() {
+		if (lookedForQuestion || !isShowing()) {
+			return;
+		}
+		OpenedExample example;
+		try {
+			example = OpenedExample.of(this);
+		} catch (LinkageError olderCore) { // a Core that doesn't say which example it opened
+			return;
+		}
+		if (example == null) {
+			return;
+		}
+		lookedForQuestion = true;
+		ExampleQuestion question = ExampleQuestion.of(example.getFile(), words.getLocale());
+		SwingUtilities.invokeLater(() -> {
+			ResidentNode node = question == null ? null : residentNode(question.node);
+			if (node == null) {
+				return;
+			}
+			exampleQuestion = question;
+			showMFrag(node.getMFrag());
+			if (queryPanel != null) {
+				suggestQuestion();
+			}
+			if (getWidth() >= UIScale.scale(1000)) {
+				openAsk(); // the keys go to the question
+			}
+			SwingUtilities.invokeLater(canvas::zoomToFit); // all of the MFrag, in what the panel left of the canvas
+		});
+	}
+
+	private ResidentNode residentNode(String name) {
+		for (ResidentNode node : evidence.nodes()) {
+			if (node.getName().equals(name)) {
+				return node;
+			}
+		}
+		return null;
+	}
+
+	/** Puts the example's question above the form of <i>Ask</i>. */
+	private void suggestQuestion() {
+		ExampleQuestion question = exampleQuestion;
+		if (question == null) {
+			return;
+		}
+		KnowledgeBaseMenu.ExampleSet set = setOf(question.evidence);
+		queryPanel.suggest(question.text, set == null ? "" : words.get("askLoads", set.name()),
+				() -> stands(question), () -> useQuestion(question));
+	}
+
+	/** Whether the node, and after a click the entities, are still there under the names the question has. */
+	private boolean stands(ExampleQuestion question) {
+		return residentNode(question.node) != null
+				&& (!usedQuestion || question.arguments.stream().allMatch(name -> entities.find(name) != null));
+	}
+
+	private KnowledgeBaseMenu.ExampleSet setOf(File file) {
+		for (KnowledgeBaseMenu.ExampleSet set : knowledgeBase.exampleSets()) {
+			try {
+				if (file != null && set.file().getCanonicalFile().equals(file)) {
+					return set;
+				}
+			} catch (IOException e) {
+				Debug.println(getClass(), "Could not find " + set.file(), e);
+			}
+		}
+		return null;
+	}
+
+	/** Loads the question's evidence and fills the form in. It doesn't ask, so that people see what a question is made of. */
+	private void useQuestion(ExampleQuestion question) {
+		KnowledgeBaseMenu.ExampleSet set = setOf(question.evidence);
+		if (set != null) {
+			knowledgeBase.loadSet(set);
+			queryPanel.refresh();
+		}
+		ResidentNode node = residentNode(question.node);
+		// not there if the user kept what was loaded, or the file couldn't be read
+		if (node != null && question.arguments.stream().allMatch(name -> entities.find(name) != null)) {
+			queryPanel.setQuestion(node, question.arguments);
+			usedQuestion = true;
+			queryPanel.focusAsk();
 		}
 	}
 

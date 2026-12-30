@@ -106,6 +106,9 @@ papers draw an MTheory. This model has one.
   `.ubf` file, and **Undo** takes a move back.
 - Double-click a node to open it in **Model**.
 
+To try a model that is made, open one of MEBN's examples from **File > New...**. Most come with a question above **Ask**:
+click it, and its evidence is loaded and the question is filled in. Then click **Ask**.
+
 With more MFrags the drawing shows how a model is made. This is the StarTrek example, which has eight, and then the menu
 **Show**:
 

@@ -2,6 +2,11 @@
 	"examples": [
 		{
 			"file": "mebn/StarTrek/StarTrek.ubf",
+			"question": {
+				"text": {"en": "Can starship ST4 harm us, at T1?", "pt": "A nave ST4 pode nos causar dano, em T1?"},
+				"node": "HarmPotential", "arguments": ["ST4", "T1"],
+				"evidence": "mebn/StarTrek/KnowledgeBase_Situation1.plm"
+			},
 			"size": {"en": "8 MFrags", "pt": "8 MFrags"},
 			"picture": {
 				"frames": [[566,0,467,330],[0,583,450,317],[478,739,176,160],[566,358,461,353],[1055,461,326,178],[1055,667,288,360],[0,0,538,555],[1061,0,333,433]],
@@ -54,6 +59,11 @@
 		},
 		{
 			"file": "mebn/ServerRoom/ServerRoom.ubf",
+			"question": {
+				"text": {"en": "How warm is room R1?", "pt": "Qual é a temperatura da sala R1?"},
+				"node": "Temperature", "arguments": ["R1"],
+				"evidence": "mebn/ServerRoom/ServerRoom.plm"
+			},
 			"size": {"en": "4 MFrags", "pt": "4 MFrags"},
 			"picture": {
 				"frames": [[0,0,467,330],[495,343,297,215],[0,358,467,330],[495,0,297,315]],
@@ -84,6 +94,11 @@
 		},
 		{
 			"file": "mebn/VehicleIdentification/VehicleIdentification.ubf",
+			"question": {
+				"text": {"en": "What kind of vehicle is OBJ1?", "pt": "Que tipo de veículo é OBJ1?"},
+				"node": "ObjectType", "arguments": ["OBJ1"],
+				"evidence": "mebn/VehicleIdentification/VehicleIdentification.plm"
+			},
 			"size": {"en": "6 MFrags", "pt": "6 MFrags"},
 			"picture": {
 				"frames": [[515,0,492,401],[515,429,344,362],[0,555,327,321],[1035,0,161,192],[0,0,487,527],[887,429,313,357]],
@@ -114,6 +129,11 @@
 		},
 		{
 			"file": "mebn/VehicleIdentification/VehicleIdentification_extended.ubf",
+			"question": {
+				"text": {"en": "What kind of vehicle is OBJ1?", "pt": "Que tipo de veículo é OBJ1?"},
+				"node": "ObjectType", "arguments": ["OBJ1"],
+				"evidence": "mebn/VehicleIdentification/VehicleIdentification_extended.plm"
+			},
 			"size": {"en": "6 MFrags", "pt": "6 MFrags"},
 			"picture": {
 				"frames": [[364,589,325,407],[0,0,703,561],[731,534,358,231],[1117,534,348,314],[731,0,535,506],[0,589,336,343]],
@@ -144,6 +164,11 @@
 		},
 		{
 			"file": "mebn/LahoreBombing/LahoreBombing.ubf",
+			"question": {
+				"text": {"en": "Is the conference CONF the target of the attack CONFATK?", "pt": "A conferência CONF é o alvo do ataque CONFATK?"},
+				"node": "IsTarget", "arguments": ["CONF", "CONFATK"],
+				"evidence": "mebn/LahoreBombing/LahoreBombing.plm"
+			},
 			"size": {"en": "8 MFrags", "pt": "8 MFrags"},
 			"picture": {
 				"frames": [[676,442,476,393],[0,0,648,514],[521,863,380,303],[1116,0,373,394],[1180,422,375,356],[1180,806,336,314],[676,0,412,414],[0,542,493,369]],
@@ -174,6 +199,11 @@
 		},
 		{
 			"file": "mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.ubf",
+			"question": {
+				"text": {"en": "Will the material reach hospital HOSP1?", "pt": "O material chegará ao hospital HOSP1?"},
+				"node": "GoalAchievement", "arguments": ["HOSP1"],
+				"evidence": "mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.plm"
+			},
 			"size": {"en": "3 MFrags", "pt": "3 MFrags"},
 			"picture": {
 				"frames": [[402,0,245,311],[0,0,374,401],[402,339,163,192]],

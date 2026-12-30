@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.Set;
 
 import javax.swing.BorderFactory;
@@ -127,12 +128,16 @@ class QueryPanel extends JPanel {
 	private final transient Evidence evidence;
 	/** The evidence of the example, offered while there is no observation (#4741). */
 	private final JPanel cards = column();
+	/** The question that an example comes with, above everything until the first answer; empty without one. */
+	private final JPanel suggested = column();
+	/** Whether the node and the entities of the suggested question are still in the model. */
+	private BooleanSupplier suggestionStands;
 	/** What the cards were made of; null if there is none. */
 	private String shownCards;
 	private final transient Entities entities;
 	private final transient Commands commands;
 
-	private final JLabel nodeTitle = new JLabel();
+	private final JTextArea nodeTitle = Look.wrapped("");
 	private final JTextField filter = new JTextField();
 	private final Tree tree = new Tree();
 	private final JScrollPane scroll = new JScrollPane(tree);
@@ -245,7 +250,9 @@ class QueryPanel extends JPanel {
 		details.addActionListener(e -> commands.showDetails(log));
 		addResident = Look.button("queryAddResident", words.get("menuAddResident"), null);
 		addResident.addActionListener(e -> commands.addResident());
-		add(0, nodeTitle);
+		add(0, suggested);
+		suggested.setVisible(false);
+		add(12, nodeTitle);
 		add(6, filter);
 		add(6, scroll);
 		add(0, nothing);
@@ -457,6 +464,7 @@ class QueryPanel extends JPanel {
 	void askNow() {
 		showState(); // another window may have started a question meanwhile
 		if (ask.isVisible() && ask.isEnabled()) {
+			suggest(null, null, null, null);
 			List<String> names = new ArrayList<String>();
 			for (Argument argument : arguments) {
 				names.add(argument.name());
@@ -467,12 +475,64 @@ class QueryPanel extends JPanel {
 		}
 	}
 
+	// ---- the question to try ----
+
+	/**
+	 * Offers a question above the form, as one button (#4747).
+	 *
+	 * @param text  the question; null to take the offer away
+	 * @param line  what a click loads; may be empty
+	 * @param stands whether what it asks about is still in the model
+	 * @param use   loads it into the form
+	 */
+	void suggest(String text, String line, BooleanSupplier stands, Runnable use) {
+		suggested.removeAll();
+		suggestionStands = stands;
+		if (text != null) {
+			JTextArea heading = Look.wrapped(words.get("askTry"));
+			Look.theme(heading, Font.BOLD, 0, false);
+			heading.setAlignmentX(LEFT_ALIGNMENT);
+			JButton card = new Card("queryQuestion");
+			card.setText(KnowledgeBaseMenu.twoLines(text, line, true));
+			card.getAccessibleContext().setAccessibleName(text);
+			card.getAccessibleContext().setAccessibleDescription(line);
+			card.setHorizontalAlignment(SwingConstants.LEFT);
+			card.setAlignmentX(LEFT_ALIGNMENT);
+			card.addActionListener(e -> use.run());
+			suggested.add(heading);
+			suggested.add(Box.createVerticalStrut(UIScale.scale(6)));
+			suggested.add(card);
+		}
+		suggested.setVisible(text != null);
+		nodeTitle.setText(words.get(text == null ? "askWhat" : "askOrChoose"));
+		revalidate();
+		repaint();
+	}
+
+	/** @return the button of the suggested question, or null */
+	JButton suggestion() {
+		for (Component part : suggested.getComponents()) {
+			if (part instanceof JButton) {
+				return (JButton) part;
+			}
+		}
+		return null;
+	}
+
+	/** Gives the keys to <i>Ask</i>, once the form is filled in. */
+	void focusAsk() {
+		ask.requestFocusInWindow();
+	}
+
 	// ---- what shows ----
 
 	/** Brings every part in line with the question, the run and the engine. */
 	final void showState() {
 		if (addResident == null) {
 			return; // it is being made
+		}
+		if (suggestionStands != null && !suggestionStands.getAsBoolean()) {
+			suggest(null, null, null, null);
 		}
 		boolean empty = evidence.nodes().isEmpty();
 		nodeTitle.setVisible(!empty);
@@ -764,6 +824,9 @@ class QueryPanel extends JPanel {
 
 	/** @return what gets the focus when the panel opens: the first thing that is still to choose, or <i>Ask</i> */
 	Component firstToChoose() {
+		if (node == null && suggestion() != null) {
+			return suggestion();
+		}
 		if (node == null) {
 			return addResident.isVisible() ? addResident : filter;
 		}

@@ -110,6 +110,9 @@ os seus nós e arcos, como os artigos desenham uma MTheory. Este modelo tem um.
   em um arquivo `.ubf`, e **Desfazer** volta atrás.
 - Clique duas vezes em um nó para abri-lo em **Modelo**.
 
+Para experimentar um modelo pronto, abra um dos exemplos do MEBN em **Arquivo > Novo...**. A maioria vem com uma pergunta
+acima de **Perguntar**: clique nela, e a evidência é carregada e a pergunta é preenchida. Depois clique em **Perguntar**.
+
 Com mais MFrags o desenho mostra como um modelo é feito. Este é o exemplo StarTrek, que tem oito, e depois o menu
 **Mostrar** (as imagens são do programa em inglês):
 
