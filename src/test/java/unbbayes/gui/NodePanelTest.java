@@ -395,6 +395,24 @@ public class NodePanelTest {
 		});
 	}
 
+	/** The table in a plug-in's panel is the plug-in's: nothing of Core's table goes around it, and the sums are still checked. */
+	@Test
+	public void aPluginNodesTableHasNoFillTotalsOrPasteLine() throws Throwable {
+		ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		PluginNode plugin = new PluginNode();
+		plugin.appendState("low");
+		plugin.appendState("high");
+		plugin.getProbabilityFunction().addVariable(plugin);
+		EdtTestSupport.runOnEdt(() -> {
+			dock.show(new javax.swing.JScrollPane(new javax.swing.JTable(2, 2)), plugin);
+			assertFalse(said(dock.getPlace(), words.getString("modelTablePasteWorks")));
+			assertFalse(said(dock.getPlace(), words.getString("modelTableTotal")));
+			assertFalse(shows(dock.getPlace(), words.getString("modelTableFill")));
+			assertTrue("the sums", said(dock.getPlace(), "adds up to 0"));
+		});
+	}
+
 	/** True if a label under {@code in} that shows says {@code text}. */
 	private static boolean said(Container in, String text) {
 		for (Component each : in.getComponents()) {
