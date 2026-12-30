@@ -317,6 +317,22 @@ public class ModelTableDockTest {
 		beliefsAndBack();
 		EdtTestSupport.runOnEdt(() -> assertEquals(window.getGraphPane(),
 				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
+		// from the table to the network by way of another control: the network was used last
+		EdtTestSupport.runOnEdt(() -> window.getTable().getTable().requestFocusInWindow());
+		settle();
+		EdtTestSupport.runOnEdt(() -> named(window, "seeBeliefs").requestFocusInWindow());
+		settle();
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().requestFocusInWindow());
+		settle();
+		beliefsAndBack();
+		EdtTestSupport.runOnEdt(() -> assertEquals(window.getGraphPane(),
+				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
+		// and with no table open
+		EdtTestSupport.runOnEdt(() -> ((JButton) named(dock().getPlace(), "modelTableClose")).doClick(0));
+		settle();
+		beliefsAndBack();
+		EdtTestSupport.runOnEdt(() -> assertEquals(window.getGraphPane(),
+				KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
 	}
 
 	private void beliefsAndBack() throws Throwable {

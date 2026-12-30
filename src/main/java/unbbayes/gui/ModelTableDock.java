@@ -3,7 +3,6 @@ package unbbayes.gui;
 import java.awt.FlowLayout;
 import javax.swing.JViewport;
 import javax.swing.JTabbedPane;
-import unbbayes.draw.UCanvas;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl;
 import javax.accessibility.AccessibleContext;
@@ -204,11 +203,20 @@ class ModelTableDock extends JPanel {
 		split.getAccessibleContext().setAccessibleName(words.getString("modelTableHeight"));
 		split.setContinuousLayout(true);
 		split.setResizeWeight(1); // a taller window gives its room to the canvas
-		split.addHierarchyListener(e -> { // back from another view, such as Beliefs or the compiled one
-			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && split.isShowing()) {
+		// the listener is on this panel: the split pane is in it only while a table is open
+		addHierarchyListener(e -> { // back from another view, such as Beliefs or the compiled one
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
 				SwingUtilities.invokeLater(this::focusAgain);
 			}
 		});
+		if (drawing() != null) {
+			drawing().addFocusListener(new FocusAdapter() {
+				@Override
+				public void focusGained(FocusEvent e) {
+					onTable = false;
+				}
+			});
+		}
 		split.setBorder(null);
 
 		title.setName("modelTableTitle");
@@ -500,12 +508,6 @@ class ModelTableDock extends JPanel {
 				@Override
 				public void focusGained(FocusEvent e) {
 					onTable = true;
-				}
-
-				@Override
-				public void focusLost(FocusEvent e) {
-					Component to = e.getOppositeComponent();
-					onTable = !(to instanceof UCanvas);
 				}
 			});
 			JScrollPane numbersPane = (JScrollPane) in;
@@ -973,27 +975,15 @@ class ModelTableDock extends JPanel {
 		boolean nowhere = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() == null;
 		if (alone || nowhere && open && onTable) {
 			focusFirstNumber(content); // else it goes to the List button
-		} else if (nowhere) {
-			UCanvas drawing = drawingIn((Component) canvas);
-			if (drawing != null) {
-				drawing.requestFocusInWindow();
-			}
+		} else if (nowhere && drawing() != null) {
+			drawing().requestFocusInWindow();
 		}
 	}
 
-	private static UCanvas drawingIn(Component in) {
-		if (in instanceof UCanvas) {
-			return (UCanvas) in;
-		}
-		if (in instanceof Container) {
-			for (Component child : ((Container) in).getComponents()) {
-				UCanvas found = drawingIn(child);
-				if (found != null) {
-					return found;
-				}
-			}
-		}
-		return null;
+	/** @return the drawing of the network, which the canvas names as its first part, or null */
+	private Component drawing() {
+		Object first = ((JComponent) canvas).getClientProperty(PartKeys.FIRST);
+		return first instanceof Component ? (Component) first : null;
 	}
 
 	/** The column of names ends with its last row; below it stands the colour of the empty place beside it. */
