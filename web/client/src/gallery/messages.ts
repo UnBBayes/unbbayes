@@ -33,6 +33,15 @@ export interface GalleryMessages {
   copyCitation: string;
   citationCopied: string;
   beliefsNotLoaded: string;
+  /** What the strip says of a copy there is. */
+  youChanged: (date: string) => string;
+  youUntouched: string;
+  browserChanged: (date: string) => string;
+  browserUntouched: string;
+  openYourCopy: string;
+  openThatCopy: string;
+  makeAnotherCopy: string;
+  makeNewCopy: string;
   /** Opens the same window as `open`, from the line about files. */
   fromUrl: string;
   /** Below the start page's models: how many more the window has. */
@@ -122,6 +131,14 @@ const en: GalleryMessages = {
   copyCitation: 'Copy the citation',
   citationCopied: 'Citation copied.',
   beliefsNotLoaded: "We couldn't load the beliefs.",
+  youChanged: (date) => `You have a copy of this model, last changed ${date}.`,
+  youUntouched: 'You have a copy of this model, with no changes yet.',
+  browserChanged: (date) => `This browser has a copy, last changed ${date}. If it isn't yours, make a new one.`,
+  browserUntouched: 'This browser has a copy that nobody has changed yet.',
+  openYourCopy: 'Open your copy',
+  openThatCopy: 'Open that copy',
+  makeAnotherCopy: 'Make another copy',
+  makeNewCopy: 'Make a new copy',
   fromUrl: 'From a URL…',
   more: (count) => `There are ${count} more models, and you can open a file from any address.`,
   close: 'Close',
@@ -213,6 +230,14 @@ const pt: GalleryMessages = {
   copyCitation: 'Copiar a citação',
   citationCopied: 'Citação copiada.',
   beliefsNotLoaded: 'Não foi possível carregar as crenças.',
+  youChanged: (date) => `Você tem uma cópia deste modelo, alterada pela última vez em ${date}.`,
+  youUntouched: 'Você tem uma cópia deste modelo, ainda sem alterações.',
+  browserChanged: (date) => `Este navegador tem uma cópia, alterada pela última vez em ${date}. Se ela não é sua, crie uma nova.`,
+  browserUntouched: 'Este navegador tem uma cópia que ninguém alterou ainda.',
+  openYourCopy: 'Abrir sua cópia',
+  openThatCopy: 'Abrir essa cópia',
+  makeAnotherCopy: 'Criar outra cópia',
+  makeNewCopy: 'Criar uma cópia nova',
   fromUrl: 'De uma URL…',
   more: (count) => `Há mais ${count} modelos, e você pode abrir um arquivo de qualquer endereço.`,
   close: 'Fechar',

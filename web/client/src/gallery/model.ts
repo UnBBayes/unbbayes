@@ -8,6 +8,10 @@ export interface ModelShown {
   version: number;
   /** Makes the person's copy, or goes to the untouched one that they have. */
   openCopy: () => void;
+  /** Makes a new copy although there is one already. */
+  newCopy: () => void;
+  /** The copy there is; undefined while that is asked, and the button waits. */
+  own: OwnCopy | null | undefined;
   copying: boolean;
   /** Whether it starts with evidence; the message about the copy says so. */
   evidence: boolean;
@@ -15,6 +19,26 @@ export interface ModelShown {
   /** Reads the beliefs again; only while they could not be loaded. */
   retryBeliefs?: () => void;
   retrying?: boolean;
+}
+
+/** A copy of this model that is the person's, or this browser's. */
+export interface OwnCopy {
+  id: string;
+  /** `<model>@<version>`. */
+  from: string;
+  lastChange: string;
+  untouched: boolean;
+}
+
+/** The copy of this version to speak of: the last changed one, else an untouched one; null if there is none or it can't be asked. */
+export async function ownCopy(ref: string, fetcher: typeof fetch = fetch): Promise<OwnCopy | null> {
+  try {
+    const list = (await get(`/api/networks?from=${encodeURIComponent(ref.slice(0, ref.indexOf('@')))}`, fetcher)) as OwnCopy[];
+    const here = list.filter((copy) => copy.from === ref);
+    return here.find((copy) => !copy.untouched) ?? here[0] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Whose model it is and where it comes from, for the panel "About this model" (design §1). */

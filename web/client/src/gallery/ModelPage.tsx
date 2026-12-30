@@ -8,7 +8,7 @@ import { ServiceError, copyModel, explainServiceError } from '../api';
 import { Canvas } from '../canvas/Canvas';
 import type { Messages } from '../i18n';
 import { NetworkStore } from '../protocol/store';
-import { loadModel, type Model } from './model';
+import { loadModel, ownCopy, type Model, type OwnCopy } from './model';
 import { staticSocket } from './staticSocket';
 
 export interface ModelPageProps {
@@ -89,25 +89,37 @@ function Shown({ messages, model, fetcher }: { messages: Messages; model: Model;
   // a second click can come before the page shows the first, and would make a new visitor's second copy
   const busy = useRef(false);
   const evidence = Object.keys(model.doc.evidence).length > 0;
+  const [own, setOwn] = useState<OwnCopy | null | undefined>(undefined);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void ownCopy(model.ref, fetcher).then((copy) => live && setOwn(copy));
+    return () => {
+      live = false;
+    };
+  }, [model.ref, fetcher, asked]);
   // Back from the copy can bring this page out of the browser's cache as it was left, with the button still busy
   useEffect(() => {
     const again = (event: PageTransitionEvent) => {
       if (event.persisted) {
         busy.current = false;
         setCopying(false);
+        // there is a copy now, or it has changed
+        setAsked((n) => n + 1);
       }
     };
     window.addEventListener('pageshow', again);
     return () => window.removeEventListener('pageshow', again);
   }, []);
-  const openCopy = async () => {
-    if (busy.current) {
+  const openCopy = async (reuse = true) => {
+    // until it is known which copy there is, the button waits
+    if (busy.current || own === undefined) {
       return;
     }
     busy.current = true;
     setCopying(true);
     try {
-      const copy = await copyModel(model.ref, fetcher);
+      const copy = await copyModel(model.ref, fetcher, reuse);
       goWith(evidence ? messages.gallery.copyWithEvidence : messages.gallery.copyWithout, copy.id);
     } catch (error) {
       busy.current = false;
@@ -119,5 +131,5 @@ function Shown({ messages, model, fetcher }: { messages: Messages; model: Model;
   };
   // everything that says why it can't be used says it of a model, not of a shared network
   const forModel = useMemo(() => ({ ...messages, account: { ...messages.account, viewOnlyWhy: messages.gallery.modelWhy } }), [messages]);
-  return <Canvas store={store} messages={forModel} model={{ version: model.version, openCopy: () => void openCopy(), copying, evidence, about: model.about, retrying, retryBeliefs: noBeliefs ? () => void retryBeliefs() : undefined }} />;
+  return <Canvas store={store} messages={forModel} model={{ version: model.version, openCopy: () => void openCopy(), newCopy: () => void openCopy(false), own, copying, evidence, about: model.about, retrying, retryBeliefs: noBeliefs ? () => void retryBeliefs() : undefined }} />;
 }

@@ -838,3 +838,8 @@
 .about-rows p {
   margin: 0 0 0.4rem;
 }
+
+/* a button that is a link, in a model's strip (#1339) */
+.model-strip a.ub-button {
+  text-decoration: none;
+}

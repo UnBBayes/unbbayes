@@ -62,3 +62,15 @@ test('a model whose beliefs could not be loaded says so, and Try again loads the
   await expect(page.getByText("We couldn't load the beliefs.")).toBeHidden();
   await expect(page.getByTestId('node-X')).toContainText('11.0%');
 });
+
+test('a model with a changed copy says so, and offers it or another one', async ({ page }) => {
+  await page.route('**/api/networks?from=asia', (route) =>
+    route.fulfill({ json: [{ id: 'mine', from: 'asia@1', lastChange: '2027-01-14T10:05:00Z', untouched: false }] }),
+  );
+  await page.goto('/g/asia@1');
+  await expect(page.getByText('You have a copy of this model, last changed 14 January 2027')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open your copy' })).toHaveAttribute('href', /network=mine/);
+  await page.screenshot({ path: 'test-results/model-own-copy.png' });
+  await page.getByRole('button', { name: 'Make another copy' }).click();
+  await page.waitForURL(/\?network=/);
+});
