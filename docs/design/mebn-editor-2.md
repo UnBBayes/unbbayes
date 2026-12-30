@@ -763,7 +763,7 @@ the shape that is wanted stays.
 - **A frame can be moved** by its name or any free place in it. If it lands on another, it goes to the nearest free place. **⌥ with an arrow** (Alt on Windows and Linux) moves the selected frame by 10 px, or past a frame in its way to the next free place.
 - **Places are saved with a `.ubf` model** once a frame was moved or *Arrange* was used, never by looking. Both can be undone. The line is `MapPosition=120.0,40.0` in the MFrag's part of the file. Older versions ignore it, and drop it when they save (tried with two of 2026, 1.20.20 and 1.24.0). A model in an ontology has no
   place for it, so its frames are arranged each time.
-- **When a frame with a saved place grows,** with a new node or a tick in *Show*, those in its way move right or down by as little as it takes, as [nodes do](#where-nodes-go).
+- **When a frame with a saved place grows,** with a new node or a tick in *Show*, those in its way move right or down by as little as it takes, as [nodes do](#where-nodes-go). After a tick this is only for looking: without the tick they are back, and *Save* writes the places that the person chose.
 - **An MFrag that is new after places were saved** goes to the first free place by the same rule. The others stay where they are.
 
 **What it shows.** **Show** has two check boxes here, both ticked at first. The menu stays open while they are clicked, so that the drawing shows at once what each one does.
@@ -785,38 +785,40 @@ With both boxes empty, and in the tall shape:
 
 **Save as picture…** saves the whole MTheory, whatever part is on the screen: light and on white in the dark theme too, without the dots and without a selection. This holds for the cards as well.
 
+**An empty margin is on all four sides,** as Rommel asked, so that no frame or card touches the edge: 20 px at 100%, as much as between a frame's line and its nodes. It grows and shrinks with the drawing; for Star Trek it is 2.6 mm on a page. PNG, PDF and the printed page have the same one, for the full MTheory, a part of it, the cards and the open MFrag. **It counts in the size of the picture,** and so in the points that the status line gives. On the screen nothing changes.
+
 - **PNG** has at least 300 dots per inch at the width of a page, never less than twice the size at 100%, and says so in the file, so that a word processor gives it the right width. **It has 40 million pixels at most,** about 160 MB while it is made, whatever the size of the model. Beyond that it gets fewer dots per inch, and the PDF is the sharp one.
 - **PDF** is the second kind of file, for the full MTheory. It stays sharp at any size. It needs no new library: the drawing has only shapes and words, and a small class writes them as paths. `PdfPicture.java`, beside the mockups, does it in about 450 lines and is a start for the real one.
-  The letters are paths too, so the text can't be searched or copied.
+  The letters are paths too, so the text can't be searched or copied. The class knows no clips, pictures or transparency. If a node ever needs one, saving fails with a sentence and writes no file, never a drawing with a part missing: *The PDF could not be saved: it can't show {0}. Save a PNG picture instead.*
 
 **More › Print…** prints the same drawing as the picture: the whole MTheory with the boxes and places that are on the screen, light and on white, on one page. The page is upright or on its side, whichever gives the larger names, and the preview shows it. With *Cards* it prints the cards, and in *Model* the open MFrag. In *Beliefs* it prints the network, as built; the other two views come with 8b, and until then the command is grey there.
 
-**How large the names are in print** is in the status line, before anyone saves: *On a printed page, the names are 4.0 points high. From 6 on, they are easy to read. Show and Arrange can make them larger.* The last sentence comes below 6 points. *Show* always has something that helps: the two boxes, and *Only the selected MFrags*. With one MFrag on the screen the sentence is left out.
+**How large the names are in print** is in the status line, before anyone saves: *On a printed page, the names are 3.9 points high. From 6 on, they are easy to read. Show and Arrange can make them larger.* The last sentence comes below 6 points. *Show* always has something that helps: the two boxes, and *Only the selected MFrags*. With one MFrag on the screen the sentence is left out.
 
 | Example | MFrags | Wide | Tall | Tall, without variables and states | Two pictures, tall, with everything |
 |---|---|---|---|---|---|
-| Drones for hospitals | 3 | 7.8 | 9.5 | 13.6 | not needed |
-| Server room | 4 | 7.3 | 7.4 | 10.6 | not needed |
-| Vehicle identification | 6 | 4.6 | 6.4 | 7.7 | not needed |
-| Vehicle identification, with images | 6 | 4.2 | 5.1 | 5.9 | 7.2 |
-| Star Trek | 8 | 4.0 | 4.9 | 5.8 | **6.6 and 6.8** |
-| Conference in Lahore | 8 | 3.4 | 4.6 | 5.0 | 6.2 |
-| Hepar II | 22 | 3.3 | 4.2 | 4.7 | 6.2 |
+| Drones for hospitals | 3 | 7.4 | 9.0 | 12.7 | not needed |
+| Server room | 4 | 7.0 | 7.1 | 10.1 | not needed |
+| Vehicle identification | 6 | 4.5 | 6.1 | 7.4 | not needed |
+| Vehicle identification, with images | 6 | 4.1 | 5.0 | 5.8 | 6.9 |
+| Star Trek | 8 | 3.9 | 4.8 | 5.6 | **6.4 and 6.5** |
+| Conference in Lahore | 8 | 3.3 | 4.5 | 4.9 | 6.0 |
+| Hepar II | 22 | 3.2 | 4.1 | 4.6 | 6.0 |
 
-The numbers are points at the width of a page, 16.5 cm. The wide shape is made for a screen or a slide, so on a page it is always the smaller one. **From about 6 points on, a name is easy to read in print. A model of up to about 6 MFrags fits one page at that size. For a larger one, use two pictures.** In the last column, Star Trek is split by subject, as below. The other numbers are for the smaller picture of the best split that a search found, so a split by subject can give a little less. On a slide everything is about one and a half times as large.
+The numbers are points at the width of a page, 16.5 cm, with the margin counted. The wide shape is made for a screen or a slide, so on a page it is always the smaller one. **From about 6 points on, a name is easy to read in print. A model of up to about 6 MFrags fits one page at that size. For a larger one, use two pictures.** In the last column, Star Trek is split by subject, as below. The other numbers are for the smaller picture of the best split that a search found, so a split by subject can give a little less. Lahore and Hepar II are just at 6; three pictures give them 6.5 and 6.9. On a slide everything is about one and a half times as large.
 
 ![The picture that is saved for Hepar II, the largest example, with 22 MFrags](../assets/design/mebn-editor-2/light/37-hepar-full.png)
 
 #### A figure that is easy to read
 
-Star Trek has 8 MFrags. In one picture the names are 4.9 points high. In two they are 6.6 and 6.8, with every variable and every state:
+Star Trek has 8 MFrags. In one picture the names are 4.8 points high. In two they are 6.4 and 6.5, with every variable and every state:
 
-| The ships and their zones: 6.6 points | The reports and the danger: 6.8 points |
+| The ships and their zones: 6.4 points | The reports and the danger: 6.5 points |
 |---|---|
 | ![Star Trek, first picture: Starship, Zone, StarshipExistence and StarshipData](../assets/design/mebn-editor-2/light/40-part-ships.png) | ![Star Trek, second picture: SensorReport, SRData, DangerToSelf and DangerToOthers](../assets/design/mebn-editor-2/light/41-part-reports.png) |
 
 1. **Select the MFrags** for the first picture: ⌘-click (Ctrl on Windows and Linux) each frame, or drag a rectangle that begins on free ground. With the keyboard, Space adds the frame that has the focus or takes it out.
-2. ***Show* › Only the selected MFrags**, also in the context menu. The others go, and the ones that stay are arranged at once in the tall shape. The status line has the new size.
+2. ***Show* › Only the selected MFrags**, also in the context menu. The others go, and the ones that stay are arranged at once in the tall shape. The status line has the new size, and in the tree the others have a crossed-out eye, as after *Hide*. Its tooltip and its name for a screen reader are *Hidden in the Map*.
 3. **Save as picture…**
 4. ***Show* › Show all MFrags** brings the whole drawing back, with every frame where it was. Then the same for the second picture.
 
@@ -893,12 +895,11 @@ editor (#2885) is there, it takes the first place. The links are the only thing 
 
 **Keyboard and screen reader,** as on the start page: Tab goes through the left column and then the cards, Enter or Space opens, the focus has its ring, and a card is read as its name, its size and its question, not its picture.
 
-**What Core opens for it.** The start page's cards, links, small pictures and their arrangement are private to Core today. They become one part that takes the words, the actions and one plug-in's examples. Core's own start page is built from the same part, so the two always look alike.
+**What Core opens for it.** The start page's cards, links, small pictures and their arrangement are private to Core today. They become one part that takes the words, the actions and one plug-in's examples. Core's own start page is built from the same part, so the two always look alike. The start pages of other plug-ins, such as MEBN Learning, can use it later; that isn't part of this.
 
-Core also needs **a tab that isn't a model**, for this page: no *Save*, no question when it closes, and only one of it, so opening it again goes to its tab. Today only *Start* is such a tab, and it can't be closed.
+Core also needs **a tab that isn't a model**, for this page: no *Save*, no question when it closes, and only one of it, so opening it again goes to its tab. Whatever asks for the open network, or asks about unsaved work, passes it over. Today only *Start* is such a tab, and it can't be closed. It is new API, so it goes on the list of [#1050](https://github.com/UnBBayes/unbbayes/issues/1050).
 
-**MEDG and PR-OWL 2 have no entry of their own in *New*,** today or in 2.0. They extend MEBN's editor, and only MEBN registers a kind of model. So this page opens with them too, and a model that starts here has their nodes and tabs.
-The start pages of other plug-ins, such as MEBN Learning, can use it later; that isn't part of this.
+**MEDG and PR-OWL 2 have no entry of their own in *New*,** today or in 2.0. They extend MEBN's editor; of the three, only MEBN registers a kind of model. So this page opens with them too, and a model that starts here has their nodes and tabs.
 
 **A model without an MFrag** can still happen: its last one was deleted, or *Undo* took it back. It keeps its tab, its header and its side bar, and has in the place of the canvas what is built now: a small card with **Add an MFrag** and **Open an example…**.
 **Ask…** looks like the other buttons there, not like the main one, until the model has a resident node to ask about.
@@ -1291,6 +1292,8 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | (*Arrange*) Wide, for a screen or a slide · Tall, for a page | Larga, para tela ou slide · Alta, para uma página |
 | On a printed page, the names are {0} points high. · From 6 on, they are easy to read. · Show and Arrange can make them larger. · {0} of {1} MFrags | Em uma página impressa, os nomes têm {0} pontos. · A partir de 6, são fáceis de ler. · Mostrar e Organizar podem aumentá-los. · {0} de {1} MFrags |
 | (kinds of file) PNG picture · PDF, sharp at any size | Imagem PNG · PDF, nítido em qualquer tamanho |
+| The PDF could not be saved: it can't show {0}. Save a PNG picture instead. | Não foi possível salvar o PDF: ele não pode mostrar {0}. Salve uma imagem PNG. |
+| (the eye in the tree) Hidden in the Map | Oculta no mapa |
 | Try an example · All examples… · {0} MFrags | Experimente um exemplo · Todos os exemplos… · {0} MFrags |
 | Load "{0}"? It replaces what is loaded, with what you added or changed. This can't be undone. · Replace · Cancel | Carregar "{0}"? Isto substitui o que está carregado, com o que você adicionou ou mudou. Não dá para desfazer. · Substituir · Cancelar |
 | Knowledge base loaded: 16 entities, 36 observations. | Base de conhecimento carregada: 16 entidades, 36 observações. |
@@ -1402,9 +1405,11 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - A model whose last MFrag was deleted has the small card, and *Undo* brings the canvas back.
 - The page opens as fast as the small card did, within 50 ms on the same machine, and reads no model. Without the internet everything works except the two links.
 - With a Core that doesn't have the part, *New* opens an empty model with the small card, and nothing fails.
-- **The full MTheory:** StarTrek and Hepar II open with no frame and no node covering another, wide and tall, with each box ticked and empty. The frames have the same places in English and Portuguese. *Print…* gives one page with the whole drawing. *Only the selected MFrags* with the four of picture 40 gives names of 6 points or more, *Show all MFrags* then puts every frame back, and the file doesn't change. Their saved pictures, PNG and PDF, are attached to #4745, and are the same from the dark theme.
+- **The full MTheory:** StarTrek and Hepar II open with no frame and no node covering another, wide and tall, with each box ticked and empty. The frames have the same places in English and Portuguese. *Print…* gives one page with the whole drawing. *Only the selected MFrags* with the four of picture 40 gives names of 6 points or more, *Show all MFrags* then puts every frame back, and the file doesn't change. Their saved pictures, PNG and PDF, are attached to #4745, and are the same from the dark theme. In each of them, and on the printed page, the margin is empty on all four sides, for the cards too.
+- A tick in *Show* that pushes a frame with a saved place, then *Save*: the file has the place that the person chose. Without the tick the frame is back.
+- `StarTrek.ubf` with the corrected places: only places differ, and a test gets the same answers as before.
 - A test saves a model with moved frames and opens it again, here and with the last MEBN 1.x: the older one opens it as if the line weren't there.
-- The PDF opens in a PDF reader and in LaTeX, and shows what the PNG shows. The number of points in the status line is right for a page 16.5 cm wide.
+- The PDF opens in a PDF reader and in LaTeX, and shows what the PNG shows; a test compares the two for all seven examples. The number of points in the status line is right for a page 16.5 cm wide.
 - The tutorial (#2885) has a step *A picture of your MTheory for a paper*, in English and Portuguese.
 - A test reads every `examples.json` in the repository: each file of evidence is there, loads without a line left out, and has a name and a line in both languages. Every evidence file next to a listed example is in the list.
 - The starter tutorial (#2885) loads the evidence from the list.

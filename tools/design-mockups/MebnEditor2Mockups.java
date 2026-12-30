@@ -294,7 +294,12 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 			M = DesignKit.Kind.MFRAG, E = DesignKit.Kind.ENTITY;
 
 	static JComponent fold(String name, boolean open, boolean sel) {
-		return DesignKit.item(0, DesignKit.icon(32, 14, g -> {
+		return fold(name, open, sel, false);
+	}
+
+	/** @param hidden whether the MFrag is hidden in the Map: a crossed-out eye at the end of the row */
+	static JComponent fold(String name, boolean open, boolean sel, boolean hidden) {
+		JComponent row = DesignKit.item(0, DesignKit.icon(32, 14, g -> {
 			g.setColor(DesignKit.p.mutedText());
 			g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			if (open) {
@@ -306,6 +311,20 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 			}
 			DesignKit.glyph(M).paintIcon(null, g, 14, 0);
 		}), name, null, sel);
+		if (hidden) {
+			row.add(new javax.swing.JLabel(DesignKit.icon(16, 14, g -> {
+				g.setColor(DesignKit.p.mutedText());
+				g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				Path2D eye = new Path2D.Double();
+				eye.moveTo(1, 7);
+				eye.quadTo(8, -1, 15, 7);
+				eye.quadTo(8, 15, 1, 7);
+				g.draw(eye);
+				g.draw(new java.awt.geom.Ellipse2D.Double(6, 5, 4, 4));
+				g.draw(new Line2D.Double(3, 13, 13, 1));
+			})), BorderLayout.EAST);
+		}
+		return row;
 	}
 
 	static JComponent modelTab() {
@@ -1254,8 +1273,8 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 		JPanel centre = DesignKit.panel(new BorderLayout());
 		centre.add(tools, BorderLayout.NORTH);
 		centre.add(c);
-		JComponent side = side(0, DesignKit.column(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false), fold("DangerToOthers_MFrag", false, false),
-				fold("DangerToSelf_MFrag", false, false), fold("StarshipExistence_MFrag", false, false), fold("SRData_MFrag", false, false), fold("StarshipData_MFrag", false, false), fold("Zone_MFrag", false, false), fold("Starship_MFrag", false, !part), fold("SensorReport_MFrag", false, false)));
+		JComponent side = side(0, DesignKit.column(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false), fold("DangerToOthers_MFrag", false, false, part && !shown.contains("DangerToOthers_MFrag")),
+				fold("DangerToSelf_MFrag", false, false, part && !shown.contains("DangerToSelf_MFrag")), fold("StarshipExistence_MFrag", false, false, part && !shown.contains("StarshipExistence_MFrag")), fold("SRData_MFrag", false, false, part && !shown.contains("SRData_MFrag")), fold("StarshipData_MFrag", false, false, part && !shown.contains("StarshipData_MFrag")), fold("Zone_MFrag", false, false, part && !shown.contains("Zone_MFrag")), fold("Starship_MFrag", false, !part, part && !shown.contains("Starship_MFrag")), fold("SensorReport_MFrag", false, false, part && !shown.contains("SensorReport_MFrag"))));
 		String size = String.format(DesignKit.t("en", "pt").equals("pt") ? Locale.forLanguageTag("pt") : Locale.ENGLISH, "%.1f", MTheoryMockups.letters(frames));
 		JComponent x = editor(star(), 1, side, centre, null, t((part ? "4 of 8 MFrags." : "8 MFrags, 17 resident nodes.") + " On a printed page, the names are " + size + " points high. From 6 on, they are easy to read." + (part ? "" : " Show and Arrange can make them larger."), (part ? "4 de 8 MFrags." : "8 MFrags, 17 nós residentes.") + " Em uma página impressa, os nomes têm " + size + " pontos. A partir de 6, são fáceis de ler." + (!part ? " Mostrar e Organizar podem aumentá-los." : "")));
 		if (!open) {
