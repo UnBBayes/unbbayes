@@ -1834,6 +1834,7 @@ function Flow({ store, messages: said, fitView = true, layouter, start, model }:
             onNotice={setNotice}
             onSoftEvidence={canEdit ? setSoftNode : undefined}
             onConditional={canEdit ? setConditionalNode : undefined}
+            lookOnly={teacher}
             onClose={narrow ? closeNode : undefined}
             waiting={rightShown !== 'node'}
           />
