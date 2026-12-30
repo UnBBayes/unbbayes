@@ -1050,7 +1050,6 @@ public class MebnEditor2Mockups extends JComponent {
 		dlg.add(DesignKit.column(DesignKit.pad(DesignKit.row(0, title, DesignKit.push()), 14, 18, 8, 18), DesignKit.pad(tabs, 0, 10, 0, 10)), BorderLayout.NORTH);
 		dlg.add(DesignKit.pad(DesignKit.column(DesignKit.strong(t("How should questions be answered?", "Como as perguntas devem ser respondidas?")), DesignKit.gap(10),
 				radio(t("Default algorithm", "Algoritmo padrão"), t("Builds the network from the evidence, then calculates the answer exactly.", "Constrói a rede a partir das evidências e calcula a resposta exatamente."), false), DesignKit.gap(8),
-				radio(t("Bayes-Ball algorithm", "Algoritmo Bayes-Ball"), t("Also exact. Finds the nodes that matter while it builds the network, not after. ", "Também exato. Encontra os nós que importam enquanto constrói a rede, não depois. "), false), DesignKit.gap(8),
 				radio(t("Grounded Gibbs sampling", "Amostragem de Gibbs"), t("An approximate answer, by sampling.", "Uma resposta aproximada, por amostragem."), false), DesignKit.gap(8),
 				radio("Noisy-MAX", t("Combines many parents with noisy-MAX. From the Noisy-MAX plug-in.", "Combina muitos pais com noisy-MAX. Do plug-in Noisy-MAX."), true), DesignKit.gap(18),
 				DesignKit.strong(t("Settings for Noisy-MAX", "Configurações do Noisy-MAX")), DesignKit.gap(8), DesignKit.row(10, DesignKit.fixed(DesignKit.body(t("Tolerance (ε)", "Tolerância (ε)")), 120), DesignKit.fixed(DesignKit.field(t("0.00005", "0,00005"), ""), 120), DesignKit.push())),

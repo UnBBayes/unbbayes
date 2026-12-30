@@ -101,13 +101,10 @@ The **Opinion Table** tab has its own icon, two opinions, one that agrees and on
 ![The Global Option dialog with Monte-Carlo SBN chosen among the available algorithms](../assets/tutorials/sbn/light/03-algorithm.png#only-light)
 ![The Global Option dialog with Monte-Carlo SBN chosen among the available algorithms](../assets/tutorials/sbn/dark/03-algorithm.png#only-dark)
 
-2. Click **Compile**. Every node now has a third state, **uncertainty**.
+2. Click **Compile**. Every node now has a third state, **uncertainty**: the opinions, before any evidence.
 
-![The compiled network: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn/light/04-compiled.png#only-light)
-![The compiled network: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn/dark/04-compiled.png#only-dark)
-
-Right after Compile the nodes show the plain probabilities and 0 % uncertainty
-([#562](https://github.com/UnBBayes/unbbayes/issues/562)); the opinions appear once you propagate.
+![The compiled network: Intruder about 58 % absent, 25 % present, 17 % uncertainty](../assets/tutorials/sbn/light/04-compiled.png#only-light)
+![The compiled network: Intruder about 58 % absent, 25 % present, 17 % uncertainty](../assets/tutorials/sbn/dark/04-compiled.png#only-dark)
 
 ## 4. The alarm goes off
 
@@ -118,20 +115,20 @@ In the evidence tree, under **Alarm**, double-click **on**, then click **Propaga
 
 The algorithm samples at random, and the window has no setting for its seed yet
 ([#296](https://github.com/UnBBayes/unbbayes/issues/296)), so each time you propagate the numbers change by a
-few points; your screen will not match the picture exactly. From code you can fix the seed and get the same
-numbers every time ([the API page](sbn-api.md#repeatable-results)). The last column is the average over many runs:
+few points, after Compile too; your screen will not match the pictures exactly. From code you can fix the seed and get the same
+numbers every time ([the API page](sbn-api.md#repeatable-results)). The two last columns are averages over many runs:
 
 | Node | State | After Compile | Given Alarm = on (average) |
 |---|---|---|---|
-| Intruder | absent | 70.00 % | 21 % |
-| Intruder | present | 30.00 % | 36 % |
-| Intruder | uncertainty | 0.00 % | 44 % |
-| Alarm | off | 70.00 % | 0 % |
-| Alarm | on | 30.00 % | 100 % |
-| Alarm | uncertainty | 0.00 % | 0 % |
-| Dog | quiet | 50.00 % | 28 % |
-| Dog | barks | 50.00 % | 49 % |
-| Dog | uncertainty | 0.00 % | 23 % |
+| Intruder | absent | 58 % | 21 % |
+| Intruder | present | 25 % | 36 % |
+| Intruder | uncertainty | 17 % | 44 % |
+| Alarm | off | 58 % | 0 % |
+| Alarm | on | 27 % | 100 % |
+| Alarm | uncertainty | 15 % | 0 % |
+| Dog | quiet | 44 % | 28 % |
+| Dog | barks | 41 % | 49 % |
+| Dog | uncertainty | 15 % | 23 % |
 
 A plain Bayesian network would say that an intruder is now 67 % likely (0.3 × 2/3 out of 0.7 × 1/7 +
 0.3 × 2/3). The SBN says something more honest: the belief in an intruder (36 %) is now larger than the belief
@@ -145,8 +142,6 @@ To go back and change the network, click **Return to edit mode** (the pencil).
 - [#296](https://github.com/UnBBayes/unbbayes/issues/296): the window can't set Monte-Carlo SBN's seed or its
   number of samples, so its results change from run to run. The API can (`setSeed`, `setMaxIterations`, since
   SBN 0.2.0, [#561](https://github.com/UnBBayes/unbbayes/issues/561)).
-- [#562](https://github.com/UnBBayes/unbbayes/issues/562): right after Compile, every node shows 0 %
-  uncertainty until evidence is propagated.
 - [#563](https://github.com/UnBBayes/unbbayes/issues/563): the **Opinion Table** tab opens too short to show
   the table; drag the bar below it.
 - The plug-in's names (**Opinion Table**, **Monte-Carlo SBN**, **Update original table**) are in English in

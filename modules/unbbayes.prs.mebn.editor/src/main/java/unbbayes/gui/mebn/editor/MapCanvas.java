@@ -445,7 +445,7 @@ class MapCanvas extends UCanvas {
 		g.setFont(font(Font.PLAIN, 0));
 		int height = UIScale.scale(ROW);
 		for (Node node : card.rows) {
-			PartIcon icon = new PartIcon(Part.of(node));
+			PartIcon icon = PartIcon.of(node);
 			icon.paintIcon(this, g, x, y + (height - icon.getIconHeight()) / 2);
 			text(g, Part.label(node, words), x + textOfRow(), y, height, room - textOfRow());
 			y += height;

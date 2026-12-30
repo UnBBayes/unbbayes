@@ -15,6 +15,7 @@ import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 
 /**
@@ -55,6 +56,127 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 	 */
 	@AfterEach
 	public void tearDown() throws Exception {
+	}
+
+	/**
+	 * What Compile shows for a root node is its opinion, calculated here by hand from the counts (#562): the
+	 * example has 7 nights without an intruder and 3 with one, so with K = 2 states and 10 nights the beliefs
+	 * are 7/12 and 3/12 and the uncertainty 2/12. The algorithm samples, so the average of 30 seeded runs is compared.
+	 */
+	@Test
+	final void compileShowsTheOpinionOfTheCounts() throws Exception {
+		double[] expected = { 7.0 / 12, 3.0 / 12, 2.0 / 12 };
+		double[] sum = new double[expected.length];
+		int runs = 30;
+		for (int run = 0; run < runs; run++) {
+			ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO()
+					.load(new File("examples/intruder.net"));
+			IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+			algorithm.setSeed(run);
+			algorithm.setNet(net);
+			algorithm.run();
+			for (int state = 0; state < sum.length; state++) {
+				sum[state] += ((TreeVariable) net.getNode("Intruder")).getMarginalAt(state);
+			}
+		}
+		for (int state = 0; state < sum.length; state++) {
+			assertEquals(expected[state], sum[state] / runs, 0.02, "state " + state);
+		}
+	}
+
+	/**
+	 * Evidence that is there before run() is part of what Compile shows, but reset() takes it away: it then shows what a
+	 * compile without evidence shows with the same seed (#562).
+	 */
+	@Test
+	final void resetAfterACompileWithEvidenceShowsNoneOfIt() throws Exception {
+		ProbabilisticNetwork plain = intruder();
+		compile(plain);
+		for (boolean likelihood : new boolean[] { false, true }) {
+			ProbabilisticNetwork net = intruder();
+			TreeVariable alarm = (TreeVariable) net.getNode("Alarm");
+			if (likelihood) {
+				alarm.addLikeliHood(new float[] { 0.2f, 0.8f });
+			} else {
+				alarm.addFinding(1);
+			}
+			IterativeJunctionTreeSBNAlgorithm algorithm = compile(net);
+			for (int times = 0; times < 2; times++) {
+				algorithm.reset();
+				for (Node node : plain.getNodes()) {
+					for (int state = 0; state < node.getStatesSize(); state++) {
+						assertEquals(((TreeVariable) node).getMarginalAt(state),
+								((TreeVariable) net.getNode(node.getName())).getMarginalAt(state), 1e-4f,
+								node.getName() + " state " + state + (likelihood ? " after a likelihood" : ""));
+					}
+				}
+			}
+		}
+	}
+
+	private static ProbabilisticNetwork intruder() throws Exception {
+		return (ProbabilisticNetwork) new CountCompatibleNetIO().load(new File("examples/intruder.net"));
+	}
+
+	private static IterativeJunctionTreeSBNAlgorithm compile(ProbabilisticNetwork net) {
+		IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+		algorithm.setSeed(1);
+		algorithm.setNet(net);
+		algorithm.run();
+		return algorithm;
+	}
+
+	/**
+	 * Nodes without counts have nothing to be uncertain about: Compile shows their tables, also for a node with one
+	 * state, which used to stop it (#562).
+	 */
+	@Test
+	final void compileShowsTheTablesOfNodesWithoutCounts() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("no counts");
+		float[][] tables = { { 0.2f, 0.3f, 0.5f }, { 0.1f, 0.9f }, { 1f } };
+		for (int i = 0; i < tables.length; i++) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName("N" + i);
+			for (int state = 0; state < tables[i].length; state++) {
+				node.appendState("s" + state);
+			}
+			node.getProbabilityFunction().addVariable(node);
+			for (int state = 0; state < tables[i].length; state++) {
+				node.getProbabilityFunction().setValue(state, tables[i][state]);
+			}
+			net.addNode(node);
+		}
+		IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+		algorithm.setNet(net);
+		algorithm.run();
+		for (int i = 0; i < tables.length; i++) {
+			TreeVariable node = (TreeVariable) net.getNode("N" + i);
+			for (int state = 0; state < tables[i].length; state++) {
+				assertEquals(tables[i][state], node.getMarginalAt(state), 1e-5f, node + " " + state);
+			}
+			assertEquals(0f, node.getMarginalAt(tables[i].length), node + " uncertainty");
+		}
+	}
+
+	/** Compile and reset show the opinions, without a propagation by hand (#562). */
+	@Test
+	final void compileAndResetShowTheOpinions() throws Exception {
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO()
+				.load(new File(getClass().getResource("/DEF.net").toURI()));
+		IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+		algorithm.setNet(net);
+		algorithm.run();
+		assertSomeUncertainty(net);
+		((TreeVariable) net.getNode("E")).addFinding(1);
+		algorithm.propagate();
+		algorithm.reset();
+		assertSomeUncertainty(net);
+	}
+
+	private static void assertSomeUncertainty(ProbabilisticNetwork net) {
+		for (Node node : net.getNodes()) {
+			assertTrue(((TreeVariable) node).getMarginalAt(node.getStateIndex("uncertainty")) > 0, node.toString());
+		}
 	}
 
 	@Test

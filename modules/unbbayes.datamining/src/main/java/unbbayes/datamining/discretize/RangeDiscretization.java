@@ -2,7 +2,6 @@ package unbbayes.datamining.discretize;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.util.Enumeration;
 
 import unbbayes.datamining.datamanipulation.Attribute;
 import unbbayes.datamining.datamanipulation.Instance;
@@ -41,14 +40,16 @@ public class RangeDiscretization implements IDiscretization
 				position
 				);
 			//pega os valores do atributo
-			float[] values = new float[numInstances];
-          	Enumeration enumInst = inst.enumerateInstances();
-          	int i=0;
-          	while (enumInst.hasMoreElements())
-          	{   Instance instance = (Instance)enumInst.nextElement();
-              	values[i] = instance.getValue(att);
-              	i++;
-          	}
+			// only the rows that have a value; the others stay missing
+			int[] rows = rowsWithValue(inst, att);
+			if (rows.length == 0)
+			{	return;
+			}
+			float[] values = new float[rows.length];
+			int i;
+			for (i=0; i<rows.length; i++)
+			{	values[i] = inst.getInstance(rows[i]).getValue(att);
+			}
 			//divide o valor maximo pelo numero de thresholds e cria os valores do atributo
 			int maxIndex = Utils.maxIndex(values);
 			double min = Utils.min(values);
@@ -63,16 +64,28 @@ public class RangeDiscretization implements IDiscretization
 			//insere o novo atributo nominal no lugar do antigo
 			inst.setAttributeAt(newAttribute,position);
 			//seta os valores das instancias com o novo atributo
-			for (i=0; i<numInstances; i++)
+			for (i=0; i<rows.length; i++)
 			{	byte newValue = (byte)Math.abs((values[i]-min) / ranges);
 				if (newValue == numThresholds)
 					newValue--;
-				inst.getInstance(i).setValue(position,newValue);
+				inst.getInstance(rows[i]).setValue(position,newValue);
 			}
 		}
 		catch (Exception e)
 		{	throw new IllegalArgumentException("Attribute not found in InstanceSet "+e.getMessage());
 		}
+	}
+
+	/** @return the positions of the instances that have a value for the attribute */
+	static int[] rowsWithValue(InstanceSet set, Attribute att)
+	{	int[] rows = new int[set.numInstances()];
+		int count = 0;
+		for (int i=0; i<rows.length; i++)
+		{	if (!set.getInstance(i).isMissing(att))
+			{	rows[count++] = i;
+			}
+		}
+		return java.util.Arrays.copyOf(rows, count);
 	}
 
 	public void autoDiscretize() throws Exception

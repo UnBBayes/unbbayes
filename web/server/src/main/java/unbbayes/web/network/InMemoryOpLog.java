@@ -33,6 +33,10 @@ public class InMemoryOpLog implements OpLog {
 		volatile String ownerHash;
 		/** Whether nobody but its owner may edit it (#3888). */
 		boolean onlyOwnerEdits;
+		/** The gallery model's version it was copied from (#1339); null if it is not a copy. */
+		volatile String fromGallery;
+		/** When it was last handed back as a copy (#1339); null if never. */
+		Instant keptFrom;
 
 		NetworkLog(Ownership ownership) {
 			this.ownership = java.util.Objects.requireNonNull(ownership, "ownership");
@@ -160,6 +164,48 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
+	public void setFromGallery(String networkId, String ref) {
+		NetworkLog log = networks.get(networkId);
+		if (log != null) {
+			log.fromGallery = ref;
+		}
+	}
+
+	@Override
+	public Optional<String> fromGallery(String networkId) {
+		return Optional.ofNullable(networks.get(networkId)).map(log -> log.fromGallery);
+	}
+
+	/** Without a database there is no sharing, so no copy here is shared. */
+	@Override
+	public List<Copy> copies(Ownership owner) {
+		List<Copy> ret = new ArrayList<>();
+		if (owner.needsToken()) {
+			return ret;
+		}
+		networks.forEach((id, log) -> {
+			synchronized (log) {
+				if (log.fromGallery != null && log.deletedAt == null && !log.ops.isEmpty() && log.ownership.equals(owner)) {
+					ret.add(new Copy(id, log.fromGallery, log.ops.get(log.ops.size() - 1).version(),
+							log.ops.get(log.ops.size() - 1).time(), false));
+				}
+			}
+		});
+		ret.sort(java.util.Comparator.comparing(Copy::lastChange).reversed().thenComparing(Copy::networkId));
+		return ret;
+	}
+
+	@Override
+	public void keep(String networkId, Instant at) {
+		NetworkLog log = networks.get(networkId);
+		if (log != null) {
+			synchronized (log) {
+				log.keptFrom = at;
+			}
+		}
+	}
+
+	@Override
 	public List<String> unchangedSince(Ownership.State state, Instant cutoff) {
 		requireExpiring(state);
 		List<String> ids = new ArrayList<>();
@@ -200,7 +246,8 @@ public class InMemoryOpLog implements OpLog {
 		Instant changed = log.ops.isEmpty() ? log.created : log.ops.get(log.ops.size() - 1).time();
 		return log.deletedAt == null && log.ownership.state() == state
 				&& (state == Ownership.State.LEGACY || log.ownership.ownerGuest() != null) && changed.isBefore(cutoff)
-				&& (log.restoredAt == null || log.restoredAt.isBefore(cutoff));
+				&& (log.restoredAt == null || log.restoredAt.isBefore(cutoff))
+				&& (log.keptFrom == null || log.keptFrom.isBefore(cutoff));
 	}
 
 	@Override

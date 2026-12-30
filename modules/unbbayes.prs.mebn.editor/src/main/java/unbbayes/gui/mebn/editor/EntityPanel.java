@@ -297,7 +297,7 @@ class EntityPanel extends TabPanel {
 		users.removeAll();
 		int shown = allUsers || nodes.size() <= NODES + 1 ? nodes.size() : NODES; // "Show all 4" would hide only one
 		for (Node node : nodes.subList(0, shown)) {
-			JButton row = Pause.stays(Look.row("user", new PartIcon(Part.of(node)), Part.label(node, words)));
+			JButton row = Pause.stays(Look.row("user", PartIcon.of(node), Part.label(node, words)));
 			row.addActionListener(e -> commands.show(node));
 			users.add(row);
 		}

@@ -103,13 +103,10 @@ A aba **Opinion Table** tem seu próprio ícone, duas opiniões, uma que concord
 ![A janela Opções Globais com Monte-Carlo SBN escolhido entre os algoritmos disponíveis](../assets/tutorials/sbn-pt/light/03-algorithm.png#only-light)
 ![A janela Opções Globais com Monte-Carlo SBN escolhido entre os algoritmos disponíveis](../assets/tutorials/sbn-pt/dark/03-algorithm.png#only-dark)
 
-2. Clique em **Compilar** (*Compile*). Cada nó passa a ter um terceiro estado, **uncertainty**.
+2. Clique em **Compilar** (*Compile*). Cada nó passa a ter um terceiro estado, **uncertainty**: são as opiniões, antes de qualquer evidência.
 
-![A rede compilada: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn-pt/light/04-compiled.png#only-light)
-![A rede compilada: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn-pt/dark/04-compiled.png#only-dark)
-
-Logo após compilar, os nós mostram as probabilidades comuns e 0 % de incerteza
-([#562](https://github.com/UnBBayes/unbbayes/issues/562)); as opiniões aparecem quando você propaga.
+![A rede compilada: Intruder cerca de 58 % absent, 25 % present, 17 % uncertainty](../assets/tutorials/sbn-pt/light/04-compiled.png#only-light)
+![A rede compilada: Intruder cerca de 58 % absent, 25 % present, 17 % uncertainty](../assets/tutorials/sbn-pt/dark/04-compiled.png#only-dark)
 
 ## 4. O alarme dispara
 
@@ -121,21 +118,21 @@ Na árvore de evidências, em **Alarm**, dê um duplo clique em **on** e clique 
 
 O algoritmo sorteia ao acaso, e a janela ainda não tem onde escolher a semente
 ([#296](https://github.com/UnBBayes/unbbayes/issues/296)), então a cada propagação os números mudam alguns
-pontos; a sua tela não vai bater exatamente com a figura. Por código dá para fixar a semente e ter sempre os
-mesmos números ([página da API](sbn-api.md#resultados-repetíveis)). A
-última coluna é a média de muitas execuções:
+pontos, inclusive depois de compilar; a sua tela não vai bater exatamente com as figuras. Por código dá para fixar a semente e ter sempre os
+mesmos números ([página da API](sbn-api.md#resultados-repetíveis)). As
+duas últimas colunas são médias de muitas execuções:
 
 | Nó | Estado | Após compilar | Dado Alarm = on (média) |
 |---|---|---|---|
-| Intruder | absent | 70,00 % | 21 % |
-| Intruder | present | 30,00 % | 36 % |
-| Intruder | uncertainty | 0,00 % | 44 % |
-| Alarm | off | 70,00 % | 0 % |
-| Alarm | on | 30,00 % | 100 % |
-| Alarm | uncertainty | 0,00 % | 0 % |
-| Dog | quiet | 50,00 % | 28 % |
-| Dog | barks | 50,00 % | 49 % |
-| Dog | uncertainty | 0,00 % | 23 % |
+| Intruder | absent | 58 % | 21 % |
+| Intruder | present | 25 % | 36 % |
+| Intruder | uncertainty | 17 % | 44 % |
+| Alarm | off | 58 % | 0 % |
+| Alarm | on | 27 % | 100 % |
+| Alarm | uncertainty | 15 % | 0 % |
+| Dog | quiet | 44 % | 28 % |
+| Dog | barks | 41 % | 49 % |
+| Dog | uncertainty | 15 % | 23 % |
 
 Uma rede bayesiana comum diria que agora um intruso tem 67 % de chance (0,3 × 2/3 dividido por 0,7 × 1/7 +
 0,3 × 2/3). A SBN diz algo mais honesto: a crença em um intruso (36 %) agora é maior que a crença em nenhum
@@ -149,8 +146,6 @@ Para voltar e mudar a rede, clique em **Retornar ao modo de edição** (*Return 
 - [#296](https://github.com/UnBBayes/unbbayes/issues/296): a janela não deixa escolher a semente nem o número
   de amostras de Monte-Carlo SBN, então os resultados mudam a cada execução. A API deixa (`setSeed`,
   `setMaxIterations`, desde o SBN 0.2.0, [#561](https://github.com/UnBBayes/unbbayes/issues/561)).
-- [#562](https://github.com/UnBBayes/unbbayes/issues/562): logo após compilar, todos os nós mostram 0 % de
-  incerteza até que se propague uma evidência.
 - [#563](https://github.com/UnBBayes/unbbayes/issues/563): a aba **Opinion Table** abre baixa demais para
   mostrar a tabela; arraste a barra abaixo dela.
 - Os nomes do plug-in (**Opinion Table**, **Monte-Carlo SBN**, **Update original table**) aparecem em inglês em

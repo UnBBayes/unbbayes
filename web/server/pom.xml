@@ -143,6 +143,40 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- the gallery's models (#1339), from the repository's own files; gallery/models.json lists them -->
+			<resource>
+				<directory>${project.basedir}/../../examples/bn/net</directory>
+				<targetPath>gallery/files</targetPath>
+				<includes>
+					<include>asia.net</include>
+					<include>alarm.net</include>
+					<include>oil-wildcatter.net</include>
+					<include>base-rate.net</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>${project.basedir}/../../examples/bn/xml-bif</directory>
+				<targetPath>gallery/files</targetPath>
+				<includes>
+					<include>WetGrass.xml</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>${project.basedir}/../../examples/gallery/bnlearn</directory>
+				<targetPath>gallery/files</targetPath>
+				<includes>
+					<include>sachs.net</include>
+					<include>child.net</include>
+					<include>insurance.net</include>
+					<include>hailfinder.net</include>
+					<include>win95pts.net</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

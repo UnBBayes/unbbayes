@@ -13,7 +13,6 @@ import java.util.stream.Collectors;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.FormulaQuestion;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
@@ -49,7 +48,9 @@ final class NodeEdits {
 
 	/** What kind of values a resident node has. */
 	enum Values {
-		LIST(IResidentNode.CATEGORY_RV_STATES), TRUE_FALSE(IResidentNode.BOOLEAN_RV_STATES), ENTITIES(IResidentNode.OBJECT_ENTITY);
+		LIST(IResidentNode.CATEGORY_RV_STATES), TRUE_FALSE(IResidentNode.BOOLEAN_RV_STATES), ENTITIES(IResidentNode.OBJECT_ENTITY),
+		/** The model says this with {@link ResidentNode#getNumber()}. */
+		NUMBER(-1);
 
 		private final int inModel;
 
@@ -62,12 +63,19 @@ final class NodeEdits {
 	private final Entities entities;
 	private final Words words;
 	private final Conditions conditions;
+	private final NumberEdits numbers;
 
 	NodeEdits(ModelController commands, Entities entities, Words words) {
 		this.commands = commands;
 		this.entities = entities;
 		this.words = words;
 		conditions = new Conditions(commands, entities, words);
+		numbers = new NumberEdits(commands, words);
+	}
+
+	/** @return what changes a node that is a number */
+	NumberEdits getNumbers() {
+		return numbers;
 	}
 
 	/** @return what reads and writes the conditions of context nodes */
@@ -110,7 +118,7 @@ final class NodeEdits {
 		return users.size();
 	}
 
-	private static boolean names(ContextNode context, ResidentNode node) {
+	static boolean names(ContextNode context, ResidentNode node) {
 		return context.getFormulaTree() != null && context.getFormulaTree().getNamedNodes().stream().anyMatch(one -> one == node);
 	}
 
@@ -149,17 +157,18 @@ final class NodeEdits {
 		return node.getNumber() != null || node.isNumberWithoutType();
 	}
 
-	/** @return which number the node is, such as "Real[-50..150], \u00b0C"; null if it isn't one */
+	/** @return the values of a number, such as "-50 to 150 \u00b0C"; null if the node isn't one */
 	static String numberOf(ResidentNode node, Words words) {
 		if (node.getNumber() == null) {
 			return node.isNumberWithoutType() ? words.get("numberWithoutType") : null;
 		}
-		NumericType type = node.getNumber().getType();
-		String unit = type.getUnit();
-		return words.get("number", unit == null || unit.isEmpty() ? type : type + ", " + unit);
+		return NumberEdits.rangeOf(node.getNumber().getType(), words);
 	}
 
 	static Values valuesOf(ResidentNode node) {
+		if (isNumber(node)) {
+			return Values.NUMBER;
+		}
 		for (Values one : Values.values()) {
 			if (one.inModel == node.getTypeOfStates()) {
 				return one;
@@ -269,11 +278,20 @@ final class NodeEdits {
 	}
 
 	/**
-	 * Gives the node another kind of values, or the entities of another type. The states it had go, with their observations.
+	 * Gives the node another kind of values, or the entities of another type. The states it had go, with their observations. A number loses
+	 * its limits and its distribution, and a node that becomes a number its table, because none of them can be used any more.
 	 *
 	 * @param type for {@link Values#ENTITIES} the type; else ignored
 	 */
 	void setValues(ResidentNode node, Values kind, ObjectEntity type) {
+		if (kind == Values.NUMBER) {
+			numbers.makeNumber(node);
+			return;
+		}
+		if (isNumber(node)) {
+			commands.makeNodeWithStates(node);
+			node.setTableFunction("");
+		}
 		List<StateLink> before = new ArrayList<StateLink>(node.getPossibleValueLinkList());
 		forget(node, observationsWith(node, node.getPossibleValueList()));
 		node.removeAllPossibleValues();
@@ -323,14 +341,19 @@ final class NodeEdits {
 		List<ResidentNode> found = new ArrayList<ResidentNode>();
 		for (MFrag mfrag : commands.getModel().getDomainMFragList()) {
 			for (ResidentNode table : mfrag.getResidentNodeList()) {
-				boolean child = table.getResidentNodeFatherList().stream().anyMatch(one -> one == node)
-						|| table.getParentInputNodesList().stream().anyMatch(one -> one.getInputInstanceOf() == node);
+				boolean child = isChild(table, node);
 				if ((table == node || child) && states.stream().anyMatch(state -> uses(table, node, child, state.getName()))) {
 					found.add(table);
 				}
 			}
 		}
 		return found;
+	}
+
+	/** @return whether a node depends on another one, in its own MFrag or through an input node */
+	static boolean isChild(ResidentNode child, ResidentNode node) {
+		return child.getResidentNodeFatherList().stream().anyMatch(one -> one == node)
+				|| child.getParentInputNodesList().stream().anyMatch(one -> one.getInputInstanceOf() == node);
 	}
 
 	private static boolean uses(ResidentNode table, ResidentNode node, boolean child, String state) {

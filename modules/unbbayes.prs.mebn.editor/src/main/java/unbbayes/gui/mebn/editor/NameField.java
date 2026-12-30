@@ -8,6 +8,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import javax.swing.AbstractAction;
@@ -32,6 +33,9 @@ class NameField extends JPanel {
 	private final JTextArea problem = Look.wrapped("");
 	private final transient Function<String, String> use;
 	private String shown = "";
+	private boolean refused;
+	/** Shows the reason in the place of the line below the field, or null. */
+	private transient Consumer<String> teller;
 
 	/**
 	 * @param name           the field's name for tests
@@ -81,8 +85,24 @@ class NameField extends JPanel {
 		return this;
 	}
 
+	/** Gives the reason to a line that several fields share, or null when there is none any more. */
+	NameField tellTo(Consumer<String> other) {
+		teller = other;
+		return this;
+	}
+
+	/** @return whether the field has something that can't be used */
+	boolean isRefused() {
+		return refused;
+	}
+
+	/** Marks what is in the field, with the reason. */
+	void refuse(String reason) {
+		say(reason);
+	}
+
 	private boolean isChanged() {
-		return !field.getText().equals(shown) || problem.isVisible();
+		return !field.getText().equals(shown) || refused;
 	}
 
 	/** Uses what was typed, if it is another name. */
@@ -106,8 +126,12 @@ class NameField extends JPanel {
 	}
 
 	private void say(String reason) {
+		refused = reason != null;
 		problem.setText(reason);
-		problem.setVisible(reason != null);
+		problem.setVisible(refused && teller == null);
+		if (teller != null) {
+			teller.accept(reason);
+		}
 		Color warning = CanvasPalette.current().warning();
 		field.putClientProperty("JComponent.outline", reason == null ? null : new Color[] {warning, warning});
 		field.getAccessibleContext().setAccessibleDescription(reason);

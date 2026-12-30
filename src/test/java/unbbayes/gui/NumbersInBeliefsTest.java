@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import javax.imageio.ImageIO;
+import javax.swing.JPopupMenu;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
@@ -412,7 +413,11 @@ public class NumbersInBeliefsTest {
 	@Test
 	public void theMenuTakesANumberBack() throws Throwable {
 		open(new FlatLightLaf());
-		EdtTestSupport.runOnEdt(() -> assertEquals(0, beliefs().menu(node("Temperature"), -1).getComponentCount()));
+		EdtTestSupport.runOnEdt(() -> { // nothing to take back yet: only the shape
+			JPopupMenu menu = beliefs().menu(node("Temperature"), -1);
+			assertEquals(1, menu.getComponentCount());
+			assertEquals("cardShape", menu.getComponent(0).getName());
+		});
 		choose("Temperature");
 		type("knownFrom", "80", "knownTo", "92");
 		EdtTestSupport.runOnEdt(() -> {

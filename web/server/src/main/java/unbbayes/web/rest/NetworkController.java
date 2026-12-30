@@ -61,6 +61,8 @@ import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.GuestCookies;
 import unbbayes.web.editing.EditRates;
+import unbbayes.web.gallery.Gallery;
+import unbbayes.web.gallery.GalleryModel;
 import unbbayes.web.limits.ReadRates;
 import unbbayes.web.network.GuestLimit;
 import unbbayes.web.network.LimitExceededException;
@@ -111,6 +113,8 @@ public class NetworkController {
 	private final NetworkMembers members;
 	private final GivenNetworks given;
 	private final long timeoutSeconds;
+	/** Null while the gallery is switched off (#1339). */
+	private final Gallery gallery;
 
 	/**
 	 * A short tag of the engine version (core and web server), in the network document's ETag: the model
@@ -133,7 +137,9 @@ public class NetworkController {
 			ObjectProvider<NetworkMembers> members,
 			ObjectProvider<GivenNetworks> given,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
-			ObjectProvider<BuildProperties> build, EditRates rates, ReadRates reads) {
+			ObjectProvider<BuildProperties> build, EditRates rates, ReadRates reads,
+			ObjectProvider<Gallery> gallery, @Value("${unbbayes.web.gallery.enabled:false}") boolean galleryEnabled) {
+		this.gallery = galleryEnabled ? gallery.getIfAvailable() : null;
 		this.rates = rates;
 		this.reads = reads;
 		this.networks = networks;
@@ -193,6 +199,9 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> create(@RequestBody(required = false) CreateNetworkRequest request,
 			HttpServletRequest http, HttpServletResponse response) {
+		if (request != null && request.from() != null) {
+			return copy(request, http, response);
+		}
 		String name = request == null || request.name() == null ? DEFAULT_NAME : request.name();
 		String client = clientOf(http);
 		Ownership ownership = call(() -> authorizer.ownershipFor(maker(http, response)));
@@ -201,6 +210,38 @@ public class NetworkController {
 		run(id, null, "new_network", new JSONObject().put("name", name), author);
 		String token = ownership.needsToken() ? call(() -> networks.issueOwnerToken(id)) : null;
 		return created(http, id, run(id, null, "describe_network", new JSONObject(), null).withOwnerToken(token));
+	}
+
+	/**
+	 * Copies a gallery model (#1339): {@code {"from": "asia@1"}}. 201 with the new network, or 200 with the caller's
+	 * untouched copy of the same version, unless {@code "reuse": false}. The name is the model's.
+	 */
+	private ResponseEntity<NetworkView> copy(CreateNetworkRequest request, HttpServletRequest http,
+			HttpServletResponse response) {
+		if (gallery == null) {
+			throw ApiException.of(NetworkService.NOT_ALLOWED, "this server has no gallery", "Import the model's file instead.");
+		}
+		GalleryModel model = gallery.find(request.from()).orElseThrow(() -> ApiException.of(ActionException.INVALID_ARGUMENTS,
+				"no gallery model " + request.from(), "Name a version that exists, such as asia@1."));
+		if (request.name() != null) {
+			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "a copy takes the model's name",
+					"Leave name out, and rename the copy afterwards.");
+		}
+		// a repeated request that makes nothing still takes the owner's lock: it counts as a read
+		ActionsController.checkRead(reads, networks, http);
+		Ownership ownership = call(() -> authorizer.ownershipFor(maker(http, response)));
+		String author = author(http);
+		String client = clientOf(http);
+		NetworkService.Copied copied = call(() -> networks.copy(author, model.file(), model.content(), gallery.asCopied(model),
+				client, ownership, request.reuse() == null || request.reuse()));
+		String id = copied.result().networkId();
+		if (!copied.made()) {
+			NetworkView view = run(id, null, "describe_network", new JSONObject(), null).withFrom(model.ref());
+			return ResponseEntity.ok().location(location(http, id)).body(view);
+		}
+		NetworkView view = view(id, copied.result()).withFrom(model.ref());
+		String token = ownership.needsToken() ? call(() -> networks.issueOwnerToken(id)) : null;
+		return created(http, id, view.withOwnerToken(token));
 	}
 
 	@PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -484,6 +525,10 @@ public class NetworkController {
 		}
 		ActionsController.checkRead(reads, networks, http);
 		NetworkView view = run(id, version, "describe_network", new JSONObject(), null);
+		if (gallery != null) {
+			// the credit stays with a copy (#1339): whoever may read it learns which model it came from
+			view = view.withFrom(networks.fromGallery(id).orElse(null));
+		}
 		return ResponseEntity.ok().eTag(networkTag(view.version())).cacheControl(cache).body(view);
 	}
 

@@ -25,6 +25,7 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.controller.Observation;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeBeliefs;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
 
@@ -145,6 +146,7 @@ final class BeliefsList extends JPanel {
 		evidence.setGroups(rows.isEmpty() ? Collections.<NodeValueList.Group>emptyList()
 				: Collections.singletonList(new NodeValueList.Group(null, rows.size(), rows)));
 		count.setText(allWait ? MessageFormat.format(words.getString("evidenceNoneCounted"), rows.size()) : String.valueOf(rows.size()));
+		none.setWords(words.getString(beliefs.getNodes().stream().anyMatch(node -> node instanceof DecisionNode) ? "evidenceNoneDecisions" : "evidenceNone"));
 		if ((none.getParent() != null) != rows.isEmpty()) {
 			if (rows.isEmpty()) {
 				evidencePart.add(none, BorderLayout.SOUTH);

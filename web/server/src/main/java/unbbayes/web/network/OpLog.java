@@ -201,4 +201,30 @@ public interface OpLog {
 
 	/** The SHA-256 of the network's owner token (#1283); empty when it has none (older networks). */
 	Optional<String> ownerHash(String networkId);
+
+	/**
+	 * A network copied from a gallery model (#1339).
+	 *
+	 * @param from   the model's version, such as {@code asia@1}
+	 * @param shared whether it has share links or members
+	 */
+	record Copy(String networkId, String from, long version, Instant lastChange, boolean shared) {
+
+		/** Still as it was made: no edit, and nobody else can open it. */
+		public boolean untouched() {
+			return version == 1 && !shared;
+		}
+	}
+
+	/** Records which gallery model's version the network was copied from (#1339), such as {@code asia@1}. */
+	void setFromGallery(String networkId, String ref);
+
+	/** The gallery model's version the network was copied from; empty if it is not a copy. */
+	Optional<String> fromGallery(String networkId);
+
+	/** The live copies of this guest or account, the most recently changed first; none for any other owner. */
+	List<Copy> copies(Ownership owner);
+
+	/** Starts a guest's days without an edit again (#1339): the copy was handed back to them. */
+	void keep(String networkId, Instant at);
 }

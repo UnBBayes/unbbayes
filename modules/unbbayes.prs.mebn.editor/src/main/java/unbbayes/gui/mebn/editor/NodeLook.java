@@ -1,6 +1,8 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.Color;
+import java.awt.BasicStroke;
+import java.awt.Stroke;
 import java.awt.Shape;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
@@ -55,6 +57,19 @@ final class NodeLook {
 		}
 		path.closePath();
 		return path;
+	}
+
+	/** The line of {@link #curve}. */
+	static final Stroke CURVE_LINE = new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+
+	/** @return Core's sign of a number, a small bell, in this rectangle */
+	static Shape curve(double x, double y, double width, double height) {
+		double bottom = y + height, middle = x + width / 2, side = width * 0.32;
+		Path2D bell = new Path2D.Double();
+		bell.moveTo(x, bottom);
+		bell.curveTo(x + side, bottom, middle - width * 0.21, y, middle, y);
+		bell.curveTo(middle + width * 0.21, y, x + width - side, bottom, x + width, bottom);
+		return bell;
 	}
 
 	/** @return the colour inside; an MFrag, an entity type, an entity and a plug-in's node have the neutral one */

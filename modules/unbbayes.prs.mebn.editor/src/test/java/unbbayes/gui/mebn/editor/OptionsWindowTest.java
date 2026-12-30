@@ -48,7 +48,6 @@ import unbbayes.prs.mebn.kb.extension.IKnowledgeBaseBuilder;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
-import unbbayes.prs.mebn.ssbn.bayesballalgorithm.BayesBallSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.extension.ISSBNGeneratorBuilder;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
@@ -58,6 +57,7 @@ import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 public class OptionsWindowTest {
 
 	private static final String ID = "test.options.plugin", BROKEN = "test.broken";
+	/** The id that the Bayes-Ball Algorithm had in the options, until #4305. */
 	private static final String BAYES_BALL = "unbbayes.prs.mebn.BayesBall";
 
 	@Rule
@@ -338,9 +338,9 @@ public class OptionsWindowTest {
 		open(Locale.ENGLISH);
 		on(() -> {
 			assertEquals("the default one, then by name; one that fails is left out",
-					Arrays.asList("Default algorithm", "A sampler", "Bayes-Ball algorithm"), names(1));
+					Arrays.asList("Default algorithm", "A sampler"), names(1));
 			assertTrue(isOn("defaultAlgorithm"));
-			assertEquals("Can miss a finding, so an answer can be wrong. Finds the nodes that matter while it builds the network, not after.", text(BAYES_BALL + ".line"));
+			assertNull("not an option, since it can give wrong answers", find(BAYES_BALL));
 			assertNull("a plug-in without a line shows only its name", find(ID + ".sampler.line"));
 			assertEquals(Arrays.asList("PowerLoom", "Test base"), names(0));
 		});
@@ -356,9 +356,8 @@ public class OptionsWindowTest {
 			assertEquals("100", text("samples"));
 			assertNull("the default algorithm's are gone", find("settingPrune"));
 			assertTrue(titles().contains("Settings for A sampler"));
-			click(BAYES_BALL);
+			click("defaultAlgorithm");
 			assertNull(find("samples"));
-			assertFalse("it has no settings", titles().contains("Settings for Bayes-Ball algorithm"));
 		});
 	}
 
@@ -550,7 +549,7 @@ public class OptionsWindowTest {
 		open(Locale.ENGLISH);
 		whileTheEngineIsBusy(() -> {
 			KnowledgeBase before = used().getKnowledgeBaseInUse();
-			click(BAYES_BALL);
+			click(ID + ".sampler");
 			click(ID + ".base");
 			click("ok");
 			assertTrue(text("problem"), text("problem").contains("another model"));
@@ -558,7 +557,7 @@ public class OptionsWindowTest {
 			assertEquals(LaskeySSBNGenerator.class, used().getSSBNGenerator().getClass());
 			click("defaultKnowledgeBase");
 			click("ok"); // the algorithm alone doesn't need the engine
-			assertEquals(BayesBallSSBNGenerator.class, used().getSSBNGenerator().getClass());
+			assertEquals(Sampler.class, used().getSSBNGenerator().getClass());
 		});
 	}
 
@@ -616,7 +615,6 @@ public class OptionsWindowTest {
 	public void theClassicEditorHasTheSameChoice() throws Exception {
 		open(Locale.ENGLISH);
 		on(() -> {
-			click(BAYES_BALL);
 			click("optionSoftEvidence");
 			click("optionAliases");
 			click("ok");
@@ -626,7 +624,7 @@ public class OptionsWindowTest {
 			assertSame(used().getKnowledgeBaseInUse(), taken.getModelController().getKnowledgeBaseInUse());
 			OptionsDialog dialog = new OptionsDialog(null, taken);
 			dialog.getSSBNToOptionMap().forEach((button, panel) -> assertEquals(button.getText(),
-					panel.getSSBNGenerator() instanceof BayesBallSSBNGenerator, button.isSelected()));
+					panel.getSSBNGenerator().getClass() == LaskeySSBNGenerator.class, button.isSelected()));
 			assertTrue(dialog.getUseSoftEvidence().isSelected());
 			assertTrue(dialog.getIsPolymorphismEnabledCheckbox().isSelected());
 			dialog.dispose();
@@ -639,14 +637,15 @@ public class OptionsWindowTest {
 		open(new Locale("pt"));
 		on(() -> {
 			assertEquals("Op\u00e7\u00f5es de MEBN", options.getTitle());
-			assertEquals(Arrays.asList("Algoritmo padr\u00e3o", "Algoritmo Bayes-Ball"), names(1));
-			assertEquals("Pode deixar uma evid\u00eancia de fora, ent\u00e3o uma resposta pode estar errada. Encontra os n\u00f3s que importam enquanto constr\u00f3i a rede, n\u00e3o depois.", text(BAYES_BALL + ".line"));
+			assertEquals(Arrays.asList("Algoritmo padr\u00e3o"), names(1));
+			assertNull(find(BAYES_BALL));
 		});
 	}
 
 	/** At any width, a line wraps, and what is below it moves down. */
 	@Test
 	public void theLinesWrapInANarrowWindow() throws Exception {
+		plugins();
 		open(Locale.ENGLISH);
 		on(() -> {
 			options.addNotify(); // laid out as if it were shown
@@ -666,7 +665,18 @@ public class OptionsWindowTest {
 			JTextArea line = (JTextArea) find("defaultAlgorithm.line");
 			assertTrue(line.getHeight() + " > " + wide[0], line.getHeight() > wide[0]);
 			assertEquals("all of the text shows", line.getPreferredSize().height, line.getHeight());
-			assertTrue(find(BAYES_BALL).getY() >= line.getY() + line.getHeight());
+			assertTrue(find(ID + ".sampler").getY() >= line.getY() + line.getHeight());
+		});
+	}
+
+	/** Nothing keeps the choice between runs: who had chosen Bayes-Ball gets the default algorithm (#4305). */
+	@Test
+	public void theDefaultAlgorithmIsChosenAtTheStart() throws Exception {
+		open(Locale.ENGLISH);
+		on(() -> {
+			assertTrue(isOn("defaultAlgorithm"));
+			click("ok");
+			assertEquals(LaskeySSBNGenerator.class, used().getSSBNGenerator().getClass());
 		});
 	}
 
