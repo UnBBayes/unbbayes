@@ -141,7 +141,7 @@ final class GoldenCases {
 		SortedMap<String, JSONObject> tables = new TreeMap<String, JSONObject>();
 		for (String[] q : questions(m.getMebn(), kb, entities, c.optInt("perNode", DEFAULT_PER_NODE),
 				c.optInt("maxQueries", DEFAULT_MAX_QUERIES))) {
-			answers.put(answer(c.getString("id"), m, entities, q, c.optLong("maxCells", 0L), tables));
+			answers.put(answer(c, m, entities, q, c.optLong("maxCells", 0L), tables));
 		}
 		out.put("answers", answers);
 		out.put("tables", new JSONArray(tables.values()));
@@ -267,13 +267,14 @@ final class GoldenCases {
 	}
 
 	/**
-	 * @param id the case id, for the timeout message
+	 * @param c the case
 	 * @param maxCells the case's cell cap, 0 for none
 	 * @param tables    the case's LPD tables so far, by key ({@link #tableEntry}): this question's SSBN adds its own
 	 * @return one question's answer: the states and marginals and the SSBN's size, or the error code
 	 */
-	private static JSONObject answer(String id, HeadlessMebn.Model m, Map<String, List<String>> entities, String[] q,
+	private static JSONObject answer(JSONObject c, HeadlessMebn.Model m, Map<String, List<String>> entities, String[] q,
 			long maxCells, SortedMap<String, JSONObject> tables) throws HeadlessMebnException {
+		String id = c.getString("id");
 		long start = System.nanoTime();
 		JSONObject a = new JSONObject();
 		a.put("node", q[0]);
@@ -283,7 +284,7 @@ final class GoldenCases {
 		try {
 			HeadlessMebn.Result r = HeadlessMebn.query(m, entities, null,
 					Collections.singletonList(new HeadlessMebn.Question(q[0], args)),
-					new HeadlessMebn.Options().timeoutMillis(QUERY_TIMEOUT_MS).maxCells(maxCells).nodeTables(true));
+					options(c, new HeadlessMebn.Options().timeoutMillis(QUERY_TIMEOUT_MS).maxCells(maxCells).nodeTables(true)));
 			for (HeadlessMebn.NodeTable t : r.getNodeTables().values()) {
 				JSONObject entry = tableEntry(t);
 				JSONObject before = tables.put(entry.getString("key"), entry);
@@ -401,4 +402,25 @@ final class GoldenCases {
 		}
 		return sb.append(')').toString();
 	}
+	/** The check stays on for a case with "checkFindings" in the list: its expected answers say that its findings are impossible. */
+	private static HeadlessMebn.Options options(JSONObject c, HeadlessMebn.Options options) {
+		return c.optBoolean("checkFindings") ? options : withoutFindingsCheck(options);
+	}
+
+	/**
+	 * The golden tests ask hundreds of questions of models whose findings are possible, and compare the answers, which the check of all
+	 * findings together (#4652) doesn't change. It builds a second network for each question, which more than doubled their time, so
+	 * they switch it off. {@code FindingsTogetherTest} tests the check.
+	 */
+	static HeadlessMebn.Options withoutFindingsCheck(HeadlessMebn.Options options) {
+		try {
+			java.lang.reflect.Field field = HeadlessMebn.Options.class.getDeclaredField("checkFindings");
+			field.setAccessible(true);
+			field.setBoolean(options, false);
+			return options;
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 }
