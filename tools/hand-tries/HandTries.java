@@ -150,12 +150,13 @@ public final class HandTries {
 			return null;
 		});
 		settle();
-		// Windows gives the keys to a window that is clicked, not to one that asks: an empty corner of the app
+		// Windows gives the keys to a window that is clicked, not to one that asks: the title bar, right of the menus. The
+		// bottom corner of the start page has a link, which opens a browser over the app
 		clickAt(onEdt(() -> {
 			for (java.awt.Frame one : java.awt.Frame.getFrames()) {
 				if (one.isShowing()) {
 					Point at = one.getLocationOnScreen();
-					return new Point(at.x + 40, at.y + one.getHeight() - 60);
+					return new Point(at.x + one.getWidth() * 72 / 100, at.y + 20);
 				}
 			}
 			throw new AssertionError("no window of the app");
@@ -175,7 +176,6 @@ public final class HandTries {
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
 			check(mfrag() != null, "an MFrag is shown");
-			maximize(); // the screen is small: as a user would
 			String from = onEdt(() -> named("mebnEditor").getClass().getProtectionDomain().getCodeSource().getLocation().toString());
 			say("MEBN's editor was loaded from " + from);
 			check(from.contains("/plugins/") && from.contains(".unbbayes") == ADDED,
@@ -228,7 +228,6 @@ public final class HandTries {
 			Component editor = named("mebnEditor");
 			onEdt(() -> call(editor, "showMFrag", again));
 			settle();
-			maximize();
 		});
 
 		step("cut-and-paste", () -> {
@@ -416,7 +415,6 @@ public final class HandTries {
 			closeEditor();
 			open(example);
 			waitFor("the new editor", () -> named("mfragCanvas"));
-			maximize();
 		});
 
 		step("save-picture", () -> {
@@ -440,7 +438,6 @@ public final class HandTries {
 			closeEditor();
 			open(fresh);
 			waitFor("the new editor", () -> named("mfragCanvas"));
-			maximize();
 		});
 
 		step("load-evidence", () -> {
@@ -514,7 +511,6 @@ public final class HandTries {
 			}
 			open(fresh);
 			waitFor("the new editor", () -> named("mfragCanvas"));
-			maximize();
 			check(residents() == residents, "the saved file has " + residents + " resident nodes: " + residents());
 		});
 	}
@@ -615,18 +611,9 @@ public final class HandTries {
 	}
 
 	/** Makes the editor's window as large as the app. */
-	private static void maximize() throws Exception {
-		Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class, named("mfragCanvas")));
-		click(waitFor("Maximize", () -> find(frame, c -> "Maximize".equals(tip(c)))));
-	}
-
-	/** Closes the editor's window with the button of its title bar; the inspector has a Close of its own. */
+	/** Closes the editor's tab with Ctrl+W: the window has no inner title bar. */
 	private static void closeEditor() throws Exception {
-		// today's editor has no name; the new one has, whichever of its views shows
-		Component frame = onEdt(() -> javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JInternalFrame.class,
-				named("mebnEditor") != null ? named("mebnEditor") : find(c -> "Open MEBN Options".equals(tip(c)))));
-		click(waitFor("Close", () -> find(frame, c -> "Close".equals(tip(c))
-				&& javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.plaf.basic.BasicInternalFrameTitlePane.class, c) != null)));
+		press(KeyEvent.VK_CONTROL, KeyEvent.VK_W);
 		waitFor("the editor to close",
 				() -> named("mebnEditor") == null && find(c -> "Open MEBN Options".equals(tip(c))) == null ? Boolean.TRUE : null);
 	}
