@@ -138,7 +138,7 @@ class EvidencePanel extends TabPanel {
 
 	/** Chooses the entities of an observation to add and goes on to the field for its number. */
 	void choose(List<String> entities) {
-		for (int i = 0; i < choices.size(); i++) {
+		for (int i = 0; i < node.getOrdinaryVariableList().size() && i < choices.size(); i++) { // not the box of the value
 			JComboBox<Entity> choice = choices.get(i);
 			if (i >= entities.size()) {
 				choice.setSelectedIndex(-1); // the node got this argument since the question: the user chooses it

@@ -275,8 +275,11 @@ public class MEBNEditor extends JPanel {
 	/** What the last question was about, to ask it again. */
 	private transient ResidentNode askedNode;
 	private List<String> askedNames = Collections.emptyList();
-	/** What the user added to the last answer, while the same question is asked again at once; null otherwise. */
-	private transient Map<String, String> addedToKeep;
+	/** Whether the question being started is asked again at once, so that what the user added to its answer is kept. */
+	private boolean keepsAdded;
+	/** The question of the answer in <i>Beliefs</i>; it isn't the last one started after a question that gave no answer. */
+	private transient ResidentNode answeredNode;
+	private transient List<String> answeredNames;
 	/** Whether the model or its evidence has changed since the answer. */
 	private boolean beliefsStale;
 	/** What the canvas and the inspector show, to see what changed. */
@@ -1924,8 +1927,9 @@ public class MEBNEditor extends JPanel {
 
 	/** @param names an entity for each argument of the node */
 	private void ask(ResidentNode node, List<String> names) {
-		Map<String, String> added = addedToKeep;
-		addedToKeep = null;
+		boolean keeps = keepsAdded && node == answeredNode && names.equals(answeredNames);
+		keepsAdded = false;
+		List<String> entities = new ArrayList<String>(names);
 		if (run != null || !typedInModel()) {
 			return;
 		}
@@ -1939,9 +1943,15 @@ public class MEBNEditor extends JPanel {
 		QueryRun asked = new QueryRun(fileName == null ? getModel().getName() : fileName, model, query,
 				// its numbers need a second calculation, which must not freeze the window (the model can't change meanwhile)
 				result -> shown[0] = Answer.of(result, query, askedOf), result -> {
+					// read now, not at the press: the old answer can be clicked while the question runs
+					Map<String, String> added = keeps && beliefs.getAnswer() != null ? beliefs.getAnswer().addedByName() : null;
 					answered(question, query, observations, result, shown[0]);
-					if (added != null && shown[0] != null && beliefs.getAnswer() == shown[0]) {
-						addAgain(added);
+					if (shown[0] != null && beliefs.getAnswer() == shown[0]) {
+						answeredNode = node;
+						answeredNames = entities;
+						if (added != null) {
+							addAgain(added);
+						}
 					}
 				}, clock);
 		if (!asked.start()) {
@@ -2070,9 +2080,9 @@ public class MEBNEditor extends JPanel {
 		if (askedNode != null && getModel().getDomainResidentNode(askedNode.getName()) == askedNode) {
 			queryPanel.setQuestion(askedNode, askedNames);
 			if (now) {
-				addedToKeep = beliefs.getAnswer() == null ? null : beliefs.getAnswer().addedByName();
+				keepsAdded = true;
 				queryPanel.askNow();
-				addedToKeep = null; // nothing was asked
+				keepsAdded = false; // nothing was asked
 			}
 		}
 	}

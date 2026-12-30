@@ -633,6 +633,76 @@ public class BeliefsViewTest {
 	}
 
 	@Test
+	public void whatIsTakenBackWhileTheQuestionRunsStaysTakenBack() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			beliefs().observe(find("Alarm(R1)"), 0);
+			askAgainAtOnce();
+			beliefs().observe(find("Alarm(R1)"), 0); // the answer can't arrive before this has run
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(Collections.emptyList(), answer().getAdded());
+			return null;
+		});
+	}
+
+	@Test
+	public void whatWasAddedToOneQuestionIsNotPutOnAnother() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			beliefs().observe(find("Alarm(R1)"), 0);
+			editor.openAsk();
+			editor.getQueryPanel().setQuestion(editor.getModel().getDomainResidentNode("Temperature"), Arrays.asList("R1"));
+			press("askNow");
+			java.lang.reflect.Method stop = MEBNEditor.class.getDeclaredMethod("stopRun");
+			stop.setAccessible(true);
+			stop.invoke(editor);
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			askAgainAtOnce();
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals("Temperature(R1)", answer().nameOf(answer().getAsked()));
+			assertEquals(Collections.emptyList(), answer().getAdded());
+			return null;
+		});
+	}
+
+	/** The observation form of a node with states, which a node that was a number at the question can have become. */
+	@Test
+	public void theEntitiesOfAnAnswerLeaveTheValueAlone() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		on(() -> {
+			Class<?> type = Class.forName(MEBNEditor.class.getName() + "$BeliefsHost");
+			java.lang.reflect.Constructor<?> make = type.getDeclaredConstructor(MEBNEditor.class);
+			make.setAccessible(true);
+			java.lang.reflect.Method add = type.getDeclaredMethod("addObservation", ResidentNode.class, List.class);
+			add.setAccessible(true);
+			add.invoke(make.newInstance(editor), editor.getModel().getDomainResidentNode("Alarm"), Arrays.asList("R1"));
+			layOut(editor);
+			assertNotNull(((JComboBox<?>) all((Container) part("evidencePanel"), "value").get(0)).getSelectedItem());
+			return null;
+		});
+	}
+
+	private void askAgainAtOnce() throws Exception {
+		java.lang.reflect.Method again = MEBNEditor.class.getDeclaredMethod("askAgain", boolean.class);
+		again.setAccessible(true);
+		again.invoke(editor, true);
+	}
+
+	@Test
 	public void newProbabilitiesInAQuestionWithNumbersGiveTheBeliefsOfTheQuery() throws Exception {
 		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
 		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
