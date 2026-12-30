@@ -152,7 +152,7 @@ final class TableCheck {
 				BigDecimal sum = sumOfNumbers((LpdTree.Row) body);
 				if (sum != null && sum.compareTo(most) > 0) {
 					// the line on which the row ends, where the compiler's own message for a sum under 1 points; the whole row is marked
-					int line = 1 + (int) script.substring(0, body.end).trim().chars().filter(c -> c == '\n').count();
+					int line = 1 + (int) script.substring(0, body.end).chars().filter(c -> c == '\n').count();
 					found.add(new Finding(line, body.start, body.end, MessageFormat.format(words.get("tableRowOverOne"), String.valueOf(line),
 							sum.stripTrailingZeros().toPlainString()), null));
 				}

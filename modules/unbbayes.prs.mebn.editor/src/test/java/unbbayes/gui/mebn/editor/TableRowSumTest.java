@@ -41,6 +41,8 @@ public class TableRowSumTest {
 		String found = check.getFindings().get(0).message;
 		assertTrue(found, found.matches("Line \\d+: the probabilities add up to 3, not to 1\\."));
 		assertEquals("the line of the row that was changed", line, check.getFindings().get(0).line);
+		TableCheck below = TableCheck.of(node, "\n\n" + script.replaceFirst("Nothing = 1", "Nothing = 3"), words);
+		assertEquals("empty lines at the start count", line + 2, below.getFindings().get(0).line);
 		assertTrue("beforeApplying refuses it too",
 				TableCheck.beforeApplying(node, script.replaceFirst("Nothing = 1", "Nothing = 3"), words).isRefused());
 	}
