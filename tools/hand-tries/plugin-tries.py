@@ -139,10 +139,11 @@ def main():
         subprocess.run(["powershell.exe", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"], check=True)
     console = out / "console-first-start.txt"
     with open(console, "wb") as log:
-        subprocess.Popen([str(exe)], env=env, stdout=log, stderr=subprocess.STDOUT)
+        first = subprocess.Popen([str(exe)], env=env, stdout=log, stderr=subprocess.STDOUT)
     done = out / "done"
     end = time.monotonic() + 900
     while not done.exists() and time.monotonic() < end:
+        first.poll()  # collects it once it has ended: on a Mac it would stay listed, and look alive to the next one
         time.sleep(2)
     server.shutdown()
     report = out / "report.txt"
