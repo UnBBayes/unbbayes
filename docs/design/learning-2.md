@@ -107,21 +107,27 @@ each arc comes back can't be checked, because resampling needs complete rows. In
 
 **More settings** opens the rest in the same card, and **Fewer settings** closes it. It stays as the person leaves it. A method shows only the settings it uses:
 
-| Setting | Starts at | Methods |
-|---|---|---|
-| **Most parents for one variable** | 10 | GES, Tabu, averaged Tabu, hill climbing, MMHC, K2 |
-| **Most steps** | empty: until nothing gets better | GES, Tabu, averaged Tabu, hill climbing, MMHC |
-| **Resamples** | 200; 50 for averaged Tabu | All |
-| **Seed** | 1 | All. The same data, settings and seed always give the same result |
-| **Also try turning arcs** | ticked | GES |
-| **Networks not to go back to**, **Steps without a better one** | 10, 10 | Tabu, averaged Tabu |
-| **New starts**, **Arcs changed at each start** | 0, 1; the second only when the first isn't 0 | Hill climbing, MMHC |
-| **Most variables in one test** | empty: no limit | MMHC |
-| **Rows that the prior is worth** | 1 | Every method with a score, only when the score is BDeu |
+| Setting | Starts at | Takes | Methods |
+|---|---|---|---|
+| **Most parents for one variable** | 10 | a whole number, 0 or more | GES, Tabu, averaged Tabu, hill climbing, MMHC, K2 |
+| **Most steps** | empty: until nothing gets better | empty, or a whole number, 0 or more | GES, Tabu, averaged Tabu, hill climbing, MMHC |
+| **Resamples** | 200; 50 for averaged Tabu | a whole number, 1 or more | All |
+| **Seed** | 1 | any whole number, also below 0 | All. The same data, settings and seed always give the same result |
+| **Also try turning arcs** | ticked | — | GES |
+| **Networks not to go back to** | 10 | a whole number, 0 or more | Tabu, averaged Tabu |
+| **Steps without a better one** | 10 | a whole number, 1 or more | Tabu, averaged Tabu |
+| **New starts** | 0 | a whole number, 0 or more | Hill climbing, MMHC |
+| **Arcs changed at each start** | 1; only when *New starts* isn't 0 | a whole number, 1 or more | Hill climbing, MMHC |
+| **Most variables in one test** | empty: no limit | empty, or a whole number, 0 or more | MMHC |
+| **Rows that the prior is worth** | 1 | a number more than 0 | Every method with a score, only when the score is BDeu |
+| In the card: **Significance level** | 0.05 | a number more than 0 and less than 1 | PC-stable, MMHC |
+| In the card: **Share to keep** | 50% | 0% or more, and less than 100% | Averaged Tabu |
+| In the card: **Least gain for one more parent** | 1 | a number, 0 or more | K2 |
 
 - *Share to keep*, *Least gain for one more parent*, *Significance level* and *No limit (may be slow)* belong to the choice of the method, so they stand in the card without opening *More settings*. MMHC shows its *Significance level* there too.
 - **A setting that was changed** shows when the card is closed: *More settings (2 changed)*. **Use the recommended settings**, the last line of the open card, sets them all back.
-- **A number that can't be used** keeps its field red, with the reason in place of the line beside it: *A whole number, 1 or more.* **Learn the network** is off until it is right, and its tooltip names the field.
+- **A number that can't be used** keeps its field red, with the reason in place of the line beside it. The reason is the *Takes* of its row, in the [words](#words): *A whole number, 1 or more.* **Learn the network** is off until it is right, and its tooltip names the field.
+- ***Resamples* is off while nothing is checked:** when *Check how often each arc comes back* isn't ticked, or is off because values are missing. It keeps its number. That box says whether to check, so the field doesn't take 0, although the program does: there, 0 means no check.
 
 #### What you already know
 
@@ -219,6 +225,9 @@ method. **Learn again…** goes back to the steps with the same choices. The lea
 
 **Save the settings…** writes a small text file, so that somebody else gets the same network ([#1304](https://github.com/UnBBayes/unbbayes/issues/1304)). The link stands under *Learned from*, in the picture above. It opens the usual window for saving, beside the data file.
 
+- **When it shows:** in the tab that **Open the network** opened, until that tab is closed, also after the network is saved. The choices and the changes in Review are known only there. A network that is opened from a file has no **Learned from**, so no link either.
+- **Not after *Fill in the tables* or *Update*.** They start from a network that the person already has, which the file doesn't hold.
+- **A classifier has the link too.** Its file also says which variable to predict, which clues are in, and the kind: *Each on at most one other*, *As the data say*, or that the clues are scores. Only *As the data say* has a method and its settings. Opening the file shows *Learn a classifier*, at step 3.
 - **Its name** is `Chest_Clinic_en.learning-settings`. With `.txt`, *File › Open…* would take it for data.
 - **What it has:**
     - how the data were read, the columns, the method and its settings, the seed, and what the person already knew;
@@ -264,8 +273,8 @@ The arcs stay. The page is the one of the update, without the counts, and the bu
 
 - The same four steps. Step 2 asks what to predict, and the picture shows the shape the network will have.
 - **The variable to predict is always in.** Its box is ticked and off, with the tooltip *To leave this one out, choose another variable to predict.* Leaving out other columns never changes which one is predicted ([#3432](https://github.com/UnBBayes/unbbayes/issues/3432)).
-- **Each on at most one other** is TAN. Step 3 then has no method, score or order to choose. It says *The clues are connected by a tree: each one depends on what you predict and on at most one other clue.* and has the button **Learn the network**.
-- **As the data say** is BAN, and step 3 asks for the method and the score. With both, *What you already know* is off, with the reason, because a classifier can't obey it.
+- **Each on at most one other** is TAN. Step 3 then has no method, score or order to choose. It says *The clues are connected by a tree: each one depends on what you predict and on at most one other clue.* and has the button **Learn the network**. No method means no **More settings** either.
+- **As the data say** is BAN, and step 3 asks for the method and the score, with that method's own **More settings**. With both, *What you already know* is off, with the reason, because a classifier can't obey it.
 - **When the clues are scores** (numbers from 0 to 1, one column for each clue), step 2 says *These columns are scores. Each one is read as the chance that its clue is true.* The clues can't depend on each other then. This is today's *Virtual Evidence Learning*.
 
 ## Where every function goes
@@ -337,7 +346,7 @@ Every planned function of Learning has a place here, or the reason why it has no
 | Issue | With 2.0 |
 |---|---|
 | *No limit* sends two values ([#2279](https://github.com/UnBBayes/unbbayes/issues/2279)), and *CSV data files* is only in English ([#2386](https://github.com/UnBBayes/unbbayes/issues/2386)) | Both go with their windows. They are worth repairing only in a 1.x release |
-| *Incremental Learning* stays in English in the Portuguese menu ([#4316](https://github.com/UnBBayes/unbbayes/issues/4316)) | Goes with the menu entry. If piece 11 is late, the entry stays, and the repair is needed |
+| *Incremental Learning* stays in English in the Portuguese menu ([#4316](https://github.com/UnBBayes/unbbayes/issues/4316)) | Goes with the menu entry, in Core 5.0 |
 
 **Outside this page:** columns of numbers, benchmarks, speed, faults without a screen, and the issues that only prepare a release.
 
@@ -418,7 +427,7 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 | 12 | Compare, in 2.1 | 7 | None |
 | 13 | Tutorials, pictures and the migration guide, in English and Portuguese | What ships | None |
 
-**Smallest version to release:** 1 to 9, and 13. The four entries of today leave the *Tools* menu only when their task is in the new page: if 11 is late, *Incremental Learning* keeps its entry and its windows. If 10 is late, its card isn't shown. If the design of *Save the settings…* isn't approved when 8 is ready, only that link waits for 2.1.
+**Comes with Core 5.0:** 1 to 11, and 13 ([the ruling](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8225893337)). There is one *Learning* entry then, and the four entries of today leave the *Tools* menu, so filling in the tables (10) and updating (11) can't be late. If the design of *Save the settings…* isn't approved when 8 is ready, only that link waits for 2.1.
 
 **What Learning needs from Core** ([#3133](https://github.com/UnBBayes/unbbayes/issues/3133)):
 
@@ -453,7 +462,8 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | New starts · Arcs changed at each start | Novos começos · Arcos mudados em cada começo |
 | Most variables in one test · empty: no limit | Máximo de variáveis em um teste · vazio: sem limite |
 | Rows that the prior is worth | Linhas que a distribuição a priori vale |
-| A whole number, {0} or more. · A number more than 0. · A number between 0 and 1. | Um número inteiro, {0} ou mais. · Um número maior que 0. · Um número entre 0 e 1. |
+| A whole number, {0} or more. · Empty, or a whole number, {0} or more. · A whole number. | Um número inteiro, {0} ou mais. · Vazio, ou um número inteiro, {0} ou mais. · Um número inteiro. |
+| A number more than 0. · A number, 0 or more. · A number more than 0 and less than 1. · 0% or more, and less than 100%. | Um número maior que 0. · Um número, 0 ou mais. · Um número maior que 0 e menor que 1. · 0% ou mais, e menos de 100%. |
 | Find the arcs from the data | Encontrar os arcos a partir dos dados |
 | Keep only the arcs that keep coming back | Manter só os arcos que se repetem |
 | I know the order of the variables | Eu sei a ordem das variáveis |
