@@ -345,13 +345,15 @@ public class EvidenceTest {
 	@Test
 	public void theListSaysWhatIsWrongWithAName() throws Exception {
 		File other = changed("(ASSERT (STARSHIP_LABEL ST0))", "(ASSERT (STARSHIP_LABEL ST0))",
-				"(ASSERT (STARSHIP_LABEL |Old One|))", "(ASSERT (STARSHIP_LABEL |old one|))", "(ASSERT (CLOAKMODE UNKNOWN))");
+				"(ASSERT (STARSHIP_LABEL |Old One|))", "(ASSERT (STARSHIP_LABEL |old one|))", "(ASSERT (CLOAKMODE UNKNOWN))", "(ASSERT (STARSHIP_LABEL ?7))");
 		on(() -> {
 			FindingsLoad load = editor.getController().getModelController().readFindings(other);
 			String[][] ends = {{"| Old One and old one are one entity here: their names differ only in capitals",
-					": the knowledge base can't store an entity called UNKNOWN"},
+					": the knowledge base can't store an entity called UNKNOWN",
+					": a name that starts with ? is a variable, so the line wasn't loaded"},
 					{"| Old One e old one s\u00e3o uma s\u00f3 entidade aqui: os nomes s\u00f3 diferem em mai\u00fasculas e min\u00fasculas",
-							": a base de conhecimento n\u00e3o aceita uma entidade chamada UNKNOWN"}};
+							": a base de conhecimento n\u00e3o aceita uma entidade chamada UNKNOWN",
+							": um nome que come\u00e7a com ? \u00e9 uma vari\u00e1vel, ent\u00e3o a linha n\u00e3o foi carregada"}};
 			for (int language = 0; language < 2; language++) {
 				Words words = new Words(language == 0 ? Locale.ENGLISH : new Locale("pt"));
 				LoadDialog list = LoadDialog.problems(null, words, load.getProblems(), "other.plm", text -> { });
