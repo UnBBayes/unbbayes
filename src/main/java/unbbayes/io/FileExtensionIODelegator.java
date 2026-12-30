@@ -30,6 +30,10 @@ public class FileExtensionIODelegator implements BaseIO {
 	private BaseIO lastLoadIO;
 	/** The file of that call. */
 	private File lastLoadFile;
+
+	/** The file and writer of the last save by this delegator, until the next load. */
+	private File lastSaveFile;
+	private BaseIO lastSaveIO;
 	/** Whether the reader of that call was picked by the file's content, among several. */
 	private boolean pickedByContent;
 
@@ -78,6 +82,7 @@ public class FileExtensionIODelegator implements BaseIO {
 	public Graph load(File input) throws LoadException, IOException {
 		this.lastLoadIO = null;
 		this.lastLoadFile = input;
+		this.lastSaveFile = null;
 		this.pickedByContent = false;
 		if (this.getDelegators() == null || input == null) {
 			throw new LoadException();
@@ -154,13 +159,15 @@ public class FileExtensionIODelegator implements BaseIO {
 			throw new IOException();
 		}
 		
-		// find all compatible IO classes
-		List<BaseIO> compatibleIOs = this.getCompatibleIOs(output, false);
+		// the writers that take this network in this file
+		List<BaseIO> compatibleIOs = this.getWriters(output, net);
 		
 		if (compatibleIOs.size() == 1) {
 			// there is only one compatible IO. Use it.
 			BaseIO writer = compatibleIOs.iterator().next();
 			writer.save(output, net);
+			this.lastSaveFile = output;
+			this.lastSaveIO = writer;
 			ReaderChoices.used(output, writer.getReaderId());
 			return;
 		} else if (compatibleIOs.size() > 1) {
@@ -168,8 +175,33 @@ public class FileExtensionIODelegator implements BaseIO {
 			throw new MoreThanOneCompatibleIOException(compatibleIOs);
 		}
 		
-		// if we reach this code, no storing was actually done.
-		throw new IOException();
+		// if we reach this code, no storing was actually done: no format takes this network in this file
+		throw new IOException(java.text.MessageFormat.format(unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.io.resources.IoResources.class.getName()).getString("noFormatCanSave"), output.getName()));
+	}
+
+	/**
+	 * @return the formats that can save the network to the file ({@link BaseIO#canSave}); if some of them are needed
+	 * for it ({@link BaseIO#isNeededToSave}), only those
+	 * @since 5.0.0
+	 */
+	public List<BaseIO> getWriters(File output, Graph graph) {
+		List<BaseIO> writers = new ArrayList<BaseIO>();
+		List<BaseIO> needed = new ArrayList<BaseIO>();
+		for (BaseIO io : this.getCompatibleIOs(output, false)) {
+			if (io.canSave(output, graph)) {
+				writers.add(io);
+				if (io.isNeededToSave(output, graph)) {
+					needed.add(io);
+				}
+			}
+		}
+		return needed.isEmpty() ? writers : needed;
+	}
+
+	@Override
+	public boolean canSave(File output, Graph graph) {
+		return !getWriters(output, graph).isEmpty();
 	}
 
 	/*
@@ -432,7 +464,7 @@ public class FileExtensionIODelegator implements BaseIO {
 	/** The files of the one format that takes this file; empty if there are several, because the user picks one later. */
 	@Override
 	public List<File> getFilesWritten(File output, Graph graph) {
-		List<BaseIO> compatibleIOs = this.getCompatibleIOs(output, false);
+		List<BaseIO> compatibleIOs = this.getWriters(output, graph);
 		if (compatibleIOs.size() > 1) {
 			return new ArrayList<File>();
 		}
@@ -443,6 +475,9 @@ public class FileExtensionIODelegator implements BaseIO {
 	/** The answer of the one format that takes this file; false if there are several, because the user picks one later. */
 	@Override
 	public boolean keepsLearnedFromFile(File file) {
+		if (lastSaveIO != null && file.equals(lastSaveFile)) {
+			return lastSaveIO.keepsLearnedFromFile(file); // what was just written is in the writer's format
+		}
 		List<BaseIO> compatibleIOs = this.getCompatibleIOs(file, true);
 		if (compatibleIOs.size() > 1 && lastLoadIO != null && file.equals(lastLoadFile)) {
 			return lastLoadIO.keepsLearnedFromFile(file); // the reader that was picked for this file by its content
