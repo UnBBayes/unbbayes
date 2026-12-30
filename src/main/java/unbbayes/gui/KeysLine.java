@@ -108,8 +108,9 @@ final class KeysLine extends JPanel {
 		return DecisionWords.BOLD + words.getString("keysTitle") + DecisionWords.BOLD;
 	}
 
+	/** One key and what it does; a narrow line wraps between two of them, not inside one. */
 	private static String key(String key, String does) {
-		return "     " + DecisionWords.BOLD + key + DecisionWords.BOLD + "\u00a0 " + does;
+		return "     " + DecisionWords.BOLD + key + DecisionWords.BOLD + "\u00a0\u00a0" + does.replace(' ', '\u00a0');
 	}
 
 	/** @return this component with the line under it */

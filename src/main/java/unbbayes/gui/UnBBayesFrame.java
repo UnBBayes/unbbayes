@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import com.formdev.flatlaf.util.UIScale;
+import java.awt.Dimension;
 import java.awt.BorderLayout;
 import java.awt.event.KeyEvent;
 import java.awt.event.InputEvent;
@@ -439,6 +441,7 @@ public class UnBBayesFrame extends JFrame {
 					unbbayes.util.ResourceController.newInstance().getDefaultLocale());
 			windowTabs.setStart(startPage, resource.getString("startTab"));
 			PartKeys.install(getRootPane(), this::keyParts); // F6 and Shift+F6
+			setMinimumSize(UIScale.scale(new Dimension(640, 400))); // the page's smallest window (#2994)
 			FileDrop.install(this, this::openFile);
 		} else {
 			desktop.setStartArea(new StartArea(coreExamples(),
@@ -2960,6 +2963,7 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	private void createMainToolBar() {
 		mainToolBar = new MainToolBar(resource, () -> editMenu, () -> getSelectedWindow() != null, topPanel);
+		mainToolBar.setWordsFrom(EditorColumns.LIST_FOLDS); // with the list, the words go (#2994)
 		mainToolBar.onNew(alNewBN);
 		mainToolBar.onOpen(alOpen);
 		mainToolBar.onSave(alSave);

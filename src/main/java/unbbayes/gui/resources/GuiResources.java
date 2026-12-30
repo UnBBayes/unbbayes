@@ -1595,6 +1595,8 @@ public class GuiResources extends ListResourceBundle {
 		{"nodeListFilter", "Filter nodes"},
 		{"nodeListEmpty", "No nodes yet."},
 		{"nodeListNoMatch", "No nodes match \"{0}\""},
+		{"detailsStateFilter", "Filter states"},
+		{"detailsNoState", "No states match \"{0}\""},
 		{"beliefCardMore", "{0} more"},
 		{"beliefCardUncertain", "uncertain"},
 		{"beliefCardBestChoice", "best choice"},

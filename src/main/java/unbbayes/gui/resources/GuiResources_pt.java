@@ -1596,6 +1596,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodeListFilter", "Filtrar nós"},
 		{"nodeListEmpty", "Nenhum nó ainda."},
 		{"nodeListNoMatch", "Nenhum nó corresponde a \"{0}\""},
+		{"detailsStateFilter", "Filtrar estados"},
+		{"detailsNoState", "Nenhum estado corresponde a \"{0}\""},
 		{"beliefCardMore", "{0,choice,1#1 outro|1<{0} outros}"},
 		{"beliefCardUncertain", "incerta"},
 		{"beliefCardBestChoice", "melhor escolha"},

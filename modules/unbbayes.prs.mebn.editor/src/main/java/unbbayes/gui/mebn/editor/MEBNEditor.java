@@ -183,6 +183,8 @@ public class MEBNEditor extends JPanel {
 	private final EditorColumns columns;
 	/** The node whose observation was asked for in the <i>Beliefs</i> view, so that the question is offered again after it. */
 	private transient ResidentNode toAskAgain;
+	/** The node whose uncertain evidence stopped a question and was then shown: a change to it offers the question again. */
+	private transient ResidentNode changeAsksAgain;
 	private final StatusLine status = new StatusLine() {
 
 		private static final long serialVersionUID = 1L;
@@ -1043,6 +1045,7 @@ public class MEBNEditor extends JPanel {
 
 	private void leaveTab() {
 		toAskAgain = null;
+		changeAsksAgain = null;
 		if (tabPanel != null) {
 			tabPanel = null;
 			entityTree.select(null);
@@ -1095,14 +1098,18 @@ public class MEBNEditor extends JPanel {
 					.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded");
 			if (NodeEdits.isNumber(node)) {
 				changeNode(node, words.get("stepObservation", node.getName()), () -> problem[0] = evidence.add(node, arguments, value), said);
-				if (problem[0] == null && toAskAgain == node) {
-					status.setText(said.get(), words.get("askAgain"), () -> askAgain(true)); // Edit > Undo takes it back
+				if (problem[0] == null && (toAskAgain == node || changeAsksAgain == node)) {
+					offerToAskAgain(said.get()); // Edit > Undo takes it back
 				}
 			} else {
 				problem[0] = evidence.add(node, arguments, value);
 				if (problem[0] == null) {
 					controller.editedElsewhere();
-					status.setText(said.get());
+					if (changeAsksAgain == node) {
+						offerToAskAgain(said.get());
+					} else {
+						status.setText(said.get());
+					}
 				}
 			}
 			return problem[0];
@@ -1121,6 +1128,9 @@ public class MEBNEditor extends JPanel {
 				evidence.remove(observation);
 				controller.editedElsewhere();
 				status.setText(said);
+			}
+			if (changeAsksAgain == node) {
+				offerToAskAgain(said);
 			}
 			SwingUtilities.invokeLater(() -> {
 				if (tabPanel != null) {
@@ -1880,6 +1890,24 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void showEvidence(String name, List<String> entities) {
+			ResidentNode node = getModel().getDomainResidentNode(name);
+			if (node == null) {
+				status.setText(words.get("beliefsNodeGone", name));
+				return;
+			}
+			showOnEvidenceTab(node);
+			changeAsksAgain = node;
+			JComponent remover = tabPanel instanceof EvidencePanel ? ((EvidencePanel) tabPanel).removerOf(entities) : null;
+			focus(remover != null ? remover : PartKeys.firstControl(tabPanel)); // the button that was pressed is gone
+		}
+
+		@Override
+		public void showOptions() {
+			MEBNEditor.this.showOptions();
+		}
+
+		@Override
 		public void useFewerSteps(ResidentNode node, int steps) {
 			if (useSteps(node, steps)) {
 				askAgain(true); // the question that was refused
@@ -2030,6 +2058,19 @@ public class MEBNEditor extends JPanel {
 			status.setText(words.get("beliefsEntityGone", gone), words.get("askAgainOpens"), () -> MEBNEditor.this.askAgain(false));
 			return;
 		}
+		showOnEvidenceTab(node);
+		if (tabPanel instanceof EvidencePanel) {
+			toAskAgain = node;
+			((EvidencePanel) tabPanel).choose(entities);
+		}
+	}
+
+	private void offerToAskAgain(String said) {
+		status.setText(said, words.get("askAgain"), () -> askAgain(true));
+	}
+
+	/** Shows a node on the <i>Evidence</i> tab, with its observations in the inspector. */
+	private void showOnEvidenceTab(ResidentNode node) {
 		header.views.setSelectedIndex(0);
 		leaveAsk(false);
 		canvas.quietly(() -> open(node));
@@ -2042,10 +2083,6 @@ public class MEBNEditor extends JPanel {
 		}
 		showTabPanel(node);
 		openInspector(true);
-		if (tabPanel instanceof EvidencePanel) {
-			toAskAgain = node;
-			((EvidencePanel) tabPanel).choose(entities);
-		}
 	}
 
 	/** @return whether the number has these steps now, as one step of <i>Undo</i>; false with the reason in the status line */
@@ -2068,7 +2105,7 @@ public class MEBNEditor extends JPanel {
 		queryPanel.showEnded();
 		String title = null, text = "", log = null;
 		ResidentNode table = null;
-		SSBNTableTooLargeException tooLarge = null;
+		Throwable helped = null;
 		if (result.stopped) {
 			status.setText(words.get("askStopped"));
 		} else if (result.problem != null) {
@@ -2077,7 +2114,7 @@ public class MEBNEditor extends JPanel {
 			text = QueryProblem.reason(result.problem, getModel(), words);
 			log = QueryProblem.log(result.problem);
 			table = QueryProblem.tableOf(result.problem, getModel(), words);
-			tooLarge = QueryProblem.tooLargeOf(result.problem);
+			helped = QueryProblem.helpFor(result.problem);
 		} else if (result.outcome != FindingsCheck.Outcome.ANSWERED) {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
@@ -2085,7 +2122,7 @@ public class MEBNEditor extends JPanel {
 			showAnswer(question, observations, result.answer, answer);
 		}
 		if (title != null) {
-			queryPanel.showFailure(title, text, log, table, tooLarge);
+			queryPanel.showFailure(title, text, log, table, helped);
 			String said = title + " " + text;
 			if (asking) {
 				status.setText(said);

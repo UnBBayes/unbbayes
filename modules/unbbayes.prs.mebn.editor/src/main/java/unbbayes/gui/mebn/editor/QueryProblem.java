@@ -13,6 +13,8 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
+import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
+import unbbayes.prs.mebn.ssbn.UncertainFindingWithNumberException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 
 /** What to say about a question that failed (#2880): why, in which MFrag, and everything for <i>Show details</i>. */
@@ -39,6 +41,10 @@ final class QueryProblem {
 			}
 			if (e instanceof SSBNTableTooLargeException) {
 				return tooLarge((SSBNTableTooLargeException) e, model, words);
+			}
+			if (e instanceof UncertainFindingWithNumberException) {
+				UncertainFindingWithNumberException finding = (UncertainFindingWithNumberException) e;
+				return words.get("askUncertain", finding.getNode() + "(" + String.join(", ", finding.getEntities()) + ")");
 			}
 			String text = e.getMessage() == null ? "" : e.getMessage().trim();
 			for (String shorter = CLASS.matcher(text).replaceFirst(""); !shorter.equals(text); shorter = CLASS.matcher(text).replaceFirst("")) {
@@ -122,11 +128,15 @@ final class QueryProblem {
 		return node != null && node.getNumber() != null && node.getNumber().getWantedBins() > e.getFewerSteps() && !NumberEdits.hasShares(node);
 	}
 
-	/** @return what the engine says about a table that is too large; null if that isn't the problem */
-	static SSBNTableTooLargeException tooLargeOf(Throwable problem) {
+	/**
+	 * @return what the panel can help with: a table that is too large, an uncertain finding next to a number, or an algorithm that doesn't know
+	 *         numbers; null if the problem is none of these
+	 */
+	static Throwable helpFor(Throwable problem) {
 		for (Throwable e = problem; e != null; e = e.getCause()) {
-			if (e instanceof SSBNTableTooLargeException) {
-				return (SSBNTableTooLargeException) e;
+			if (e instanceof SSBNTableTooLargeException || e instanceof UncertainFindingWithNumberException
+					|| e instanceof NumberNotAnsweredException && ((NumberNotAnsweredException) e).anotherAlgorithmCan()) {
+				return e;
 			}
 		}
 		return null;
