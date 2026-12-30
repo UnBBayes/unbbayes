@@ -56,6 +56,7 @@ public final class TableKeys {
 	 * @param names the column beside it, one name in each row
 	 */
 	public static void namesBeside(JTable table, JTable names) {
+		names.putClientProperty(NUMBERS, table);
 		KeyStroke paste = KeyStroke.getKeyStroke(KeyEvent.VK_V, Shortcuts.menuMask());
 		ActionListener pasted = table.getActionForKeyStroke(paste);
 		if (pasted instanceof ExcelAdapter) {
@@ -165,10 +166,20 @@ public final class TableKeys {
 		});
 	}
 
-	/** @return whether what was typed counts; after a refusal the selection stays on that cell, to type again */
-	private static boolean counted(JTable table) {
-		table.putClientProperty(CptTableListener.REFUSED, null);
-		return table.getCellEditor().stopCellEditing() && table.getClientProperty(CptTableListener.REFUSED) == null;
+	/** On a column of names, the table of numbers beside it, where a refused name is marked. */
+	private static final String NUMBERS = "unbbayes.gui.table.numbers";
+
+	/**
+	 * Ends the typing in a table's cell.
+	 *
+	 * @param table the table of the numbers, or the column of names beside it
+	 * @return whether what was typed counts; after a refusal the selection stays on that cell, to type again
+	 */
+	public static boolean counted(JTable table) {
+		Object beside = table.getClientProperty(NUMBERS);
+		JTable marked = beside instanceof JTable ? (JTable) beside : table;
+		marked.putClientProperty(CptTableListener.REFUSED, null);
+		return table.getCellEditor().stopCellEditing() && marked.getClientProperty(CptTableListener.REFUSED) == null;
 	}
 
 	private static void below(JTable table) {

@@ -17,6 +17,8 @@ import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 
+import unbbayes.gui.table.TableKeys;
+
 /**
  * <b>F6</b> and <b>⇧F6</b>, which move the keyboard's focus to the next and the previous part of a window (Core 5.0,
  * #2981): tool bar, list, canvas, panel. A part gets the focus where it had it last, or at its first control. Parts
@@ -95,7 +97,7 @@ public final class PartKeys {
 			return false;
 		}
 		JTable table = (JTable) SwingUtilities.getAncestorOfClass(JTable.class, from);
-		if (table != null && table.isEditing() && !table.getCellEditor().stopCellEditing()) {
+		if (table != null && table.isEditing() && !TableKeys.counted(table)) {
 			return true;
 		}
 		Component next = move(table != null ? table : from, e.isShiftDown() ? -1 : 1);

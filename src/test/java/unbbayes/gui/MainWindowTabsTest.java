@@ -219,6 +219,18 @@ public class MainWindowTabsTest {
 			assertEquals("0.2", String.valueOf(table[0].getValueAt(0, 1)));
 			assertFalse("and the focus went on", SwingUtilities.isDescendingFrom(focusOwner(), table[0]));
 		});
+		focus(table[0]);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(table[0].editCellAt(0, 1));
+			((JTextField) table[0].getEditorComponent()).setText("abc");
+			table[0].getEditorComponent().requestFocusInWindow();
+		});
+		EdtTestSupport.settle();
+		press(0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("0.2", String.valueOf(table[0].getValueAt(0, 1)));
+			assertTrue("a refused value keeps the focus", SwingUtilities.isDescendingFrom(focusOwner(), table[0]));
+		});
 		EdtTestSupport.runOnEdt(() -> ((AbstractButton) named(second, "seeBeliefs")).doClick(0));
 		boolean[] shown = new boolean[1];
 		for (long end = System.currentTimeMillis() + 60000; !shown[0] && System.currentTimeMillis() < end; Thread.sleep(20)) {
