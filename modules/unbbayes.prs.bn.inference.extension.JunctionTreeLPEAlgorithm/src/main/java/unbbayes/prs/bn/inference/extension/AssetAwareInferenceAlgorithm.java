@@ -19,6 +19,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.bn.AssetNetwork;
 import unbbayes.prs.bn.AssetNode;
 import unbbayes.prs.bn.Clique;
@@ -2093,7 +2094,9 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 							+ " is neither a hard nor a negative evidence, so it is not kept as permanent evidence.");
 					continue;
 				}
-				getPermanentEvidenceMap().put((TreeVariable)entry.getKey(), state);
+				// the caller may hold the node of another network: a node already kept under the same name stays the key (issue #37)
+				TreeVariable key = SameName.find(getPermanentEvidenceMap().keySet(), entry.getKey());
+				getPermanentEvidenceMap().put(key == null ? (TreeVariable)entry.getKey() : key, state);
 			}
 		}
 		
@@ -2992,6 +2995,14 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 				// note: if nodes == null || nodes.isEmpty(), then superclass failed to return cliques containing a single node, so node is not present in JT
 				return Collections.emptyList();
 			}
+			
+			// the caller may give nodes of another network: the clique built below must hold this network's ones (issue #37)
+			List<INode> ownNodes = new ArrayList<INode>(nodes.size());
+			for (INode node : nodes) {
+				Node own = singleEntityNetwork.getNode(node.getName());
+				ownNodes.add(own == null ? node : own);
+			}
+			nodes = ownNodes;
 			
 			Clique newClique = null;	// the clique to return
 			

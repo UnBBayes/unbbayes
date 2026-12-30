@@ -29,6 +29,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
@@ -72,13 +73,28 @@ import unbbayes.prs.id.UtilityNode;
  * because its node is deleted. The line above it can be dragged.
  * <p>
  * It opens as high as its content needs, up to half of the height, and grows if the next node needs more. A height that the user
- * dragged stays as long as the window is open.
+ * dragged stays as long as the window is open; the line can't be dragged lower than the table can be used with.
+ * <p>
+ * In a low window half may not be enough to use the table: to see its title line, the names of the parents and two rows. It then
+ * gets just that, if the canvas keeps {@value #CANVAS_LEAST} px, and else all of the place until it is closed (#2994).
  */
 class ModelTableDock extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	/** Lower than this, in pixels at 100%, a canvas with its tools is of no use beside a table. */
+	private static final int CANVAS_LEAST = 160;
+
+	/** What is left of the canvas with its tools, however far up the line is dragged. */
+	private static final int TOOLS_LEAST = 80;
+
 	private final Component canvas;
+	/** What goes away while the table has all of the place. */
+	private Component[] network;
+	/** Whether the table has all of the place now. */
+	private boolean alone;
+	/** The width of the line to drag, while it is away. */
+	private int divider;
 	private final JPanel place = new JPanel(new BorderLayout());
 	/** the only part of the title line that gives way in a narrow window, ending in "…" */
 	private final JLabel title = new JLabel() {
@@ -157,6 +173,7 @@ class ModelTableDock extends JPanel {
 	ModelTableDock(Component canvas, ResourceBundle words) {
 		super(new BorderLayout());
 		this.canvas = canvas;
+		this.network = new Component[] {canvas};
 		this.words = words;
 		refusal = UpdateLine.closable(words, () -> {
 			endEditing();
@@ -243,7 +260,7 @@ class ModelTableDock extends JPanel {
 		head.add(second, BorderLayout.SOUTH);
 		place.add(head, BorderLayout.NORTH);
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
-		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
+		canvas.setMinimumSize(new Dimension(0, UIScale.scale(TOOLS_LEAST)));
 
 		// Esc closes the table from the canvas and from the table; a cell that is edited, and a tool of the canvas, take Esc first
 		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeTable");
@@ -268,6 +285,14 @@ class ModelTableDock extends JPanel {
 			}
 		});
 		add(canvas, BorderLayout.CENTER);
+	}
+
+	/**
+	 * @param parts what goes away while the table has all of the place; where this isn't said, the whole canvas. A line that
+	 * stays above the table is left out of them.
+	 */
+	void setNetworkParts(Component... parts) {
+		network = parts;
 	}
 
 	/** @param action what to do after the table was closed, for example to give the canvas the focus */
@@ -828,6 +853,7 @@ class ModelTableDock extends JPanel {
 		// the canvas moves out of the split, and would lose the focus on the way
 		Component back = focused != null && SwingUtilities.isDescendingFrom(focused, canvas) ? focused : before;
 		open = false;
+		setAlone(false); // the network comes back, before it gets the focus
 		remove(split);
 		split.setTopComponent(null);
 		split.setBottomComponent(null);
@@ -916,7 +942,7 @@ class ModelTableDock extends JPanel {
 	/** Takes a line that isn't where this class put it for one that the user dragged. */
 	private void noticeDrag() {
 		// after the height of the whole changed, the split has not moved its line yet, and it is no drag
-		if (given >= 0 && split.getHeight() == of && place.getHeight() > 0) {
+		if (!alone && given >= 0 && split.getHeight() == of && place.getHeight() > 0) {
 			int now = split.getHeight() - split.getDividerLocation() - split.getDividerSize();
 			if (now != given) {
 				chosen = now;
@@ -933,11 +959,93 @@ class ModelTableDock extends JPanel {
 		Dimension all = place.getPreferredSize();
 		// a table that is wider than its place gets a scrollbar along the bottom, which must not hide a row (#2986)
 		int bar = all.width > split.getWidth() ? UIManager.getInt("ScrollBar.width") : 0;
-		int wanted = chosen >= 0 ? chosen : Math.min(height / 2, all.height + bar);
-		wanted = Math.max(place.getMinimumSize().height, Math.min(wanted, height - split.getDividerSize()));
-		split.setDividerLocation(height - split.getDividerSize() - wanted);
-		given = wanted;
+		int usable = usableHeight(bar);
+		int between = alone ? divider : split.getDividerSize();
+		// a height that the user dragged counts, as long as the table can be used with it; below that the line stops
+		boolean held = Math.min(chosen, height - between - UIScale.scale(TOOLS_LEAST)) >= usable; // and the window is high enough for it
+		int wanted = held ? chosen : chosen >= 0 ? usable : Math.min(height / 2, all.height + bar);
+		boolean whole = false;
+		if (!held && usable > height / 2) {
+			whole = height - between - usable < UIScale.scale(CANVAS_LEAST);
+			wanted = usable;
+		}
+		setAlone(whole);
+		if (whole) {
+			int above = canvas.isVisible() ? canvas.getPreferredSize().height : 0; // the line that says why it didn't compile
+			split.setDividerLocation(above);
+			given = -1;
+		} else {
+			wanted = Math.max(place.getMinimumSize().height, Math.min(wanted, height - split.getDividerSize()));
+			split.setDividerLocation(height - split.getDividerSize() - wanted);
+			given = wanted;
+		}
 		of = height;
+	}
+
+	/**
+	 * @param bar the height of the scroll bar along the bottom, or 0
+	 * @return how high the table has to be to use it: its title line, the names of the parents and two rows of numbers
+	 */
+	private int usableHeight(int bar) {
+		JTable table = firstTable(content);
+		if (table == null) {
+			return place.getMinimumSize().height;
+		}
+		int more = Math.max(0, table.getRowCount() - 2) * table.getRowHeight();
+		// all of the place, so that the line with the totals under the table is counted too, less the other rows
+		return place.getPreferredSize().height - more + bar;
+	}
+
+	private static JTable firstTable(Component in) {
+		if (in instanceof JTable) {
+			return (JTable) in;
+		}
+		if (in instanceof JTabbedPane) { // the first tab has the table
+			return ((JTabbedPane) in).getTabCount() > 0 ? firstTable(((JTabbedPane) in).getComponentAt(0)) : null;
+		}
+		if (in instanceof JScrollPane) {
+			return firstTable(((JScrollPane) in).getViewport().getView());
+		}
+		if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				JTable found = firstTable(child);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Takes the network away and gives the table its place, or brings it back. */
+	private void setAlone(boolean whole) {
+		if (whole == alone) {
+			return;
+		}
+		alone = whole;
+		Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		boolean onNetwork = false;
+		for (Component part : network) {
+			onNetwork |= focused != null && SwingUtilities.isDescendingFrom(focused, part);
+			part.setVisible(!whole);
+		}
+		canvas.setMinimumSize(new Dimension(0, whole ? 0 : UIScale.scale(TOOLS_LEAST)));
+		if (whole && onNetwork) {
+			focusFirstNumber(content); // else it goes to a control where Esc doesn't close the table
+		}
+		if (whole) {
+			divider = split.getDividerSize();
+		}
+		split.setDividerSize(whole ? 0 : divider);
+	}
+
+	/** @return the parts that F6 goes through here: the canvas with its tools while it shows, and the table while it is open */
+	List<JComponent> getParts() {
+		JComponent above = (JComponent) canvas;
+		if (!open) {
+			return Arrays.asList(above);
+		}
+		return alone ? Arrays.asList((JComponent) place) : Arrays.asList(above, place);
 	}
 
 	/** @return where the table and its title line are, for tests */

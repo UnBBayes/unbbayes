@@ -63,7 +63,9 @@ plug-ins it finds there (`UnBBayesPluginContextHolder`). So:
   time UnBBayes starts). Put your own plug-ins there, unzipped the same way. This is the folder to use with the
   zero-install desktop app, whose own `plugins` folder is read-only. To use another folder, start UnBBayes with
   `-Dunbbayes.user.plugins=<folder>`;
-- if there are several copies of a plug-in, **the newest one loads**, whichever of the two folders it is in. Of the same
+- **UnBBayes 5** also has a folder of its own, `~/.unbbayes/5/plugins`. Its plug-in manager, **Plugins > Manage
+  plug-ins…**, writes only there; see [Add a plug-in](../get-started/install.md#4-add-a-plug-in);
+- if there are several copies of a plug-in, **the newest one loads**, whichever folder it is in. Of the same
   version, the one in `plugins/` loads. If the newest can't be used, for example because it needs a newer UnBBayes, the
   newest one that can be used loads, and a notice at start-up says so. The error output names each copy that was left out
   (since version 4.53.0; before, a copy in your folder was refused, also a newer one).
@@ -220,6 +222,9 @@ the plug-in's name. To give them names, add `examples/examples.json` (UTF-8):
 ```
 
 - They show in the order of the list. Files that are not on it, such as data files, stay hidden.
+- An entry can name the evidence that comes with it, in `evidence`: a list, each with `file`, `name` and `description` as
+  above. A plug-in's window reads it with `unbbayes.gui.OpenedExample.of(component)`, which also says where the example is
+  (new in core 4.55.0).
 - `file` is relative to `examples/` and must be inside it. For a model made of several files, name their folder.
 - An entry that names no such file is left out. Without a list, or with one that is not valid JSON, every file UnBBayes can
   open shows by its file name.

@@ -305,6 +305,15 @@ public class DefaultOOBNContinuousNode extends ContinuousNode implements
 	}
 
 
+	/**
+	 * Goes with {@link #equals(Object)}, which compares names: two equal nodes need one hash, also when a plain node's hash is
+	 * its own (issue #37).
+	 */
+	@Override
+	public int hashCode() {
+		return String.valueOf(getName()).hashCode();
+	}
+
 	/* (non-Javadoc)
 	 * @see java.lang.Object#equals(java.lang.Object)
 	 */

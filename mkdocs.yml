@@ -381,6 +381,7 @@ nav:
       - Core 5.0 windows: design/core-5.md
       - The plug-in manager: design/plugin-manager.md
       - MEBN editor 2.0: design/mebn-editor-2.md
+      - PR-OWL 2 in the MEBN editor: design/prowl2.md
       - MEBN Learning 0.3.0: design/mebn-learning-0.3.md
       - Learning 2.0: design/learning-2.md
       - "Learning 2.0: the API": design/learning-2-api.md

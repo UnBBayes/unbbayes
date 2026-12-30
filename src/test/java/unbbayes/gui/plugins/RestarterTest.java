@@ -66,6 +66,8 @@ public class RestarterTest {
 				found++;
 			}
 		}
+		assertTrue("FlatLaf's native library", pom.contains("<Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>"));
+		assertTrue(script.contains("--enable-native-access=ALL-UNNAMED"));
 		assertTrue("Protégé's window layout", pom.contains("java.xml/com.sun.org.apache.xml.internal.serialize</Add-Exports>"));
 		assertEquals(4, found);
 	}

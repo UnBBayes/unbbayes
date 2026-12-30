@@ -13,6 +13,8 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
+import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
+import unbbayes.prs.mebn.ssbn.UncertainFindingWithNumberException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 
 /** What to say about a question that failed (#2880): why, in which MFrag, and everything for <i>Show details</i>. */
@@ -20,6 +22,9 @@ final class QueryProblem {
 
 	/** The class that an exception writes before its cause's message. */
 	private static final Pattern CLASS = Pattern.compile("^(?:[a-z][\\w$]*\\.)+[A-Z][\\w$]*(?::\\s*|$)");
+
+	/** So many numbers that nobody observed are named in the message. */
+	private static final int NAMED = 5;
 
 	private QueryProblem() {
 	}
@@ -36,6 +41,10 @@ final class QueryProblem {
 			}
 			if (e instanceof SSBNTableTooLargeException) {
 				return tooLarge((SSBNTableTooLargeException) e, model, words);
+			}
+			if (e instanceof UncertainFindingWithNumberException) {
+				UncertainFindingWithNumberException finding = (UncertainFindingWithNumberException) e;
+				return words.get("askUncertain", finding.getNode() + "(" + String.join(", ", finding.getEntities()) + ")");
 			}
 			String text = e.getMessage() == null ? "" : e.getMessage().trim();
 			for (String shorter = CLASS.matcher(text).replaceFirst(""); !shorter.equals(text); shorter = CLASS.matcher(text).replaceFirst("")) {
@@ -73,7 +82,64 @@ final class QueryProblem {
 		} else {
 			said = words.get("askTableTooLarge", asQuestion(e.getWhat(), model), words.number(e.getCells()), limit);
 		}
-		return said + " " + words.get("askFewer");
+		if (e.getUnobserved().isEmpty()) {
+			return canNarrow(e) ? said : said + " " + words.get("askFewer"); // else nothing would say what helps
+		}
+		List<String> labels = new ArrayList<String>();
+		for (String label : e.getUnobserved()) {
+			labels.add(withEntitiesAsEntered(label, model));
+		}
+		int many = labels.size();
+		if (many == 1) {
+			return said + " " + words.get("askUnobservedOne", labels.get(0));
+		}
+		// more would push the button out of sight; the details have them all
+		String names = many <= NAMED ? String.join(", ", labels)
+				: words.get("someAndMore", String.join(", ", labels.subList(0, NAMED)), many - NAMED);
+		return said + " " + words.get("askUnobservedMany", many, names);
+	}
+
+	/** The engine can write an entity in other letters than the knowledge base has it (#3389). */
+	static String asEntered(String name, MultiEntityBayesianNetwork model) {
+		for (ObjectEntityInstance entity : model.getObjectEntityContainer().getListEntityInstances()) {
+			if (entity.getName().equalsIgnoreCase(name)) {
+				return entity.getName();
+			}
+		}
+		return name;
+	}
+
+	private static String withEntitiesAsEntered(String label, MultiEntityBayesianNetwork model) {
+		int open = label.indexOf('(');
+		if (open < 0 || !label.endsWith(")")) {
+			return label;
+		}
+		List<String> entities = new ArrayList<String>();
+		for (String entity : label.substring(open + 1, label.length() - 1).split(", ")) {
+			entities.add(asEntered(entity, model));
+		}
+		return label.substring(0, open + 1) + String.join(", ", entities) + ")";
+	}
+
+	/** @return whether the number that the engine names can be given the steps that it says, as the model is now */
+	static boolean canNarrow(SSBNTableTooLargeException e) {
+		ResidentNode node = e.getNodeToNarrow();
+		// a number given in shares has their steps, and its page has Steps off
+		return node != null && node.getNumber() != null && node.getNumber().getWantedBins() > e.getFewerSteps() && !NumberEdits.hasShares(node);
+	}
+
+	/**
+	 * @return what the panel can help with: a table that is too large, an uncertain finding next to a number, or an algorithm that doesn't know
+	 *         numbers; null if the problem is none of these
+	 */
+	static Throwable helpFor(Throwable problem) {
+		for (Throwable e = problem; e != null; e = e.getCause()) {
+			if (e instanceof SSBNTableTooLargeException || e instanceof UncertainFindingWithNumberException
+					|| e instanceof NumberNotAnsweredException && ((NumberNotAnsweredException) e).anotherAlgorithmCan()) {
+				return e;
+			}
+		}
+		return null;
 	}
 
 	/** @return a node of the network as a question is written: <code>DangerToSelf(ST0, T0)</code> for <code>DangerToSelf__ST0_T0</code> */

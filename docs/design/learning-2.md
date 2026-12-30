@@ -1,6 +1,6 @@
 # Learning 2.0: UX spec
 
-**Status:** Design review; the direction was approved by Rommel on 2026-12-23 — **Issues:** #1153 (this design), #1155 to #1157 (the build), #2207 (update with new data), #1095 (arc review) — **Updated:** 2026-12-28 — **Owner:** Org · Product designer
+**Status:** Approved: the direction by Rommel on 2026-12-23, the page by the [independent review](https://github.com/UnBBayes/unbbayes/issues/1153#issuecomment-8168034961) on 2026-12-28, and the parts added on 2026-12-30 by [their own review](https://github.com/UnBBayes/unbbayes/pull/4869). Ships with Core 5.0 — **Issues:** #1153 (this design), #1155 to #1157 (the build), #2207 (update with new data), #1095 (arc review) — **Updated:** 2026-12-30 — **Owner:** Org · Product designer
 
 **Context.** The Learning plug-in builds a Bayesian network from a table with one case per row: first the arcs, then the
 probabilities. Today it opens four small windows one after another, with no way back, and *TAN*, *BAN*, *Virtual Evidence
@@ -20,6 +20,8 @@ and can correct it. Someone who knows the algorithms still finds every setting.
 - **What the data can't tell is shown, not hidden:** an arc with an open direction is dashed, and two arcs that compete are named.
 - **It needs the windows of Core 5.0** ([Core 5.0 windows](core-5.md)) and uses the steps of
   [MEBN Learning 0.3.0](mebn-learning-0.3.md).
+
+**Added on 2026-12-30:** the pictures of [More settings](#more-settings) and of [Save the settings…](#save-the-settings), and what comes with Core 5.0 and what waits for 2.1 ([the ruling](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8225893337)). *Compare…* is one of those that wait, so its button left the pictures of step 4.
 
 ## What Rommel decided
 
@@ -97,10 +99,39 @@ each arc comes back can't be checked, because resampling needs complete rows. In
 
 - **The score** says what it does in words. BIC is the default. A score that doesn't suit the method isn't offered: with K2 or GH, the open directions that GES shows would be wrong, because those scores don't rate them equally.
 - **Check how often each arc comes back** is ticked, and stays as the person leaves it. It is off, with the reason beside it, when values are missing, and not shown for the averaged method, which has its own resamples.
-- **Most parents for one variable** is one number under *More settings*, for GES, Tabu, hill climbing, MMHC and K2, which all obey it. It starts at 10, as today. PC-stable, B and the classifiers don't have it.
-- The seed and the number of resamples (200) are under *More settings*. The same data, settings and seed always give the same result.
 
-**What you already know** opens the page below. Each line is a sentence: *must point to*, *can't point to*, *comes before*, and *every other variable* can be either side.
+#### More settings
+
+![More settings, for the recommended method](../assets/design/learning-2/light/19-more-settings.png#only-light)
+![More settings, for the recommended method](../assets/design/learning-2/dark/19-more-settings.png#only-dark)
+
+**More settings** opens the rest in the same card, and **Fewer settings** closes it. It stays as the person leaves it. A method shows only the settings it uses:
+
+| Setting | Starts at | Takes | Methods |
+|---|---|---|---|
+| **Most parents for one variable** | 10 | a whole number, 0 or more | GES, Tabu, averaged Tabu, hill climbing, MMHC, K2 |
+| **Most steps** | empty: until nothing gets better | empty, or a whole number, 0 or more | GES, Tabu, averaged Tabu, hill climbing, MMHC |
+| **Resamples** | 200; 50 for averaged Tabu | a whole number, 1 or more | All |
+| **Seed** | 1 | any whole number, also below 0 | All. The same data, settings and seed always give the same result |
+| **Also try turning arcs** | ticked | — | GES |
+| **Networks not to go back to** | 10 | a whole number, 0 or more | Tabu, averaged Tabu |
+| **Steps without a better one** | 10 | a whole number, 1 or more | Tabu, averaged Tabu |
+| **New starts** | 0 | a whole number, 0 or more | Hill climbing, MMHC |
+| **Arcs changed at each start** | 1; only when *New starts* isn't 0 | a whole number, 1 or more | Hill climbing, MMHC |
+| **Most variables in one test** | empty: no limit | empty, or a whole number, 0 or more | MMHC |
+| **Rows that the prior is worth** | 1 | a number more than 0 | Every method with a score, only when the score is BDeu |
+| In the card: **Significance level** | 0.05 | a number more than 0 and less than 1 | PC-stable, MMHC |
+| In the card: **Share to keep** | 50% | 0% or more, and less than 100% | Averaged Tabu |
+| In the card: **Least gain for one more parent** | 1 | a number, 0 or more | K2 |
+
+- *Share to keep*, *Least gain for one more parent*, *Significance level* and *No limit (may be slow)* belong to the choice of the method, so they stand in the card without opening *More settings*. MMHC shows its *Significance level* there too.
+- **A setting that was changed** shows when the card is closed: *More settings (2 changed)*. **Use the recommended settings**, the last line of the open card, sets them all back.
+- **A number that can't be used** keeps its field red, with the reason in place of the line beside it. The reason is the *Takes* of its row, in the [words](#words): *A whole number, 1 or more.* **Learn the network** is off until it is right, and its tooltip names the field.
+- ***Resamples* is off while nothing is checked:** when *Check how often each arc comes back* isn't ticked, or is off because values are missing. It keeps its number. That box says whether to check, so the field doesn't take 0, although the program does: there, 0 means no check.
+
+#### What you already know
+
+**Add what you know…** opens the page below. Each line is a sentence: *must point to*, *can't point to*, *comes before*, and *every other variable* can be either side.
 The same facts can be drawn on the picture. The methods obey them, whatever the data say. A method that can't obey them (PC-stable, B and all the classifiers) is off while there are lines, and says why.
 
 ![What you already know](../assets/design/learning-2/light/06-known.png#only-light)
@@ -118,7 +149,9 @@ The same facts can be drawn on the picture. The methods obey them, whatever the 
 
 Lines that can't all hold are marked before the run: *These three lines form a circle: Asia, Tuberculosis, TbOrCa.*
 
-**The order** appears only for K2, and the line under the title says that this method needs it. While nobody has set it, the page says so and offers **Use the recommended method**. **This order is right**
+#### The order
+
+It appears only for K2, and the line under the title says that this method needs it. While nobody has set it, the page says so and offers **Use the recommended method**. **This order is right**
 takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as the buttons do. One variable is always selected.
 
 ![The method that needs an order](../assets/design/learning-2/light/07-order.png#only-light)
@@ -175,6 +208,8 @@ takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as t
 ![Two networks learned from the same rows](../assets/design/learning-2/light/12-compare.png#only-light)
 ![Two networks learned from the same rows](../assets/design/learning-2/dark/12-compare.png#only-dark)
 
+**Comes in 2.1** ([#1156](https://github.com/UnBBayes/unbbayes/issues/1156)). Until then step 4 has no such button.
+
 **Compare…** asks for a second method, or a network file with the same variables, learns with the same rows and settings, and shows both. Nodes stay in the same
 places. Dashed arcs count as the same in either direction. The table has one row for each pair of variables where they differ. **Save the comparison…** writes that table and both pictures.
 
@@ -188,8 +223,11 @@ method. **Learn again…** goes back to the steps with the same choices. The lea
 
 ### Save the settings
 
-**Save the settings…** writes a small text file, so that somebody else gets the same network ([#1304](https://github.com/UnBBayes/unbbayes/issues/1304)). It isn't drawn yet; piece 8 draws it.
+**Save the settings…** writes a small text file, so that somebody else gets the same network ([#1304](https://github.com/UnBBayes/unbbayes/issues/1304)). The link stands under *Learned from*, in the picture above. It opens the usual window for saving, beside the data file.
 
+- **When it shows:** in the tab that **Open the network** opened, until that tab is closed, also after the network is saved. The choices and the changes in Review are known only there. A network that is opened from a file has no **Learned from**, so no link either.
+- **Not after *Fill in the tables* or *Update*.** They start from a network that the person already has, which the file doesn't hold.
+- **A classifier has the link too.** Its file also says which variable to predict, which clues are in, and the kind: *Each on at most one other*, *As the data say*, or that the clues are scores. Only *As the data say* has a method and its settings. Opening the file shows *Learn a classifier*, at step 3.
 - **Its name** is `Chest_Clinic_en.learning-settings`. With `.txt`, *File › Open…* would take it for data.
 - **What it has:**
     - how the data were read, the columns, the method and its settings, the seed, and what the person already knew;
@@ -197,9 +235,16 @@ method. **Learn again…** goes back to the steps with the same choices. The lea
     - the version of Learning, because a later one can find other arcs ([#4114](https://github.com/UnBBayes/unbbayes/issues/4114));
     - the name of the data file, its number of rows, and a fingerprint (SHA-256) of the rows as they were read. The rows themselves aren't in it.
 - **Opening it** with *File › Open…* reads the data beside it, or asks for them, and shows step 3 with every choice made. After **Learn the network**, the changes are made again in Review, each with *you*. One that isn't possible any more is left out, and the status line names it.
-- **When something differs,** step 3 says so, and learning still works:
+
+![Step 3 after a settings file was opened beside other rows](../assets/design/learning-2/light/18-from-settings.png#only-light)
+![Step 3 after a settings file was opened beside other rows](../assets/design/learning-2/dark/18-from-settings.png#only-dark)
+
+- **The line under the title** says where the choices come from: *The choices come from Chest_Clinic_en.learning-settings.* It goes when the person changes one of them.
+- **Your changes in Review** counts what will be made again. The card is there only when the file has changes.
+- **When something differs,** a note in step 3 says so, and learning still works. With both, there are two notes, the rows first:
     - **Other rows,** by the fingerprint: *These aren't the rows that the settings were saved with, so the network can be another one.* The same rows with another separator have the same fingerprint. In another order they don't, because the resamples depend on the order.
     - **Another version:** *The settings were saved with Learning 2.0.0. This is 2.1.0, which can find other arcs.*
+- **When it can't be opened,** nothing changes, and the message says why: *This file isn't a settings file of Learning.* · *These data have no column {0}, which the settings need. Choose other data.* The second one has **Choose the data…**.
 
 ## Update a network with new data
 
@@ -228,8 +273,8 @@ The arcs stay. The page is the one of the update, without the counts, and the bu
 
 - The same four steps. Step 2 asks what to predict, and the picture shows the shape the network will have.
 - **The variable to predict is always in.** Its box is ticked and off, with the tooltip *To leave this one out, choose another variable to predict.* Leaving out other columns never changes which one is predicted ([#3432](https://github.com/UnBBayes/unbbayes/issues/3432)).
-- **Each on at most one other** is TAN. Step 3 then has no method, score or order to choose. It says *The clues are connected by a tree: each one depends on what you predict and on at most one other clue.* and has the button **Learn the network**.
-- **As the data say** is BAN, and step 3 asks for the method and the score. With both, *What you already know* is off, with the reason, because a classifier can't obey it.
+- **Each on at most one other** is TAN. Step 3 then has no method, score or order to choose. It says *The clues are connected by a tree: each one depends on what you predict and on at most one other clue.* and has the button **Learn the network**. No method means no **More settings** either.
+- **As the data say** is BAN, and step 3 asks for the method and the score, with that method's own **More settings**. With both, *What you already know* is off, with the reason, because a classifier can't obey it.
 - **When the clues are scores** (numbers from 0 to 1, one column for each clue), step 2 says *These columns are scores. Each one is read as the chance that its clue is true.* The clues can't depend on each other then. This is today's *Virtual Evidence Learning*.
 
 ## Where every function goes
@@ -262,20 +307,26 @@ The arcs stay. The page is the one of the update, without the counts, and the bu
 
 ## Where the planned functions go
 
-Every planned function of Learning has a place here, or the reason why it has none. Checked against the open issues on 2026-12-28.
+Every planned function of Learning has a place here, or the reason why it has none. Checked against the open issues on 2026-12-28, and against the ruling for Core 5.0 on 2026-12-30.
 
-**In 2.0**
+**In 2.0, with Core 5.0**
 
 | Function | Where it goes |
 |---|---|
-| The result doesn't depend on the order of the columns ([#4114](https://github.com/UnBBayes/unbbayes/issues/4114)) | No control. A method that still depends on it says so under its name in step 3: *With the columns in another order, this method can find other arcs.* K2 needs no such line: its order is on the page |
-| A range for each learned probability ([#4115](https://github.com/UnBBayes/unbbayes/issues/4115)). It doesn't hold 2.0 | Beside the number, in the network's table and in the node's panel, not on this page. The Research lead first says what the range means; it gets a design of its own then. It says nothing about the arcs, so it never stands beside a share of resamples |
-| Where each arc came from ([#1097](https://github.com/UnBBayes/unbbayes/issues/1097)) | *you* on the arc in Review, and *required* for an arc that had to be there. The learned network keeps it: an arc's panel in *Model* says *From the data*, *From you* or *Suggested by the Assistant, accepted by you* |
+| The result doesn't depend on the order of the columns ([#4114](https://github.com/UnBBayes/unbbayes/issues/4114)) | No control. In 2.0 the page says it; in 2.1 the methods are repaired. A method that still depends on it says so under its name in step 3: *With the columns in another order, this method can find other arcs.* K2 needs no such line: its order is on the page |
 | Repeat somebody else's result ([#1304](https://github.com/UnBBayes/unbbayes/issues/1304)) | [Save the settings…](#save-the-settings) in *Learned from* |
 | The class variable when columns are left out ([#3432](https://github.com/UnBBayes/unbbayes/issues/3432)) | Step 2 of [Learn a classifier](#learn-a-classifier) |
 | Counts that add up from one update to the next ([#567](https://github.com/UnBBayes/unbbayes/issues/567)) | No control. The note *The new tables will come from the 500 new rows only* goes, and *How it decides* says how many rows the tables stand for |
-| Update, compare, fill in the tables ([#2207](https://github.com/UnBBayes/unbbayes/issues/2207), [#1156](https://github.com/UnBBayes/unbbayes/issues/1156), [#3139](https://github.com/UnBBayes/unbbayes/issues/3139)) | Their own sections above |
+| Update, fill in the tables ([#2207](https://github.com/UnBBayes/unbbayes/issues/2207), [#3139](https://github.com/UnBBayes/unbbayes/issues/3139)) | Their own sections |
 | An arc drawn behind a node ([#2484](https://github.com/UnBBayes/unbbayes/issues/2484)) | Review places its nodes with Core's *Arrange*, which keeps arcs away from other nodes where it can. The person can move them |
+
+**In 2.1**
+
+| Function | Where it goes |
+|---|---|
+| Compare two networks ([#1156](https://github.com/UnBBayes/unbbayes/issues/1156)) | [Compare](#compare) |
+| A range for each learned probability ([#4115](https://github.com/UnBBayes/unbbayes/issues/4115)) | Beside the number, in the network's table and in the node's panel, not on this page. The Research lead first says what the range means; it gets a design of its own then. It says nothing about the arcs, so it never stands beside a share of resamples |
+| Where each arc came from ([#1097](https://github.com/UnBBayes/unbbayes/issues/1097)) | In 2.0, Review already says *you* on an arc, and *required* for one that had to be there. In 2.1 the learned network keeps it: an arc's panel in *Model* says *From the data*, *From you* or *Suggested by the Assistant, accepted by you* |
 
 **Later**
 
@@ -295,7 +346,7 @@ Every planned function of Learning has a place here, or the reason why it has no
 | Issue | With 2.0 |
 |---|---|
 | *No limit* sends two values ([#2279](https://github.com/UnBBayes/unbbayes/issues/2279)), and *CSV data files* is only in English ([#2386](https://github.com/UnBBayes/unbbayes/issues/2386)) | Both go with their windows. They are worth repairing only in a 1.x release |
-| *Incremental Learning* stays in English in the Portuguese menu ([#4316](https://github.com/UnBBayes/unbbayes/issues/4316)) | Goes with the menu entry. If piece 11 is late, the entry stays, and the repair is needed |
+| *Incremental Learning* stays in English in the Portuguese menu ([#4316](https://github.com/UnBBayes/unbbayes/issues/4316)) | Goes with the menu entry, in Core 5.0 |
 
 **Outside this page:** columns of numbers, benchmarks, speed, faults without a screen, and the issues that only prepare a release.
 
@@ -358,14 +409,14 @@ start page through the extension point `LearningEntry`, as the older page propos
 
 ## Building order
 
-Small pull requests, in this order. Each one that changes a screen gets a design review. Learning 2.0 doesn't delay the current priorities: no team starts it before the PM opens the release.
+Small pull requests, in this order. Each one that changes a screen gets a design review. Learning 2.0 comes out together with Core 5.0 and asks for Core 5.0.0; until then it is built inside the new window.
 
 | # | Piece | Needs | From Core 5.0's shared parts ([#2981](https://github.com/UnBBayes/unbbayes/issues/2981)) |
 |---|---|---|---|
 | 1 | Built: the request, the run and the result, with stop and keep, and resamples that obey the facts (1, 2 and 8) | — | None |
 | 2 | Built: directions, competing arcs and contradicting facts (3, 4 and 5) | 1 | None |
 | 3 | The page in a tab: start page, steps at the left, title, buttons and status line | Core 5.0's tabs | Status line. **New:** the steps |
-| 4 | Steps 1 and 2: Data and Variables | 1, 3 | **New:** the table with boxes and small bars |
+| 4 | Steps 1 and 2: Data and Variables | 1, 3 | None. The table with boxes and small bars is built here, in Learning |
 | 5 | Step 3: method, settings, order, and *While it learns* | 1, 3 | None |
 | 6 | *What you already know* | 2, 5 | Canvas with *Arc*, as in Core's *Model* |
 | 7 | Step 4: Review with directions | 2, 5 | Tool with a word, right panel, number formatter. **New:** arc labels and dashed arcs |
@@ -373,10 +424,10 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 | 9 | Classifiers, and clues as scores (7) | 4, 5 | None |
 | 10 | Fill in the tables | 4, 8 | None |
 | 11 | Update with new data, in Incremental Learning (6) | 4, 7 | None |
-| 12 | Compare | 7 | None |
+| 12 | Compare, in 2.1 | 7 | None |
 | 13 | Tutorials, pictures and the migration guide, in English and Portuguese | What ships | None |
 
-**Smallest version to release:** 1 to 9, and 13. The four entries of today leave the *Tools* menu only when their task is in the new page: if 11 is late, *Incremental Learning* keeps its entry and its windows. If 10 or 12 is late, its card or button isn't shown.
+**Comes with Core 5.0:** 1 to 11, and 13 ([the ruling](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8225893337)). There is one *Learning* entry then, and the four entries of today leave the *Tools* menu, so filling in the tables (10) and updating (11) can't be late. If the design of *Save the settings…* isn't approved when 8 is ready, only that link waits for 2.1.
 
 **What Learning needs from Core** ([#3133](https://github.com/UnBBayes/unbbayes/issues/3133)):
 
@@ -386,7 +437,8 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 | **Arc labels** | Text on an arc, in a rounded box that stays readable over other arcs; one style for selected |
 | **Dashed arcs** | A dashed line that can be selected with a click and with the keyboard |
 | **A section in the right panel** | A plug-in adds one titled section to the panel of a node or of the network |
-| **Table with boxes** | Rows with a box, text, a small bar and a warning line; the arrow keys move, Space ticks |
+
+**The table with boxes** is Learning's own: rows with a box, text, a small bar and a warning line; the arrow keys move, Space ticks.
 
 ## Words
 
@@ -399,7 +451,19 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | Data · Variables · Learn · Review | Dados · Variáveis · Aprender · Revisar |
 | One column counts repeated rows | Uma coluna conta linhas repetidas |
 | Values that mean “missing” | Valores que significam “faltando” |
-| Method · Score · More settings | Método · Pontuação · Mais ajustes |
+| Method · Score · More settings · Fewer settings | Método · Pontuação · Mais ajustes · Menos ajustes |
+| More settings ({0} changed) · Use the recommended settings | Mais ajustes ({0} mudados) · Usar os ajustes recomendados |
+| Most parents for one variable · more parents need many more rows | Máximo de pais por variável · mais pais precisam de muito mais linhas |
+| Most steps · empty: until nothing gets better | Máximo de passos · vazio: até nada mais melhorar |
+| Resamples · for how often each arc comes back | Reamostras · para quantas vezes cada arco se repete |
+| Seed · the same seed gives the same result | Semente · a mesma semente dá o mesmo resultado |
+| Also try turning arcs | Tentar também inverter arcos |
+| Networks not to go back to · Steps without a better one | Redes às quais não voltar · Passos sem uma melhor |
+| New starts · Arcs changed at each start | Novos começos · Arcos mudados em cada começo |
+| Most variables in one test · empty: no limit | Máximo de variáveis em um teste · vazio: sem limite |
+| Rows that the prior is worth | Linhas que a distribuição a priori vale |
+| A whole number, {0} or more. · Empty, or a whole number, {0} or more. · A whole number. | Um número inteiro, {0} ou mais. · Vazio, ou um número inteiro, {0} ou mais. · Um número inteiro. |
+| A number more than 0. · A number, 0 or more. · A number more than 0 and less than 1. · 0% or more, and less than 100%. | Um número maior que 0. · Um número, 0 ou mais. · Um número maior que 0 e menor que 1. · 0% ou mais, e menos de 100%. |
 | Find the arcs from the data | Encontrar os arcos a partir dos dados |
 | Keep only the arcs that keep coming back | Manter só os arcos que se repetem |
 | I know the order of the variables | Eu sei a ordem das variáveis |
@@ -434,6 +498,11 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | The clues are connected by a tree: each one depends on what you predict and on at most one other clue. | As pistas são ligadas por uma árvore: cada uma depende do que você quer prever e de no máximo uma outra pista. |
 | Nothing is saved yet. Save as… writes a new file and opens it in its own tab. Your clinic.net stays as it is. | Nada foi salvo ainda. Salvar como… grava um arquivo novo e o abre em uma aba própria. Seu clinic.net fica como está. |
 | Save the settings… | Salvar os ajustes… |
+| The choices come from {0}. | As escolhas vêm de {0}. |
+| Your changes in Review · They are made again after learning. You can still change them. | Suas mudanças em Revisar · Elas são feitas de novo depois do aprendizado. Você ainda pode mudá-las. |
+| Directions you chose · Arcs you added · Arcs you removed | Direções que você escolheu · Arcos que você adicionou · Arcos que você removeu |
+| This file isn't a settings file of Learning. | Este arquivo não é um arquivo de ajustes do Aprendizado. |
+| These data have no column {0}, which the settings need. Choose other data. · Choose the data… | Estes dados não têm a coluna {0}, de que os ajustes precisam. Escolha outros dados. · Escolher os dados… |
 | These aren't the rows that the settings were saved with, so the network can be another one. | Estas não são as linhas com que os ajustes foram salvos, então a rede pode ser outra. |
 | The settings were saved with Learning 2.0.0. This is 2.1.0, which can find other arcs. | Os ajustes foram salvos com o Aprendizado 2.0.0. Este é o 2.1.0, que pode encontrar outros arcos. |
 | With the columns in another order, this method can find other arcs. | Com as colunas em outra ordem, este método pode encontrar outros arcos. |

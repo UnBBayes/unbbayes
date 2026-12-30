@@ -1,0 +1,50 @@
+# The tries by hand of the new MEBN editor (issue #2967): a real mouse on the Windows app as built. Started by hand and before a
+# release, not on each pull request.
+name: Windows tries
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tries:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: desktop
+
+      - name: Build the core, the plug-ins and the Windows app
+        id: install
+        shell: bash
+        env:
+          MVN: mvn
+        run: |
+          set -euo pipefail
+          mvn -B -q -DskipTests install assembly:single
+          tools/release/desktop/build-plugins.sh
+          tools/release/desktop/package.sh app-image windows-x64
+
+      - name: The tries
+        shell: bash
+        run: tools/hand-tries/run.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: target/hand-tries/*/pictures
+
+      - if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: desktop
+          complete: ${{ steps.install.outcome == 'success' }}

@@ -186,7 +186,8 @@ The most is 1000 steps. Type `1000` in the editor: `1,000` is refused, and `1.00
 ## When a question stops
 
 A table can get too large. MEBN then stops before it calculates, and the message says how large the table is and what helps. It never
-takes fewer steps without saying so. Only numbers that **nobody observed** count
+takes fewer steps without saying so. It names a number of steps only if it expects that number to fit in memory too, so it sometimes
+names none: observing some of the numbers still helps. Only numbers that **nobody observed** count
 ([#4158](https://github.com/UnBBayes/unbbayes/issues/4158) is about the last row):
 
 | What | What fits | What helps |

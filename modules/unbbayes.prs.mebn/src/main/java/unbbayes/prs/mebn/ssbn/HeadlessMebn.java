@@ -1194,12 +1194,14 @@ public final class HeadlessMebn {
 	 * @param prune    whether the SSBN step prunes
 	 * @param maxCells the call's {@link Options#maxCells(long)}; 0 for no cap
 	 */
-	private static LaskeySSBNGenerator newGenerator(boolean prune, final long maxCells) {
+	static LaskeySSBNGenerator newGenerator(boolean prune, final long maxCells) {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, prune ? "true" : "false");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+		// no window could raise a limit on the number of nodes; the budgets of the call hold (#3281)
+		parameters.setParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT, String.valueOf(Long.MAX_VALUE));
 		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters) {
 			@Override
 			protected void checkTables(SSBN ssbn, CountingChains chains) throws SSBNTableTooLargeException {

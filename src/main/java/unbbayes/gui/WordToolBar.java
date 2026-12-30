@@ -37,6 +37,8 @@ public class WordToolBar extends PartRow {
 	private static final int BETWEEN = 2;
 
 	private boolean ready;
+	/** In a bar narrower than this, in pixels at 100%, no word shows, also where the words would fit; 0 for never. */
+	private int wordsFrom;
 
 	/** @param accessibleName what a screen reader calls the bar, such as "Tools" */
 	public WordToolBar(String accessibleName) {
@@ -62,6 +64,12 @@ public class WordToolBar extends PartRow {
 	/** Sends what is added after this to the right end of the bar. */
 	public void addSpace() {
 		add(new Space());
+	}
+
+	/** Below this width, in pixels at 100%, the tools show their pictures only. The words stay as tooltips and accessible names. */
+	void setWordsFrom(int width) {
+		wordsFrom = width;
+		revalidate();
 	}
 
 	@Override
@@ -136,7 +144,7 @@ public class WordToolBar extends PartRow {
 
 		@Override
 		public void layoutContainer(Container bar) {
-			int words = ALL;
+			int words = bar.getWidth() < UIScale.scale(((WordToolBar) bar).wordsFrom) ? NONE : ALL;
 			while (words < NONE && sizeOf(bar, words).width > bar.getWidth()) {
 				words++;
 			}

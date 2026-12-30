@@ -1,5 +1,9 @@
 package unbbayes.gui.mebn.editor;
 
+import javax.swing.text.View;
+import javax.swing.plaf.basic.BasicHTML;
+import java.awt.Insets;
+import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -43,6 +47,9 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ssbn.NumberNotAnsweredException;
+import unbbayes.prs.mebn.ssbn.UncertainFindingWithNumberException;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 
@@ -78,12 +85,29 @@ class QueryPanel extends JPanel {
 
 		void loadEvidence();
 
+		/** @return the sets of evidence that come with the open example; none for a model of the user's own */
+		List<KnowledgeBaseMenu.ExampleSet> exampleSets();
+
+		/** Loads one of them in the place of what is there. */
+		void loadExample(KnowledgeBaseMenu.ExampleSet set);
+
 		void addResident();
 
 		void showOnCanvas(ResidentNode node);
 
 		/** Opens the node's table under the canvas. This panel stays. */
 		void openTable(ResidentNode node);
+
+		/** Changes the steps of the number in the model and asks again. */
+		/** Shows an observation on the <i>Evidence</i> tab: that of the node about these entities. */
+		void showEvidence(String node, List<String> entities);
+
+		void showOptions();
+
+		void useFewerSteps(ResidentNode node, int steps);
+
+		/** Opens the form of an observation of this node and these entities. */
+		void addObservation(ResidentNode node, List<String> entities);
 
 		/** @return who else has the engine, as a sentence; null if it is free, or has this window's question */
 		String busy();
@@ -94,6 +118,10 @@ class QueryPanel extends JPanel {
 
 	private final Words words;
 	private final transient Evidence evidence;
+	/** The evidence of the example, offered while there is no observation (#4741). */
+	private final JPanel cards = column();
+	/** What the cards were made of; null if there is none. */
+	private String shownCards;
 	private final transient Entities entities;
 	private final transient Commands commands;
 
@@ -130,6 +158,14 @@ class QueryPanel extends JPanel {
 	private String failure, failureText, log;
 	/** The node whose table is the reason; null for another reason. */
 	private transient ResidentNode failedTable;
+	/** what helps a question whose table of numbers is too large; null else */
+	private transient Throwable helped; // the problem that the help is about, from QueryProblem.helpFor
+	private final JPanel help = column();
+	private final JTextArea helpText = Look.wrapped("");
+	private final JButton narrow = Look.button("queryUseSteps", "", null);
+	private final JButton observe = Look.link("queryAddObservation", "");
+	private final JButton showEvidence = Look.link("queryShowEvidence", "");
+	private final JButton options = Look.link("queryOptions", "");
 	private final Timer look = new Timer(LOOK_AGAIN, e -> showState());
 
 	QueryPanel(Words words, Evidence evidence, Entities entities, Commands commands) {
@@ -172,6 +208,29 @@ class QueryPanel extends JPanel {
 		message.setName("queryMessage");
 		message.table.setText(words.get("editTable"));
 		message.table.addActionListener(e -> commands.openTable(failedTable));
+		helpText.setName("queryHelp");
+		Look.primary(narrow);
+		narrow.setText(words.get("beliefsUseSteps", 2)); // hidden until a table is too large
+		narrow.addActionListener(e -> {
+			SSBNTableTooLargeException asked = (SSBNTableTooLargeException) helped;
+			forgetFailure();
+			commands.useFewerSteps(asked.getNodeToNarrow(), asked.getFewerSteps());
+		});
+		observe.setText(words.get("beliefsAddObservation"));
+		observe.addActionListener(e -> commands.addObservation(((SSBNTableTooLargeException) helped).getNodeToObserve(), entitiesToObserve()));
+		showEvidence.setText(words.get("askShowEvidence"));
+		showEvidence.addActionListener(e -> {
+			UncertainFindingWithNumberException finding = (UncertainFindingWithNumberException) helped;
+			commands.showEvidence(finding.getNode(), finding.getEntities());
+		});
+		options.setText(words.get("options"));
+		options.addActionListener(e -> commands.showOptions());
+		for (JComponent part : new JComponent[] { helpText, (JComponent) Box.createVerticalStrut(UIScale.scale(6)), narrow,
+				(JComponent) Box.createVerticalStrut(UIScale.scale(6)), observe, showEvidence, options }) {
+			part.setAlignmentX(LEFT_ALIGNMENT);
+			help.add(part);
+		}
+		cards.setName("queryExamples");
 		load = Look.button("queryLoad", words.get("loadEvidence"), null);
 		load.addActionListener(e -> commands.loadEvidence());
 		details = Look.button("queryDetails", words.get("showDetails"), null);
@@ -186,6 +245,8 @@ class QueryPanel extends JPanel {
 		add(4, form);
 		add(6, uses);
 		add(0, message);
+		add(8, help);
+		add(12, cards);
 		add(10, load); // Ask is off when it shows
 		add(10, ask);
 		add(10, details);
@@ -264,7 +325,11 @@ class QueryPanel extends JPanel {
 
 	/** Makes the question about this node. */
 	void setNode(ResidentNode node) {
-		if (running || node == this.node) {
+		if (running) {
+			return;
+		}
+		showInList(node);
+		if (node == this.node) {
 			return;
 		}
 		this.node = node;
@@ -283,10 +348,22 @@ class QueryPanel extends JPanel {
 			String type = String.valueOf(node.getOrdinaryVariableList().get(i).getValueType());
 			chosen.put(type + " " + seen.merge(type, 1, Integer::sum), names.get(i));
 		}
+		showInList(node);
 		this.node = node;
 		forgetFailure();
 		showRow();
 		fillForm();
+	}
+
+	/** Empties a filter that would keep the node the question is now about out of the list (#4819). */
+	private void showInList(ResidentNode asked) {
+		if (asked != null && !matches(asked, filter.getText())) {
+			filter.setText("");
+		}
+	}
+
+	private boolean matches(ResidentNode one, String typed) {
+		return Part.label(one, words).toLowerCase(Locale.ROOT).contains(typed.trim().toLowerCase(Locale.ROOT));
 	}
 
 	/** @return the node the question is about; null for none */
@@ -295,11 +372,10 @@ class QueryPanel extends JPanel {
 	}
 
 	private void fillTree() {
-		String wanted = filter.getText().trim().toLowerCase(Locale.ROOT);
 		DefaultMutableTreeNode root = new DefaultMutableTreeNode();
 		List<ResidentNode> nodes = evidence.nodes();
 		for (ResidentNode one : nodes) {
-			if (Part.label(one, words).toLowerCase(Locale.ROOT).contains(wanted)) {
+			if (matches(one, filter.getText())) {
 				root.add(new DefaultMutableTreeNode(one));
 			}
 		}
@@ -366,6 +442,7 @@ class QueryPanel extends JPanel {
 		failureText = null;
 		log = null;
 		failedTable = null;
+		helped = null;
 	}
 
 	/** Asks, if everything is there. */
@@ -418,10 +495,14 @@ class QueryPanel extends JPanel {
 			text = words.get(commands.loadsEvidence() ? "askNoEntitiesDo" : "askNoEntitiesDoNoLoading")
 					+ (canType ? " " + words.get("askNoEntitiesType") : "");
 		}
-		message.show(running ? null : title, text);
+		boolean offered = !running && !empty && failure == null && evidence.count() == 0 && offerExamples();
+		cards.setVisible(offered);
+		load.setText(words.get(offered ? "loadFromFile" : "loadEvidence"));
+		message.show(running || offered ? null : title, text); // the cards take the note's place
 		message.table.setVisible(failure != null && failedTable != null && evidence.has(failedTable)); // or it was deleted
-		load.setVisible(!running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
+		load.setVisible(offered || !running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
 		details.setVisible(!running && log != null);
+		showHelp();
 
 		int known = evidence.count();
 		uses.setText(known == 0 ? words.get("askUsesZero") : words.count("askUses", known));
@@ -430,7 +511,7 @@ class QueryPanel extends JPanel {
 		String busy = running ? null : commands.busy();
 		busyLine.setText(busy);
 		busyLine.setVisible(busy != null && !empty);
-		ask.setVisible(!running && !empty);
+		ask.setVisible(!running && !empty && !(help.isVisible() && narrow.isVisible())); // it would only stop at the same table
 		ask.setEnabled(why == null && busy == null);
 		ask.setToolTipText(busy != null ? busy : why);
 		ask.getAccessibleContext().setAccessibleDescription(ask.getToolTipText());
@@ -451,6 +532,60 @@ class QueryPanel extends JPanel {
 		tree.setEnabled(!running);
 		revalidate();
 		repaint();
+	}
+
+	/** Makes a card for each set of evidence that comes with the open example. @return whether there is one */
+	private boolean offerExamples() {
+		List<KnowledgeBaseMenu.ExampleSet> sets = commands.loadsEvidence() ? commands.exampleSets()
+				: Collections.<KnowledgeBaseMenu.ExampleSet>emptyList();
+		if (sets.isEmpty()) {
+			cards.removeAll();
+			shownCards = null;
+			return false;
+		}
+		JTextArea heading = Look.wrapped(words.get("askExampleEvidence"));
+		Look.theme(heading, Font.BOLD, 0, false);
+		JTextArea once = Look.wrapped(words.get("askOneAtATime"));
+		Look.theme(once, Font.PLAIN, -1, true);
+		StringBuilder shown = new StringBuilder(heading.getForeground().toString()).append(heading.getFont().getSize());
+		for (KnowledgeBaseMenu.ExampleSet set : sets) {
+			shown.append(set.file()).append(KnowledgeBaseMenu.twoLines(set, true));
+		}
+		if (shown.toString().equals(shownCards)) {
+			return true; // the same buttons stay, so the one that was pressed keeps the focus
+		}
+		shownCards = shown.toString();
+		cards.removeAll();
+		for (JTextArea line : new JTextArea[] { heading, once }) {
+			line.setAlignmentX(LEFT_ALIGNMENT);
+			cards.add(line);
+		}
+		for (KnowledgeBaseMenu.ExampleSet set : sets) {
+			JButton card = new Card();
+			card.setText(KnowledgeBaseMenu.twoLines(set, true));
+			card.getAccessibleContext().setAccessibleName(set.name());
+			card.getAccessibleContext().setAccessibleDescription(set.description());
+			card.setHorizontalAlignment(SwingConstants.LEFT);
+			card.setAlignmentX(LEFT_ALIGNMENT);
+			card.addActionListener(e -> {
+				commands.loadExample(set);
+				focusAfter(card);
+			});
+			cards.add(Box.createVerticalStrut(UIScale.scale(6)));
+			cards.add(card);
+		}
+		return true;
+	}
+
+	/** After a card was pressed: the first entity field if the set was loaded, or else the card again. */
+	private void focusAfter(JButton card) {
+		if (evidence.count() == 0) {
+			card.requestFocusInWindow(); // cancelled, or the file couldn't be read
+		} else if (!arguments.isEmpty()) {
+			arguments.get(0).choice.requestFocusInWindow();
+		} else if (node == null || !ask.requestFocusInWindow()) {
+			tree.requestFocusInWindow();
+		}
 	}
 
 	/** @return "Starship or TimeStep" */
@@ -517,11 +652,56 @@ class QueryPanel extends JPanel {
 	 * @param table the node whose table must be corrected first, for the link to it; null if that isn't the reason
 	 */
 	void showFailure(String title, String text, String log, ResidentNode table) {
+		showFailure(title, text, log, table, null);
+	}
+
+	/** @param helped the problem that the panel can help with, from {@link QueryProblem#helpFor}, or null */
+	void showFailure(String title, String text, String log, ResidentNode table, Throwable helped) {
+		this.helped = helped;
 		failure = title;
 		failureText = text;
 		this.log = log;
 		failedTable = table;
 		showState();
+	}
+
+	private List<String> entitiesToObserve() {
+		List<String> names = new ArrayList<String>();
+		for (String name : ((SSBNTableTooLargeException) helped).getEntitiesToObserve()) {
+			names.add(entities.asEntered(name));
+		}
+		return names;
+	}
+
+	/** What to do about a table of numbers that is too large, an uncertain finding or an algorithm that doesn't know numbers. */
+	private void showHelp() {
+		Throwable why = running || failure == null ? null : helped;
+		SSBNTableTooLargeException large = why instanceof SSBNTableTooLargeException ? (SSBNTableTooLargeException) why : null;
+		boolean uncertain = why instanceof UncertainFindingWithNumberException;
+		boolean algorithm = why instanceof NumberNotAnsweredException;
+		boolean numbers = large != null && !large.getUnobserved().isEmpty();
+		ResidentNode node = large == null ? null : large.getNodeToNarrow();
+		boolean fewer = large != null && QueryProblem.canNarrow(large);
+		help.setVisible(numbers || fewer || uncertain || algorithm);
+		showEvidence.setVisible(uncertain);
+		options.setVisible(algorithm);
+		helpText.setVisible(!algorithm); // the engine's message says enough; the link is what helps
+		narrow.setVisible(fewer);
+		observe.setVisible(numbers);
+		if (uncertain) {
+			helpText.setText(words.get("askHelpUncertain"));
+		}
+		if (!numbers && !fewer) {
+			return;
+		}
+		boolean one = numbers && large.getUnobserved().size() == 1;
+		if (fewer) {
+			int now = node.getNumber().getWantedBins();
+			helpText.setText(words.get(!numbers ? "askHelpSteps" : one ? "askHelpObserveItOrSteps" : "askHelpObserveOrSteps", node.getName(), large.getFewerSteps(), now));
+			narrow.setText(words.get("beliefsUseSteps", large.getFewerSteps()));
+		} else {
+			helpText.setText(words.get(one ? "askHelpObserveIt" : "askHelpObserve"));
+		}
 	}
 
 	/** @return what gets the focus when the panel opens: the first thing that is still to choose, or <i>Ask</i> */
@@ -576,6 +756,45 @@ class QueryPanel extends JPanel {
 		tree.applyTheme(palette);
 		tree.setBorder(BorderFactory.createEmptyBorder());
 		message.applyTheme();
+		if (shownCards != null) {
+			showState(); // the cards' text has its colour written in it
+		}
+	}
+
+	/** A button as wide as the panel, as high as its text needs at that width. */
+	private static class Card extends JButton {
+
+		private int width;
+
+		Card() {
+			setName("queryExample");
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension size = super.getPreferredSize();
+			View html = (View) getClientProperty(BasicHTML.propertyKey);
+			if (html == null || width <= 0) {
+				return size;
+			}
+			Insets around = getInsets();
+			html.setSize(width - around.left - around.right, 0);
+			return new Dimension(UIScale.scale(100), (int) Math.ceil(html.getPreferredSpan(View.Y_AXIS)) + around.top + around.bottom);
+		}
+
+		@Override
+		public Dimension getMaximumSize() {
+			return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+		}
+
+		@Override
+		public void setBounds(int x, int y, int newWidth, int height) {
+			super.setBounds(x, y, newWidth, height);
+			if (newWidth != width) {
+				width = newWidth;
+				revalidate(); // the height goes with the width
+			}
+		}
 	}
 
 	/** An argument of the node: its name and type, a field with the entities, and a line about what was typed. */

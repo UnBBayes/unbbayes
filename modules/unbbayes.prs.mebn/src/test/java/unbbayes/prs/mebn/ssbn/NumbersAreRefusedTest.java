@@ -89,6 +89,19 @@ public class NumbersAreRefusedTest {
 		}
 	}
 
+	/** A window offers to change the algorithm only if that can help (#4151). */
+	@Test
+	public void anotherAlgorithmHelpsOnlyIfEveryNumberHasAType() throws Exception {
+		for (boolean withType : new boolean[] { true, false }) {
+			try {
+				NumberNotAnsweredException.check(number(withType).getMFrag().getMultiEntityBayesianNetwork());
+				fail("not refused");
+			} catch (NumberNotAnsweredException e) {
+				assertEquals(withType, e.anotherAlgorithmCan());
+			}
+		}
+	}
+
 	@Test
 	public void theWindowAndTheProgramSayWhy() throws Exception {
 		ResidentNode weather = number(false);

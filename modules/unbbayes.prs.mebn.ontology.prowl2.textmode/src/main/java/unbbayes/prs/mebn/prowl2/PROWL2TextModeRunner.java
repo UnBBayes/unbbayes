@@ -56,6 +56,8 @@ public class PROWL2TextModeRunner extends TextModeRunner {
 				parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 				parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
 				parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+				// text mode has no window where a limit on the number of nodes could be raised (#3281)
+				parameters.setParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT, String.valueOf(Long.MAX_VALUE));
 				generator = new LaskeySSBNGenerator(parameters);
 				setSSBNgenerator(generator);
 			}

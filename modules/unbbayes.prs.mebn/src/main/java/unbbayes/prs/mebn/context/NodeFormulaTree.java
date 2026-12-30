@@ -83,6 +83,20 @@ public class NodeFormulaTree{
 		return set; 
 	}
 	
+	/** For a formula that is gone: its resident nodes, their types and its variables stop knowing it (#3580). */
+	public void forget() {
+		if (nodeVariable instanceof ResidentNodePointer) {
+			ResidentNodePointer pointer = (ResidentNodePointer) nodeVariable;
+			for (int i = 0; i < pointer.getNumberArguments(); i++) {
+				if (pointer.getArgument(i) != null) {
+					pointer.removeOrdinaryVariable(i);
+				}
+			}
+			pointer.delete();
+		}
+		children.forEach(NodeFormulaTree::forget);
+	}
+
 	/**
 	 * Shows the name that a resident node or a variable has now, wherever this formula names it (#3253, #3472).
 	 * 

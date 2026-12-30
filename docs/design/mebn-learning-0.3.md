@@ -1,6 +1,6 @@
 # MEBN Learning 0.3.0: learn from your own data
 
-**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking), #3400 and #4121 ([added in 0.5.0](#added-in-050-numbers-and-the-data-with-the-model)) — **Updated:** 2026-12-28
+**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking), #3400 and #4121 ([added in 0.5.0](#added-in-050-numbers-and-the-data-with-the-model)), #3358, #4872 and #3317 ([the version for Core 5.0](#in-the-window-of-core-50), approved in [#4874](https://github.com/UnBBayes/unbbayes/pull/4874)) — **Updated:** 2026-12-30
 
 **Context.** MEBN Learning learns a *multi-entity Bayesian network* (MEBN) theory, an **MTheory**, from tables that
 point at each other. Version 0.2.0 can do it only as a test: it draws data from an MTheory you already have, learns a
@@ -19,7 +19,7 @@ editor. Checking the learner against a known MTheory stays, as a second way to s
 - **Quality comes before the model.** The first result a user sees is whether the model predicts rows it has not seen
   better than each column's own frequencies. The page says so just as plainly when it doesn't.
 - **An arc's support is never shown alone.** Next to it is whether the arc held up on hidden rows.
-- **It ships on Core 4.x** with today's colours and node cards. It waits for neither MEBN 2.0 nor Core 5.0.
+- **0.3.0 to 0.5.0 ship on Core 4.x,** with the colours and node cards of that time. **The next version is made for Core 5.0** and comes out with it, in its window and colours: [what changes there](#in-the-window-of-core-50).
 - **The pipeline needs work first:** [nine changes](#what-the-pipeline-must-do), three of them found while making these
   pictures.
 
@@ -474,8 +474,8 @@ Today only the model arrives there.
 ![Save as: the tick Also save the data, what the file gets, and the warning about the person's rows](../assets/design/mebn-learning-0.3/light/30-save-data.png#only-light)
 ![Save as: the tick Also save the data, what the file gets, and the warning about the person's rows](../assets/design/mebn-learning-0.3/dark/30-save-data.png#only-dark)
 
-- **One tick in the dialog of *Save as…*: Also save the data.** It is off each time, because the rows can be about people.
-- **When it is on,** three things stand below it: the name of the file with its rows and columns, the warning, and how to open it. *These are your rows. Look through the file before you share it.*
+- **One tick in the dialog of *Save as…*: Also save the data.** It is off each time, because the rows can be about people. It stands below **Save** and **Cancel**, the only place that the system's own dialog leaves for it. Who misses it saves the model alone, and can save again.
+- **When it is on,** three things stand below it: the name of the file with its rows and columns, the warning, and how to open it. *These are your rows. Look through the file before you share it.* A line about the time (from 3,000 rows on), about names or about *Ask* follows only when it applies.
 - **The file is a knowledge base,** `.plm`, beside the model and with the same name. If the name of the model changes, this one follows. In the MEBN editor, **Load Knowledge Base** opens it after the model.
 - **What is in it:** each learned table's rows, their links, and every known value of the learned columns. The keys are always in it, because they name the rows. A key column that is also learned is saved as a value too.
 - **A number is saved as the number,** if it is a number in the model. In a column that stays a category because of *missing*, and in a run made with 0.4.0, the model has only the groups. Then the file has the name of the group.
@@ -484,10 +484,12 @@ Today only the model arrives there.
 - **What isn't in it:** columns that weren't learned, rows left out in *Data*, values taken out or tried in *Ask*, and links that are missing: nobody knows where they lead. An empty cell in a column without the state *missing* stays unknown, and the first lines
   of the file say how many there are.
 - **A merged value is saved as what the model knows,** *other*. The first lines of the file say which values that was.
-- **When a name is in two tables, all rows of these tables get the table before it,** such as *House 7* and *Town 7*. The same holds for a table with a name that the MEBN editor can't use, such as *type*. One line in the dialog says so, with an example.
-- **All other names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them from 1.26.0 on, so the dialog has one more line then, below the one on how to open it: *12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later.*
-  It has up to three examples. In *Review* the line above the buttons is only about the model.
-- **Many tables:** the three with the most rows are named, then *and 1,204 of 5 other tables*. The tooltip and the description for screen readers have all of them. The same holds in the window for a lot of data.
+- **When a name is in two tables, all rows of these tables get the table before it,** such as *House 7* and *Town 7*. The same holds for a table with a name that the MEBN editor can't use, such as *type*. The dialog says so, with an example.
+- **Names that differ only in capital letters get a number,** such as *Town A7 (2)*, because the MEBN editor takes them for one.
+- **In a name, `#` and `?` become `_`.** The MEBN editor cuts a name at the first and takes the second for any row. The dialog says in how many names.
+- **All other names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them, and numbers, from 1.26.0 on. When the file has any, the line on how to open it ends with *It needs the MEBN plug-in 1.26.0 or later.*
+  In *Review* the line above the buttons is only about the model.
+- **Many tables:** the three with the most rows are named, then *and 1,204 of 5 other tables*. The tooltip and the description for screen readers have all of them.
 - **If *Ask* had to leave out linked rows** in a question of this run, one more line says: *In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ.*
 - **PR-OWL 2 (0.7.0)** isn't decided here. The tick is only there for a format whose model the MEBN editor can open together with the data file.
 - **All files are written, or none.** If something fails, the old files are still there: *Couldn't save factory-tables.plm: the disk is full. Nothing was changed.*
@@ -547,6 +549,85 @@ The title counts every difference: *4 of 6 arcs recovered, 3 differences*, and t
 nothing in common. A tooltip on both words says *How much probability would have to move to make the two equal*, and the report names the measure. The separate report window of the earlier design is gone: Compare has its tables, and **Export report…** writes
 HTML or Markdown.
 
+## In the window of Core 5.0
+
+The version after 0.5.0 is made for Core 5.0 ([#3358](https://github.com/UnBBayes/unbbayes/issues/3358)) and comes out with it. I looked at every page of both ways inside the new window, and [listed what doesn't fit](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8227303352).
+The [Uber TL ruled](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8227430426) which points hold Core 5.0. The pages, their order and their numbers stay as they are on this page.
+
+**What stays:** it is one tab, *MEBN Learning: flights* · *Aprendizado MEBN: flights*, with the steps at the left and its own **Save as…** on *Review*. The colours come from `CanvasPalette`, so the window's theme button changes them.
+
+### Holds Core 5.0
+
+| Part | What the user sees | Issue |
+|---|---|---|
+| **Save in the tool bar and in *File*** | *Save* and *Save as…* are off on this tab, because it has no file. Core does it for every tab without a file format | [#4871](https://github.com/UnBBayes/unbbayes/issues/4871) |
+| **Open both MTheories** | Two tabs, *VehicleIdentification, original* and *VehicleIdentification, learned*. The original is in front. *Window › Tile* puts them side by side; the plug-in no longer places windows itself | [#4872](https://github.com/UnBBayes/unbbayes/issues/4872) |
+| **Their files** | Both open without a file, as with **Open in the MEBN editor**. So *Save* asks for a name, and can't write over the run's own files | #4872 |
+| **The tab of a learned model** | It has the name of the data: *flights, learned*. Before, it was *Learned: learned.ubf* for every run | #4872 |
+| **How to open the saved data** | The dialog names a command that is there: in the MEBN editor 2.0 **Knowledge base › Load evidence…**, in the older editor **Load Knowledge Base**. It goes by the editor that *Open in the MEBN editor* uses | #4872 |
+| **A narrow window** | Below 1100 px the steps show only their numbers. No page scrolls sideways from 1000 px on | [#3317](https://github.com/UnBBayes/unbbayes/issues/3317) |
+| **Closing while it learns** | *Learn* says what becomes of the run, and quitting stops it: [below](#closing-while-it-learns) | #4872 |
+
+### Narrow windows
+
+```text
+1100 px and wider                      below 1100 px
+┌──────────────────┬───────────────┐   ┌─────┬────────────────────────────┐
+│ (✓) Data         │               │   │ (✓) │                            │
+│  │  3 tables     │  the page     │   │  │  │  the page                  │
+│ (✓) Columns      │               │   │ (✓) │                            │
+│  │  12 of 19     │               │   │  │  │                            │
+│ (3) Learn        │               │   │ (3) │  tooltip: Learn            │
+│  │  Arcs and …   │               │   │  │  │  Arcs and probabilities    │
+│ (4) Quality      │               │   │ (4) │                            │
+└──────────────────┴───────────────┘   └─────┴────────────────────────────┘
+```
+
+- **The width is that of the tab's content,** at the usual font size. It grows with the user's font, so the names go sooner with large text.
+- **A step's number** keeps its place in the focus order, its click and its colours. Its tooltip has the name and the line below it. A screen reader hears the same as in a wide window: number, name and state (*done*, *running*, …).
+- **The drawing on the start page** gets smaller with its card, and its words stay whole.
+- **Later, not for 5.0:** below 800 px the steps become one line, *Step 5 of 6: Review*, that opens the list, and what stands at the right goes below. That comes when the plug-in changes to Core's `StepRail` ([#3133](https://github.com/UnBBayes/unbbayes/issues/3133)), so that nobody builds it twice.
+
+### Closing while it learns
+
+A run is a program of its own, and the steps it finished are in the run folder (D7). So closing loses nothing, but the user has to know that. *Learn* says it in two lines below the steps, only while the run goes on:
+
+```text
+  You can close this tab: learning goes on, and the run is under Recent.
+  If you quit UnBBayes, learning stops. The finished steps are kept, and Run again goes on from there.
+```
+
+| The user… | What happens | *Recent* says |
+|---|---|---|
+| closes the tab | The run goes on, as today. A click under *Recent* opens its page again | *Running…*, then its result |
+| quits UnBBayes | The run is stopped as with **Cancel**, whether its tab is open or not. Quitting waits until its end is written down, for 6 seconds at most | *Cancelled* or *Stopped before it finished*, and its page has **Run again** |
+| comes back to a run that failed | Its page says why, as before, and another run can start | *Stopped at: …* |
+
+- **There is no question when the tab closes,** because nothing is lost. There is none when UnBBayes quits either: a run whose tab was closed has no window that could ask.
+- **Quitting stops the run already** (`PipelineRun`, since 0.3.0, #3369), so that nothing goes on unseen and **Run again** can't meet a second program in the same folder. The only thing to build here is the two lines on *Learn*.
+
+### Words
+
+| English | Português | Not |
+|---|---|---|
+| VehicleIdentification, original · VehicleIdentification, learned | VehicleIdentification, original · VehicleIdentification, aprendida | Original: …, Learned: learned.ubf |
+| In the MEBN editor, open the model. Then choose Knowledge base › Load evidence… | No editor MEBN, abra o modelo. Depois escolha Base de conhecimento › Carregar evidências… | Load Knowledge Base, in the MEBN editor 2.0 |
+| You can close this tab: learning goes on, and the run is under Recent. | Você pode fechar esta aba: o aprendizado continua, e a execução fica em Recentes. | Process, background |
+| If you quit UnBBayes, learning stops. The finished steps are kept, and Run again goes on from there. | Se você sair do UnBBayes, o aprendizado para. Os passos concluídos ficam guardados, e Executar de novo continua dali. | Abort, kill |
+
+### Welcome if there is time, and later
+
+- **With #4872:** when the tab opens, the keyboard goes to the page's main button, as in a network's tab.
+- **After the points above:** *Picture / List* as Core's `ViewSwitch`, and the nodes of *Review* and of the start page as the resident nodes of the MEBN editor 2.0, so that a node looks the same before and after **Open in the MEBN editor**.
+- **Later:** the panel on *Data* as high as its content, and the one on *Columns* in sight while the page scrolls ([#4504](https://github.com/UnBBayes/unbbayes/issues/4504)).
+
+### Done when
+
+- The points that hold Core 5.0 are built, each with a test. For the files: a test that *Save* on an opened model can't write over the run's files.
+- **Tried once, by hand or in a test:** a run that fails, and then another run; closing the tab while it learns, and opening the run from *Recent*; quitting while it learns, with the tab open and closed. After that no program is left running, and **Run again** goes on.
+- **Pictures for the designer,** in the window of Core 5.0, light and dark, English and Portuguese: every page at 1000 px wide, *Review* at 1100 px, the two tabs of *Open both MTheories*, *Save as…* with the new words, and *Learn* with the two lines.
+- The pages on a Mac and on Windows, with no words cut off.
+
 ## States
 
 | Page | Empty | Working | Problem | Buttons off |
@@ -563,7 +644,7 @@ HTML or Markdown.
 
 | | 0.3.0, on Core 4.x | Later |
 |---|---|---|
-| **Look** | Today's palette and node cards | The new design, when the plug-in moves to Core 5.0 |
+| **Look** | The palette and node cards of Core 4.x | Core 5.0's window and colours, in [the version made for it](#in-the-window-of-core-50) |
 | **Own data** | All six steps, CSV and SQLite, keys of several columns, dates | Other databases; typing in a table |
 | **Data with dates** | Learn on earlier rows, test on later ones | Tuning on a period in between, on hold |
 | **Order** | The user sets it; the effect of reversing it is shown | Suggesting an order |
@@ -594,7 +675,7 @@ Checked by the Learning team's reviewer on 24 December 2026, who didn't draw thi
 | None yet | A fixed table limit (#3180) | No control. *Details* in *Learn* and *too large to answer* name the limit |
 | None yet | A row whose subclass isn't known (#2077) | *Check the learner*, Ask: *The type of this row isn't known, so the usual probabilities were used.* It can be said before #2077 is built |
 | None yet | An empty key that means something (#2810) | A third choice in the table of problems: *No row there, and that means something* |
-| None yet | A narrower window (#3317) | Every page works from 1000 px wide without a horizontal scroll bar. Below 1100 px the steps on the left show only their numbers, with their names in tooltips |
+| **For Core 5.0** | A narrower window ([#3317](https://github.com/UnBBayes/unbbayes/issues/3317)) | [Narrow windows](#narrow-windows) |
 
 ## What the pipeline must do
 
@@ -717,7 +798,7 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Whether at least one other Reading of the same Machine has a Temperature over 71.6 · When a Temperature over 71.6 is in: at least one | Se ao menos uma outra linha de Reading da mesma Machine tem Temperature acima de 71,6 · Quando Temperature acima de 71,6 está em: ao menos uma | ANY, exists |
 | up to 62.33 · 62.33 to 71.6 · over 71.6 | até 62,33 · 62,33 a 71,6 · acima de 71,6 | Bin, interval |
 | No row of Reading has Machine m3 and Day d9 · This row was left out in Data | Nenhuma linha de Reading tem Machine m3 e Day d9 · Esta linha foi deixada de fora em Dados | Key error, not found |
-| Support and cases stay with this run | O apoio e os casos ficam nesta execução | Metadata |
+| Support and cases stay with this run | O apoio e os casos ficam com esta execução | Metadata |
 | You can give the model any number · It finds the number's group and answers for that group. The first and the last group have no end. | O modelo aceita qualquer número · Ele acha o grupo do número e responde por esse grupo. O primeiro e o último grupo não têm fim. | Continuous, discretized |
 | It stays a category in the model, because “missing” is one of its values. | Ela continua uma categoria no modelo, porque “missing” é um dos seus valores. | Unsupported |
 | learned from 32 to 99.7 | aprendido de 32 a 99,7 | Min, max, range |
@@ -725,7 +806,11 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | 120 is more than any Load the model learned from (5 to 100). It counts as over 65.97. · 2 is less than any Load the model learned from (5 to 100). It counts as up to 50.7. · None of them has Load over 100. | 120 é mais do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como acima de 65,97. · 2 é menos do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como até 50,7. · Nenhum deles tem Load acima de 100. | Out of range, extrapolation, invalid |
 | Also save the data · factory-tables.plm gets 3,393 rows: 400 of Machine, 2,210 of Reading and 783 of Alarm, with their keys and the 5 columns you learned. | Salvar também os dados · factory-tables.plm recebe 3.393 linhas: 400 de Machine, 2.210 de Reading e 783 de Alarm, com as chaves e as 5 colunas que você aprendeu. | Export findings, evidence |
 | These are your rows. Look through the file before you share it. | São as suas linhas. Olhe o arquivo antes de compartilhá-lo. | Sensitive data, privacy risk |
-| 12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later. | 12 nomes, como ST 5 e São Paulo, precisam do plug-in MEBN 1.26.0 ou mais novo. | Identifiers, escaping |
+| It needs the MEBN plug-in 1.26.0 or later. | É preciso o plug-in MEBN 1.26.0 ou mais novo. | Incompatible, version |
+| With this many rows, a question in the MEBN editor can take a minute, or several with many columns. | Com tantas linhas, uma pergunta no editor MEBN pode levar um minuto, ou vários se houver muitas colunas. | Performance |
+| So that no two names are the same, all rows of Town and Flat get the table in front, such as Town 1. · So that the MEBN editor can use them, all rows of Town get the table in front, such as Town type. | Para que não haja nomes iguais, todas as linhas de Town e Flat recebem a tabela na frente, como Town 1. · Para que o editor MEBN possa usá-las, todas as linhas de Town recebem a tabela na frente, como Town type. | Prefix, duplicate, reserved word |
+| Also, 5 get a number, such as Town A7 (2). · So that no two names are the same, 5 rows get a number, such as A7 (2). | Além disso, 5 recebem um número, como Town A7 (2). · Para que não haja nomes iguais, 5 linhas recebem um número, como A7 (2). | Suffix, case-insensitive |
+| In 4 names, # or ? becomes _. | Em 4 nomes, # ou ? vira _. | Identifiers, escaping |
 | and 1,204 of 5 other tables | e 1.204 de outras 5 tabelas | etc. |
 | In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ. | Em Perguntar, algumas linhas ligadas ficaram de fora. O editor MEBN usa todas, então a resposta dele pode ser outra. | Approximate, truncated |
 | An empty cell of your tables is there as "missing". To see what the value would have been, take that observation out first. | Uma célula vazia das suas tabelas está aqui como "missing". Para ver qual teria sido o valor, retire antes essa observação. | Null, NaN |
@@ -772,8 +857,7 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
 - **The picture has a list form** for screen readers and the keyboard: *TerrainType to GISReport, support 1.00, helps on
   hidden rows*. Arrow keys move between arcs; Enter selects.
 - **Steps** read *Step 4, Quality, done*. A row in Quality reads *GISReport, better, gain 0.62, from 0.49 to 0.75*.
-- **Also save the data** follows the file type in the focus order. Its three lines are its description, so a screen reader reads the warning when the tick gets the focus. In the window for a lot of data, a new count is read out
-  after typing stops, with the sentence on what can differ. **Esc** is *Back*. A row's ✕ reads *Take off m3, d3*, and the focus goes to the next row, or to the first key field.
+- **Also save the data** follows the dialog's buttons in the focus order. The lines below it are its description, so a screen reader reads the warning when the tick gets the focus. When the tick is off because of the limit, the reason is its description.
 - **The line about a number beyond the data** is read out when the field is left.
 - **Nothing depends on colour alone:** arcs have a mark and a line style, results have a word, and warnings have an icon.
 - **Contrast:** text uses `text()` and `mutedText()`. Lines, rings and bars use `arc()`, `mutedText()` or `accent()`, which
@@ -789,8 +873,8 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
 - **D4. The headline compares with the overall frequencies,** not with the one-row method. On columns with nothing to learn,
   the model and the one-row method tie, which looks like success (Research lead, #2578).
 - **D5. Support never stands alone** (Research lead, #2578).
-- **D6. No dependence on MEBN 2.0 or Core 5.0.** The picture and the query form are the plug-in's own, on Core 4.x (Uber TL).
-- **D7. The run folder is the state.** Closing the window loses nothing, and the window computes no measure.
+- **D6. No dependence on MEBN 2.0.** The picture and the query form are the plug-in's own (Uber TL). Until 0.5.0 it doesn't depend on Core 5.0 either; the version after it is made for Core 5.0 (Rommel, 2026-12-30, [#1438](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8225676969)).
+- **D7. The run folder is the state.** Closing the window loses nothing, and the window computes no measure. While a run learns, [its page says so](#closing-while-it-learns).
 
 ## Risks and open questions
 
@@ -852,7 +936,7 @@ Core 4.50.0's theme and today's palette.
 - **The gains** in `08` and `09` hide whole regions with their objects and reports, in five rounds. In `18`, the random days are also in five rounds.
 - **The tables where nothing can be predicted** (`19`) are the first 120 objects and reports, with every column shuffled.
 - **The factory tables** (`22` to `25`) are made up: 400 machines, 2,210 readings and 783 alarms. `factory.py` in the same folder draws them. `mebn-learning` learned the arcs, supports and tables. The same script gave the gains, the 20 halves and the answer in `25`, because no command gives them yet; the answer wasn't run through `ask`.
-- **Numbers and saving** (`27` to `32`) use the same factory tables, and `tools/design-mockups/MebnLearningNumbers.java` paints them. `factory.py` gave the answer in `29`, like the one in `25`, and counted the rows in `31` and `32` in a second set with 4,000 machines. **The limit of 10,000 is made up** until it is measured.
+- **Numbers and saving** (`27` to `30`): `tools/design-mockups/MebnLearningNumbers.java` paints them. `27` to `29` use the same factory tables, and `factory.py` gave the answer in `29`, like the one in `25`. The rows and names in `30` are those of the made-up towns that [#4477](https://github.com/UnBBayes/unbbayes/pull/4477) was tried with.
 - **Problems on purpose:** the tables in `04` are a copy with 15 keys and 25 values spoiled by hand.
 - **Illustrative:** the times in `21`, the failed run, the moment shown in Learn, the text in Details, and the times in Recent.
 
@@ -867,5 +951,5 @@ for theme in light dark; do
 done
 ```
 
-`-Duser.language=pt` and a screen name (`01-start`) give the Portuguese ones. For `27` to `32`, compile `MebnLearningNumbers.java` with the other two and run it in the same way, with `-Dmock.folder=<an empty folder>` for the file dialog.
+`-Duser.language=pt` and a screen name (`01-start`) give the Portuguese ones. For `27` to `30`, compile `MebnLearningNumbers.java` with the other two and run it in the same way, with `-Dmock.folder=<an empty folder>` for the file dialog.
 They were painted on Core 4.53.0.

@@ -1,5 +1,6 @@
 package unbbayes.prs.msbn;
 
+import unbbayes.prs.SameName;
 import java.util.ArrayList;
 
 import unbbayes.prs.Node;
@@ -40,7 +41,7 @@ public class Link {
 		originalLinkTable = (PotentialTable) clique.getProbabilityFunction().clone();
 				
 		ArrayList<Node> toDie = SetToolkit.clone(c2.getNodes());
-		toDie.removeAll(clique.getNodes());
+		SameName.removeAll(toDie, clique.getNodes());
 		newLinkTable = 
 			(PotentialTable) c2.getProbabilityFunction().clone();
 			

@@ -1,5 +1,6 @@
 package unbbayes.learning.mebn.gui;
 
+import java.util.concurrent.Callable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -9,11 +10,20 @@ import java.util.ResourceBundle;
 
 import org.json.JSONObject;
 
+import unbbayes.gui.mebn.extension.MEBNWindowBuilder;
+
 /** What <i>Also save the data</i> says (#4121), in the user's language, from what {@code mebn-learning save-data --facts} found. */
 final class SaveDataWords extends PageWords {
 
 	/** Of more tables than this, only the {@link #LARGEST} are named. */
 	private static final int ALL = 4, LARGEST = 3;
+
+	/** Whether <i>Open in the MEBN editor</i> opens the editor of MEBN 2.0. A test has its own. */
+	static Callable<Boolean> newEditor = new Callable<Boolean>() {
+		public Boolean call() {
+			return newEditorChosen();
+		}
+	};
 
 	SaveDataWords(ResourceBundle words, Locale locale) {
 		super(words, locale, "review.save.data.");
@@ -56,7 +66,26 @@ final class SaveDataWords extends PageWords {
 	}
 
 	String open(JSONObject facts) {
-		return facts.getBoolean("needs_newer") ? join(say("open"), say("needsNewer")) : say("open");
+		String open = say(opensInNewEditor() ? "openNew" : "open");
+		return facts.getBoolean("needs_newer") ? join(open, say("needsNewer")) : open;
+	}
+
+	private static boolean opensInNewEditor() {
+		try {
+			return newEditor.call();
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** By reflection: the released core that the bridge jar is built on (4.53) has no {@code EditorChoice} yet. */
+	static boolean newEditorChosen() {
+		try {
+			return Class.forName("unbbayes.gui.mebn.EditorChoice", true, MEBNWindowBuilder.class.getClassLoader())
+					.getMethod("chosen").invoke(null) != null;
+		} catch (ReflectiveOperationException e) {
+			return false; // a MEBN plug-in with one editor
+		}
 	}
 
 	/** @return the lines below the one on how to open the file: what the user has to know about these rows */

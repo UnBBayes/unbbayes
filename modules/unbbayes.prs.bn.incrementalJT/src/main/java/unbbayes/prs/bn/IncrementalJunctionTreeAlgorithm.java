@@ -3,6 +3,7 @@
  */
 package unbbayes.prs.bn;
 
+import java.util.LinkedHashSet;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,6 +21,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.id.UtilityTable;
 import unbbayes.util.Debug;
@@ -311,6 +313,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 									|| getJunctionTree() == null
 									|| getJunctionTree().getCliques() == null
 									|| getJunctionTree().getCliques().isEmpty()
+									// the tree was refused: only a compilation from the start is sure to be right (#4482)
+									|| getNet().getParentRemovedSinceCompile() != null
 									// the dynamic compilation only looks at nodes and arcs: it would keep the old
 									// potentials of a node whose table changed, and gets new nodes with parents wrong (issue #578)
 									// with the protection off, the tables aren't compared, but not all changes of arcs can be reused (issue #4470)
@@ -455,7 +459,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		// backup the content of markov arcs, because we'll check what are the new arcs included during triangulation
 		Set<Edge> markovArcsBeforeTriangulation = Collections.EMPTY_SET;
 		if (!isInfluenceDiagram) {
-			markovArcsBeforeTriangulation = new HashSet<Edge>(net.getMarkovArcs());
+			markovArcsBeforeTriangulation = new LinkedHashSet<Edge>(net.getMarkovArcs());
 		}
 		
 		// run triangulation
@@ -1117,7 +1121,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			}
 			// found a clique with no parent. This is the root of the subtree.
 			// prepare set to be filled with nodes contained in this subtree
-			Set<INode> nodesInSubtree = new HashSet<INode>();
+			Set<INode> nodesInSubtree = new LinkedHashSet<INode>();
 			// obtain all cliques that can be reached from this root, and also fill set of nodes contained in subtree
 			Set<Clique> cliquesInSubtree = getCliquesInSubtreeRecursively(clique, nodesInSubtree);
 			// include the new entry in the list to be returned
@@ -1250,7 +1254,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		}
 		
 		// create a mapping from a node in generatedCliques to clique with smallest size, so that we can change references of nodes to original clique without iterating multiple times
-		Map<INode, Clique> nodeToSmallestCliqueMapping = new HashMap<INode, Clique>();
+		Map<INode, Clique> nodeToSmallestCliqueMapping = new LinkedHashMap<INode, Clique>();
 		for (Clique currentClique : generatedCliques) {
 			// create a mapping for all nodes used in any clique in generatedCliques
 			for (Node node : currentClique.getNodesList()) {
@@ -1431,13 +1435,13 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		}
 		
 		// store what nodes were added/deleted to/from the network
-		Collection<INode> nodesToDelete = new HashSet<INode>();		// this will *not* contain nodes that were already removed from junction tree
-		Collection<INode> allDeletedNodes = new HashSet<INode>();	// this will also contain nodes that were already removed from junction tree
-		Collection<INode> nodesToAdd = new HashSet<INode>();		// this will *not* contain nodes that were already included in junction tree
+		Collection<INode> nodesToDelete = new LinkedHashSet<INode>();		// this will *not* contain nodes that were already removed from junction tree
+		Collection<INode> allDeletedNodes = new LinkedHashSet<INode>();	// this will also contain nodes that were already removed from junction tree
+		Collection<INode> nodesToAdd = new LinkedHashSet<INode>();		// this will *not* contain nodes that were already included in junction tree
 		// store what arcs were added/deleted
-		Collection<Edge> edgesToDelete = new HashSet<Edge>();
-		Collection<Edge> edgesToAdd = new HashSet<Edge>();			// this will *not* contain edges that overwrites a moralization arc previously present
-		Collection<Edge> allConsideredEdges = new HashSet<Edge>();	// this will also contain edges that overwrites a moralization arc previously present
+		Collection<Edge> edgesToDelete = new LinkedHashSet<Edge>();
+		Collection<Edge> edgesToAdd = new LinkedHashSet<Edge>();			// this will *not* contain edges that overwrites a moralization arc previously present
+		Collection<Edge> allConsideredEdges = new LinkedHashSet<Edge>();	// this will also contain edges that overwrites a moralization arc previously present
 				
 		// check modifications in nodes and arcs
 		if (oldNet != null) {
@@ -1482,15 +1486,19 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			
 			// search for arcs that were deleted
 			for (Edge oldEdge : oldNet.getEdges()) {
-				// we know that getEdges() is an ArrayList, and that it uses Object#equals(Object).
-				// the Edge#equals(Edge) uses name comparison of nodes it connects.
-				// This makes this if-clause to work even when the Edge objects are not exactly the same instances (i.e. we can compare node with its clone).
-				if (!newNet.getEdges().contains(oldEdge)) {
+				// the old network is another object with its own nodes, so the arc is looked for by the names of its nodes
+				if (!hasArcBetweenSameNames(newNet, oldEdge)) {
 					// do not consider arcs to/from nodes that were already deleted from junction tree, because they cannot be handled by this algorithm anyway;
 					if ( ( allDeletedNodes.contains(oldEdge.getOriginNode()) && !nodesToDelete.contains(oldEdge.getOriginNode()) )
 							|| ( allDeletedNodes.contains(oldEdge.getDestinationNode()) && !nodesToDelete.contains(oldEdge.getDestinationNode()) )) {
 						// the node was already deleted from junction tree if it is in the set of deleted nodes, but it is not marked for deletion now
 						continue; // this case usually happens when multiple objects accesses the junction tree and makes modifications;
+					}
+					
+					// Removing a node and its arcs from the tree can give wrong probabilities (a leaf with several parents, for
+					// example), so run() compiles the whole network, or stops if it is set to.
+					if (nodesToDelete.contains(oldEdge.getOriginNode()) || nodesToDelete.contains(oldEdge.getDestinationNode())) {
+						throw new IllegalStateException("The junction tree can't be reused after the removal of a node with arcs: " + oldEdge);
 					}
 					
 					// the edges specified here must use node instances in new net, so search newNet for names of nodes in oldEdge and create a new edge
@@ -1499,10 +1507,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			}
 			// search for arcs that were included
 			for (Edge newEdge : newNet.getEdges()) {
-				// we know that getEdges() is an ArrayList, and that it uses Object#equals(Object).
-				// the Edge#equals(Edge) uses name comparison of nodes it connects.
-				// This makes this if-clause to work even when the Edge objects are not exactly the same instances (i.e. we can compare node with its clone).
-				if (!oldNet.getEdges().contains(newEdge)) {
+				if (!hasArcBetweenSameNames(oldNet, newEdge)) {
 					allConsideredEdges.add(newEdge);	// this is a list of all new edges, regardless of whether it overwrites a pre-existing moralization arc or not
 					
 					// we should not consider an edge as "new" if it is just connecting parents that was already "connected" by a "moralization arc" in the old net
@@ -1731,7 +1736,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 //    	// TODO call JunctionTreeAlgorithm#associateCliques(net, junctionTree) instead
 //    	
 //    	// keep track of what is the smallest clique containing the node known so far
-//		Map<INode, Clique> nodeToSmallestAssociatedCliqueMap = new HashMap<INode, Clique>();
+//		Map<INode, Clique> nodeToSmallestAssociatedCliqueMap = new LinkedHashMap<INode, Clique>();
 //		
 //		// iterate on cliques to check for redundancy
 //		for (Clique currentClique : junctionTree.getCliques()) {
@@ -1793,7 +1798,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			return Collections.EMPTY_SET; // if it was processed already, return nothing
 		}
 		// prepare the set to return
-		Set<INode> ret = new HashSet<INode>();
+		Set<INode> ret = new LinkedHashSet<INode>();
 		ret.addAll(cluster.getNodesList()); // process current cluster
 		processedClusters.add(cluster); 	// mark this cluster as processed before making recursive calls
 		
@@ -1898,7 +1903,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				// (because some children may exist in original net but not in new subnet, but we want to keep the moralization link intact)
 				
 				// store connections between parents that are present in original net by moralization (needs to add explicitly, because new subnet may not contain the children).
-				Map<Node, Set<Node>> nodesToForceMoralization = new HashMap<Node, Set<Node>>();	// this is to avoid double insertion
+				Map<Node, Set<Node>> nodesToForceMoralization = new LinkedHashMap<Node, Set<Node>>();	// this is to avoid double insertion
 				
 				// iterate on all children of nodes that are in subnet
 				for (INode originalNodeAlsoInSubnet : originalNodes) {
@@ -1942,7 +1947,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 									Set<Node> setInMapping = nodesToForceMoralization.get(parentToConnect1);
 									if (setInMapping == null) {
 										// this is a completely new entry in the mapping (i.e. parentToConnect1 is connected to no other node by moralization)
-										setInMapping = new HashSet<Node>();	// so, update map
+										setInMapping = new LinkedHashSet<Node>();	// so, update map
 										nodesToForceMoralization.put(parentToConnect1, setInMapping);
 									}
 									// update the value in the map
@@ -3041,6 +3046,21 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 //    	
 //	}
 
+	/** @return true if the network has an arc between nodes with the names of those of the arc given */
+	private static boolean hasArcBetweenSameNames(ProbabilisticNetwork network, Edge arc) {
+		return network.getEdges().stream().anyMatch(each -> SameName.sameEdge(each, arc));
+	}
+
+	/** Removes the node itself from the list or, if it isn't there, the first one with its name. @return true if one was removed */
+	private static boolean removeByName(List<Node> nodes, INode node) {
+		int index = SameName.indexOf(nodes, node);
+		if (index < 0) {
+			return false;
+		}
+		nodes.remove(index);
+		return true;
+	}
+
 	/**
      * This method identifies which clusters in a maximum subgraph decomposition tree needs to be modified
      * by a new edge/arc.
@@ -3079,16 +3099,17 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
     	
     	// remove node from clusters (and from cliques in original JT)
     	// TODO only check for clusters/cliques associated with node, so that we don't need to iterate on all clusters/cliques
+    	// the node to delete is the one of the previous network, so the trees' own node is looked for by its name
     	for (Clique cluster : decompositionTree.getCliques()) {
     		// remove node from cluster
-    		if (cluster.getNodesList().remove(deletedNode)) { 
+    		if (removeByName(cluster.getNodesList(), deletedNode)) { 
     			// if true, list was changed (it means that cluster contained the node)
     			ret.add(cluster);	// mark this cluster for modification
     			
     			// remove node from separators connected to this cluster
     			Set<Separator> separators = ((JunctionTree)decompositionTree).getSeparatorsMap().get(cluster);
     			for (Separator separator : separators) {
-    				separator.getNodes().remove(deletedNode);
+    				removeByName(separator.getNodes(), deletedNode);
 					// no need to remove from separator table, because they are not filled
 				}
     			
@@ -3101,14 +3122,14 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
     			
     			for (Clique clique : originalCliques) {
     				// remove node from original cliques
-    				if (clique.getNodesList().remove(deletedNode)){
+    				if (removeByName(clique.getNodesList(), deletedNode)){
     					// remove node from clique tables
     					clique.getProbabilityFunction().removeVariable(deletedNode);
     					
     					// Also remove node from separators in original JT;
     					separators = ((JunctionTree)originalJunctionTree).getSeparatorsMap().get(clique);
     					for (Separator separator : separators) {
-    						if (separator.getNodes().remove(deletedNode)) {
+    						if (removeByName(separator.getNodes(), deletedNode)) {
     							// remove node from separator table
     							separator.getProbabilityFunction().removeVariable(deletedNode);
     						}
@@ -3240,20 +3261,20 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		Collection<Edge> ret = new ArrayList<Edge>();
 		
 		// this keeps track of what arcs were included to ret (it keeps trac of both directions, so that we don't add arc between two nodes in 2 directions).
-		Map<Node, Set<Node>> retMap = new HashMap<Node, Set<Node>>();
+		Map<Node, Set<Node>> retMap = new LinkedHashMap<Node, Set<Node>>();
 		// the mapping must contain the includedEdges already
 		for (Edge edge : includedEdges) {
 			// add new mapping
 			Set<Node> mapping = retMap.get(edge.getOriginNode());
 			if (mapping == null) {
-				mapping = new HashSet<Node>();
+				mapping = new LinkedHashSet<Node>();
 				retMap.put(edge.getOriginNode(), mapping);
 			}
 			mapping.add(edge.getDestinationNode());
 			// add mapping in the reverse direction too
 			mapping = retMap.get(edge.getDestinationNode());
 			if (mapping == null) {
-				mapping = new HashSet<Node>();
+				mapping = new LinkedHashSet<Node>();
 				retMap.put(edge.getDestinationNode(), mapping);
 			}
 			mapping.add(edge.getOriginNode());
@@ -3312,14 +3333,14 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 					// add new mapping regarding the new edge we just included in ret
 					Set<Node> mapping = retMap.get(edgeForMoralization.getOriginNode());
 					if (mapping == null) {
-						mapping = new HashSet<Node>();
+						mapping = new LinkedHashSet<Node>();
 						retMap.put(edgeForMoralization.getOriginNode(), mapping);
 					}
 					mapping.add(edgeForMoralization.getDestinationNode());
 					// add mapping in the reverse direction too
 					mapping = retMap.get(edgeForMoralization.getDestinationNode());
 					if (mapping == null) {
-						mapping = new HashSet<Node>();
+						mapping = new LinkedHashSet<Node>();
 						retMap.put(edgeForMoralization.getDestinationNode(), mapping);
 					}
 					mapping.add(edgeForMoralization.getOriginNode());
@@ -3614,7 +3635,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 										+ IJunctionTree.class.getName() + " returns isUsingApproximation = false. This is inconsistent." );
 							}
 							// we are virtually merging two separators. Check which nodes need to be included to merged separator
-							Set<Node> nodesNotInSeparatorToMerge = new HashSet<Node>(oldSeparator.getNodesList());
+							Set<Node> nodesNotInSeparatorToMerge = new LinkedHashSet<Node>(oldSeparator.getNodesList());
 							nodesNotInSeparatorToMerge.removeAll(newSeparator.getNodesList());	// this now contains nodes in oldSeparator that are not in newSeparator
 							newSeparator.getNodesList().addAll(nodesNotInSeparatorToMerge);
 							// the internal identificator of the new separator should be different from the one we are removing right now
@@ -3678,7 +3699,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 							Separator newSeparator = junctionTreeToFill.getSeparator(parentInSeparator, childInSeparator);
 							if (newSeparator != null) { // reuse existing one, because we don't want two separators connecting the same cliques
 								// we are virtually merging two separators. Check which nodes need to be included to merged separator
-								Set<Node> nodesNotInSeparatorToMerge = new HashSet<Node>(oldSeparator.getNodesList());
+								Set<Node> nodesNotInSeparatorToMerge = new LinkedHashSet<Node>(oldSeparator.getNodesList());
 								nodesNotInSeparatorToMerge.removeAll(newSeparator.getNodesList());	// this now contains nodes in oldSeparator that are not in newSeparator
 								newSeparator.getNodesList().addAll(nodesNotInSeparatorToMerge);
 								// now, remove the old separator

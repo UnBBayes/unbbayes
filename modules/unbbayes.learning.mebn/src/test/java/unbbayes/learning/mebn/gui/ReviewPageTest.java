@@ -864,7 +864,7 @@ public class ReviewPageTest {
 		final Preferences prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
 		final WindowHost host = new QualityPageTest.NoHost() {
 			@Override
-			public void openLearned(File ubf) {
+			public void openLearned(File ubf, String name) {
 				said.add("open " + ubf.getName());
 			}
 		};

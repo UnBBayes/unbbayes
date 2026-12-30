@@ -53,8 +53,8 @@ public class Resources_pt extends ListResourceBundle {
 					+ "Depois reinicie o UnBBayes, ou escolha o programa com Procurar neste diálogo.<br>"
 					+ "O primeiro passo do tutorial explica: {0}</html>" },
 			{ "tutorialUrl", "https://unbbayes.org/unbbayes/pt/mebn-learning-na-janela/#o-que-voc%C3%AA-precisa" },
-			{ "originalTitle", "Original: {0}" },
-			{ "learnedTitle", "Aprendida: {0}" },
+			{ "originalTitle", "{0}, original" },
+			{ "learnedTitle", "{0}, aprendida" },
 			{ "reportTitle", "Relatório de comparação: {0}" },
 			{ "openFailed", "Não foi possível abrir {0}: {1}" },
 			// the MEBN Learning window (#3017)
@@ -176,6 +176,8 @@ public class Resources_pt extends ListResourceBundle {
 			{ "learningOwn", "Aprendendo das suas tabelas" },
 			{ "learningCheck", "Testando o aprendiz" },
 			{ "whileRuns", "Você pode continuar usando o UnBBayes enquanto isso." },
+			{ "closingTab", "Voc\u00ea pode fechar esta aba: o aprendizado continua, e a execu\u00e7\u00e3o fica em Recentes." },
+			{ "closingQuit", "Se voc\u00ea sair do UnBBayes, o aprendizado para. Os passos conclu\u00eddos ficam guardados, e Executar de novo continua dali." },
 			{ "learningStopped", "O aprendizado parou" },
 			{ "learningDone", "O aprendizado terminou" },
 			{ "checkStopped", "O teste parou" },
@@ -1031,6 +1033,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "review.save.data.columns.one", "a coluna que você aprendeu" },
 			{ "review.save.data.yours", "<b>São as suas linhas.</b> Olhe o arquivo antes de compartilhá-lo." },
 			{ "review.save.data.open", "No editor MEBN, abra o modelo e depois os dados, com Carregar Base de Conhecimento." },
+			{ "review.save.data.openNew", "No editor MEBN, abra o modelo. Depois escolha Base de conhecimento \u203a Carregar evid\u00eancias\u2026" },
 			{ "review.save.data.needsNewer", "É preciso o plug-in MEBN 1.26.0 ou mais novo." },
 			{ "review.save.data.slow", "Com tantas linhas, uma pergunta no editor MEBN pode levar um minuto, ou vários se houver muitas colunas." },
 			{ "review.save.data.first.same", "Para que não haja nomes iguais, todas as linhas de {0} recebem a tabela na frente, como {1}." },

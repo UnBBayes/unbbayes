@@ -28,6 +28,9 @@ import java.util.Set;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.function.Function;
+import java.util.function.Supplier;
+
+import java.util.stream.Collectors;
 
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
@@ -42,6 +45,7 @@ import javax.swing.event.ChangeListener;
 import unbbayes.draw.BeliefCard;
 import unbbayes.draw.ChoiceRows;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.draw.NodeStyle;
 import unbbayes.draw.UCanvas;
@@ -654,6 +658,13 @@ public class BeliefCanvas extends UCanvas {
 		super.zoomToFit(largest);
 	}
 
+	/** Opens without the room of a moved card too. */
+	@Override
+	public void zoomToOpen(Supplier<Rectangle> keepInView) {
+		reach = getReach();
+		super.zoomToOpen(keepInView);
+	}
+
 	/** A change of the look and feel changes the fonts, and so the cards. */
 	@Override
 	public void updateUI() {
@@ -795,6 +806,14 @@ public class BeliefCanvas extends UCanvas {
 		select(new ArrayList<Node>(nodes));
 	}
 
+	/** @return where the selected card is drawn on this canvas, or null */
+	Rectangle getSelectedBox() {
+		if (selected == null || !shows(selected)) {
+			return null;
+		}
+		return CanvasZoom.toView(boxOf(selected), getZoom());
+	}
+
 	/** Brings a node to the middle of what can be seen, also right after {@link #setNodes(Collection, Function)}. */
 	public void showNode(Node node) {
 		JViewport viewport = getScrollViewport();
@@ -906,6 +925,11 @@ public class BeliefCanvas extends UCanvas {
 		Point shift = shift();
 		all.translate(shift.x, shift.y);
 		return all;
+	}
+
+	@Override
+	protected List<Rectangle> getNodeBounds() {
+		return nodes.stream().filter(this::shows).map(this::boxOf).collect(Collectors.toList());
 	}
 
 	private Node nodeAt(Point point) {

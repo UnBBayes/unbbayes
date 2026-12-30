@@ -19,6 +19,11 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -84,6 +89,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import unbbayes.prs.mebn.ssbn.bayesballalgorithm.BayesBallSSBNGenerator;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.NewProbabilities;
@@ -703,6 +709,286 @@ public class BeliefsViewTest {
 	}
 
 	@Test
+	public void theLogHasTheProbabilityOfTheEvidenceOrWhyThereIsNone() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			String first = beliefs().log();
+			assertTrue(first, first.matches("(?s).*The probability of the evidence is [^\n]*%\\.$"));
+			beliefs().observe(answer().getAsked(), 0);
+			assertEquals(2, beliefs().log().split("The probability of the evidence is", -1).length - 1);
+			return null;
+		});
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(beliefs().log(), beliefs().log().contains("There is no probability here, because one exact value of Reading(S1) has none."));
+			return null;
+		});
+	}
+
+	@Test
+	public void theLogHasNoPercentageWhenAWholeNumberWasObserved() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom"), copy = folder.newFolder("whole");
+		copy(room, copy, "ServerRoom.ubf", "Number_Type=\"Real[-50..150]\"", "Number_Type=\"Int[-50..150]\"");
+		copy(room, copy, "ServerRoom.owl", "truncate(normal(mean: mean { r : Temperature(r) }, sd: 2), -50, 150)", "uniform(20, 40)");
+		copy(room, copy, "ServerRoom.plm", "(READING S1) 28.4", "(READING S1) 28");
+		copy(copy, copy, "ServerRoom.plm", "(READING S2) 27.1", "(READING S2) 27");
+		openWindow(new File(copy, "ServerRoom.ubf"), new File(copy, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertFalse(status(), beliefs().log().isEmpty());
+			assertFalse(beliefs().log(), beliefs().log().contains("probability of the evidence"));
+			assertFalse(beliefs().log(), beliefs().log().contains("There is no probability here"));
+			return null;
+		});
+	}
+
+	@Test
+	public void useMoreStepsAsksTheQuestionThatShowsAndFollowsUndo() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			press("beliefsAccuracy");
+			JTextField steps = (JTextField) part("steps", JTextField.class);
+			steps.setText("2");
+			steps.postActionEvent();
+			return null;
+		});
+		ask("Temperature", "R1");
+		on(() -> { // another question, cancelled: the answer about the temperature stays
+			editor.openAsk();
+			editor.getQueryPanel().setQuestion(editor.getModel().getDomainResidentNode("Alarm"), Arrays.asList("R1"));
+			press("askNow");
+			press("queryStop");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			editor.getHeader().views.setSelectedIndex(2);
+			press("beliefsUseSteps");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals("Temperature(R1)", answer().nameOf(answer().getAsked()));
+			assertEquals("Use 8 steps and ask", ((JButton) part("beliefsUseSteps")).getText());
+			editor.getCanvas().undo();
+			return null;
+		});
+		on(() -> { // the window shows the change in a later event
+			assertEquals(2, editor.getModel().getDomainResidentNode("Temperature").getNumber().getWantedBins());
+			assertEquals("Use 4 steps and ask", ((JButton) part("beliefsUseSteps")).getText());
+			assertTrue(((JTextArea) part("beliefsMoreSteps")).getText().endsWith("in place of 2. Undo brings the 2 back."));
+			return null;
+		});
+	}
+
+	@Test
+	public void aTableOfNumbersThatIsTooLargeSaysWhatHelps() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom"), copy = folder.newFolder("large");
+		copy(room, copy, "ServerRoom.ubf", "Number_Bins=32", "Number_Bins=64");
+		copy(room, copy, "ServerRoom.owl", "any { s : Reading(s) > 30 }", "mean { s : Reading(s) } > 30");
+		String facts = new String(Files.readAllBytes(new File(room, "ServerRoom.plm").toPath()), StandardCharsets.UTF_8)
+				.replaceAll("\\(ASSERT \\(= \\(READING .*\\r?\\n", "").replace("(LOCATION S4) R2", "(LOCATION S4) R1");
+		Files.write(new File(copy, "ServerRoom.plm").toPath(), facts.getBytes(StandardCharsets.UTF_8));
+		openWindow(new File(copy, "ServerRoom.ubf"), new File(copy, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(status(), status().contains("The table of Alarm(R1) would have 33,554,432 numbers"));
+			assertTrue(status(), status().endsWith("It depends on 4 numbers that nobody observed: "
+					+ "Reading(S1), Reading(S2), Reading(S3), Reading(S4)."));
+			assertEquals("What helps: observe one of them, or give Reading 16 steps in place of 64. With fewer steps, the answer is less close."
+					+ " Undo brings the 64 back.", ((JTextArea) part("queryHelp")).getText());
+			assertFalse(part("askNow").isVisible()); // it would only stop at the same table
+			picture("too-large");
+			press("queryAddObservation");
+			layOut(editor);
+			assertTrue("the form of the observation shows", isShown(part("evidencePanel")));
+			assertEquals("S1", ((Entity) ((JComboBox<?>) part("argument")).getSelectedItem()).getName());
+			return null;
+		});
+		NodeNumber[] before = new NodeNumber[1];
+		on(() -> { // ends of steps that the author asked for stay, so fewer steps would not help
+			ResidentNode reading = editor.getModel().getDomainResidentNode("Reading");
+			before[0] = reading.getNumber();
+			List<Double> ends = new ArrayList<Double>();
+			for (int end = 1; end <= 40; end++) {
+				ends.add((double) end);
+			}
+			reading.setNumber(new NodeNumber(before[0].getType(), 64, ends));
+			return null;
+		});
+		ask("Alarm", "R1");
+		on(() -> {
+			assertFalse(part("queryUseSteps").isVisible());
+			assertEquals("What helps: observe some of them.", ((JTextArea) part("queryHelp")).getText());
+			editor.getModel().getDomainResidentNode("Reading").setNumber(before[0]);
+			return null;
+		});
+		ask("Alarm", "R1"); // refused again, with the same button
+		on(() -> {
+			press("queryUseSteps");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(16, editor.getModel().getDomainResidentNode("Reading").getNumber().getWantedBins());
+			assertEquals("Alarm(R1)", answer().nameOf(answer().getAsked()));
+			return null;
+		});
+	}
+
+	@Test
+	public void theNumbersThatNobodyObservedAreSaidAsOneOrAtMostFive() throws Exception {
+		SSBNTableTooLargeException one = new SSBNTableTooLargeException("", "A", 1, 9000, 5000);
+		one.setUnobserved(Arrays.asList("Reading(S1)"), null, Arrays.asList("S1"));
+		SSBNTableTooLargeException seven = new SSBNTableTooLargeException("", "A", 7, 9000, 5000);
+		seven.setUnobserved(Arrays.asList("B(1)", "B(2)", "B(3)", "B(4)", "B(5)", "B(6)", "B(7)"), null, Arrays.asList("1"));
+		Words words = new Words(Locale.ENGLISH);
+		MultiEntityBayesianNetwork model = new MultiEntityBayesianNetwork("m");
+		assertTrue(QueryProblem.reason(one, model, words).endsWith(" Nobody observed Reading(S1)."));
+		assertTrue(QueryProblem.reason(seven, model, words)
+				.endsWith(" It depends on 7 numbers that nobody observed: B(1), B(2), B(3), B(4), B(5) and 2 more."));
+	}
+
+	@Test
+	public void aTableThatIsTooLargeStillSaysWhatHelpsWhenNoStepsCanBeGiven() throws Exception {
+		ResidentNode shares = new ResidentNode("N", new MFrag("F", new MultiEntityBayesianNetwork("m")));
+		shares.setNumber(new NodeNumber(NumericType.real(0, 10), 64, Collections.<Double>emptyList()));
+		shares.setTableFunction("lpd2\nbins { 0..5: 0.3, 5..10: 0.7 }");
+		SSBNTableTooLargeException large = new SSBNTableTooLargeException("", "N", 0, 9000, 5000);
+		large.setFewerSteps(shares, 32);
+		assertTrue(QueryProblem.reason(large, shares.getMFrag().getMultiEntityBayesianNetwork(), new Words(Locale.ENGLISH))
+				.endsWith(" With fewer entities in the knowledge base, it gets smaller."));
+	}
+
+	@Test
+	public void anUncertainFindingNextToANumberIsSaidAndShown() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		on(() -> {
+			ResidentNode cooling = editor.getModel().getDomainResidentNode("Cooling");
+			ObjectEntityInstance r1 = editor.getModel().getObjectEntityContainer().getEntityInstanceByName("R1");
+			ObjectEntityInstance r2 = editor.getModel().getObjectEntityContainer().getEntityInstanceByName("R2");
+			for (RandomVariableFinding old : new ArrayList<RandomVariableFinding>(cooling.getRandomVariableFindingList())) {
+				cooling.removeRandomVariableFinding(old);
+			}
+			cooling.addRandomVariableFinding(new RandomVariableFinding(cooling, new ObjectEntityInstance[] {r2},
+					(Entity) cooling.getPossibleValueListIncludingEntityInstances().get(0), editor.getModel())); // listed first, and certain
+			float[] chances = new float[cooling.getPossibleValueListIncludingEntityInstances().size()];
+			Arrays.fill(chances, 1f / chances.length);
+			List<Float> numbers = new ArrayList<Float>();
+			for (float chance : chances) {
+				numbers.add(chance);
+			}
+			cooling.addRandomVariableFinding(new RandomVariableFinding(cooling, new ObjectEntityInstance[] {r1},
+					new SoftEvidenceEntity("uncertain", numbers, false), editor.getModel()));
+			return null;
+		});
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(status(), status().endsWith("The evidence of Cooling(R1) is uncertain, and that isn't possible in a network with a number."));
+			assertEquals("What helps: a node for the reading, with a table that says how often it is wrong.",
+					((JTextArea) part("queryHelp")).getText());
+			assertFalse(part("queryOptions").isVisible());
+			picture("uncertain");
+			press("queryShowEvidence");
+			layOut(editor);
+			assertTrue("the observations of Cooling show", isShown(part("evidencePanel")));
+			assertEquals("Cooling", editor.getEvidenceTree().getSelected().getName());
+			return null;
+		});
+		on(() -> {
+			JButton focused = (JButton) editor.getFocusAskedFor();
+			String spoken = focused.getAccessibleContext().getAccessibleName();
+			assertTrue(spoken, spoken.contains("R1"));
+			((JButton) focused).doClick(0);
+			assertTrue(status(), status().startsWith("Removed uncertain evidence: Cooling(R1)."));
+			pressStatus("Ask again");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertFalse(status(), status().contains("uncertain"));
+			return null;
+		});
+	}
+
+	@Test
+	public void anAlgorithmThatDoesNotKnowNumbersHasALinkToTheOptions() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ISSBNGenerator usual = commands().getSSBNGenerator();
+		commands().setSSBNGenerator(new BayesBallSSBNGenerator());
+		try {
+			ask("Alarm", "R1");
+			on(() -> {
+				assertTrue(part("queryOptions").isVisible());
+				assertFalse(part("queryHelp").isVisible());
+				assertFalse(part("queryShowEvidence").isVisible());
+				picture("algorithm");
+				return null;
+			});
+		} finally {
+			commands().setSSBNGenerator(usual);
+		}
+	}
+
+	/** Copies a file, with one text in it replaced. */
+	private static void copy(File from, File to, String name, String old, String with) throws Exception {
+		String text = new String(Files.readAllBytes(new File(from, name).toPath()), StandardCharsets.UTF_8);
+		assertTrue(name + " has no " + old, text.contains(old));
+		Files.write(new File(to, name).toPath(), text.replace(old, with).getBytes(StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void theProbabilityInTheLogIsThatOfTheEvidence() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			double before = lastProbability();
+			double belief = answer().beliefIn(answer().getAsked(), 0);
+			beliefs().observe(answer().getAsked(), 0);
+			assertEquals(before * belief, lastProbability(), before * belief * 0.02); // both are written with three digits
+			return null;
+		});
+	}
+
+	/** @return the last percentage of the log, as a number */
+	private double lastProbability() {
+		java.util.regex.Matcher line = java.util.regex.Pattern.compile("The probability of the evidence is (\\S+)%\\.").matcher(beliefs().log());
+		double last = Double.NaN;
+		while (line.find()) {
+			last = Double.parseDouble(line.group(1).replace(",", ""));
+		}
+		return last;
+	}
+
+	@Test
+	public void theProbabilityOfTheEvidenceHasThreeDigits() {
+		assertEquals("0.042%", Answer.percentText(0.00042f, Math.log(0.00042), Locale.US));
+		assertEquals("0.00149%", Answer.percentText(0.0000149f, Math.log(0.0000149), Locale.US));
+		assertEquals("12.3%", Answer.percentText(0.12345f, Math.log(0.12345), Locale.US));
+		assertEquals("100%", Answer.percentText(1f, 0, Locale.US));
+		assertEquals("5.42E-10%", Answer.percentText(5.41735e-12f, Math.log(5.41735e-12), Locale.US));
+		assertEquals("1.00E-4%", Answer.percentText(9.9999e-7f, Math.log(9.9999e-7), Locale.US));
+		assertEquals("0,042%", Answer.percentText(0.00042f, Math.log(0.00042), Locale.forLanguageTag("pt-BR")));
+		assertEquals("1.00E-60%", Answer.percentText(0f, Math.log(1e-62), Locale.US));
+	}
+
+	@Test
+	public void theLogOfAQuestionIsForgottenWhenTheAnswerIsElsewhere() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			assertFalse(beliefs().log().isEmpty());
+			beliefs().setElsewhere("a window", () -> true);
+			assertEquals("", beliefs().log());
+			return null;
+		});
+	}
+
+	@Test
 	public void newProbabilitiesInAQuestionWithNumbersGiveTheBeliefsOfTheQuery() throws Exception {
 		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
 		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
@@ -778,6 +1064,43 @@ public class BeliefsViewTest {
 			((JTextField) part("number", JTextField.class)).setText("28");
 			press("addObservation");
 			assertEquals(before, countObservations());
+			return null;
+		});
+	}
+
+	@Test
+	public void anAnswerInOneStepIsAskedAgainWithTwiceTheSteps() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(((JTextArea) part("beliefsClose")).getText().startsWith("\u2248 Close, not exact"));
+			press("beliefsAccuracy");
+			JTextField steps = (JTextField) part("steps", JTextField.class);
+			steps.setText("2");
+			steps.postActionEvent();
+			return null;
+		});
+		ask("Temperature", "R1");
+		on(() -> {
+			assertTrue(status(), answer().isInOneStep(answer().getAsked()));
+			picture("one-step");
+			JButton use = (JButton) part("beliefsUseSteps");
+			assertEquals("Use 4 steps and ask", use.getText());
+			assertEquals("This changes the model: Temperature gets 4 steps in place of 2. Undo brings the 2 back.",
+					((JTextArea) part("beliefsMoreSteps")).getText());
+			press("beliefsAccuracy"); // to the page, where the steps are changed, and back
+			JTextField steps = (JTextField) part("steps", JTextField.class);
+			steps.setText("3");
+			steps.postActionEvent();
+			editor.getHeader().views.setSelectedIndex(2);
+			assertEquals("Use 6 steps and ask", use.getText());
+			use.doClick();
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(6, answer().residentOf(answer().getAsked()).getNumber().getWantedBins());
 			return null;
 		});
 	}

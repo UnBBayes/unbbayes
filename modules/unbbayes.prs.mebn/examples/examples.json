@@ -1,0 +1,181 @@
+{
+	"examples": [
+		{
+			"file": "mebn/StarTrek/StarTrek.ubf",
+			"name": {
+				"en": "Star Trek",
+				"pt": "Star Trek"
+			},
+			"description": {
+				"en": "Which starships are a danger?",
+				"pt": "Quais naves são um perigo?"
+			},
+			"evidence": [
+				{
+					"file": "mebn/StarTrek/KnowledgeBase_Situation1.plm",
+					"name": {
+						"en": "Four starships around ours",
+						"pt": "Quatro naves ao redor da nossa"
+					},
+					"description": {
+						"en": "Two are cloaked. Sensors report on three.",
+						"pt": "Duas camufladas, três com relatórios."
+					}
+				},
+				{
+					"file": "mebn/StarTrek/KnowledgeBase_Simple_HP_ST4_T1.plm",
+					"name": {
+						"en": "One starship, distance unknown",
+						"pt": "Uma nave, distância desconhecida"
+					},
+					"description": {
+						"en": "ST4 and a friendly ship are in our zone.",
+						"pt": "ST4 e uma nave amiga estão na nossa zona."
+					}
+				},
+				{
+					"file": "mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm",
+					"name": {
+						"en": "One starship at phaser range",
+						"pt": "Uma nave ao alcance do phaser"
+					},
+					"description": {
+						"en": "ST1 is in our zone, with no friendly ship.",
+						"pt": "ST1 na nossa zona, sem nave amiga."
+					}
+				}
+			]
+		},
+		{
+			"file": "mebn/ServerRoom/ServerRoom.ubf",
+			"name": {
+				"en": "Server room",
+				"pt": "Sala de servidores"
+			},
+			"description": {
+				"en": "How warm is each room, and which sensor is broken?",
+				"pt": "Qual é a temperatura de cada sala, e qual sensor está com defeito?"
+			},
+			"evidence": [
+				{
+					"file": "mebn/ServerRoom/ServerRoom.plm",
+					"name": {
+						"en": "Two rooms, five sensors",
+						"pt": "Duas salas, cinco sensores"
+					},
+					"description": {
+						"en": "Two sensors in R1 read 28.4 and 27.1 °C.",
+						"pt": "Dois sensores em R1 leem 28,4 e 27,1 °C."
+					}
+				}
+			]
+		},
+		{
+			"file": "mebn/VehicleIdentification/VehicleIdentification.ubf",
+			"name": {
+				"en": "Vehicle identification",
+				"pt": "Identificação de veículos"
+			},
+			"description": {
+				"en": "What kind of vehicle did the sensor see?",
+				"pt": "Que tipo de veículo o sensor viu?"
+			},
+			"evidence": [
+				{
+					"file": "mebn/VehicleIdentification/VehicleIdentification.plm",
+					"name": {
+						"en": "Two moving objects",
+						"pt": "Dois objetos em movimento"
+					},
+					"description": {
+						"en": "One slow on rough ground, one faster on a road.",
+						"pt": "Um lento em terreno ruim, um mais rápido na estrada."
+					}
+				}
+			]
+		},
+		{
+			"file": "mebn/VehicleIdentification/VehicleIdentification_extended.ubf",
+			"name": {
+				"en": "Vehicle identification, with images",
+				"pt": "Identificação de veículos, com imagens"
+			},
+			"description": {
+				"en": "The same, with reports from images and the weather.",
+				"pt": "O mesmo, com relatórios de imagens e o tempo."
+			},
+			"evidence": [
+				{
+					"file": "mebn/VehicleIdentification/VehicleIdentification_extended.plm",
+					"name": {
+						"en": "One large object, seen from the side",
+						"pt": "Um objeto grande, visto de lado"
+					},
+					"description": {
+						"en": "The image report says tracked.",
+						"pt": "O relatório da imagem diz: com esteiras."
+					}
+				}
+			]
+		},
+		{
+			"file": "mebn/LahoreBombing/LahoreBombing.ubf",
+			"name": {
+				"en": "Conference in Lahore",
+				"pt": "Conferência em Lahore"
+			},
+			"description": {
+				"en": "Is an attack planned, and where?",
+				"pt": "Há um ataque planejado, e onde?"
+			},
+			"evidence": [
+				{
+					"file": "mebn/LahoreBombing/LahoreBombing.plm",
+					"name": {
+						"en": "Five people, two places",
+						"pt": "Cinco pessoas, dois lugares"
+					},
+					"description": {
+						"en": "Reports on a missing car and explosive residue.",
+						"pt": "Relatos de um carro sumido e de resíduo de explosivo."
+					}
+				}
+			]
+		},
+		{
+			"file": "mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.ubf",
+			"name": {
+				"en": "Drones for hospitals",
+				"pt": "Drones para hospitais"
+			},
+			"description": {
+				"en": "Will critical material reach each hospital?",
+				"pt": "O material crítico chegará a cada hospital?"
+			},
+			"evidence": [
+				{
+					"file": "mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.plm",
+					"name": {
+						"en": "Six drones, three hospitals",
+						"pt": "Seis drones, três hospitais"
+					},
+					"description": {
+						"en": "Five drones serve R1, one serves R2.",
+						"pt": "Cinco drones atendem R1, um atende R2."
+					}
+				}
+			]
+		},
+		{
+			"file": "mebn/HeparII/HeparII_01.ubf",
+			"name": {
+				"en": "Hepar II",
+				"pt": "Hepar II"
+			},
+			"description": {
+				"en": "Which liver disorder explains the findings?",
+				"pt": "Qual doença do fígado explica os achados?"
+			}
+		}
+	]
+}

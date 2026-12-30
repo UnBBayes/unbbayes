@@ -514,7 +514,7 @@ public class NodeListPanel extends JPanel {
 	}
 
 	/** @return the text without capitals and accents, so that <i>no</i> finds <i>N&oacute;</i> */
-	private static String simple(String text) {
+	static String simple(String text) {
 		return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
 	}
 

@@ -319,6 +319,8 @@ public final class RoundTrip {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, usesChain(mebn) || "off".equals(pruner()) ? "false" : "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+		// no window here could raise a limit on the number of nodes (#3281)
+		parameters.setParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT, String.valueOf(Long.MAX_VALUE));
 		LaskeySSBNGenerator generator = pruneProbe != null ? new LaskeySSBNGenerator(parameters) {
 			@Override
 			public boolean isAnsweringNumbers() {

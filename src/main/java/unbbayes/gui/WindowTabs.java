@@ -191,6 +191,11 @@ class WindowTabs extends JPanel {
 		sync();
 	}
 
+	/** @return the row of the tabs, a part that F6 goes to */
+	JComponent getStrip() {
+		return row;
+	}
+
 	@Override
 	public void addNotify() {
 		super.addNotify();

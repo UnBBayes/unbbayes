@@ -27,6 +27,7 @@ import unbbayes.gui.mebn.plugin.EditorPanel;
 import unbbayes.gui.mebn.plugin.EditorTool;
 import unbbayes.gui.mebn.plugin.InspectorPanel;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
+import unbbayes.gui.mebn.plugin.ModelNotes;
 import unbbayes.prs.Node;
 import unbbayes.prs.builder.INodeBuilder;
 import unbbayes.util.extension.PluginTexts;
@@ -112,6 +113,7 @@ class EditorPlugins {
 	final List<Added<EditorPanel>> sideBarTabs;
 	final List<Added<EditorTool>> tools;
 	final List<Added<InspectorPanel>> inspectorPanels;
+	final List<Added<ModelNotes>> modelNotes;
 	final List<Added<KnowledgeBaseSection>> knowledgeBaseSections;
 	/** Plug-ins that add to the classic editor and not to this one, by their id. */
 	final Map<String, ClassicOnly> classicOnly;
@@ -141,19 +143,26 @@ class EditorPlugins {
 		tools = read("EditorTool", EditorTool.class);
 		inspectorPanels = read("EditorInspectorPanel", InspectorPanel.class);
 		knowledgeBaseSections = read("EditorKnowledgeBaseSection", KnowledgeBaseSection.class);
+		modelNotes = read("EditorModelNotes", ModelNotes.class);
 		classicOnly = Collections.unmodifiableMap(findClassicOnly());
 	}
 
-	/** @return the panel for the node's own type, or for the nearest type above it; null if there is none */
-	Added<InspectorPanel> inspectorPanelFor(Node node) {
-		Added<InspectorPanel> nearest = null;
-		for (Added<InspectorPanel> one : inspectorPanels) {
-			if (one.nodeClass.isInstance(node)
-					&& (nearest == null || nearest.nodeClass.isAssignableFrom(one.nodeClass))) {
-				nearest = one;
+	/** @return the panels for the node's own type and for the types above it, the nearest first */
+	List<Added<InspectorPanel>> inspectorPanelsFor(Node node) {
+		List<Added<InspectorPanel>> left = new ArrayList<Added<InspectorPanel>>(inspectorPanels);
+		left.removeIf(one -> !one.nodeClass.isInstance(node));
+		List<Added<InspectorPanel>> found = new ArrayList<Added<InspectorPanel>>();
+		while (!left.isEmpty()) {
+			Added<InspectorPanel> nearest = left.get(0);
+			for (Added<InspectorPanel> one : left) {
+				if (nearest.nodeClass.isAssignableFrom(one.nodeClass)) {
+					nearest = one;
+				}
 			}
+			left.remove(nearest);
+			found.add(nearest);
 		}
-		return nearest;
+		return found;
 	}
 
 	private <T> List<Added<T>> read(String point, Class<T> type) {

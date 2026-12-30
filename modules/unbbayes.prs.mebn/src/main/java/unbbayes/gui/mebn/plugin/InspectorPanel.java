@@ -17,6 +17,8 @@ public interface InspectorPanel {
 	 * Makes the panel for a node, each time one is selected. The panel stays while the node is selected, also when the
 	 * model changes: use a {@link EditorContextListener} to bring it up to date, and take it away when the panel goes
 	 * ({@link JComponent#removeNotify()}).
+	 *
+	 * @return the panel, or null if this plug-in has nothing for this node's model: the editor then asks the next one
 	 */
 	JComponent create(EditorContext context, Node node);
 }

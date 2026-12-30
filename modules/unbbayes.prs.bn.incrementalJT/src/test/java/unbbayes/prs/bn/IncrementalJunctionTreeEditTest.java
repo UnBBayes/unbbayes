@@ -1,6 +1,7 @@
 package unbbayes.prs.bn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -84,6 +85,64 @@ public class IncrementalJunctionTreeEditTest {
 				addChildOfD(net);
 			}
 		});
+	}
+
+	/**
+	 * A node removed from a network that keeps its cliques leaves the tree. The algorithm learns which one from the previous network,
+	 * whose node is another object with the same name (issue #37). The reused tree can't be left with an empty clique, so the whole
+	 * network is then compiled.
+	 */
+	@Test
+	public void aRemovedNodeLeavesTheTree() throws Exception {
+		ProbabilisticNetwork net = asia();
+		net.addNode(node("Alone"));
+		fill(((ProbabilisticNode) net.getNode("Alone")).getProbabilityFunction(), 0.5f);
+		CountingIncrementalJunctionTree algorithm = new CountingIncrementalJunctionTree();
+		algorithm.setDynamicJunctionTreeNetSizeThreshold(2);
+		compile(algorithm, net);
+		net.removeNode(net.getNode("Alone"), false);
+		compile(algorithm, net);
+		assertEquals("the incremental compile was tried", 1, algorithm.dynamicCompilations);
+		for (Clique clique : algorithm.getJunctionTree().getCliques()) {
+			for (Node node : clique.getNodesList()) {
+				assertFalse("the removed node is still in " + clique, "Alone".equals(node.getName()));
+			}
+		}
+		assertSameAsFullCompile(net);
+	}
+
+	/** A removed node with arcs, here a leaf with several parents, means a full compile, and the probabilities are right. */
+	@Test
+	public void aRemovedLeafWithSeveralParentsIsRight() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("leaf");
+		add(net, "A", new float[] { .7f });
+		add(net, "B", new float[] { .2f });
+		add(net, "C", new float[] { .3f, .4f }, "B");
+		add(net, "D", new float[] { .6f, .9f }, "B");
+		add(net, "E", new float[] { .4f, .5f, .6f, .7f }, "C", "D");
+		ProbabilisticNode leaf = add(net, "L", new float[] { .2f, .6f, .8f, .7f, .1f, .4f, .4f, .4f }, "A", "B", "D");
+		CountingIncrementalJunctionTree algorithm = new CountingIncrementalJunctionTree();
+		algorithm.setDynamicJunctionTreeNetSizeThreshold(2);
+		compile(algorithm, net);
+		net.removeNode(leaf, false);
+		compile(algorithm, net);
+		assertEquals("the incremental compile was tried", 1, algorithm.dynamicCompilations);
+		assertSameAsFullCompile(net);
+	}
+
+	/** Adds a node with the states yes and no, its parents, and the probability of yes for each of their configurations. */
+	private static ProbabilisticNode add(ProbabilisticNetwork net, String name, float[] yes, String... parents) throws Exception {
+		ProbabilisticNode node = node(name);
+		net.addNode(node);
+		for (String parent : parents) {
+			net.addEdge(new Edge(net.getNode(parent), node));
+		}
+		PotentialTable table = node.getProbabilityFunction();
+		for (int i = 0; i < yes.length; i++) {
+			table.setValue(2 * i, yes[i]);
+			table.setValue(2 * i + 1, 1 - yes[i]);
+		}
+		return node;
 	}
 
 	private static void addChildOfD(ProbabilisticNetwork net) throws Exception {

@@ -100,12 +100,19 @@ UnBBayes each one is for. Somebody who has both versions installed gets the righ
 mvn package
 ```
 
-If your `pom.xml` doesn't make the ZIP by itself, use `mvn package assembly:single`. Unzip it into the `plugins/` folder of
-UnBBayes 5 and start UnBBayes from a terminal.
+If your `pom.xml` doesn't make the ZIP by itself, use `mvn package assembly:single`. Unzip it into `.unbbayes/5/plugins` in your
+home folder and start UnBBayes 5 from a terminal.
 
 - **It works** if your menu item, file format or algorithm is there, and the terminal doesn't name your plug-in.
 - **The message above names it?** Look at the import again, in the `plugin.xml` *inside the unzipped folder*.
 - **A test of your own may check the old import.** Our hello-world example has one that does.
+
+## How your users install it
+
+UnBBayes 5 has a window to install and update plug-ins, **Plugins > Manage plug-ins…**. It offers only the plug-ins
+that this project publishes. Your users still add yours [by hand](../get-started/install.md#by-hand); the window then
+shows it under *Added by hand*, where they can remove it. An installed copy made for UnBBayes 4 is under *Need your
+attention*, so tell them where to get your new ZIP.
 
 ## The new plug-in loader
 
@@ -137,6 +144,7 @@ with the core on `main` on 29 December 2026. These work differently, and a plug-
 | `EvidenceTree.setLikelihoodEvidenceDialogBuilder` | chose the window for uncertain evidence, and so whether people type likelihoods or new probabilities | the algorithm's `takesNewProbabilities()` chooses. The method only replaces the window of the kind you give it ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)) | If you set a `SoftEvidenceDialogBuilder`, override `takesNewProbabilities()` and `getNewProbabilities(INode)` in your algorithm. Otherwise people are asked for likelihoods, without a message |
 | `PotentialTable.opTab(table, operator)` | with a variable that your table lacks, used only the numbers of its first state, without a message | throws `IllegalArgumentException` ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | If your table lacks a variable on purpose, as the utilities of a clique do, call `opTab(table, operator, leftOut)` |
 | `ProbabilisticTable.removeVariable(INode)` | didn't check that the variable is in the table | throws `IllegalArgumentException` if it isn't ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | If that can happen in your plug-in, ask first: `if (table.getVariableIndex((Node) variable) >= 0) table.removeVariable(variable);` |
+| `removeNode`, of a node with children in a compiled network | the next `propagate()` gave inexact probabilities, without a message | `propagate()` throws `IllegalStateException`, and `getJointProbability` a `RuntimeException` ([#4482](https://github.com/UnBBayes/unbbayes/issues/4482)) | Compile again with `run()`. `setAsPermanentEvidence` needs no new compile, as before |
 | `Network.removeNode`, with the node of another network, such as a copy | left the arcs of this network's node | removes them too ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nothing, unless you removed the arcs yourself afterwards |
 | `BestPlan`, the best plan of an influence diagram | with findings that can't all be true, gave zeros, so every option was a best one | refuses them with an exception ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Catch it and tell the user |
 | `FastLWApproximateEvaluation.evaluate(…)`, *Evaluate network* | with findings that can't all be true, returned a result made of zeros | throws `EvaluationException` ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Catch it and show its message |

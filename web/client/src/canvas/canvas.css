@@ -437,6 +437,29 @@ button.belief-soft:hover {
   color: var(--ub-muted);
 }
 
+.panel-reading {
+  margin: 0;
+}
+
+.panel-reading dt {
+  color: var(--ub-muted);
+}
+
+.panel-reading dd {
+  margin: 0 0 0.5rem;
+}
+
+/* what was typed in a textarea keeps its line breaks when it is shown as text */
+.panel-reading dd,
+.panel-typed {
+  white-space: pre-wrap;
+}
+
+.panel-states {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
 .explanation-phrases {
   display: grid;
   gap: 0.5rem;

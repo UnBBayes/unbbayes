@@ -1,5 +1,6 @@
 package unbbayes.prs.msbn;
 
+import unbbayes.prs.SameName;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -215,7 +216,7 @@ public abstract class AbstractMSBN extends Network {
 				for (Node node : SetToolkit.intersection(one.getNodes(), other.getNodes())) {
 					List<SubNetwork> without = new ArrayList<SubNetwork>();
 					for (SubNetwork each : between) {
-						if (!each.getNodes().contains(node)) {
+						if (!SameName.contains(each.getNodes(), node)) {
 							without.add(each);
 						}
 					}
@@ -320,8 +321,8 @@ public abstract class AbstractMSBN extends Network {
 		SubNetwork nk = nets.get(k);
 		for (int i = 0; i < inter.size(); i++) {
 			ArrayList<Node> pais = inter.get(i).getParents();			
-			if (! nj.getNodes().containsAll(pais) &&
-				! nk.getNodes().containsAll(pais)) {
+			if (! SameName.containsAll(nj.getNodes(), pais) &&
+				! SameName.containsAll(nk.getNodes(), pais)) {
 				
 				return false;
 			}

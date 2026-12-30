@@ -51,6 +51,7 @@ import java.text.DecimalFormatSymbols;
 import javax.swing.AbstractButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JPopupMenu;
@@ -188,6 +189,106 @@ public class ModelTableDockTest {
 			assertEquals("A decision has no probabilities: you decide. Beliefs shows which option is best.",
 					((JLabel) named(dock(), "modelTableHint")).getText());
 		});
+	}
+
+	/** Dragged below what the table can be used with, the line stops there: it doesn't jump back to what the rows need. */
+	@Test
+	public void aTableDraggedSmallerStopsWhereItCanStillBeUsed() throws Throwable {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many");
+		chance(net, "Many", 14);
+		open("new", new FlatLightLaf(), net);
+		EdtTestSupport.runOnEdt(() -> frame.setSize(1300, 850));
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Many"))));
+		settle();
+		int opened = dock().getPlace().getHeight();
+		for (int height : new int[] {250, 40}) {
+			EdtTestSupport.runOnEdt(() -> {
+				JSplitPane split = (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, dock().getPlace());
+				split.setDividerLocation(split.getHeight() - split.getDividerSize() - height);
+			});
+			settle();
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			int now = dock().getPlace().getHeight();
+			assertTrue("lower than it opened: " + now + " of " + opened, now < 250);
+			assertTrue("two rows are in view", window.getTable().getTable().getVisibleRect().height >= 2 * window.getTable().getTable().getRowHeight());
+		});
+	}
+
+	/**
+	 * A dragged height counts only while the window is high enough for it; and when the network goes away, the focus goes to
+	 * the table, where Esc brings the network back.
+	 */
+	@Test
+	public void aWindowMadeLowGivesADraggedTableAllOfThePlaceAndItsFocus() throws Throwable {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many");
+		chance(net, "Many", 14);
+		open("new", new FlatLightLaf(), net);
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(1300, 850);
+			frame.toFront();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node("Many"))));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JSplitPane split = (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, dock().getPlace());
+			split.setDividerLocation(split.getHeight() - split.getDividerSize() - 200);
+			window.getGraphPane().requestFocusInWindow();
+		});
+		settle();
+		boolean[] focused = new boolean[1];
+		EdtTestSupport.runOnEdt(() -> focused[0] = window.getGraphPane().isFocusOwner());
+		for (int height : new int[] {600, 500, 400}) {
+			EdtTestSupport.runOnEdt(() -> frame.setSize(640, height));
+			settle();
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertFalse("the network went away", window.getGraphPane().isShowing());
+			assertTrue("two rows are in view", table.getVisibleRect().height >= 2 * table.getRowHeight());
+		});
+		assumeTrue("the window has no focus here", focused[0]);
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertTrue("the focus is in the table", table.isFocusOwner());
+			pressEscape(table);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("the network is back", window.getGraphPane().isShowing()));
+	}
+
+	/** The smallest window the design supports: the table takes the place, a number can be typed, and Esc brings the network back. */
+	@Test
+	public void inALowWindowAnOpenTableTakesThePlaceOfTheNetwork() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		EdtTestSupport.runOnEdt(() -> frame.setSize(640, 400));
+		settle();
+		Node node = node("E");
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node)));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertFalse("the network went away", window.getGraphPane().isShowing());
+			assertTrue("two rows are in view", table.getVisibleRect().height >= 2 * table.getRowHeight());
+			assertTrue(table.editCellAt(0, 1));
+			assertTrue(table.getEditorComponent().isShowing());
+			table.getCellEditor().cancelCellEditing();
+			frame.setSize(1000, 900);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("a larger window brings it back", window.getGraphPane().isShowing());
+			frame.setSize(640, 400);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(window.getGraphPane().isShowing());
+			((JButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("closed, the network is back", window.getGraphPane().isShowing()));
 	}
 
 	private static ProbabilisticNetwork drilling() throws Exception {

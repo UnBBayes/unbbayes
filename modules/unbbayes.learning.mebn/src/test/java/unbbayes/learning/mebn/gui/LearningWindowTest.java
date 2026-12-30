@@ -332,12 +332,12 @@ public class LearningWindowTest {
 			calls.add("check " + mtheory.getName());
 		}
 
-		public void showCheck(RunFolder folder) {
-			calls.add("show " + folder.getDir().getName());
+		public void showCheck(RunFolder folder, String name) {
+			calls.add("show " + folder.getDir().getName() + " as " + name);
 		}
 
-		public void openLearned(File ubf) {
-			calls.add("open " + ubf.getName());
+		public void openLearned(File ubf, String name) {
+			calls.add("open " + ubf.getName() + " as " + name);
 		}
 
 		public void browse(String url) {
@@ -530,7 +530,7 @@ public class LearningWindowTest {
 				open(runs);
 				assertEquals("check.compare", w.getStep().getId());
 				click(w, "openBoth");
-				assertEquals("[show done]", host.calls.toString());
+				assertEquals("[show done as Vehicle]", host.calls.toString());
 				click(w, "step.check.learn");
 				click(w, "detailsToggle");
 				assertTrue(((javax.swing.JTextArea) named(w, "details")).getText().contains("Read the tables: done"));

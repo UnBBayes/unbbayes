@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -26,6 +27,7 @@ import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
@@ -55,6 +57,7 @@ import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.FindingsLoad;
@@ -1181,4 +1184,242 @@ public class EvidenceTest {
 			assertEquals("Reading n\u00e3o tem valor acima de 150 \u00b0C.", text("numberReason"));
 		});
 	}
+
+	/** The names of the entities and every observation, as they are now. */
+	private String held() {
+		List<String> all = new ArrayList<>();
+		model.getObjectEntityContainer().getListEntityInstances().forEach(one -> all.add(one.getName()));
+		for (ResidentNode resident : model.getDomainResidentNodes()) {
+			resident.getRandomVariableFindingList().forEach(one -> all.add(one.toString()));
+		}
+		Collections.sort(all);
+		return all.toString();
+	}
+
+	private boolean ticked(int set) {
+		return ((AbstractButton) all(editor.knowledgeBaseMenu(), "exampleEvidence" + set).get(0)).isSelected();
+	}
+
+	private void giveSets(File... files) {
+		List<KnowledgeBaseMenu.ExampleSet> sets = new ArrayList<>();
+		for (File file : files) {
+			sets.add(new KnowledgeBaseMenu.ExampleSet(file, "Set " + file.getName(), "What it says."));
+		}
+		editor.getKnowledgeBase().setExampleSets(sets);
+	}
+
+	/** After Save as, the model is the user's own: nothing takes its entities and observations away. */
+	@Test
+	public void aWindowWithAFileOfItsOwnHasNoListOfTheExample() throws Exception {
+		File saved = folder.newFile("mine.ubf");
+		on(() -> {
+			MEBNEditorWindow window = (MEBNEditorWindow) new MEBNEditorWindow().openFile(new File(FOLDER, "StarTrek.ubf"));
+			editor = window.getEditor();
+			giveSets(SITUATION);
+			window.setFile(null); // as an example's window opens
+			assertFalse(all(editor.knowledgeBaseMenu(), "exampleEvidence0").isEmpty());
+			window.setFile(saved);
+			assertTrue(all(editor.knowledgeBaseMenu(), "exampleEvidence0").isEmpty());
+		});
+	}
+
+	@Test
+	public void theTickedSetComesBackAsItWasAfterAChangeWasSaved() throws Exception {
+		File saved = new File(folder.getRoot(), "saved.plm");
+		on(() -> {
+			giveSets(SITUATION);
+			choose("exampleEvidence0");
+		});
+		String[] asLoaded = new String[1];
+		on(() -> {
+			asLoaded[0] = held();
+			editor.getController().getModelController().createEntityInstance(
+					(ObjectEntity) model.getObjectEntityContainer().getListEntityInstances().stream()
+							.filter(one -> one.getName().equals("ST0")).findFirst().get().getInstanceOf(), "Mine");
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> saved);
+			choose("saveEvidence");
+		});
+		on(() -> choose("exampleEvidence0"));
+		on(() -> {
+			assertEquals(asLoaded[0], held());
+			assertTrue("all of it is in the file: " + asked, asked.isEmpty());
+		});
+	}
+
+	@Test
+	public void askOffersTheExamplesEvidenceWhileThereIsNoObservation() throws Exception {
+		on(() -> {
+			editor.openAsk();
+			assertTrue("no cards without sets", all(editor.getQueryPanel(), "queryExample").isEmpty());
+			giveSets(SITUATION);
+			editor.getQueryPanel().refresh();
+			assertEquals(1, all(editor.getQueryPanel(), "queryExample").size());
+			assertEquals("Load evidence from a file\u2026",
+					((AbstractButton) all(editor.getQueryPanel(), "queryLoad").get(0)).getText());
+			press(all(editor.getQueryPanel(), "queryExample").get(0));
+		});
+		on(() -> {
+			assertTrue(held(), held().contains("ST4"));
+			assertFalse("the cards go once there are observations",
+					all(editor.getQueryPanel(), "queryExamples").get(0).isVisible());
+			assertTrue("nothing to lose: " + asked, asked.isEmpty());
+		});
+	}
+
+	@Test
+	public void aCardStaysWhenItsFileCannotBeRead() throws Exception {
+		Component[] card = new Component[1];
+		on(() -> {
+			editor.openAsk();
+			giveSets(new File(folder.getRoot(), "missing.plm"));
+			editor.getQueryPanel().refresh();
+			card[0] = all(editor.getQueryPanel(), "queryExample").get(0);
+			press(card[0]);
+		});
+		on(() -> assertSame("the button that had the focus is still there", card[0],
+				all(editor.getQueryPanel(), "queryExample").get(0)));
+	}
+
+	@Test
+	public void theStatusLineSaysThatTheExampleComesWithEvidence() throws Exception {
+		assertEquals("This example comes with evidence.", statusWhenShown("Ready."));
+	}
+
+	/** Saving would write the new places, so the line that says so stays. */
+	@Test
+	public void theNoticeThatNodesMovedStaysBesideTheOneAboutEvidence() throws Exception {
+		String moved = "Some nodes were too close, so they were moved apart. The file changes only if you save.";
+		assertEquals(moved + " This example comes with evidence.", statusWhenShown(moved));
+	}
+
+	/** @return what the status line says once the window of an example with evidence shows */
+	private String statusWhenShown(String before) throws Exception {
+		String[] said = new String[1];
+		JFrame[] frame = new JFrame[1];
+		try {
+			on(() -> {
+				giveSets(SITUATION);
+				editor.getStatus().setText(before);
+				frame[0] = new JFrame();
+				frame[0].add(editor);
+				frame[0].setSize(1280, 700);
+				frame[0].setVisible(true);
+			});
+			on(() -> said[0] = editor.getStatus().getText());
+		} finally {
+			on(() -> frame[0].dispose());
+		}
+		return said[0];
+	}
+
+	@Test
+	public void theExamplesSetsReplaceOneAnotherWithoutAsking() throws Exception {
+		File second = new File(FOLDER, "KnowledgeBase_Simple_HP_ST4_T1.plm");
+		String[] held = new String[2];
+		on(() -> {
+			assertTrue("no section without sets", all(editor.knowledgeBaseMenu(), "exampleEvidence0").isEmpty());
+			load(second);
+		});
+		on(() -> {
+			held[1] = held();
+			choose("clearEvidence");
+		});
+		on(() -> load(SITUATION));
+		on(() -> {
+			held[0] = held();
+			choose("clearEvidence");
+		});
+		on(() -> {
+			giveSets(SITUATION, second);
+			choose("exampleEvidence0");
+		});
+		on(() -> {
+			assertEquals(held[0], held());
+			assertTrue(ticked(0));
+			assertFalse(ticked(1));
+			asked.clear();
+			choose("exampleEvidence1");
+		});
+		on(() -> {
+			assertTrue(line(), line().contains("From \"Set KnowledgeBase_Simple_HP_ST4_T1.plm\""));
+			assertEquals("nothing of the first set stays", held[1], held());
+			assertTrue(ticked(1));
+			assertTrue("nothing of the user's is lost: " + asked, asked.isEmpty());
+		});
+	}
+
+	/** The reviewer's case: a file brings a name that a new entity may not have, and the next set can't be read. */
+	@Test
+	public void aSetThatCannotBeReadKeepsEveryEntityItsOrderAndUndo() throws Exception {
+		File odd = folder.newFile("odd.plm"), broken = folder.newFile("broken.plm");
+		String situation = new String(Files.readAllBytes(SITUATION.toPath()), StandardCharsets.UTF_8);
+		Files.write(odd.toPath(), (situation + "\n(assert (Starship_label exists))\n").getBytes(StandardCharsets.UTF_8));
+		Files.write(broken.toPath(), "(assert (ST_s".getBytes(StandardCharsets.UTF_8));
+		on(() -> {
+			giveSets(broken);
+			load(odd);
+		});
+		String[] before = new String[1];
+		on(() -> {
+			assertTrue(held(), held().contains("exists"));
+			editor.getSideBar().setSelectedIndex(0);
+			editor.getModelTree().getCommands().open(model.getMFragByName("Starship_MFrag"));
+			press(all(editor, "arrange").get(0));
+		});
+		on(() -> {
+			assertTrue(editor.getCanvas().canUndo());
+			before[0] = held() + order();
+			choose("exampleEvidence0");
+		});
+		on(() -> {
+			assertEquals(1, asked.size());
+			assertEquals(before[0], held() + order());
+			assertTrue("nothing changed, so Undo stays", editor.getCanvas().canUndo());
+		});
+	}
+
+	private String order() {
+		StringBuilder all = new StringBuilder();
+		model.getObjectEntityContainer().getListEntityInstances().forEach(one -> {
+			if (one instanceof ObjectEntityInstanceOrdereable
+					&& ((ObjectEntityInstanceOrdereable) one).getPrev() != null) {
+				all.append(((ObjectEntityInstanceOrdereable) one).getPrev().getName()).append('<').append(one.getName()).append(' ');
+			}
+		});
+		return all.toString();
+	}
+
+	@Test
+	public void whatTheUserChangedIsAskedAboutAndAFileThatCannotBeReadTakesNothingAway() throws Exception {
+		File broken = folder.newFile("broken.plm");
+		Files.write(broken.toPath(), "(assert (ST_s".getBytes(StandardCharsets.UTF_8));
+		on(() -> {
+			giveSets(SITUATION, broken);
+			choose("exampleEvidence0");
+		});
+		String[] changed = new String[1];
+		on(() -> {
+			editor.getController().getModelController().createEntityInstance(
+					(ObjectEntity) model.getObjectEntityContainer().getListEntityInstances().stream()
+							.filter(one -> one.getName().equals("ST0")).findFirst().get().getInstanceOf(), "Mine");
+			changed[0] = held();
+			answer = false;
+			choose("exampleEvidence0");
+		});
+		on(() -> {
+			assertEquals(1, asked.size());
+			assertTrue(asked.get(0), asked.get(0).endsWith("This can't be undone."));
+			assertEquals("the answer was Cancel", changed[0], held());
+			answer = true;
+			choose("exampleEvidence1");
+		});
+		on(() -> {
+			assertEquals("the file can't be read", changed[0], held());
+			assertEquals(1, warned.size());
+			assertTrue(ticked(0));
+			choose("exampleEvidence0");
+		});
+		on(() -> assertFalse(held(), held().contains("Mine")));
+	}
+
 }

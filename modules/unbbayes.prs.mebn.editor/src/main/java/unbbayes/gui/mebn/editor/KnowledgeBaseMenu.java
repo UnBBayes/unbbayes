@@ -1,17 +1,21 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Cursor;
 import java.awt.Font;
 import java.io.File;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 
 import javax.swing.BorderFactory;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -21,6 +25,8 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.mebn.ModelController;
+import unbbayes.gui.OpenedExample;
+import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.prs.mebn.kb.FindingsFile;
@@ -74,6 +80,31 @@ class KnowledgeBaseMenu {
 		void showOptions();
 	}
 
+	/** A set of evidence that comes with the example that the window shows. */
+	static final class ExampleSet {
+		private final File file;
+		private final String name;
+		private final String description;
+
+		ExampleSet(File file, String name, String description) {
+			this.file = file;
+			this.name = name;
+			this.description = description;
+		}
+
+		String name() {
+			return name;
+		}
+
+		String description() {
+			return description;
+		}
+
+		File file() {
+			return file;
+		}
+	}
+
 	private final Words words;
 	private final ModelController commands;
 	private final Entities entities;
@@ -85,6 +116,17 @@ class KnowledgeBaseMenu {
 	/** Asks for a file, to load or not; null for none. Tests answer here. */
 	private BiFunction<JFileChooser, Boolean, File> choose = this::ask;
 
+	/** The sets of the example; none for a model of the user's own, or a Core that doesn't say which example it opened. */
+	private Supplier<List<ExampleSet>> examples = this::ofTheExample;
+	/** The model's entities and observations as it was opened. */
+	private final AsOpened opened;
+	/** What was there when nothing would be lost by replacing it: as opened, as a set left it, or as saved. */
+	private AsOpened kept;
+	/** The set that is loaded, or null. */
+	private File set;
+	/** What the model held right after that set was loaded; saving moves {@link #kept} on, not this. */
+	private AsOpened asSet;
+
 	KnowledgeBaseMenu(Words words, ModelController commands, Entities entities, Evidence evidence, Component window, Host host) {
 		this.words = words;
 		this.commands = commands;
@@ -92,6 +134,8 @@ class KnowledgeBaseMenu {
 		this.evidence = evidence;
 		this.window = window;
 		this.host = host;
+		opened = AsOpened.of(commands.getModel());
+		kept = opened;
 	}
 
 	/** What the knowledge base and the plug-in's section say. */
@@ -152,6 +196,9 @@ class KnowledgeBaseMenu {
 				addLine(menu, words.get("loadedFrom", String.join(", ", loaded)), Font.PLAIN, true);
 			}
 			menu.addSeparator();
+			if (said.loadsFiles) {
+				addExampleSets(menu);
+			}
 			item(menu, "loadEvidence", said.loadsFiles ? "loadEvidence" : "loadEvidenceNoFile", this::load);
 			item(menu, "saveEvidence", said.savesFiles ? "saveEvidence" : "saveEvidenceNoFile", this::save);
 		}
@@ -163,6 +210,126 @@ class KnowledgeBaseMenu {
 			Pause.apply(menu, host.paused());
 		}
 		return menu;
+	}
+
+	/** <i>Evidence for this example</i>: one item for each set, with a tick on the one that is loaded. */
+	private void addExampleSets(JPopupMenu menu) {
+		List<ExampleSet> sets = exampleSets();
+		if (sets.isEmpty()) {
+			return;
+		}
+		addLine(menu, words.get("exampleEvidence"), Font.BOLD, false);
+		addLine(menu, words.get("oneAtATime"), Font.PLAIN, true);
+		int number = 0;
+		for (ExampleSet one : sets) {
+			JCheckBoxMenuItem item = new JCheckBoxMenuItem(twoLines(one, false), one.file.equals(set));
+			item.setName("exampleEvidence" + number++);
+			item.getAccessibleContext().setAccessibleName(one.name);
+			item.getAccessibleContext().setAccessibleDescription(one.description);
+			item.setToolTipText(one.description.isEmpty() ? null : one.description);
+			item.addActionListener(e -> loadSet(one));
+			menu.add(item);
+		}
+		menu.addSeparator();
+	}
+
+	/** @return the sets to offer: none once the model has a file of the user's own */
+	List<ExampleSet> exampleSets() {
+		return hasFile() ? Collections.<ExampleSet>emptyList() : examples.get();
+	}
+
+	/**
+	 * @return the set's name, and under it what it says, in the size and colour of the line that says one set at a time
+	 */
+	static String twoLines(ExampleSet set, boolean boldName) {
+		JLabel muted = Look.plain("");
+		Look.theme(muted, Font.PLAIN, -1, true);
+		String name = html(set.name);
+		return "<html>" + (boldName ? "<b>" + name + "</b>" : name) + (set.description.isEmpty() ? ""
+				: String.format("<br><span style='font-weight: normal; font-size: %dpt; color: #%06x'>", muted.getFont().getSize(),
+						muted.getForeground().getRGB() & 0xffffff) + html(set.description) + "</span>");
+	}
+
+	private static String html(String text) {
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+	}
+
+	/** @return whether the model has a file of its own, as after <i>Save as</i>: then it is the user's, not the example */
+	private boolean hasFile() {
+		for (Component c = window; c != null; c = c.getParent()) {
+			if (c instanceof UnBBayesModule) {
+				return ((UnBBayesModule) c).getFile() != null;
+			}
+		}
+		return false;
+	}
+
+	/** @return the sets of the example that the window was opened from */
+	private List<ExampleSet> ofTheExample() {
+		List<ExampleSet> sets = new ArrayList<ExampleSet>();
+		try {
+			OpenedExample example = OpenedExample.of(window);
+			if (example != null) {
+				for (OpenedExample.Evidence evidence : example.getEvidence()) {
+					sets.add(new ExampleSet(evidence.getFile(), evidence.getName(), evidence.getDescription()));
+				}
+			}
+		} catch (LinkageError e) {
+			// a Core that doesn't have the class doesn't say which example it opened: no list
+		}
+		return sets;
+	}
+
+	/**
+	 * Loads a set into the example as it was opened, in the place of what is there. What the user added or changed is asked
+	 * about first. If the file can't be read, what was there stays.
+	 */
+	void loadSet(ExampleSet one) {
+		work("loadFailed", () -> {
+			AsOpened now = AsOpened.of(commands.getModel());
+			boolean changed = !now.equals(kept);
+			if (one.file.equals(set) && now.equals(asSet)) {
+				return;
+			}
+			if (changed && entities.count() + evidence.count() > 0
+					&& !host.confirm(words.get("replaceEvidence", one.name), words.get("replace"))) {
+				return;
+			}
+			commands.getKnowledgeBase(); // before anything is taken away: there may be none to load into
+			Runnable putBack = AsOpened.keep(commands);
+			boolean done = false;
+			FindingsLoad load = null;
+			try {
+				opened.restore(commands);
+				try {
+					load = commands.readFindings(one.file);
+				} catch (FindingsFile.UnreadableException e) {
+					host.warn(words.get("loadUnreadable", one.file.getName(), String.valueOf(e.getLine())));
+					return;
+				}
+				FindingsLoad.Choice choice = null;
+				if (!load.getDifferences().isEmpty()) {
+					choice = host.choose(load, one.file.getName());
+					if (choice == null) {
+						return;
+					}
+				}
+				commands.loadFindings(load, choice);
+				done = true;
+			} finally {
+				if (!done) {
+					putBack.run(); // nothing changed, so the Undo steps stay
+				} else {
+					set = one.file;
+					kept = AsOpened.of(commands.getModel());
+					asSet = kept;
+					loaded.clear();
+					loaded.add("\"" + one.name + "\""); // the set as the list names it, not its file
+					host.modelChanged();
+				}
+			}
+			sayLoaded(load, one.file.getName());
+		});
 	}
 
 	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
@@ -208,6 +375,8 @@ class KnowledgeBaseMenu {
 		JLabel line = Look.plain(text);
 		Look.theme(line, style, muted ? -1 : 0, muted);
 		line.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), UIScale.scale(12), UIScale.scale(3), UIScale.scale(12)));
+		line.setAlignmentX(Component.CENTER_ALIGNMENT); // as the items, or the layout sets them apart
+		line.setMaximumSize(new Dimension(Short.MAX_VALUE, line.getPreferredSize().height));
 		menu.add(line);
 		String before = menu.getAccessibleContext().getAccessibleDescription();
 		menu.getAccessibleContext().setAccessibleDescription(before == null ? text : before + "\n" + text);
@@ -328,6 +497,9 @@ class KnowledgeBaseMenu {
 				host.warn(reason(e));
 				return;
 			}
+			if (uncertain == 0) {
+				kept = AsOpened.of(commands.getModel()); // all of it is in the file
+			}
 			host.say(words.get("savedTo", file.getName()));
 		});
 	}
@@ -339,6 +511,8 @@ class KnowledgeBaseMenu {
 			work("clearFailed", () -> {
 				commands.clearFindings();
 				loaded.clear();
+				set = null;
+				kept = AsOpened.of(commands.getModel());
 				host.modelChanged();
 				host.say(words.get("clearedNow"));
 			});
@@ -369,6 +543,11 @@ class KnowledgeBaseMenu {
 	private File ask(JFileChooser chooser, boolean toLoad) {
 		int answer = toLoad ? chooser.showOpenDialog(window) : chooser.showSaveDialog(window);
 		return answer == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
+	}
+
+	/** Gives the sets of an example instead of the window's, for tests. */
+	void setExampleSets(List<ExampleSet> sets) {
+		examples = () -> sets;
 	}
 
 	/** Answers instead of the file dialog, for tests. */

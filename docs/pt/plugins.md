@@ -65,7 +65,9 @@ encontrar ali (`UnBBayesPluginContextHolder`). Por isso:
   primeira vez que o UnBBayes inicia). Coloque ali seus próprios plug-ins, descompactados do mesmo modo. É a pasta a
   usar com o aplicativo de desktop sem instalação, cuja pasta `plugins` é somente leitura. Para usar outra pasta,
   inicie o UnBBayes com `-Dunbbayes.user.plugins=<pasta>`;
-- se houver várias cópias de um plug-in, **a mais nova é carregada**, esteja em qual das duas pastas estiver. Se a versão
+- o **UnBBayes 5** tem ainda uma pasta só dele, `~/.unbbayes/5/plugins`. O gerenciador de plug-ins,
+  **Plugins > Gerenciar plug-ins…**, grava só nela; veja [Adicione um plug-in](instalar.md#4-adicione-um-plug-in);
+- se houver várias cópias de um plug-in, **a mais nova é carregada**, esteja em que pasta estiver. Se a versão
   for a mesma, vale a de `plugins/`. Se a mais nova não puder ser usada, por exemplo porque precisa de um UnBBayes mais
   novo, é carregada a mais nova que puder, e um aviso na abertura diz isso. A saída de erro cita cada cópia que ficou de
   fora (desde a versão 4.53.0; antes, uma cópia na sua pasta era recusada, mesmo se fosse mais nova).

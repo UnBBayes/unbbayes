@@ -7,6 +7,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
@@ -441,6 +443,38 @@ public class EditorColumnsTest {
 		editor.columns.setPanelOpen(false);
 		assertSame("a part that is closed is skipped", editor.list.getComponentAt(0), keys.move(onCanvas, 1));
 		assertSame("from outside, back goes to the last part", onCanvas, keys.move(null, -1));
+	}
+
+	@Test
+	public void f6TakesThePartsOfTheMomentAndAPartsFirstControl() {
+		JPanel canvasPlace = new JPanel();
+		JButton tool = new JButton("tool");
+		JButton canvas = new JButton("canvas");
+		canvasPlace.add(tool);
+		canvasPlace.add(canvas);
+		canvasPlace.putClientProperty(PartKeys.FIRST, canvas);
+		JPanel other = new JPanel();
+		JButton there = new JButton("there");
+		other.add(there);
+		List<JComponent> parts = new ArrayList<JComponent>();
+		parts.add(canvasPlace);
+		PartKeys keys = PartKeys.install(new JPanel(), () -> parts.toArray(new JComponent[0]));
+		assertSame("the canvas, not the tool above it", canvas, keys.move(null, 1));
+		parts.add(other);
+		assertSame(there, keys.move(canvas, 1));
+		assertSame("back to the canvas, where the focus was", canvas, keys.move(there, 1));
+	}
+
+	@Test
+	public void theTableIsAPartOfItsOwnBetweenTheCanvasAndThePanel() {
+		ResourceBundle words = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", Locale.ENGLISH);
+		JPanel canvasPlace = new JPanel();
+		ModelTableDock dock = new ModelTableDock(canvasPlace, words);
+		JPanel list = new JPanel();
+		SidePanel panel = new SidePanel(words);
+		List<JComponent> parts = new EditorColumns(list, dock, panel, words).getParts();
+		assertEquals("a closed table is no part", 3, parts.size());
+		assertSame(canvasPlace, parts.get(1));
 	}
 
 	/** The canvas of both editors: its keys come only from key listeners. */

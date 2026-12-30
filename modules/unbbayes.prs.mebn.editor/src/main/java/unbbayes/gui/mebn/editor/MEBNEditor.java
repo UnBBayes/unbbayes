@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.NodeNumber;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -90,6 +91,8 @@ import unbbayes.gui.mebn.plugin.EditorContextListener;
 import unbbayes.gui.mebn.plugin.EditorPanel;
 import unbbayes.gui.mebn.plugin.EditorTool;
 import unbbayes.gui.mebn.plugin.InspectorPanel;
+import unbbayes.gui.mebn.plugin.ModelNote;
+import unbbayes.gui.mebn.plugin.ModelNotes;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.mebn.MEBNStorageImplementorDecorator;
@@ -118,6 +121,7 @@ import unbbayes.prs.mebn.ssbn.FindingsCheck;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.util.IBridgeImplementor;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -181,6 +185,8 @@ public class MEBNEditor extends JPanel {
 	private final EditorColumns columns;
 	/** The node whose observation was asked for in the <i>Beliefs</i> view, so that the question is offered again after it. */
 	private transient ResidentNode toAskAgain;
+	/** The node whose uncertain evidence stopped a question and was then shown: a change to it offers the question again. */
+	private transient ResidentNode changeAsksAgain;
 	private final StatusLine status = new StatusLine() {
 
 		private static final long serialVersionUID = 1L;
@@ -257,6 +263,8 @@ public class MEBNEditor extends JPanel {
 	/** The <i>Ask a question</i> panel, which keeps what was chosen; null until it is opened first. */
 	private QueryPanel queryPanel;
 	/** Whether that panel has the inspector's place, and whether the inspector was open before. */
+	/** Whether the status line has said that the example comes with evidence. */
+	private boolean saidExample;
 	private boolean asking, openBeforeAsking;
 	/**
 	 * The node that the <i>Ask</i> panel has opened the table of, until {@link #inspect} hears that it is selected, which is after the
@@ -400,6 +408,7 @@ public class MEBNEditor extends JPanel {
 		}
 		header.ask.addActionListener(e -> openAsk());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
+		addHierarchyListener(e -> sayExampleHasEvidence()); // Core says which example it is after the editor is made
 		header.knowledgeBase.addActionListener(
 				e -> knowledgeBaseMenu().show(header.knowledgeBase, 0, header.knowledgeBase.getHeight()));
 		page.add(status, BorderLayout.SOUTH);
@@ -456,7 +465,7 @@ public class MEBNEditor extends JPanel {
 
 	/** Says in the status line that the model was read from a file, unless it says that nodes moved: the title has the file's name. */
 	void sayOpened(String fileName) {
-		if (!status.getText().equals(words.get("nodesMovedApart"))) {
+		if (!status.getText().startsWith(words.get("nodesMovedApart"))) {
 			status.setText(words.get("opened", fileName, mfragCount()));
 		}
 	}
@@ -1053,6 +1062,7 @@ public class MEBNEditor extends JPanel {
 
 	private void leaveTab() {
 		toAskAgain = null;
+		changeAsksAgain = null;
 		if (tabPanel != null) {
 			tabPanel = null;
 			entityTree.select(null);
@@ -1105,14 +1115,18 @@ public class MEBNEditor extends JPanel {
 					.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded");
 			if (NodeEdits.isNumber(node)) {
 				changeNode(node, words.get("stepObservation", node.getName()), () -> problem[0] = evidence.add(node, arguments, value), said);
-				if (problem[0] == null && toAskAgain == node) {
-					status.setText(said.get(), words.get("askAgain"), () -> askAgain(true)); // Edit > Undo takes it back
+				if (problem[0] == null && (toAskAgain == node || changeAsksAgain == node)) {
+					offerToAskAgain(said.get()); // Edit > Undo takes it back
 				}
 			} else {
 				problem[0] = evidence.add(node, arguments, value);
 				if (problem[0] == null) {
 					controller.editedElsewhere();
-					status.setText(said.get());
+					if (changeAsksAgain == node) {
+						offerToAskAgain(said.get());
+					} else {
+						status.setText(said.get());
+					}
 				}
 			}
 			return problem[0];
@@ -1131,6 +1145,9 @@ public class MEBNEditor extends JPanel {
 				evidence.remove(observation);
 				controller.editedElsewhere();
 				status.setText(said);
+			}
+			if (changeAsksAgain == node) {
+				offerToAskAgain(said);
 			}
 			SwingUtilities.invokeLater(() -> {
 				if (tabPanel != null) {
@@ -1880,6 +1897,17 @@ public class MEBNEditor extends JPanel {
 	private class QueryCommands implements QueryPanel.Commands {
 
 		@Override
+		public List<KnowledgeBaseMenu.ExampleSet> exampleSets() {
+			return knowledgeBase.exampleSets();
+		}
+
+		@Override
+		public void loadExample(KnowledgeBaseMenu.ExampleSet set) {
+			knowledgeBase.loadSet(set);
+			queryPanel.refresh(); // the cards go, and the entity fields fill
+		}
+
+		@Override
 		public void ask(ResidentNode node, List<String> names) {
 			MEBNEditor.this.ask(node, names);
 		}
@@ -1887,6 +1915,36 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void stop() {
 			stopRun();
+		}
+
+		@Override
+		public void showEvidence(String name, List<String> entities) {
+			ResidentNode node = getModel().getDomainResidentNode(name);
+			if (node == null) {
+				status.setText(words.get("beliefsNodeGone", name));
+				return;
+			}
+			showOnEvidenceTab(node);
+			changeAsksAgain = node;
+			JComponent remover = tabPanel instanceof EvidencePanel ? ((EvidencePanel) tabPanel).removerOf(entities) : null;
+			focus(remover != null ? remover : PartKeys.firstControl(tabPanel)); // the button that was pressed is gone
+		}
+
+		@Override
+		public void showOptions() {
+			MEBNEditor.this.showOptions();
+		}
+
+		@Override
+		public void useFewerSteps(ResidentNode node, int steps) {
+			if (useSteps(node, steps)) {
+				askAgain(true); // the question that was refused
+			}
+		}
+
+		@Override
+		public void addObservation(ResidentNode node, List<String> entities) {
+			observe(node, entities);
 		}
 
 		@Override
@@ -1969,6 +2027,7 @@ public class MEBNEditor extends JPanel {
 							addAgain(added);
 						}
 					}
+					beliefs.shown(); // a question that failed leaves the old answer, and its steps may be others by now
 				}, clock);
 		if (!asked.start()) {
 			queryPanel.showState(); // it says who asks
@@ -2016,6 +2075,56 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** Opens the form of an observation of this node and these entities, where <i>Ask again</i> is offered after it. */
+	private void observe(ResidentNode node, List<String> entities) {
+		if (mfragOf(node) == null) {
+			status.setText(words.get("beliefsNodeGone", node.getName()));
+			return;
+		}
+		String gone = goneFrom(node, entities); // deleted or renamed since the question
+		if (gone != null) {
+			status.setText(words.get("beliefsEntityGone", gone), words.get("askAgainOpens"), () -> MEBNEditor.this.askAgain(false));
+			return;
+		}
+		showOnEvidenceTab(node);
+		if (tabPanel instanceof EvidencePanel) {
+			toAskAgain = node;
+			((EvidencePanel) tabPanel).choose(entities);
+		}
+	}
+
+	private void offerToAskAgain(String said) {
+		status.setText(said, words.get("askAgain"), () -> askAgain(true));
+	}
+
+	/** Shows a node on the <i>Evidence</i> tab, with its observations in the inspector. */
+	private void showOnEvidenceTab(ResidentNode node) {
+		header.views.setSelectedIndex(0);
+		leaveAsk(false);
+		canvas.quietly(() -> open(node));
+		selectionChanged(); // the canvas and its title are about the node: a later edit is then no new choice that closes the form
+		evidenceTree.select(node); // observations are on this tab
+		for (int tab = 0; tab < sideBar.getTabCount(); tab++) {
+			if (sideBar.getComponentAt(tab) == evidenceTree) {
+				sideBar.setSelectedIndex(tab);
+			}
+		}
+		showTabPanel(node);
+		openInspector(true);
+	}
+
+	/** @return whether the number has these steps now, as one step of <i>Undo</i>; false with the reason in the status line */
+	private boolean useSteps(ResidentNode node, int steps) {
+		NodeNumber number = mfragOf(node) == null ? null : node.getNumber();
+		if (number == null) {
+			status.setText(words.get("beliefsNodeGone", node.getName()));
+			return false;
+		}
+		NodeNumber more = new NodeNumber(number.getType(), steps, number.getOwnEdges());
+		return partHost.editNode(node, words.get("stepSteps", node.getName()), null, () -> nodeEdits.getNumbers().change(node, more),
+				words.get("stepsNow", node.getName(), steps));
+	}
+
 	/** The engine has ended, so the model can change again. */
 	private void answered(String question, Query query, int observations, QueryRun.Result result, Answer answer) {
 		seconds.stop();
@@ -2024,6 +2133,7 @@ public class MEBNEditor extends JPanel {
 		queryPanel.showEnded();
 		String title = null, text = "", log = null;
 		ResidentNode table = null;
+		Throwable helped = null;
 		if (result.stopped) {
 			status.setText(words.get("askStopped"));
 		} else if (result.problem != null) {
@@ -2032,6 +2142,7 @@ public class MEBNEditor extends JPanel {
 			text = QueryProblem.reason(result.problem, getModel(), words);
 			log = QueryProblem.log(result.problem);
 			table = QueryProblem.tableOf(result.problem, getModel(), words);
+			helped = QueryProblem.helpFor(result.problem);
 		} else if (result.outcome != FindingsCheck.Outcome.ANSWERED) {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
@@ -2039,7 +2150,7 @@ public class MEBNEditor extends JPanel {
 			showAnswer(question, observations, result.answer, answer);
 		}
 		if (title != null) {
-			queryPanel.showFailure(title, text, log, table);
+			queryPanel.showFailure(title, text, log, table, helped);
 			String said = title + " " + text;
 			if (asking) {
 				status.setText(said);
@@ -2079,6 +2190,7 @@ public class MEBNEditor extends JPanel {
 		if (beliefs.getAnswer() == null) {
 			return; // the page says where the answer is
 		}
+		beliefs.shown(); // the steps of a number may be others now, after Undo too
 		if (beliefsStale) {
 			status.setText(words.get("beliefsStale"), words.get("askAgain"), () -> askAgain(true));
 		} else {
@@ -2147,32 +2259,32 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
-		public void addObservation(ResidentNode node, List<String> entities) {
+		public void openAccuracy(ResidentNode node) {
 			if (mfragOf(node) == null) {
 				status.setText(words.get("beliefsNodeGone", node.getName()));
-				return;
-			}
-			String gone = goneFrom(node, entities); // deleted or renamed since the question
-			if (gone != null) {
-				status.setText(words.get("beliefsEntityGone", gone), words.get("askAgainOpens"), () -> MEBNEditor.this.askAgain(false));
 				return;
 			}
 			header.views.setSelectedIndex(0);
 			leaveAsk(false);
 			canvas.quietly(() -> open(node));
-			selectionChanged(); // the canvas and its title are about the node: a later edit is then no new choice that closes the form
-			evidenceTree.select(node); // observations are on this tab
-			for (int tab = 0; tab < sideBar.getTabCount(); tab++) {
-				if (sideBar.getComponentAt(tab) == evidenceTree) {
-					sideBar.setSelectedIndex(tab);
-				}
-			}
-			showTabPanel(node);
+			selectionChanged();
 			openInspector(true);
-			if (tabPanel instanceof EvidencePanel) {
-				toAskAgain = node;
-				((EvidencePanel) tabPanel).choose(entities);
+			parts.open(AccuracyPage::new, node);
+		}
+
+		@Override
+		public void useSteps(ResidentNode node, int steps) {
+			if (MEBNEditor.this.useSteps(node, steps)) {
+				// the question of the answer that shows, not one asked since that was cancelled or failed
+				askedNode = answeredNode;
+				askedNames = answeredNames;
+				MEBNEditor.this.askAgain(true);
 			}
+		}
+
+		@Override
+		public void addObservation(ResidentNode node, List<String> entities) {
+			observe(node, entities);
 		}
 
 		@Override
@@ -2289,8 +2401,10 @@ public class MEBNEditor extends JPanel {
 
 	/** Shows the pages about the model, an MFrag or one of MEBN's own nodes. */
 	private void inspectPart(Object selection) {
-		parts = new PartPages(selection, words, nodeEdits, partHost,
-				selection instanceof Node ? pluginPanelFor((Node) selection) : null);
+		JComponent added = selection instanceof Node ? pluginPanelFor((Node) selection)
+				: selection == getModel() && !plugins.modelNotes.isEmpty()
+						? new ModelNotesBox(this::modelNotes, words, partHost::show, this::runNoteAction) : null;
+		parts = new PartPages(selection, words, nodeEdits, partHost, added);
 		nameParts(null);
 		shownContent = parts;
 		inspector.setContent(parts);
@@ -2299,15 +2413,37 @@ public class MEBNEditor extends JPanel {
 
 	/** @return the panel that a plug-in has for a node; null without one, or when it fails, which is told */
 	private JComponent pluginPanelFor(Node node) {
-		EditorPlugins.Added<InspectorPanel> plugin = plugins.inspectorPanelFor(node);
-		if (plugin == null) {
-			return null;
+		for (EditorPlugins.Added<InspectorPanel> plugin : plugins.inspectorPanelsFor(node)) {
+			try {
+				JComponent panel = plugin.code.create(context, node);
+				if (panel != null) {
+					return panel;
+				}
+			} catch (Exception | LinkageError e) {
+				context.failed(e);
+			}
 		}
+		return null;
+	}
+
+	/** @return every plug-in's notes about the model; a plug-in that fails is told, and the others are still asked */
+	private List<ModelNote> modelNotes() {
+		List<ModelNote> found = new ArrayList<ModelNote>();
+		for (EditorPlugins.Added<ModelNotes> plugin : plugins.modelNotes) {
+			try {
+				found.addAll(plugin.code.notes(context));
+			} catch (Exception | LinkageError e) {
+				context.failed(e);
+			}
+		}
+		return found;
+	}
+
+	private void runNoteAction(Runnable action) {
 		try {
-			return Objects.requireNonNull(plugin.code.create(context, node), plugin.id);
+			action.run();
 		} catch (Exception | LinkageError e) {
 			context.failed(e);
-			return null;
 		}
 	}
 
@@ -2794,6 +2930,19 @@ public class MEBNEditor extends JPanel {
 		return null;
 	}
 
+	/** Says once, when the window of an example with evidence shows, that it has some; <i>Show</i> opens the menu. */
+	private void sayExampleHasEvidence() {
+		if (!saidExample && isShowing() && !knowledgeBase.exampleSets().isEmpty()) {
+			saidExample = true;
+			SwingUtilities.invokeLater(() -> {
+				String moved = words.get("nodesMovedApart"); // still true: saving writes the new places
+				String said = words.get("exampleHasEvidence");
+				status.setText(status.getText().equals(moved) ? moved + " " + said : said, words.get("show"),
+						() -> header.knowledgeBase.doClick());
+			});
+		}
+	}
+
 	/** @return the menu of the header's <i>Knowledge base</i> button */
 	JPopupMenu knowledgeBaseMenu() {
 		readModel(); // the button says the same as the menu
@@ -3211,6 +3360,9 @@ public class MEBNEditor extends JPanel {
 		super.updateUI();
 		if (columns != null) { // null while JPanel's constructor calls this
 			applyTheme();
+		}
+		if (queryPanel != null && queryPanel.getParent() == null) { // Ask is closed, and no change of the theme reaches it (#4819)
+			SwingUtilities.updateComponentTreeUI(queryPanel);
 		}
 	}
 

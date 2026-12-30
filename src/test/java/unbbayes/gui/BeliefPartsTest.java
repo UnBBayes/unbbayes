@@ -737,6 +737,8 @@ public class BeliefPartsTest {
 		press(bars, KeyEvent.VK_DOWN); // there is no third one
 		press(bars, KeyEvent.VK_ENTER);
 		assertEquals(Arrays.asList(yes, no, no), clicked);
+		click(bars, bars.getWidth() - 2, 10, 1); // the whole row takes the click, also where its percentage ends
+		assertEquals(yes, clicked.remove(3));
 		assertTrue(bars.getAccessibleContext().getAccessibleDescription(),
 				bars.getAccessibleContext().getAccessibleDescription().contains("50.0%"));
 		shown.readOnly = net.getNode("S");

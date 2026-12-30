@@ -530,10 +530,16 @@ public class UShape extends JComponent implements ActionListener,
 			}
 			return; // only the cursor: in the new window a selected node stays selected when the tool changes (#2985)
 		}
-		if (STATE_SELECTED.equals(s) != isSelectedState() && getCanvas() != null && getCanvas().isSelectedArcsShown()) {
-			getCanvas().repaint(); // the node's arcs change with it
+		if (STATE_SELECTED.equals(s) != isSelectedState() && getCanvas() != null
+				&& (getCanvas().isSelectedArcsShown() || getCanvas().hasArcLabels())) {
+			getCanvas().repaint(); // the node's arcs, or the box of an arc's text, change with it
 		}
+		boolean arcSelection = this instanceof UShapeLine && getCanvas() != null && getCanvas().getArcKeys() != null;
 		m_state = s;
+		if (arcSelection) {
+			getCanvas().repaint(); // the selected arc has its own colour
+			getCanvas().arcSelectionChanged();
+		}
 
 		if (getUseSelection() == true) {
 			if (STATE_WAIT_EDIT.equals(s)) {
@@ -544,7 +550,11 @@ public class UShape extends JComponent implements ActionListener,
 			} else if (STATE_SELECTED.equals(s)) {
 				moveResizeBtn();
 				removeTextBox();
-				getCanvas().requestFocus();
+				if (arcSelection) {
+					requestFocusInWindow(); // the arc has it, so that a screen reader says which one
+				} else {
+					getCanvas().requestFocus();
+				}
 			} else if (STATE_RESIZED.equals(s)) {
 				moveResizeBtn();
 				removeTextBox();

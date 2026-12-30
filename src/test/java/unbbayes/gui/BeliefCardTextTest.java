@@ -178,7 +178,75 @@ public class BeliefCardTextTest {
 		for (int row = 0; row < expected.length; row++) {
 			assertEquals("row " + row, expected[row],
 					card.getStateAt(node, box, 30, NodeStyle.HEADER_HEIGHT + row * NodeStyle.STATE_ROW_HEIGHT + 5));
+			for (int x : new int[] {1, box.width - 2}) { // the whole row, from the name to the percentage
+				assertEquals("row " + row, expected[row],
+						card.getStateAt(node, box, x, NodeStyle.HEADER_HEIGHT + row * NodeStyle.STATE_ROW_HEIGHT + 5));
+			}
 		}
+	}
+
+	/** The line for the others also says how probable they are together. */
+	@Test
+	public void theLineForTheOthersHasTheirTotal() {
+		BeliefCard card = card(LANGUAGES[0]);
+		double[][] others = {{0.06, 0.04}, {0.05, 0.05}, {0.08, 0.04}};
+		int[][] lines = new int[others.length][];
+		for (int i = 0; i < others.length; i++) {
+			Node node = node(0.4, 0.2, 0.15, 0.1, 0.09, others[i][0], others[i][1]);
+			BufferedImage image = paint(card, node);
+			lines[i] = image.getRGB(10, 10 + NodeStyle.HEADER_HEIGHT + 5 * NodeStyle.STATE_ROW_HEIGHT, card.getSize(node).width,
+					NodeStyle.STATE_ROW_HEIGHT, null, 0, card.getSize(node).width);
+		}
+		assertTrue("the same total, the same line", Arrays.equals(lines[0], lines[1]));
+		assertFalse("another total", Arrays.equals(lines[0], lines[2]));
+	}
+
+	/** A list that has room for one shows the first in the order of the file, also when an update left noise in the last digits. */
+	@Test
+	public void ofEquallyLikelyStatesTheFirstIsNamed() {
+		assertEquals(0, beliefs.getMostLikely(node(0.5, 0.5)));
+		assertEquals(0, beliefs.getMostLikely(node(0.5 - 1e-8, 0.5 + 1e-8)));
+		assertEquals(1, beliefs.getMostLikely(node(0.4, 0.6)));
+	}
+
+	/** A shape keeps the green outline and the check mark of an observed node, and the dashed outline of uncertain evidence. */
+	@Test
+	public void aShapeKeepsTheMarksOfItsEvidence() {
+		BeliefCard card = card(LANGUAGES[0]);
+		Node node = node(0.5, 0.5);
+		CanvasPalette palette = CanvasPalette.current();
+		Dimension size = card.getShapeSize(node, "s0");
+		Rectangle box = new Rectangle(10, 10, size.width, size.height);
+		Rectangle corner = new Rectangle(box.x + box.width - 30, box.y + 3, 27, 22);
+		int across = box.width - 40;
+		BufferedImage plain = shape(card, node, box);
+		assertEquals("a whole outline", across, columns(plain, box, palette.line(CanvasPalette.MFragNode.RESIDENT)));
+		uncertain = true;
+		int dashed = columns(shape(card, node, box), box, palette.line(CanvasPalette.MFragNode.RESIDENT));
+		assertTrue("dashes: " + dashed, dashed > 0 && dashed < across);
+		uncertain = false;
+		observed = 0;
+		BufferedImage marked = shape(card, node, box);
+		assertEquals("a green outline", across, columns(marked, box, palette.observed()));
+		assertEquals(0, count(plain, palette.observed(), corner));
+		assertTrue("a check mark", count(marked, palette.observed(), corner) > 10);
+	}
+
+	private static BufferedImage shape(BeliefCard card, Node node, Rectangle box) {
+		BufferedImage image = new BufferedImage(box.width + 20, box.height + 20, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		card.paintShape(g, node, box, "s0", false);
+		g.dispose();
+		return image;
+	}
+
+	/** @return in how many columns the upper edge of the box has this colour, without its corners */
+	private static int columns(BufferedImage image, Rectangle box, Color color) {
+		int found = 0;
+		for (int x = box.x + 20; x < box.x + box.width - 20; x++) {
+			found += count(image, color, new Rectangle(x, box.y - 1, 1, 3)) > 0 ? 1 : 0;
+		}
+		return found;
 	}
 
 	/** Its text is in the colour of a link, and it has no bar. */

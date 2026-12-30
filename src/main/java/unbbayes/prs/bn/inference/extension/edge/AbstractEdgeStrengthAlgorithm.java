@@ -489,6 +489,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 			// So, just add a reference to the original object,
 			// simply to avoid some NullPointerException
 			this.setJunctionTree(originalNet.getJunctionTree());
+			keepRemovedParentOf(originalNet);
 
 			// copy nodes
 			for (Node node : originalNet.getNodes()) {

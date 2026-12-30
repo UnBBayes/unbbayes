@@ -12,12 +12,14 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import javax.imageio.ImageIO;
 import javax.swing.JFrame;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 
+import unbbayes.draw.CanvasZoom;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -58,18 +60,27 @@ public class OpenAtASizeThatFitsTest {
 		EdtTestSupport.settle();
 	}
 
+	/** What a test changes in the network before it opens. */
+	private Consumer<ProbabilisticNetwork> file = network -> {
+	};
+
 	/** @param spread how many times further apart than in the file the nodes are */
 	private void open(String style, int spread) throws Throwable {
+		open(style, spread, 1100, 800);
+	}
+
+	private void open(String style, int spread, int width, int height) throws Throwable {
 		System.setProperty(WindowStyle.PROPERTY, style);
 		EdtTestSupport.runOnEdt(() -> {
 			frame = new MainController().getScreen();
 			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-			frame.setSize(1100, 800);
+			frame.setSize(width, height);
 			ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO()
 					.load(new File(getClass().getResource("/testCases/asia.net").toURI()));
 			for (Node node : net.getNodes()) {
 				node.setPosition(node.getPosition().getX() * spread, node.getPosition().getY() * spread);
 			}
+			file.accept(net);
 			window = new NetworkWindow(net);
 			frame.addWindow(window);
 			window.setVisible(true);
@@ -79,6 +90,17 @@ public class OpenAtASizeThatFitsTest {
 		for (int i = 0; i < 5; i++) { // the window gets its size in several steps
 			EdtTestSupport.settle();
 		}
+	}
+
+	private static Component named(java.awt.Container in, String name) {
+		for (Component child : in.getComponents()) {
+			Component found = name.equals(child.getName()) ? child
+					: child instanceof java.awt.Container ? named((java.awt.Container) child, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	private Rectangle networkInView() {
@@ -103,6 +125,71 @@ public class OpenAtASizeThatFitsTest {
 			assertTrue("" + window.getGraphPane().getZoom(), window.getGraphPane().getZoom() < 1);
 			assertAllInView();
 			assertFalse("nothing changes in the network", window.hasUnsavedChanges());
+		});
+	}
+
+	/** Too small to read as a whole only because the window is small: it opens at 100%, from the top left (#2994). */
+	@Test
+	public void aSmallWindowOpensANetworkThatCanBeReadAt100Percent() throws Throwable {
+		open("new", 1, 640, 400);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(1, window.getGraphPane().getZoom(), 0);
+			assertTrue("its left and top are in view: " + networkInView(), networkInView().x >= 0 && networkInView().y >= 0
+					&& networkInView().x < 60 && networkInView().y < 60);
+			window.getGraphPane().zoomToFit();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(this::assertAllInView);
+	}
+
+	/** A node that is selected in Model is in view when Beliefs shows for the first time. */
+	@Test
+	public void theNodeSelectedInModelIsInViewInASmallWindowsBeliefs() throws Throwable {
+		open("new", 1, 640, 400);
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().selectNode(window.getSingleEntityNetwork().getNode("E"));
+			((javax.swing.AbstractButton) named(window, "seeBeliefs")).doClick(0);
+		});
+		for (int i = 0; i < 50 && (window.isCompiling() || i < 8); i++) { // it compiles first
+			Thread.sleep(100);
+			EdtTestSupport.settle();
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = window.getBeliefs().getCanvas();
+			Rectangle card = canvas.boxOf(window.getSingleEntityNetwork().getNode("E"));
+			assertEquals(1, canvas.getZoom(), 0);
+			assertTrue("its card " + card + " is in " + canvas.getVisibleRect(), canvas.getVisibleRect().contains(card));
+			assertTrue("with room around it", canvas.getVisibleRect().y + canvas.getVisibleRect().height - (card.y + card.height) >= 20);
+		});
+	}
+
+	/** The top left of a network can be empty: then the topmost node is brought into view. */
+	@Test
+	public void aSmallWindowNeverOpensOnAnEmptyPlace() throws Throwable {
+		file = network -> {
+			// one node at the top, far to the right, and one at the left, far down: the top left has neither
+			int i = 0;
+			for (Node node : network.getNodes()) {
+				node.setPosition(i == 0 ? 1100 : 100 + 30 * i, i == 0 ? 100 : 900);
+				i++;
+			}
+		};
+		open("new", 1, 640, 400);
+		EdtTestSupport.runOnEdt(() -> {
+			GraphPane canvas = window.getGraphPane();
+			assertEquals(1, canvas.getZoom(), 0);
+			Node top = window.getSingleEntityNetwork().getNodes().get(0);
+			Rectangle box = SwingUtilities.convertRectangle(canvas, canvas.getNodeUShape(top).getBounds(), window.getJspGraph().getViewport());
+			assertTrue("the topmost node is in view: " + box, new Rectangle(window.getJspGraph().getViewport().getSize()).contains(box));
+		});
+	}
+
+	@Test
+	public void aLargeNetworkOpensWholeAlsoInASmallWindow() throws Throwable {
+		open("new", 8, 640, 400);
+		EdtTestSupport.runOnEdt(() -> {
+			// as small as it gets: a network this wide can't be read on a larger canvas either
+			assertTrue("" + window.getGraphPane().getZoom(), window.getGraphPane().getZoom() < CanvasZoom.READABLE);
 		});
 	}
 

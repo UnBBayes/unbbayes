@@ -9,6 +9,7 @@ import java.util.Map;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.simulation.montecarlo.sampling.AMonteCarloSampling;
 import unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.PluginTexts;
@@ -56,6 +57,61 @@ public final class SampleWeights {
 			ret[state] = (float) sums[state];
 		}
 		return ret;
+	}
+
+	/**
+	 * Where the counting of {@link #rowsPerSample(float[], double)} starts for the file of one algorithm. It is drawn from the
+	 * sampler's random numbers, so the same seed writes the same file, and it is kept until there are new samples.
+	 */
+	public static final class FileStart {
+		/** the weights of the samples that {@link #start} was drawn for: each run has its own */
+		private float[] weights;
+		private double start;
+
+		/** @return a number from 0 to below 1; 0.5 from a sampler that has no random numbers to give */
+		public double of(Object sampler, float[] weights) {
+			if (weights != this.weights) {
+				start = sampler instanceof AMonteCarloSampling ? ((AMonteCarloSampling) sampler).getRandom().nextDouble() : 0.5;
+				this.weights = weights;
+			}
+			return start;
+		}
+	}
+
+	/**
+	 * How often each sample goes into a file of samples, so that the file has one row for each sample that was drawn and each
+	 * sample has, on average, as many rows as its weight says (#4350). The weights are added up, and a sample gets one row for
+	 * each whole number that the sum passes, counted in rows. Rounding each weight by itself left out every sample below half of
+	 * the average weight. With equal weights, each sample is written once.
+	 * @param weights the weight of each sample, as drawn
+	 * @param start where the counting starts, from 0 to below 1
+	 * @return the number of rows of each sample; their sum is the number of samples
+	 * @throws IllegalStateException {@link #refusal()} if all weights are 0
+	 */
+	public static int[] rowsPerSample(float[] weights, double start) {
+		double total = 0;
+		for (float weight : weights) {
+			total += weight;
+		}
+		if (total == 0) {
+			throw refusal();
+		}
+		int[] rows = new int[weights.length];
+		double sum = 0;
+		int written = 0;
+		for (int i = 0; i < weights.length; i++) {
+			sum += weights[i];
+			// multiplied before it is divided, so that equal weights give whole numbers
+			double passed = sum * weights.length / total;
+			// the start is added to the fraction only: added to a large number, a start near 1 would round up to one row more
+			int upTo = (int) passed + (passed - (int) passed + start >= 1 ? 1 : 0);
+			if (i == weights.length - 1) {
+				upTo = weights.length; // the sum is the total here, whatever the rounding says
+			}
+			rows[i] = upTo - written;
+			written = upTo;
+		}
+		return rows;
 	}
 
 	/**

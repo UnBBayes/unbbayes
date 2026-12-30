@@ -1,5 +1,9 @@
 package unbbayes.gui;
 
+import com.formdev.flatlaf.util.UIScale;
+import java.awt.Rectangle;
+import java.awt.Insets;
+import java.awt.Dimension;
 import java.awt.BorderLayout;
 import java.awt.event.KeyEvent;
 import java.awt.event.InputEvent;
@@ -438,6 +442,11 @@ public class UnBBayesFrame extends JFrame {
 			startPage = new StartPage(coreExamples(), new StartActions(), resource,
 					unbbayes.util.ResourceController.newInstance().getDefaultLocale());
 			windowTabs.setStart(startPage, resource.getString("startTab"));
+			PartKeys.install(getRootPane(), this::keyParts); // F6 and Shift+F6
+			Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
+			Rectangle screen = getGraphicsConfiguration().getBounds();
+			setMinimumSize(smallestSize(UIScale.scale(new Dimension(640, 400)), // the page's smallest window (#2994)
+					new Dimension(screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom)));
 			FileDrop.install(this, this::openFile);
 		} else {
 			desktop.setStartArea(new StartArea(coreExamples(),
@@ -463,6 +472,40 @@ public class UnBBayesFrame extends JFrame {
 		updatePluginMenuVisibility();
 
 		nameToolbarButtons();
+	}
+
+	/** @return what F6 goes through now: tool bar, tabs, and the parts of the window in front or the start page */
+	JComponent[] keyParts() {
+		List<JComponent> parts = new ArrayList<JComponent>();
+		parts.add(mainToolBar);
+		parts.add(windowTabs.getStrip());
+		JInternalFrame front = desktop.getSelectedFrame();
+		PartKeys own = front == null ? null : PartKeys.under(front);
+		if (front == null) {
+			parts.add(startPage);
+		} else if (own != null) { // such as the MEBN editor, whose header and table are parts of their own
+			parts.addAll(Arrays.asList(own.getParts()));
+		} else {
+			EditorColumns columns = showingColumns(front.getContentPane());
+			parts.addAll(columns != null ? columns.getParts() : Collections.singletonList((JComponent) front.getContentPane()));
+		}
+		return parts.toArray(new JComponent[0]);
+	}
+
+	/** @return the columns of the view that shows in this window, or null: a plug-in's window may have none */
+	private static EditorColumns showingColumns(Container in) {
+		for (Component child : in.getComponents()) {
+			if (child.isVisible()) {
+				if (child instanceof EditorColumns) {
+					return (EditorColumns) child;
+				}
+				EditorColumns found = child instanceof Container ? showingColumns((Container) child) : null;
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -1109,6 +1152,19 @@ public class UnBBayesFrame extends JFrame {
 	void openExample(ExampleLibrary.Example example) {
 		new OpenFileUsingModulesActionListener(example.getFile(), example)
 				.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "example"));
+	}
+
+	/**
+	 * In the new window, takes an example's network to <i>Beliefs</i>, so that the first thing a new user sees is an answer
+	 * (#2992). It does what <i>Compile</i> does, so a network that can't be compiled says why. Today's window stays in the
+	 * editor, and so does a window that isn't a network's.
+	 * @param window the example's window, already on the desktop
+	 */
+	private static void showAnswers(UnBBayesModule window) {
+		if (WindowStyle.current() == WindowStyle.NEW && window instanceof NetworkWindow
+				&& ((NetworkWindow) window).getNetWindowEdition() != null) {
+			((NetworkWindow) window).getNetWindowEdition().getBtnCompile().doClick(0);
+		}
 	}
 
 	/**
@@ -2281,6 +2337,11 @@ public class UnBBayesFrame extends JFrame {
 		viewMenu.add(new ShowGridMenuItem(resource));
 		if (windowTabs != null) {
 			viewMenu.add(NamesMenu.create(resource));
+			JCheckBoxMenuItem keys = new JCheckBoxMenuItem(resource.getString("keysItem"), KeysLine.isWanted());
+			keys.setName("viewKeys");
+			keys.setMnemonic(resource.getString("keysItemMn").charAt(0));
+			keys.addActionListener(e -> KeysLine.setWanted(keys.isSelected()));
+			viewMenu.add(keys);
 		}
 		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
 		viewMenu.add(EvidenceTreeOrderControls.createMenu(resource));
@@ -2920,6 +2981,7 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	private void createMainToolBar() {
 		mainToolBar = new MainToolBar(resource, () -> editMenu, () -> getSelectedWindow() != null, topPanel);
+		mainToolBar.setWordsFrom(EditorColumns.LIST_FOLDS); // with the list, the words go (#2994)
 		mainToolBar.onNew(alNewBN);
 		mainToolBar.onOpen(alOpen);
 		mainToolBar.onSave(alSave);
@@ -3547,9 +3609,14 @@ public class UnBBayesFrame extends JFrame {
 					if (mod != null) {
 						if (example == null) {
 							mod.setFile(currentFile);
+						} else {
+							mod.putClientProperty(OpenedExample.PROPERTY, new OpenedExample(example.getFile(), example.getEvidence()));
 						}
 						addWindow(mod);
 						showLoadWarnings(mod, currentFile);
+						if (example != null) {
+							showAnswers(mod);
+						}
 					}
 				} catch (Throwable e) {
 					e.printStackTrace();
@@ -3827,6 +3894,11 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	public void setToolsSplitButton(SplitToggleButton toolsSplitButton) {
 		this.toolsSplitButton = toolsSplitButton;
+	}
+
+	/** @return {@code wanted}, which grows with the size of the text, but never more than the screen has free */
+	static Dimension smallestSize(Dimension wanted, Dimension free) {
+		return new Dimension(Math.min(wanted.width, free.width), Math.min(wanted.height, free.height));
 	}
 
 }

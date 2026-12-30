@@ -58,8 +58,12 @@ public class ResidentNodePointer {
 		buildTypeOfOVList();
 	}
 
+	/** Takes this pointer out of the lists of its resident node and of the types of its arguments (#3580). */
 	public void delete() {
 		residentNode.removeResidentNodePointer(this);
+		for (Type type : typesOfOrdinaryVariableList) {
+			type.removeUserObject(this);
+		}
 	}
 
 	/*
