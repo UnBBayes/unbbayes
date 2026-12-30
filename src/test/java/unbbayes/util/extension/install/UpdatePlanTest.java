@@ -71,6 +71,22 @@ public class UpdatePlanTest {
 		assertEquals("a newer version that isn't needed isn't pulled in", "[base 2.1.0] | [] | [] | []", plan("base", "2.1.0"));
 	}
 
+	/** A helper made for UnBBayes 4 has the number of the new one, as in MEBN 1.26.0 and 2.0.0 (#4730). */
+	@Test
+	public void aCopyForAnotherUnBBayesDoesNotStandInTheWay() throws Exception {
+		install(PluginCopy.CORE, "5.0.0");
+		for (String old : new String[] { "1.0.0", "1.1.0", "2.0.0" }) { // the old helper's number: lower, the same, higher
+			installed.removeIf(each -> !each.getId().equals(PluginCopy.CORE));
+			published.clear();
+			install("mebn", "1.26.0", PluginCopy.CORE, "4.0.0", "helper", old);
+			install("helper", old, PluginCopy.CORE, "4.0.0");
+			publishZip("mebn", Zips.version("2.0.0", "5.0.0", "'mebn': '2.0.0', 'helper': '1.1.0'", ""));
+			publish("other", "1.0.0", "mebn", "2.0.0", "helper", "1.1.0");
+			assertEquals(old, "[mebn 2.0.0] | [] | [] | []", plan("mebn", "2.0.0"));
+			assertEquals(old, "[other 1.0.0] | [mebn 2.0.0] | [] | []", plan("other", "1.0.0"));
+		}
+	}
+
 	/** The Uber TL's first case: the update would stop <i>user</i>, and there is a version of it that fits. */
 	@Test
 	public void theOneThatWouldStopIsUpdatedToo() throws Exception {

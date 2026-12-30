@@ -13,6 +13,10 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.Locale;
 import java.util.function.Consumer;
 
@@ -122,6 +126,55 @@ public class StartNoticeTest {
 		SwingUtilities.invokeAndWait(() -> message = new StartNotice.Message(shelf.shelf, plan, Locale.ENGLISH, () -> { }));
 		assertEquals("6 plug-ins need your attention", text("title")); // five plug-ins and the loader's sentence
 		assertEquals("The" + sentence.substring(3), ((javax.swing.JTextArea) find(message, "other")).getText());
+	}
+
+	/** The list arrives after the start, and only it says that two folders are one ZIP. The message is built from what is true then (#4729). */
+	@Test
+	public void oneZipWithAHelperIsNamedOnceWhenTheListArrives() throws Exception {
+		List<String> told = start(false);
+		assertEquals(Collections.singletonList("1 update"), told);
+		// at the second start the message has nothing new, so only the loader's notice comes
+		assertEquals(Collections.singletonList("loader [the sentence]"), start(false));
+	}
+
+	/** The plug-in and its helper keep their numbers in the version for this UnBBayes, and it is still an update (#4730). */
+	@Test
+	public void theSameNumbersMadeForAnotherUnBBayesCanBeUpdated() throws Exception {
+		shelf = Shelf.oldWithHelper(root.getRoot(), "2.0.0");
+		shelf.check();
+		shelf.await(() -> StartNotice.isReady(shelf.shelf));
+		SwingUtilities.invokeAndWait(() -> assertEquals("[models]",
+				shelf.shelf.getUpdatable().stream().map(PluginEntry::getId).collect(Collectors.toList()).toString()));
+	}
+
+	@Test
+	public void aMessageThatCantBeBuiltLeavesTheLoadersNotice() throws Exception {
+		assertEquals(Collections.singletonList("loader [the sentence]"), start(true));
+	}
+
+	/** Runs what UnBBayes does at its start and returns what reached the user. */
+	private List<String> start(boolean fails) throws Exception {
+		if (shelf != null) {
+			shelf.close();
+		}
+		shelf = Shelf.oldWithHelper(root.getRoot(), "1.0.0");
+		List<String> heard = new CopyOnWriteArrayList<String>();
+		CountDownLatch done = new CountDownLatch(1);
+		SwingUtilities.invokeAndWait(() -> PluginManagerWindow.atStart(null, shelf.shelf, quit -> { }, count -> { }, made -> { },
+				Collections.emptyList(), Collections.singletonList("the sentence"), (refused, problems) -> {
+					heard.add("loader " + problems);
+					done.countDown();
+				}, (plan, again) -> {
+					if (fails) {
+						throw new IllegalStateException("made to fail");
+					}
+					new StartNotice.Message(shelf.shelf, plan, Locale.ENGLISH, () -> { });
+					heard.add(plan.listed().size() + " update");
+					done.countDown();
+					return StartNotice.Choice.LATER;
+				}));
+		assertTrue("nothing reached the user", done.await(20, TimeUnit.SECONDS));
+		return heard;
 	}
 
 	private static final String[] RELEASES = { "alone, 1.0.0", "alone, 2.0.0", "base, 1.0.0", "base, 2.0.0" };
