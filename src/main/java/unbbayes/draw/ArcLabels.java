@@ -40,35 +40,14 @@ final class ArcLabels {
 	 * @param labels the text of an arc; null or blank for none
 	 */
 	static void paint(Graphics2D g, UCanvas canvas, Function<Edge, String> labels) {
-		List<Rectangle2D> taken = new ArrayList<Rectangle2D>();
-		List<UShapeLine> lines = new ArrayList<UShapeLine>();
-		for (Component component : canvas.getComponents()) {
-			if (component instanceof UShapeLine) {
-				lines.add((UShapeLine) component);
-			} else if (component.isVisible()) {
-				taken.add(component.getBounds());
-			}
-		}
 		CanvasPalette palette = CanvasPalette.current();
-		for (UShapeLine line : lines) {
-			line.labelBox = null;
-		}
-		// the last first: the mouse takes the first arc of the canvas where two boxes are left on one place
-		for (int i = lines.size() - 1; i >= 0; i--) {
-			UShapeLine line = lines.get(i);
-			String text = line.isVisible() && line.getEdge() != null ? labels.apply(line.getEdge()) : null;
-			if (text == null || text.trim().isEmpty()) {
-				continue;
-			}
-			boolean selected = line.getUseSelection() && line.isSelectedState();
+		for (UShapeLine line : layout(canvas, labels)) {
+			String text = labels.apply(line.getEdge());
+			Rectangle2D box = line.labelBox;
+			boolean selected = line.isSelectedState() && !canvas.isPaintingPicture();
 			g.setFont(line.getLineLabelFont());
 			FontMetrics metrics = g.getFontMetrics();
-			double width = metrics.stringWidth(text) + 12, height = metrics.getHeight() + 4;
-			Rectangle2D box = place(line, width, height, taken, lines);
-			taken.add(box);
-			line.labelBox = box;
-
-			RoundRectangle2D round = new RoundRectangle2D.Double(box.getX(), box.getY(), width, height, 8, 8);
+			RoundRectangle2D round = new RoundRectangle2D.Double(box.getX(), box.getY(), box.getWidth(), box.getHeight(), 8, 8);
 			g.setColor(palette.nodeFill());
 			g.fill(round);
 			if (selected) {
@@ -81,6 +60,41 @@ final class ArcLabels {
 			g.setColor(palette.text());
 			g.drawString(text, (float) box.getX() + 6, (float) box.getY() + 2 + metrics.getAscent());
 		}
+	}
+
+	/**
+	 * Says where each box goes, and remembers it on its arc.
+	 *
+	 * @return the arcs that have a box, in the order to paint them
+	 */
+	static List<UShapeLine> layout(UCanvas canvas, Function<Edge, String> labels) {
+		List<Rectangle2D> taken = new ArrayList<Rectangle2D>();
+		List<UShapeLine> lines = new ArrayList<UShapeLine>();
+		for (Component component : canvas.getComponents()) {
+			if (component instanceof UShapeLine) {
+				lines.add((UShapeLine) component);
+			} else if (component.isVisible()) {
+				taken.add(component.getBounds());
+			}
+		}
+		List<UShapeLine> boxed = new ArrayList<UShapeLine>();
+		for (UShapeLine line : lines) {
+			line.labelBox = null;
+		}
+		// the last first: the mouse takes the first arc of the canvas where two boxes are left on one place
+		for (int i = lines.size() - 1; i >= 0; i--) {
+			UShapeLine line = lines.get(i);
+			String text = line.isVisible() && line.getEdge() != null ? labels.apply(line.getEdge()) : null;
+			if (text == null || text.trim().isEmpty()) {
+				continue;
+			}
+			FontMetrics metrics = canvas.getFontMetrics(line.getLineLabelFont());
+			Rectangle2D box = place(line, metrics.stringWidth(text) + 12, metrics.getHeight() + 4, taken, lines);
+			taken.add(box);
+			line.labelBox = box;
+			boxed.add(line);
+		}
+		return boxed;
 	}
 
 	/**
