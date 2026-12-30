@@ -1146,14 +1146,15 @@ public class SENController {
 	private IInferenceAlgorithm newAlgorithmLike(IInferenceAlgorithm algorithm) {
 		try {
 			IInferenceAlgorithm same = null;
-			if (!(algorithm instanceof JunctionTreeAlgorithm)) {
-				same = screen.getOfferedAlgorithm(algorithm.getClass()); // its option panel listens to it (#54)
+			if (algorithm.getClass() != JunctionTreeAlgorithm.class) {
+				// its option panel listens to it (#54), and sets it up: absorption is one of a class that does more than that (#3001)
+				same = screen.getOfferedAlgorithm(algorithm.getClass());
 			}
 			if (same == null) {
 				same = algorithm.getClass().getDeclaredConstructor().newInstance();
-				if (same instanceof JunctionTreeAlgorithm) {
-					((JunctionTreeAlgorithm) same).setLikelihoodExtractor(((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor());
-				}
+			}
+			if (same instanceof JunctionTreeAlgorithm) {
+				((JunctionTreeAlgorithm) same).setLikelihoodExtractor(((JunctionTreeAlgorithm) algorithm).getLikelihoodExtractor());
 			}
 			return same.takesNewProbabilities() == algorithm.takesNewProbabilities() ? same : null; // throws if it lacks one that it wraps
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) { // a plug-in's may need more than a constructor
