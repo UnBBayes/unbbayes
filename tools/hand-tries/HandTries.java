@@ -112,6 +112,9 @@ public final class HandTries {
 	private static void script(File unused, File folder) throws Exception {
 		File example = new File(System.getenv("HAND_TRIES_EXAMPLE"));
 		File work = new File(folder, "StarTrek-tried.ubf");
+		// the steps below save over the example, with nodes of their own: questions are asked of a copy made before that
+		File fresh = new File(example.getParentFile(), "StarTrek-fresh.ubf");
+		java.nio.file.Files.copy(example.toPath(), fresh.toPath());
 
 		step("opens-in-todays-editor", () -> {
 			open(example);
@@ -337,6 +340,13 @@ public final class HandTries {
 			press(KeyEvent.VK_ENTER);
 			waitFor("the picture " + chosen[0], () -> chosen[0].length() > 0 ? Boolean.TRUE : null);
 			say("picture saved: " + chosen[0] + ", " + chosen[0].length() + " bytes");
+		});
+
+		step("open-the-example-again", () -> {
+			closeEditor();
+			open(fresh);
+			waitFor("the new editor", () -> named("mfragCanvas"));
+			maximize();
 		});
 
 		step("load-evidence", () -> {
