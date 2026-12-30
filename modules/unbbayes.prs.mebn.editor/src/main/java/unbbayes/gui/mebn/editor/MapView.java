@@ -6,10 +6,12 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.geom.Point2D;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -55,6 +57,9 @@ class MapView extends JPanel {
 
 		/** Opens an MFrag in <i>Model</i> with one of its nodes selected. */
 		void open(MFrag mfrag, Node node);
+
+		/** Frames of the full MTheory were moved or arranged, and have saved places now. */
+		void placed(FrameStep step);
 
 		/** The other drawing of the two shows now. */
 		void kindChanged();
@@ -210,6 +215,11 @@ class MapView extends JPanel {
 		}
 
 		@Override
+		public void placed(FrameStep step) {
+			commands.placed(step);
+		}
+
+		@Override
 		public void showMenu(MFrag mfrag, int x, int y) {
 			shownCanvas().showPopup(mfrag == null ? MapView.this.showMenu() : menuOf(mfrag), shownCanvas(), x, y);
 		}
@@ -322,13 +332,22 @@ class MapView extends JPanel {
 			JRadioButtonMenuItem item = new JRadioButtonMenuItem(words.get(key), full.getShape() == shape);
 			item.setName(key);
 			item.addActionListener(e -> {
-				full.setShape(shape);
-				open(mfrags);
-				full.fit();
+				arrangeFrames(shape);
 			});
 			menu.add(item);
 		}
 		return menu;
+	}
+
+	/** Places every frame anew, saves the places and brings all of them into the window. */
+	private void arrangeFrames(FramePacking.Shape shape) {
+		Map<MFrag, Point2D> before = FrameStep.placesOf(mfrags);
+		before.keySet().forEach(mfrag -> mfrag.setMapPosition(null)); // a hidden one takes a free place when it is back
+		full.setShape(shape);
+		open(mfrags);
+		full.savePlaces();
+		full.fit();
+		commands.placed(new FrameStep(before, FrameStep.placesOf(mfrags), true, words.get("arrange")));
 	}
 
 	/** A box of the full MTheory: the menu stays open, so that the drawing shows at once what the box does. */

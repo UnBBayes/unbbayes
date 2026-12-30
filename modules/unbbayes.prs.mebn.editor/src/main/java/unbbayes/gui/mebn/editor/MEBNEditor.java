@@ -62,6 +62,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.TransferHandler;
 import javax.swing.undo.AbstractUndoableEdit;
+import javax.swing.undo.UndoableEdit;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -725,6 +726,29 @@ public class MEBNEditor extends JPanel {
 		public void open(MFrag mfrag, Node node) {
 			open(mfrag);
 			canvas.quietly(() -> selectOnCanvas(node));
+		}
+
+		@Override
+		public void placed(FrameStep step) {
+			Runnable show = () -> {
+				controller.editedByStep();
+				if (isMap()) {
+					map.read(getModel().getDomainMFragList());
+					markOnMap();
+				}
+			};
+			if (context.isEditingPaused()) {
+				step.takeBack();
+				show.run();
+				status.setText(words.get("editingPaused"));
+				return;
+			}
+			step.setThen(show);
+			canvas.addStep(step);
+			controller.editedByStep();
+			if (step.isArrange()) {
+				canvas.offerUndo(words.get("framesArranged"));
+			}
 		}
 
 		@Override
@@ -3907,7 +3931,7 @@ public class MEBNEditor extends JPanel {
 		/** What the status line said with the last offer to undo the change of a node. */
 		private String stepSaid;
 
-		void addStep(NodeStep step) {
+		void addStep(UndoableEdit step) {
 			getUndoManager().addEdit(step);
 		}
 

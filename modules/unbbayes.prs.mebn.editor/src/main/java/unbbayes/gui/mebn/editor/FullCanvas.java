@@ -8,8 +8,8 @@ import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,8 +40,6 @@ class FullCanvas extends UCanvas {
 	private MFrag selected;
 	/** The MFrag whose frame the pointer pressed: it is under the pointer, so selecting it scrolls nothing. */
 	private MFrag pointed;
-	/** Where each frame was put, once the user moved one; null while <i>Arrange</i>'s places hold. */
-	private transient Map<MFrag, Point> kept;
 	/** The frame that the pointer drags, or -1, and where in it the pointer is. */
 	private int dragged = -1;
 	private Point grip;
@@ -73,8 +71,8 @@ class FullCanvas extends UCanvas {
 		for (Rectangle place : places) {
 			place.translate(FramePacking.MARGIN, FramePacking.MARGIN);
 		}
-		if (kept != null) {
-			placeAsKept();
+		if (frames.stream().anyMatch(frame -> frame.getMFrag().getMapPosition() != null)) {
+			placeAsSaved();
 		}
 		resize();
 		describe();
@@ -82,16 +80,16 @@ class FullCanvas extends UCanvas {
 		repaint();
 	}
 
-	/** The frames go where the user had them; one that is new takes a free place, and one that grew pushes others. */
-	private void placeAsKept() {
+	/** The frames go where they were saved; one that is new takes a free place, and one that grew pushes others. */
+	private void placeAsSaved() {
 		List<Rectangle> taken = new ArrayList<Rectangle>();
 		List<Integer> unknown = new ArrayList<Integer>();
 		for (int i = 0; i < frames.size(); i++) {
-			Point at = kept.get(frames.get(i).getMFrag());
+			Point2D at = frames.get(i).getMFrag().getMapPosition();
 			if (at == null) {
 				unknown.add(i);
 			} else {
-				places.get(i).setLocation(at);
+				places.get(i).setLocation((int) Math.round(at.getX()), (int) Math.round(at.getY()));
 				taken.add(places.get(i));
 			}
 		}
@@ -110,19 +108,37 @@ class FullCanvas extends UCanvas {
 		setModelPreferredSize(size, size);
 	}
 
-	/** Puts a frame at a place that is free, and from now on keeps every frame where it is. */
+	/** Puts a frame at a place that is free, and from now on every frame has a saved place. */
 	private void put(int at, Point place) {
+		List<MFrag> shown = shownMFrags();
+		Map<MFrag, Point2D> before = FrameStep.placesOf(shown);
 		places.get(at).setLocation(place);
-		if (kept == null) {
-			kept = new IdentityHashMap<MFrag, Point>();
-		}
 		for (int i = 0; i < frames.size(); i++) {
-			kept.put(frames.get(i).getMFrag(), places.get(i).getLocation());
+			// one that only made room for a larger frame keeps the place that the user chose
+			if (i == at || shown.get(i).getMapPosition() == null) {
+				shown.get(i).setMapPosition(places.get(i).getLocation());
+			}
 		}
 		resize();
 		revalidate();
 		scrollRectToVisible(places.get(at));
 		repaint();
+		listener.placed(new FrameStep(before, FrameStep.placesOf(shown), false, words.get("moveFrame")));
+	}
+
+	private List<MFrag> shownMFrags() {
+		List<MFrag> shown = new ArrayList<MFrag>();
+		for (FullFrame frame : frames) {
+			shown.add(frame.getMFrag());
+		}
+		return shown;
+	}
+
+	/** Saves the place where each frame is now. */
+	void savePlaces() {
+		for (int i = 0; i < frames.size(); i++) {
+			frames.get(i).getMFrag().setMapPosition(places.get(i).getLocation());
+		}
 	}
 
 	/** @return every place but that of one frame */
@@ -150,10 +166,9 @@ class FullCanvas extends UCanvas {
 		return shape;
 	}
 
-	/** How the frames are placed from the next {@link #show} on. */
+	/** How frames without a saved place are placed from the next {@link #show} on. */
 	void setShape(FramePacking.Shape chosen) {
 		shape = chosen;
-		kept = null;
 	}
 
 	/** Marks an MFrag's frame. @param mfrag null for none */

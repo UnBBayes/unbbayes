@@ -102,7 +102,8 @@ papers draw an MTheory. This model has one.
 ![The full MTheory: the frame of the MFrag Flu with its condition and its two nodes](../assets/tutorials/mebn-editor/dark/5-full-mtheory.png#only-dark)
 
 - **Show** hides the variables and the states. **Arrange** places the frames wide, for a screen, or tall, for a page.
-- Drag a frame by its name to move it, or select it and press Alt (⌥ on a Mac) with an arrow. The places aren't saved yet.
+- Drag a frame by its name to move it, or select it and press Alt (⌥ on a Mac) with an arrow. *Save* keeps the places in a
+  `.ubf` file, and **Undo** takes a move back.
 - Double-click a node to open it in **Model**.
 
 With more MFrags the drawing shows how a model is made. This is the StarTrek example, which has eight, and then the menu

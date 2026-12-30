@@ -612,6 +612,11 @@ public class EditorWindowTest {
 					java.awt.event.InputEvent.ALT_DOWN_MASK, java.awt.event.KeyEvent.VK_DOWN, java.awt.event.KeyEvent.CHAR_UNDEFINED));
 			java.awt.Rectangle after = full.placeOf(mfrag);
 			assertTrue("Alt with an arrow moves the frame", after.y > before.y && after.x == before.x);
+			assertEquals("the move is saved in the model", after.getLocation(), mfrag.getMapPosition());
+			editor.getCanvas().undo();
+			assertEquals("Undo takes the frame back", before, full.placeOf(mfrag));
+			editor.getCanvas().redo();
+			assertEquals("Redo moves it again", after, full.placeOf(mfrag));
 			unbbayes.prs.Node node = mfrag.getResidentNodeList().get(0);
 			java.awt.Rectangle frame = full.placeOf(mfrag);
 			java.awt.Rectangle body = new FullFrame(mfrag, new Words(), true, true).bodyOf(node);
