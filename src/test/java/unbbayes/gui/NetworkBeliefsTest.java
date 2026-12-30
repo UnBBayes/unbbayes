@@ -20,6 +20,8 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Container;
 import java.awt.Graphics2D;
+import unbbayes.draw.NodeBeliefs;
+import unbbayes.draw.ChoiceRows;
 import unbbayes.controller.NetworkController;
 import javax.swing.JTable;
 import java.awt.event.KeyListener;
@@ -505,6 +507,57 @@ public class NetworkBeliefsTest {
 		}
 		network.addNode(node);
 		return node;
+	}
+
+	/**
+	 * Ruling an option out isn't choosing it. The rows come from the plan of the best choices; this is about what they say where
+	 * there is no plan, which no network in these tests leads to by itself.
+	 */
+	@Test
+	public void anOptionThatIsRuledOutIsNotTheChosenOne() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("one decision");
+		Node a = addNode(network, new DecisionNode(), "A", 3), seen = addNode(network, new ProbabilisticNode(), "Seen", 2);
+		network.addEdge(new Edge(a, seen));
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 0.5f);
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) a, Observation.isNot(0)));
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			java.lang.reflect.Field field = NetworkBeliefs.class.getDeclaredField("shown");
+			field.setAccessible(true);
+			Object shown = field.get(beliefs());
+			java.lang.reflect.Field plan = shown.getClass().getDeclaredField("plan");
+			plan.setAccessible(true);
+			plan.set(shown, null);
+			List<ChoiceRows.Row> rows = ((NodeBeliefs) shown).getChoices(a);
+			assertEquals(Arrays.asList("\u2013", null, null), rows.stream().map(ChoiceRows.Row::getChoice).collect(Collectors.toList()));
+			assertTrue("none is chosen", rows.stream().noneMatch(ChoiceRows.Row::isBest));
+		});
+	}
+
+	/** A state that was observed gets a row on its card even when it is unlikely; a state that was ruled out doesn't need one. */
+	@Test
+	public void aStateThatIsRuledOutTakesNoRowOfItsOwn() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("many states");
+		Node a = addNode(network, new ProbabilisticNode(), "A", 12);
+		PotentialTable chances = ((ProbabilisticNode) a).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 1f / 12);
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) a, Observation.isNot(11)));
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			java.lang.reflect.Field field = NetworkBeliefs.class.getDeclaredField("shown");
+			field.setAccessible(true);
+			List<Integer> ranking = ((NodeBeliefs) field.get(beliefs())).getRanking(a, 5);
+			assertTrue("" + ranking, ranking.indexOf(11) >= 5);
+		});
 	}
 
 	/** Decisions have a part of their own in the list, above the nodes, in the order in which they are taken (#2993). */

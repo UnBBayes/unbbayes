@@ -1361,12 +1361,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 			// no open decision changes them: the compiled numbers of a decision are the expected values of its options
 			Observation observation = updates.getCounted().get(node); // as the numbers, also while it is taken back and waits
-			int chosen = observation == null ? -1 : observation.getState();
+			int chosen = observation == null || observation.isNot() ? -1 : observation.getState();
+			List<Integer> ruledOut = observation == null ? Collections.<Integer>emptyList() : observation.getExcluded();
 			float[] values = beliefs.get(node);
 			boolean unknown = getMissingReason(node) != null;
 			List<ChoiceRows.Row> rows = new ArrayList<ChoiceRows.Row>();
 			for (int i = 0; i < values.length; i++) {
-				boolean counts = chosen < 0 || chosen == i;
+				boolean counts = chosen < 0 ? !ruledOut.contains(i) : chosen == i;
 				rows.add(new ChoiceRows.Row(node.getStateAt(i), !counts ? "\u2013" : unknown ? "?" : null,
 						counts && !unknown ? values[i] : Double.NaN, chosen == i));
 			}
@@ -1667,7 +1668,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return NodeBeliefs.super.getRanking(node, rows);
 			}
 			Observation observation = observations.get(node);
-			int state = observation == null ? -1 : observation.getState();
+			int state = observation == null || observation.isNot() ? -1 : observation.getState();
 			if (ranking.indexOf(state) < rows) {
 				return ranking;
 			}
