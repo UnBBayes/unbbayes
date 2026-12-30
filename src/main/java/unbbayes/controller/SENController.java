@@ -509,14 +509,13 @@ public class SENController {
 	 *
 	 * @param from its place now, from 0
 	 * @param to the place it gets, from 0
+	 * @throws IllegalStateException if {@link StateOrder#canMove} says no
 	 */
 	public void moveState(Node node, int from, int to) {
-		StateOrder.apply(singleEntityNetwork, (TreeVariable) node, StateOrder.moving(node.getStatesSize(), from, to));
-		for (Node child : node.getChildren()) {
-			if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
-				((ContinuousNode) child).getCnNormalDistribution().refreshParents();
-			}
+		if (!StateOrder.canMove(node)) {
+			throw new IllegalStateException("a continuous node depends on " + node.getName());
 		}
+		StateOrder.apply(singleEntityNetwork, (TreeVariable) node, StateOrder.moving(node.getStatesSize(), from, to));
 		screen.setTable(makeTable(node), node);
 	}
 

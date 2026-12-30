@@ -155,6 +155,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodePanelAddState","Adicionar um estado"},
 		{"nodePanelAddOption","Adicionar uma opção"},
 		{"nodePanelRemoveState","Remover {0}"},
+		{"nodePanelStateFixed","Um nó contínuo depende deste, então a ordem não muda."},
 		{"nodePanelMoveState","Arraste para mover, ou pressione Alt e uma seta no nome"},
 		{"nodePanelStateOrder","Arraste para mudar a ordem. A tabela acompanha."},
 		{"nodePanelOptionOrder","Arraste para mudar a ordem. Os valores acompanham."},

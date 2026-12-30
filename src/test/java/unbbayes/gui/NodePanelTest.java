@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import unbbayes.prs.bn.ProbabilisticNode;
+import java.util.Collections;
 import static org.junit.Assert.assertNotNull;
 import java.util.ResourceBundle;
 import java.text.MessageFormat;
@@ -253,6 +255,61 @@ public class NodePanelTest {
 			}
 		});
 		settle();
+	}
+
+	@Test
+	public void aMoveRenamesNothingInFormulasAndOneUndoTakesItBack() throws Throwable {
+		ProbabilisticNode cause = (ProbabilisticNode) net.getNode("E");
+		ProbabilisticNode result = (ProbabilisticNode) net.getNode("X");
+		unbbayes.prs.bn.numeric.NumericPart part = unbbayes.prs.bn.numeric.NumericPart.discrete(
+				unbbayes.prs.bn.numeric.NumericParser.discrete("case { E = yes -> yes; else -> no }",
+						java.util.Arrays.asList("yes", "no"), unbbayes.prs.bn.numeric.ParentTypes.of(Collections.emptyMap(),
+								Collections.singletonMap("E", java.util.Arrays.asList("yes", "no")))));
+		EdtTestSupport.runOnEdt(() -> unbbayes.prs.bn.numeric.NumericEdit.change(net,
+				Collections.singletonMap(result, part), "Formula", null));
+		String formula = result.getNumericPart().getDistribution().toString();
+		for (ProbabilisticNode moved : new ProbabilisticNode[] { cause, result }) {
+			select(moved);
+			press("editStates");
+			drag("moveState0", "state1");
+			assertEquals("no", moved.getStateAt(0));
+			assertEquals(formula, result.getNumericPart().getDistribution().toString());
+			assertFollowsTheFormula(result);
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+			settle();
+			assertEquals("yes", moved.getStateAt(0));
+			assertEquals(formula, result.getNumericPart().getDistribution().toString());
+			assertFollowsTheFormula(result);
+		}
+	}
+
+	/** The node is yes exactly when its parent is, however their states are ordered. */
+	private static void assertFollowsTheFormula(ProbabilisticNode result) {
+		unbbayes.prs.bn.PotentialTable table = result.getProbabilityFunction();
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			int[] place = table.getMultidimensionalCoord(cell);
+			boolean same = result.getStateAt(place[0]).equals(table.getVariableAt(1).getStateAt(place[1]));
+			assertEquals(same ? 1f : 0f, table.getValue(cell), 0);
+		}
+	}
+
+	@Test
+	public void theStatesKeepTheirOrderWhereAContinuousNodeDependsOnThem() throws Throwable {
+		Node node = net.getNode("A");
+		EdtTestSupport.runOnEdt(() -> {
+			unbbayes.prs.hybridbn.ContinuousNode child = new unbbayes.prs.hybridbn.ContinuousNode();
+			child.setName("height");
+			net.addNode(child);
+			net.addEdge(new unbbayes.prs.Edge(node, child));
+		});
+		select(node);
+		press("editStates");
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(find(columns().getNodePanel(), "moveState0"));
+			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("nodePanelStateFixed"),
+					((javax.swing.JTextArea) find(columns().getNodePanel(), "statesOrder")).getText());
+		});
 	}
 
 	/** A click that makes a field refuse its text only shows why. The next click does its work. */

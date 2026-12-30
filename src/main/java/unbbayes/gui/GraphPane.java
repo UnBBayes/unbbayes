@@ -2949,6 +2949,10 @@ public class GraphPane extends UCanvas {
 			tellRefused("nothingChangedTitle", refusal);
 			return;
 		}
+		if (before.isMove()) {
+			record(edit); // no name changed: what names a state stays as written, and the tables are only calculated again
+			return;
+		}
 		record(edit, burstKey, () -> NumericNodes.edited(node, before.getName(), before.getStates()),
 				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)),
 				Collections.singletonMap(node, before.getStates()));

@@ -305,8 +305,8 @@ final class NodePanel extends JPanel {
 		statesList.add(left(add));
 		if (node.getStatesSize() > 1) {
 			statesList.add(Box.createVerticalStrut(UIScale.scale(4)));
-			statesList.add(note("statesOrder",
-					words.getString(decision ? "nodePanelOptionOrder" : "nodePanelStateOrder")));
+			String order = !StateOrder.canMove(node) ? "nodePanelStateFixed" : decision ? "nodePanelOptionOrder" : "nodePanelStateOrder";
+			statesList.add(note("statesOrder", words.getString(order)));
 		}
 	}
 
@@ -316,7 +316,7 @@ final class NodePanel extends JPanel {
 	 * @return whether it was done
 	 */
 	private boolean moveState(int from, int to) {
-		if (from == to || !isThere()) {
+		if (from == to || !isThere() || !StateOrder.canMove(node)) {
 			return false;
 		}
 		applyTypedText();
@@ -352,7 +352,7 @@ final class NodePanel extends JPanel {
 		JPanel row = new StateHandle.Row(new BorderLayout(UIScale.scale(4), 0));
 		row.setOpaque(false);
 		row.add(field, BorderLayout.CENTER);
-		if (node.getStatesSize() > 1) {
+		if (node.getStatesSize() > 1 && StateOrder.canMove(node)) {
 			StateHandle handle = new StateHandle(statesList, index, this::moveState);
 			handle.setToolTipText(words.getString("nodePanelMoveState"));
 			JPanel beside = column(); // the dots stay beside the field, also when a reason shows under it

@@ -6,6 +6,7 @@ import java.util.Map;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
+import unbbayes.prs.Node;
 
 /**
  * Changes the order of a node's states (#2986). Every number stays with its state: in the node's own table, in the tables of
@@ -15,6 +16,21 @@ import unbbayes.prs.Network;
 public final class StateOrder {
 
 	private StateOrder() {
+	}
+
+	/**
+	 * A continuous child keeps one distribution for each state of its discrete parent, by the state's place, and nothing here
+	 * moves those.
+	 *
+	 * @return whether the node's states can be moved
+	 */
+	public static boolean canMove(Node node) {
+		for (Node child : node.getChildren()) {
+			if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** @return the order that takes the state at {@code from} to {@code to}, and moves the ones between by one */

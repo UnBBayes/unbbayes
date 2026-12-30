@@ -81,6 +81,11 @@ public class NodeEdit extends AbstractUndoableEdit {
 			this.order = order.clone();
 		}
 
+		/** Whether {@link #moves} was called: the change keeps every state's name, so nothing that names one is renamed. */
+		public boolean isMove() {
+			return order != null;
+		}
+
 		/** The node this state belongs to. */
 		public Node getNode() {
 			return node;
@@ -163,7 +168,7 @@ public class NodeEdit extends AbstractUndoableEdit {
 					node.setStateAt(states.get(i), i);
 				}
 			}
-			if (countBefore != states.size() || move != null) {
+			if (countBefore != states.size()) {
 				// what SENController.insertState/removeState do for continuous children
 				for (Node child : node.getChildren()) {
 					if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
