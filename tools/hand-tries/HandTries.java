@@ -524,35 +524,17 @@ public final class HandTries {
 			click(waitFor("Ask", () -> named("ask")));
 		}
 		javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
-		// the filter leaves one row: on a small screen the list shows few, and it moves when a node is chosen
+		// the filter leaves one row: on a small screen the list shows few, and lies partly out of the panel
 		// focused from inside: a click on it went to the box that had the focus, which the panel had been scrolled to
 		Component filter = waitFor("the filter", () -> named("queryFilter"));
 		onEdt(() -> filter.requestFocusInWindow());
 		settle();
 		press(KeyEvent.VK_CONTROL, KeyEvent.VK_A);
 		type(asked);
-		int chosen = onEdt(() -> {
-			for (int i = 0; i < tree.getRowCount(); i++) {
-				Object value = ((javax.swing.tree.DefaultMutableTreeNode) tree.getPathForRow(i).getLastPathComponent()).getUserObject();
-				if (value != null && asked.equals(call(value, "getName"))) {
-					tree.scrollRowToVisible(i);
-					reveal(tree, tree.getRowBounds(i));
-					return i;
-				}
-			}
-			throw new AssertionError("no " + asked + " to ask about");
-		});
-		settle(); // the panels have moved: where the row is now is read after that
-		Point row = onEdt(() -> {
-			java.awt.Rectangle r = tree.getRowBounds(chosen);
-			Point at = tree.getLocationOnScreen();
-			return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
-		});
-		clickAt(row);
-		if (ADDED || onEdt(() -> tree.getSelectionPath() == null)) {
-			say("clicked " + row + "; the list is at " + onEdt(() -> tree.isShowing() ? tree.getLocationOnScreen() + ", shows "
-					+ tree.getVisibleRect() + " of " + tree.getRowCount() + " rows" : "no place: it does not show"));
-		}
+		// Home chooses the only row, wherever the panel is scrolled to
+		onEdt(() -> tree.requestFocusInWindow());
+		settle();
+		press(KeyEvent.VK_HOME);
 		check(onEdt(() -> tree.getSelectionPath() != null && asked.equals(call(
 				((javax.swing.tree.DefaultMutableTreeNode) tree.getSelectionPath().getLastPathComponent()).getUserObject(), "getName"))),
 				asked + " is chosen in the list");
