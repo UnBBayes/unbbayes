@@ -460,7 +460,8 @@ class ModelTableDock extends JPanel {
 			TableKeys.install(table);
 			followNextPage(table);
 			followPages(table);
-			if (numbers != null) {
+			// Fill, the totals and the line about pasting are about Core's table: what a plug-in's cells mean isn't known here
+			if (numbers != null && !(numbers.getVariableAt(0) instanceof IPluginNode)) {
 				fill.setVisible(true);
 				filled = table;
 				fill.setEnabled(calculated() == null);
