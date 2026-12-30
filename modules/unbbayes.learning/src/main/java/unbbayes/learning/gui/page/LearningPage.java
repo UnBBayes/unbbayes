@@ -269,6 +269,9 @@ public class LearningPage extends JPanel {
 		if (rail != null) {
 			for (int i = 0; i < steps.size(); i++) {
 				rail.setLine(i, steps.get(i).line());
+				if (steps.get(i).problem() != null) {
+					rail.setDone(i, false); // a change in an earlier step, so it no longer fits
+				}
 			}
 		}
 		if (working) {
