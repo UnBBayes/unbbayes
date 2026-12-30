@@ -390,6 +390,8 @@ public class MainWindowTabsTest {
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals(UIScale.scale(new Dimension(640, 400)), frame.getMinimumSize());
+			assertEquals("never more than the screen has free", new Dimension(600, 400),
+					UnBBayesFrame.smallestSize(new Dimension(960, 600), new Dimension(600, 400)));
 			wide[0] = wordsShown(frame.keyParts()[0]);
 			assertTrue(wide[0] > 0);
 			frame.setSize(780, 700);

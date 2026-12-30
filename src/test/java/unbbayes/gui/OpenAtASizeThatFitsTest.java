@@ -159,6 +159,7 @@ public class OpenAtASizeThatFitsTest {
 			Rectangle card = canvas.boxOf(window.getSingleEntityNetwork().getNode("E"));
 			assertEquals(1, canvas.getZoom(), 0);
 			assertTrue("its card " + card + " is in " + canvas.getVisibleRect(), canvas.getVisibleRect().contains(card));
+			assertTrue("with room around it", canvas.getVisibleRect().y + canvas.getVisibleRect().height - (card.y + card.height) >= 20);
 		});
 	}
 

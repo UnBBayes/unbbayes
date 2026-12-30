@@ -2313,7 +2313,10 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				Point topLeft = new Point(content.x - CanvasZoom.FIT_MARGIN + origin.x, content.y - CanvasZoom.FIT_MARGIN + origin.y);
 				viewport.setViewPosition(CanvasZoom.clampViewPosition(topLeft, viewport.getViewSize(), viewport.getExtentSize()));
 				Rectangle kept = keepInView.get();
-				if (kept == null) {
+				if (kept != null) {
+					kept = new Rectangle(kept); // with the same room around it as the topmost node gets
+					kept.grow(CanvasZoom.FIT_MARGIN, CanvasZoom.FIT_MARGIN);
+				} else {
 					kept = firstNodeIfNoneIsSeen(viewport.getViewRect(), origin);
 				}
 				if (kept != null) {

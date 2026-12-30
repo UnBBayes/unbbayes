@@ -1,6 +1,8 @@
 package unbbayes.gui;
 
 import com.formdev.flatlaf.util.UIScale;
+import java.awt.Rectangle;
+import java.awt.Insets;
 import java.awt.Dimension;
 import java.awt.BorderLayout;
 import java.awt.event.KeyEvent;
@@ -441,7 +443,10 @@ public class UnBBayesFrame extends JFrame {
 					unbbayes.util.ResourceController.newInstance().getDefaultLocale());
 			windowTabs.setStart(startPage, resource.getString("startTab"));
 			PartKeys.install(getRootPane(), this::keyParts); // F6 and Shift+F6
-			setMinimumSize(UIScale.scale(new Dimension(640, 400))); // the page's smallest window (#2994)
+			Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
+			Rectangle screen = getGraphicsConfiguration().getBounds();
+			setMinimumSize(smallestSize(UIScale.scale(new Dimension(640, 400)), // the page's smallest window (#2994)
+					new Dimension(screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom)));
 			FileDrop.install(this, this::openFile);
 		} else {
 			desktop.setStartArea(new StartArea(coreExamples(),
@@ -3889,6 +3894,11 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	public void setToolsSplitButton(SplitToggleButton toolsSplitButton) {
 		this.toolsSplitButton = toolsSplitButton;
+	}
+
+	/** @return {@code wanted}, which grows with the size of the text, but never more than the screen has free */
+	static Dimension smallestSize(Dimension wanted, Dimension free) {
+		return new Dimension(Math.min(wanted.width, free.width), Math.min(wanted.height, free.height));
 	}
 
 }
