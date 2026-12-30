@@ -205,7 +205,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 
 	// ---- how it looks ----
 
-	private Shape outline() {
+	Shape outline() {
 		return NodeLook.outline(part, GAP, GAP, getWidth() - 2 * GAP - 1, getHeight() - 2 * GAP - 1);
 	}
 
