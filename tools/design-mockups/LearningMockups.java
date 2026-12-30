@@ -72,14 +72,16 @@ public final class LearningMockups {
 			s.put("06-known", () -> own(2, known(), t("1 arc required, 2 rules about order.", "1 arco exigido, 2 regras de ordem."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("07-order", () -> own(2, learn(2), t("K2 needs an order. Yours is the order of the file.", "O K2 precisa de uma ordem. A sua é a ordem do arquivo."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("08-running", () -> own(2, running(), t("You can keep working in the other tabs.", "Você pode continuar trabalhando nas outras abas."), DesignKit.button(t("Cancel", "Cancelar"))));
-			s.put("09-review", () -> own(3, review(0), t("7 arcs learned with GES and BIC.", "7 arcos aprendidos com GES e BIC."), DesignKit.button(t("Compare…", "Comparar…")), DesignKit.primary(t("Open the network", "Abrir a rede"))));
-			s.put("10-direction", () -> own(3, review(1), t("2 arcs have a direction the data can't tell.", "Os dados não dizem a direção de 2 arcos."), DesignKit.button(t("Compare…", "Comparar…")), DesignKit.primary(t("Open the network", "Abrir a rede"))));
-			s.put("11-conflict", () -> own(3, review(2), t("You changed 2 directions.", "Você mudou 2 direções."), DesignKit.button(t("Compare…", "Comparar…")), DesignKit.primary(t("Open the network", "Abrir a rede"))));
+			s.put("09-review", () -> own(3, review(0), t("7 arcs learned with GES and BIC.", "7 arcos aprendidos com GES e BIC."), DesignKit.primary(t("Open the network", "Abrir a rede"))));
+			s.put("10-direction", () -> own(3, review(1), t("2 arcs have a direction the data can't tell.", "Os dados não dizem a direção de 2 arcos."), DesignKit.primary(t("Open the network", "Abrir a rede"))));
+			s.put("11-conflict", () -> own(3, review(2), t("You changed 2 directions.", "Você mudou 2 direções."), DesignKit.primary(t("Open the network", "Abrir a rede"))));
 			s.put("12-compare", () -> own(3, compare(), t("Both learned from the same 1,000 rows.", "As duas aprendidas das mesmas 1.000 linhas."), DesignKit.button(t("Save the comparison…", "Salvar a comparação…")), DesignKit.button(t("Keep B", "Ficar com B")), DesignKit.primary(t("Keep A", "Ficar com A"))));
 			s.put("13-learned", LearningMockups::learned);
 			s.put("14-update", () -> update(0, updateData(), t("500 new rows, the same 8 columns.", "500 linhas novas, as mesmas 8 colunas."), DesignKit.primary(t("Update the network", "Atualizar a rede"))));
 			s.put("15-update-review", () -> update(1, updateReview(), t("2 arcs added, none removed.", "2 arcos adicionados, nenhum removido."), DesignKit.button(t("Back", "Voltar")), DesignKit.button(t("Discard", "Descartar")), DesignKit.primary(t("Save as…", "Salvar como…"))));
-			s.put("17-review-pt", () -> own(3, review(0), "7 arcos aprendidos com GES e BIC.", DesignKit.button("Comparar…"), DesignKit.primary("Abrir a rede")));
+			s.put("19-more-settings", () -> own(2, learn(4), t("Ready to learn from 1,000 rows.", "Pronto para aprender de 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("18-from-settings", () -> fromFile(fromSettings(), t("Ready to learn from 1,012 rows.", "Pronto para aprender de 1.012 linhas."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("17-review-pt", () -> own(3, review(0), "7 arcos aprendidos com GES e BIC.", DesignKit.primary("Abrir a rede")));
 			s.put("16-classifier", () -> unsaved(() -> PlugInKit.steps(t("Learning: contact-lenses", "Aprendizado: contact-lenses"), t("Learn a classifier", "Aprender um classificador"), "contact-lenses.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 1, classifier(), t("4 clues, 1 variable to predict.", "4 pistas, 1 variável a prever."), DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Continue to Learn", "Continuar para Aprender")))));
 		});
 	}
@@ -101,6 +103,11 @@ public final class LearningMockups {
 		}
 		JComponent[] buttons = all;
 		return unsaved(() -> PlugInKit.steps(t("Learning: ", "Aprendizado: ") + example(), t("Learn a network", "Aprender uma rede"), example() + ".txt", STEPS, lines(t("1,000 rows, 8 variables", "1.000 linhas, 8 variáveis")), step, page, status, buttons));
+	}
+
+	/** Step 3 with the 1,012 rows of picture 18. */
+	static JComponent fromFile(JComponent page, String status, JButton next) {
+		return unsaved(() -> PlugInKit.steps(t("Learning: ", "Aprendizado: ") + example(), t("Learn a network", "Aprender uma rede"), example() + ".txt", STEPS, lines(t("1,012 rows, 8 variables", "1.012 linhas, 8 variáveis")), 2, page, status, DesignKit.button(t("Back", "Voltar")), next));
 	}
 
 	static JComponent update(int step, JComponent page, String status, JComponent... b) {
@@ -342,7 +349,7 @@ public final class LearningMockups {
 
 	// ---- learn ----
 
-	static JComponent learn(int on) {
+	static JComponent methods(int on) {
 		String[][] m = { { t("Find the arcs from the data", "Encontrar os arcos a partir dos dados"), t("Recommended. Needs no order. The best single method in our tests. (GES)", "Recomendado. Não precisa de ordem. O melhor método individual nos nossos testes. (GES)") },
 				{ t("Keep only the arcs that keep coming back", "Manter só os arcos que se repetem"), t("Learns 50 times from resampled rows and keeps what most runs agree on. Slower. (Tabu, averaged)", "Aprende 50 vezes com linhas reamostradas e mantém o que a maioria repete. Mais lento. (Tabu, média)") },
 				{ t("I know the order of the variables", "Eu sei a ordem das variáveis"), t("Each variable can only depend on the ones before it. (K2)", "Cada variável só pode depender das anteriores. (K2)") },
@@ -353,14 +360,35 @@ public final class LearningMockups {
 			c.add(g(on == 2 ? 1 : 4)); // with the order, the page has one card more
 		}
 		c.add(DesignKit.pad(DesignKit.row(0, DesignKit.link(t("4 more methods: MMHC, Tabu, Hill climbing, B", "Mais 4 métodos: MMHC, Tabu, Subida de encosta, B")), DesignKit.push()), 6, 14, 2, 0));
-		JComponent left = DesignKit.column(MebnLearningMockups.card(DesignKit.section(t("Method", "Método")), g(8), DesignKit.all(c)), g(on == 2 ? 8 : 12), on == 2 ? DesignKit.column(order(), g(8), settings()) : settings());
+		return MebnLearningMockups.card(DesignKit.section(t("Method", "Método")), g(8), DesignKit.all(c));
+	}
+
+	/** @param on the method that is chosen; 4 is the first one, with <i>More settings</i> open */
+	static JComponent learn(int on) {
+		JComponent left = DesignKit.column(methods(on % 4), g(on == 2 ? 8 : 12), on == 2 ? DesignKit.column(order(), g(8), settings(false)) : settings(on == 4));
 		return page(t("How should it learn?", "Como aprender?"), on == 2 ? t("This method needs you to put the variables in order first.", "Este método precisa que você ponha as variáveis em ordem antes.")
 				: t("The recommended choices are already set. You can press Learn the network now.", "As escolhas recomendadas já estão feitas. Você já pode clicar em Aprender a rede."), MebnLearningMockups.beside(PlugInKit.north(left), PlugInKit.north(knows()), 330));
 	}
 
-	static JComponent settings() {
-		return DesignKit.wide(MebnLearningMockups.card(DesignKit.row(10, DesignKit.section(t("Score", "Pontuação")), DesignKit.fixed(DesignKit.combo("BIC"), 110), DesignKit.caption(t("rewards fit, and charges for every extra number in a table", "premia o ajuste, e cobra por cada número a mais em uma tabela")), DesignKit.push()), g(10),
-				CoreMockups.box(t("Check how often each arc comes back", "Conferir quantas vezes cada arco se repete"), true), DesignKit.pad(DesignKit.row(0, PlugInKit.quiet(t("Learns again from 200 resamples of your rows, and counts how often each pair of columns was connected.", "Aprende de novo com 200 reamostras das suas linhas e conta quantas vezes cada par de colunas ficou ligado."), 620), DesignKit.push()), 2, 26, 0, 0)));
+	/** Step 3 after a settings file was opened beside other data: its choices are made, and a note says what differs. */
+	static JComponent fromSettings() {
+		JComponent note = DesignKit.note(t("<b>These aren't the rows that the settings were saved with,</b> so the network can be another one.", "<b>Estas não são as linhas com que os ajustes foram salvos,</b> então a rede pode ser outra."), 700, true);
+		JComponent changes = MebnLearningMockups.card(DesignKit.section(t("Your changes in Review", "Suas mudanças em Revisar")), g(6), PlugInKit.quiet(t("They are made again after learning. You can still change them.", "Elas são feitas de novo depois do aprendizado. Você ainda pode mudá-las."), 285), g(14),
+				fact(t("Directions you chose", "Direções que você escolheu"), "2"), g(8), fact(t("Arcs you added", "Arcos que você adicionou"), t("none", "nenhum")), g(8), fact(t("Arcs you removed", "Arcos que você removeu"), "1"));
+		return page(t("How should it learn?", "Como aprender?"), t("The choices come from Chest_Clinic_en.learning-settings.", "As escolhas vêm de Chest_Clinic.learning-settings."),
+				MebnLearningMockups.beside(PlugInKit.north(DesignKit.column(note, g(12), methods(0), g(12), settings(false))), PlugInKit.north(DesignKit.column(knows(), g(12), changes)), 330));
+	}
+
+	/** One of the settings under <i>More settings</i>. */
+	static JComponent setting(String name, String value, String line) {
+		return DesignKit.row(10, DesignKit.fixed(DesignKit.body(name), 230), DesignKit.fixed(DesignKit.field(value, ""), 90), DesignKit.caption(line), DesignKit.push());
+	}
+
+	static JComponent settings(boolean more) {
+		JComponent rest = !more ? g(0) : DesignKit.column(g(12), setting(t("Most parents for one variable", "Máximo de pais por variável"), "10", t("more parents need many more rows", "mais pais precisam de muito mais linhas")), g(6), setting(t("Most steps", "Máximo de passos"), "", t("empty: until nothing gets better", "vazio: até nada mais melhorar")), g(6),
+				setting(t("Resamples", "Reamostras"), "200", t("for how often each arc comes back", "para quantas vezes cada arco se repete")), g(6), setting(t("Seed", "Semente"), "1", t("the same seed gives the same result", "a mesma semente dá o mesmo resultado")), g(8), CoreMockups.box(t("Also try turning arcs", "Tentar também inverter arcos"), true));
+		return DesignKit.wide(MebnLearningMockups.card(DesignKit.row(10, DesignKit.section(t("Score", "Pontuação")), DesignKit.fixed(DesignKit.combo("BIC"), 110), DesignKit.caption(t("rewards fit, and charges for every extra number in a table", "premia o ajuste, e cobra por cada número a mais em uma tabela")), DesignKit.push(), DesignKit.link(more ? t("Fewer settings", "Menos ajustes") : t("More settings", "Mais ajustes"))), g(10),
+				CoreMockups.box(t("Check how often each arc comes back", "Conferir quantas vezes cada arco se repete"), true), DesignKit.pad(DesignKit.row(0, PlugInKit.quiet(t("Learns again from 200 resamples of your rows, and counts how often each pair of columns was connected.", "Aprende de novo com 200 reamostras das suas linhas e conta quantas vezes cada par de colunas ficou ligado."), 620), DesignKit.push()), 2, 26, 0, 0), rest));
 	}
 
 	static JComponent order() {
@@ -526,7 +554,8 @@ public final class LearningMockups {
 		PlugInKit.Graph net = new PlugInKit.Graph(n, List.of(arc("Cance", "TbOrca", null, false, true), arc("Tuberculose", "TbOrca", null, false, false), arc("TbOrca", "XRay", null, false, false), arc("Bronquite", "Dispneia", null, false, false), arc("Cance", "Dispneia", null, false, true), arc("Cance", "Fumante", null, false, true), arc("Fumante", "Bronquite", null, false, false)));
 		JComponent right = CoreMockups.inspector(v("Cance"), DesignKit.strong(t("What the evidence changed", "O que as evidências mudaram")), g(8), PlugInKit.change(new Object[] { "Absent", .9411, .5383 }, new Object[] { "Present", .0589, .4617 }), g(8),
 				PlugInKit.say(t("The observation raised <b>Present</b> from 5.9% to 46.2%.", "A observação aumentou <b>Present</b> de 5,9% para 46,2%."), PlugInKit.TEXT), g(22), DesignKit.strong(t("What do you know about it?", "O que você sabe sobre ele?")), g(6), CoreMockups.radio(t("Nothing yet", "Nada ainda"), true), CoreMockups.radio(t("It is ", "É ") + "Absent", false), CoreMockups.radio(t("It is ", "É ") + "Present", false), CoreMockups.radio(t("Uncertain evidence…", "Evidência incerta…"), false), g(22),
-				CoreMockups.head(t("Learned from", "Aprendido de"), t("Learn again…", "Aprender de novo…")), g(6), PlugInKit.quiet(t("Chest_Clinic_en.txt, 1,000 rows, with GES and BIC. 58 of the rows say <b>Present</b>.", "Chest_Clinic.txt, 1.000 linhas, com GES e BIC. 58 das linhas dizem <b>Present</b>."), PlugInKit.TEXT));
+				CoreMockups.head(t("Learned from", "Aprendido de"), t("Learn again…", "Aprender de novo…")), g(6), PlugInKit.quiet(t("Chest_Clinic_en.txt, 1,000 rows, with GES and BIC. 58 of the rows say <b>Present</b>.", "Chest_Clinic.txt, 1.000 linhas, com GES e BIC. 58 das linhas dizem <b>Present</b>."), PlugInKit.TEXT), g(6),
+				DesignKit.row(0, DesignKit.link(t("Save the settings…", "Salvar os ajustes…")), DesignKit.push()));
 		JComponent bar = DesignKit.row(8, DesignKit.segments(1, t("Model", "Modelo"), t("Beliefs", "Crenças")), DesignKit.push(), DesignKit.menu(t("More", "Mais")), DesignKit.button(t("Clear evidence", "Limpar evidências")));
 		return PlugInKit.app(true, example() + " learned", PlugInKit.document(bar, CoreMockups.top(DesignKit.all(side)), net, right), t("XRay observed as Abnormal", "XRay observado como Abnormal"), "100%");
 	}
