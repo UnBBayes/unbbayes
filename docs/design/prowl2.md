@@ -1,7 +1,7 @@
 # PR-OWL 2 in the MEBN editor
 
 **Status:** In review. Rommel accepted the direction and three answers on 2026-12-23 ([his answer](https://github.com/UnBBayes/unbbayes/issues/1768#issuecomment-8023749311)) ·
-**Issue:** [#4794](https://github.com/UnBBayes/unbbayes/issues/4794) · **Ships with:** Core 5.0 and MEBN 2.0 · **Updated:** 2026-12-30
+**Issue:** [#4794](https://github.com/UnBBayes/unbbayes/issues/4794) · **Ships with:** Core 5.0, on the day of MEBN 2.0, as its own plug-in version · **Updated:** 2026-12-30
 
 ## Problem
 
@@ -375,12 +375,21 @@ The case that nothing answers at the address is an illustration.
 
 ## For whoever builds it
 
-- Items 4 to 7 go into the **shared package** `unbbayes.gui.mebn.plugin.ontology`, behind `ModelOntology`, which each PR-OWL 2 plug-in implements. So they are built once, and merging the plug-ins (#344) needn't come first.
+- **Where it is built** ([the Uber TL's ruling](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8225893337)): in the text-mode module, *PR-OWL 2*, the one that stays when the two become one (#344). Items 4 to 7 are parts of the editor, so they go into the
+  **shared package** that #2217 made, `unbbayes.gui.mebn.plugin.ontology`, behind `ModelOntology`, which both plug-ins implement.
+- **With only *PR-OWL 2 Protégé* installed,** nothing of today is lost:
+
+    | Items | What they get |
+    |---|---|
+    | 4 to 7, 10 and 12 | The same as with *PR-OWL 2*, because these belong to the shared package, the editor and the *Ask* panel |
+    | 8 | The new names and the one list of reasoners (picture 7), in that plug-in's own options |
+    | 11 | Theirs alone |
+    | 1, 2 and 9 | As today, until #344: the facts are used after *In the ontology, with Protégé's reasoner* is chosen in the options, and saving asks for the format |
 - **Item 4 needs one more extension point.** A plug-in can replace the panel of its own kinds of node. Here it adds a part inside MEBN's panel of a resident node.
 - **Items 4 and 5** replace the two old windows (`PropertySelectionDialog`, `ArgumentMappingDialog`) that `askProperty` and `askArguments` still open.
 - **Item 8:** the words of the menu come from `KnowledgeBaseSection`, which only the triplestore implements. PR-OWL 2 needs its own, for *this ontology* and for the separate file's name.
 - **Item 12:** the engine already stops with the condition and its MFrag (`ConditionNotAnsweredException`). The panel needs them, not a new check.
-- **Item 3** needs Core 5.1 to recognise a file by its content ([#2223](https://github.com/UnBBayes/unbbayes/issues/2223)). Until then, UnBBayes asks as today.
+- **Item 3** comes with Core's part, [#2223](https://github.com/UnBBayes/unbbayes/issues/2223) and [#3183](https://github.com/UnBBayes/unbbayes/issues/3183), which is in 5.0. Each of the three plug-ins says what it recognises and its plain name.
 
 ## Key decisions
 
@@ -412,14 +421,14 @@ The case that nothing answers at the address is an illustration.
 
 ## Plan
 
-The order is by what helps most. Each phase can ship without the next.
+The order is by what helps most. A to D are for Core 5.0. The Uber TL confirms the list after the review.
 
 | Phase | Builds (items of #4794) | Done when |
 |---|---|---|
 | **A. Open and ask** | 1 facts used on opening · 2 what was read, what to look at · 8 options by where the facts are | *VehicleIdentification* is opened and *Tracked* is asked without touching an option; *ProcurementRedFlags* still loads its `.plm` |
 | **B. Properties** | 4 the property in the node's panel · 5 arguments in the panel, with a suggestion · 6 the list beside the table, a node without a mouse | The three nodes to look at in *VehicleIdentification* are settled with the keyboard only, saved, and opened again with the same links |
 | **C. A triplestore's problems** | 12 the condition named, with its link; *Connect first* with its link | Both cases are shown in *Ask*, and the link lands on the condition or on *Address* |
-| **D. The rest** | 7 imports as a drawing · 9 *Save as…* · 10 arranging · 11 Protégé's tab | Each matches its picture, in both themes and both languages |
-| **When Core 5.1 is out** | 3 asked by content, with plain names | A file that only one plug-in recognises opens without a question |
+| **D. Open as, save as** | 3 asked by content, with plain names (with #2223) · 9 *Save as…* · 10 arranging | A file that only one plug-in recognises opens without a question. Pictures 2, 12 and 17 match, in both themes and both languages |
+| **E. May come after 5.0** | 7 imports as a drawing · 11 Protégé's tab | Until then *Imports* is the list that #2217 built, and *Reasoner › Synchronize Reasoner* stays in Protégé's menu |
 
 In each phase, the tutorial's pictures ([#3815](https://github.com/UnBBayes/unbbayes/issues/3815)) are taken again, in English and in Portuguese.
