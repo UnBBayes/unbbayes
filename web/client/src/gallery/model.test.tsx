@@ -75,6 +75,11 @@ describe('a gallery model page', () => {
     const posts = () => fetcher.mock.calls.filter(([, options]) => options?.method === 'POST');
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({ from: 'base-rate@1' });
+
+    // Back from the copy, out of the browser's cache: the button works again
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    fireEvent.click(await screen.findByRole('button', { name: messages.gallery.openModelCopy }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
   });
 
   it('says so when there is no such model, and offers to try again when the server cannot be asked', async () => {

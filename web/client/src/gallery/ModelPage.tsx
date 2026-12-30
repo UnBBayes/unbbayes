@@ -76,6 +76,17 @@ function Shown({ messages, model, fetcher }: { messages: Messages; model: Model;
   // a second click can come before the page shows the first, and would make a new visitor's second copy
   const busy = useRef(false);
   const evidence = Object.keys(model.doc.evidence).length > 0;
+  // Back from the copy can bring this page out of the browser's cache as it was left, with the button still busy
+  useEffect(() => {
+    const again = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        busy.current = false;
+        setCopying(false);
+      }
+    };
+    window.addEventListener('pageshow', again);
+    return () => window.removeEventListener('pageshow', again);
+  }, []);
   const openCopy = async () => {
     if (busy.current) {
       return;
