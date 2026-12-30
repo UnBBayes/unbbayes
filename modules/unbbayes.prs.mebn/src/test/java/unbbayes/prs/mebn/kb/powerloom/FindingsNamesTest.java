@@ -295,7 +295,8 @@ public class FindingsNamesTest {
 	@Test
 	public void aRowAboutAVariableReachesNoEntity() throws Exception {
 		File file = file("(ASSERT (PLACE_LABEL P1))", "(ASSERT (PLACE_LABEL P2))", "(ASSERT (PLACE_LABEL ?7))", "(ASSERT (= (SIZE ?7) BIG))",
-				"(PRESUME (OPEN ?7))", "(ASSERT (=> (PLACE_LABEL ?x) (NOT (OPEN ?x))))");
+				"(PRESUME (OPEN ?7))", "(ASSERT (not (= (SIZE ?7) BIG)))", "(PRESUME (not (= (SIZE ?7) BIG)))",
+				"(ASSERT (=> (PLACE_LABEL ?x) (NOT (OPEN ?x))))");
 
 		MultiEntityBayesianNetwork compared = model();
 		FindingsLoad load = control(compared).readFindings(file);
@@ -306,7 +307,7 @@ public class FindingsNamesTest {
 				named.addAll(problem.getDetails());
 			}
 		}
-		assertEquals(Arrays.asList("3", "4", "5"), named);
+		assertEquals(Arrays.asList("3", "4", "5", "6", "7"), named);
 
 		MultiEntityBayesianNetwork oneStep = model();
 		ModelController classic = control(oneStep);
@@ -314,7 +315,7 @@ public class FindingsNamesTest {
 		String said = classic.describeUnusableNames();
 		assertTrue(said, said.contains("Line 3, PLACE_LABEL(?7)"));
 		assertTrue(said, said.contains("Line 4, SIZE(?7) = BIG"));
-		assertEquals(said, 3, said.split("\n").length);
+		assertEquals(said, 5, said.split("\n").length);
 		assertEquals(2, oneStep.getObjectEntityContainer().getListEntityInstances().size());
 		for (ResidentNode node : oneStep.getDomainResidentNodes()) {
 			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {

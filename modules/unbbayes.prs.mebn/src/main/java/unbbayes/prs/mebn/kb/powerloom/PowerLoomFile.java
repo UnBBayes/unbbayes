@@ -185,6 +185,11 @@ final class PowerLoomFile extends FindingsFile {
 			return other;
 		}
 		Form said = form.parts.get(1);
+		int nots = 0; // a variable is looked for under any number of them
+		while (said.is("not") && said.parts.size() == 2) {
+			said = said.parts.get(1);
+			nots++;
+		}
 		if (said.is("=") && said.parts.size() == 3) {
 			Form left = said.parts.get(1), right = said.parts.get(2);
 			if (left.atom != null && right.isList()) { // (= FREIGHTER (STARSHIPCLASS ST1)) says the same
@@ -199,19 +204,15 @@ final class PowerLoomFile extends FindingsFile {
 			if (hasVariable(left) || right.atom.startsWith("?")) {
 				return Statement.variable(form.line, left.name(0), left.names(1), value);
 			}
-			return form.is("ASSERT") ? new Statement(form.line, left.name(0), left.names(1), value) : other;
-		}
-		boolean not = said.is("not") && said.parts.size() == 2;
-		if (not) {
-			said = said.parts.get(1);
+			return nots == 0 && form.is("ASSERT") ? new Statement(form.line, left.name(0), left.names(1), value) : other;
 		}
 		if (!said.isFlat()) {
 			return other; // a rule, such as one with => or <=
 		}
 		if (hasVariable(said)) {
-			return Statement.variable(form.line, said.name(0), said.names(1), String.valueOf(!not));
+			return Statement.variable(form.line, said.name(0), said.names(1), String.valueOf(nots % 2 == 0));
 		}
-		return form.is("ASSERT") ? new Statement(form.line, said.name(0), said.names(1), String.valueOf(!not)) : other;
+		return nots <= 1 && form.is("ASSERT") ? new Statement(form.line, said.name(0), said.names(1), String.valueOf(nots == 0)) : other;
 	}
 
 	/** @return whether a name after the first one is a variable; between bars, {@code ?} is a sign of a name like any other */
