@@ -38,6 +38,7 @@ import org.junit.Test;
 import unbbayes.draw.UShape;
 import unbbayes.gui.Theme;
 import unbbayes.prs.Node;
+import unbbayes.gui.ViewSwitch;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.ResidentNode;
@@ -221,6 +222,19 @@ public class MebnEditorTutorialTest {
 		press("addEntity");
 		enter("newEntity", "Bia");
 		ask(page, "Bia", 0.1);
+
+		// 7: the whole model in one drawing
+		press("viewMap");
+		on(() -> {
+			((ViewSwitch) find(editor, "mapKind")).setSelectedIndex(1);
+			return null;
+		});
+		on(() -> {
+			FullCanvas full = (FullCanvas) find(editor, "fullCanvas");
+			assertNotNull("the frame of the MFrag", full.placeOf(flu.getMFrag()));
+			return null;
+		});
+		picture(page, look, "5-full-mtheory");
 	}
 
 	/** Asks whether this patient has the flu, and checks the probability of <i>true</i>. */

@@ -92,3 +92,15 @@ without it, so it raises the flu a lot; but flu is rare to begin with, so it isn
 
 To try more: click **Model** at the top left, add a patient `Bia`, say nothing about her, and ask about her. The answer is 10 %: what you saw about Ana
 says nothing about Bia.
+
+## 7. See the whole model
+
+Click **Map** at the top left, then **Full MTheory** in the Map's bar. Each MFrag is a frame with all its nodes and arcs, as
+papers draw an MTheory. This model has one.
+
+![The full MTheory: the frame of the MFrag Flu with its condition and its two nodes](../assets/tutorials/mebn-editor/light/5-full-mtheory.png#only-light)
+![The full MTheory: the frame of the MFrag Flu with its condition and its two nodes](../assets/tutorials/mebn-editor/dark/5-full-mtheory.png#only-dark)
+
+- **Show** hides the variables and the states. **Arrange** places the frames wide, for a screen, or tall, for a page.
+- Drag a frame by its name to move it, or select it and press Alt (⌥ on a Mac) with an arrow. The places aren't saved yet.
+- Double-click a node to open it in **Model**.

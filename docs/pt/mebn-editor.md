@@ -94,3 +94,17 @@ isso ela aumenta muito a gripe; mas a gripe é rara de saída, então não é ce
 
 Para ir além: clique em **Modelo**, no alto à esquerda, crie a paciente `Bia`, não diga nada sobre ela e pergunte. A resposta é 10 %: o que você viu sobre a Ana não diz
 nada sobre a Bia.
+
+## 7. Veja o modelo inteiro
+
+Clique em **Mapa**, no alto à esquerda, e depois em **MTheory completa**, na barra do Mapa. Cada MFrag é um quadro com todos
+os seus nós e arcos, como os artigos desenham uma MTheory. Este modelo tem um.
+
+![A MTheory completa: o quadro da MFrag Gripe com sua condição e seus dois nós](../assets/tutorials/mebn-editor/light-pt/5-full-mtheory.png#only-light)
+![A MTheory completa: o quadro da MFrag Gripe com sua condição e seus dois nós](../assets/tutorials/mebn-editor/dark-pt/5-full-mtheory.png#only-dark)
+
+- **Mostrar** esconde as variáveis e os estados. **Organizar** dispõe os quadros na largura, para uma tela, ou na altura, para
+  uma página.
+- Arraste um quadro pelo nome para movê-lo, ou selecione-o e aperte Alt (⌥ no Mac) com uma seta. Os lugares ainda não são
+  salvos.
+- Clique duas vezes em um nó para abri-lo em **Modelo**.
