@@ -75,7 +75,8 @@ def test_files(root):
 
 def is_page_test(test_id):
     module, name = test_id.split('|', 1)
-    return name.startswith('unbbayes.docs.') if module == '.' else name.endswith('PageTest')
+    # the core's: everything of unbbayes.docs; a module's: its tutorial page tests, which the job plugins runs (#4747)
+    return name.startswith('unbbayes.docs.') and (module == '.' or name.endswith('PageTest'))
 
 
 def class_path(source):

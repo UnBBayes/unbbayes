@@ -46,4 +46,8 @@ export PAGE_TESTS_CMD="echo arg -Dtest=*PageTest" API_TUTORIALS_CMD="true"
 check "the -Dtest pattern is not globbed" 0 "arg -Dtest=*PageTest"
 rm -f "$(dirname "$SCRIPT")/../../-Dtest=XPageTest"
 
+# The real command takes the tutorial page tests only, not every class named *PageTest (#4747).
+if grep -q -- '-Dtest=unbbayes\.docs\.\*PageTest ' "$SCRIPT"; then echo "ok   only the page tests of unbbayes.docs"
+else echo "FAIL the page tests are not limited to unbbayes.docs"; failures=$((failures + 1)); fi
+
 [ "$failures" -eq 0 ] && echo "all passed" || { echo "$failures failed"; exit 1; }

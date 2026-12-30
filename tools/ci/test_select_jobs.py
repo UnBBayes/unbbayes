@@ -340,7 +340,7 @@ class DocsReadersTest(unittest.TestCase):
     def test_no_reader_is_missing_and_each_page_it_names_is_listed(self):
         found = {}
         for rel, path in module_tests():
-            if rel.endswith('PageTest.java'):
+            if '/unbbayes/docs/' in rel and rel.endswith('PageTest.java'):
                 continue
             code = code_of(path)
             paths = re.findall(r'"(?:\.\./)*(docs(?:/[^"]*)?)"', code)

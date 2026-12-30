@@ -24,7 +24,7 @@ POM = '<project><artifactId>%s</artifactId><dependencies>%s</dependencies></proj
 NODE, SHAPE, OTHER = 'src/main/java/a/Node.java', 'src/main/java/a/Shape.java', 'src/main/java/a/Other.java'
 PLUG, FAR = 'modules/m/src/main/java/m/Plug.java', 'modules/far/src/main/java/f/Far.java'
 CORE = {'.|a.NodeTest', '.|a.OtherTest', '.|a.ReadsPagesTest', '.|unbbayes.docs.FirstPageTest', '.|a.StartsJavaTest'}
-EVERY = CORE | {'modules/m|m.PlugTest', 'modules/m|m.PlugPageTest', 'modules/user|u.UserTest', 'modules/far|f.FarTest'}
+EVERY = CORE | {'modules/m|m.PlugTest', 'modules/m|unbbayes.docs.PlugPageTest', 'modules/user|u.UserTest', 'modules/far|f.FarTest'}
 
 
 def source_of_test(name, body=''):
@@ -107,7 +107,7 @@ class RulesTest(Tree):
 
     def test_a_helper_of_a_module_selects_the_module_and_the_ones_that_need_it(self):
         self.write('modules/m/src/test/java/m/Fixture.java', 'package m;\nclass Fixture {}\n')
-        self.assertEqual({'modules/m|m.PlugTest', 'modules/m|m.PlugPageTest', 'modules/user|u.UserTest'},
+        self.assertEqual({'modules/m|m.PlugTest', 'modules/m|unbbayes.docs.PlugPageTest', 'modules/user|u.UserTest'},
                          self.chosen('modules/m/src/test/java/m/Fixture.java'))
 
     def test_a_new_test_class_always_runs(self):
@@ -121,8 +121,12 @@ class RulesTest(Tree):
         self.write('src/test/java/a/BaseTest.java', 'package a;\npublic abstract class BaseTest { @Test public void t() {} }\n')
         self.assertEqual([], self.select(NODE)['not_in_map'])
 
+    def test_a_modules_page_test_is_one_of_unbbayes_docs(self):
+        self.assertTrue(st.is_page_test('modules/m|unbbayes.docs.PlugPageTest'))
+        self.assertFalse(st.is_page_test('modules/m|m.gui.NewModelPageTest'))  # a window's page (#4747)
+
     def test_a_docs_page_selects_the_page_tests_and_the_tests_that_read_pages(self):
-        pages = {'.|unbbayes.docs.FirstPageTest', 'modules/m|m.PlugPageTest', '.|a.ReadsPagesTest'}
+        pages = {'.|unbbayes.docs.FirstPageTest', 'modules/m|unbbayes.docs.PlugPageTest', '.|a.ReadsPagesTest'}
         self.assertEqual(pages, self.chosen('docs/index.md'))
         self.assertEqual(pages, self.chosen('docs/old.md', status='D'))
 
@@ -144,7 +148,7 @@ class RulesTest(Tree):
                 self.assertEqual([{'rule': rule, 'file': path, 'tests': len(EVERY)}], r['fallback'])
 
     def test_a_data_file_of_a_module_selects_the_module_and_the_core_tests_that_read_modules(self):
-        module = {'modules/m|m.PlugTest', 'modules/m|m.PlugPageTest', 'modules/user|u.UserTest'}
+        module = {'modules/m|m.PlugTest', 'modules/m|unbbayes.docs.PlugPageTest', 'modules/user|u.UserTest'}
         self.assertEqual(module, self.chosen('modules/m/plugins/m/plugin.xml'))
         for body in ('new File("modules").listFiles();', 'read("modules/far/pom.xml");', 'Paths.get("..", "m", "plugins");'):
             with self.subTest(body=body):   # like CoreDescriptorCopiesTest
@@ -160,8 +164,8 @@ class RulesTest(Tree):
         self.assertEqual({'.|a.NodeTest', 'modules/m|m.PlugTest'}, self.chosen(NODE))
 
     def test_a_modules_own_tests_that_read_its_sources_are_selected(self):
-        self.add_test('modules/m|m.PlugPageTest', 'read("src/main/java/m");')
-        self.assertEqual({'modules/m|m.PlugTest', 'modules/m|m.PlugPageTest', 'modules/user|u.UserTest'}, self.chosen(PLUG))
+        self.add_test('modules/m|unbbayes.docs.PlugPageTest', 'read("src/main/java/m");')
+        self.assertEqual({'modules/m|m.PlugTest', 'modules/m|unbbayes.docs.PlugPageTest', 'modules/user|u.UserTest'}, self.chosen(PLUG))
         # another module's test reads its own src/main, not this one's
         self.add_test('modules/user|u.UserTest', 'read("src/main/java/u");')
         self.assertEqual({'modules/far|f.FarTest'}, self.chosen(FAR))

@@ -11,7 +11,7 @@ Rules (the Uber TL's review bar on #1508):
    unseen, it made 23 of 28 merge-queue Builds of one evening run everything (#3341).
 2. Docs-only means only ``docs/**`` and ``*.md`` outside a ``src`` folder. Docs-only changes still run
    ``build`` (the core's ``unbbayes.docs`` tests read the pages), ``headless`` and ``plugins`` (the
-   modules' ``*PageTest`` check the tutorial pages). A change under ``docs/`` also runs ``launchers``,
+   modules' ``unbbayes.docs.*PageTest`` check the tutorial pages). A change under ``docs/`` also runs ``launchers``,
    which compares the launcher's output with ``docs/get-started/first-network.md``; the rest of the
    heavy jobs are skipped. A few module tests that are not page tests read a page too (``DOCS_READERS``); a
    change to such a page also runs that module's shard.
@@ -78,7 +78,7 @@ AS_DOCS = ("mkdocs.yml", "tools/mkdocs/*", "tools/checks/*", "tools/release/*", 
            "src/test/java/unbbayes/docs/*PageTest.java", "src/test/java/unbbayes/docs/*PagesTest.java")
 #: Exceptions to AS_DOCS: the build reads the versions from the first, and the second is the build.
 NOT_AS_DOCS = ("tools/release/versions.txt", ".github/workflows/build.yml")
-#: Module tests outside the ``*PageTest`` classes (the ``plugins`` job runs those) that read files under docs/, and
+#: Module tests outside the ``unbbayes.docs.*PageTest`` classes (the ``plugins`` job runs those) that read files under docs/, and
 #: the files they read (#3341). test_select_jobs.py fails when a new one is missing here.
 DOCS_READERS = {
     "modules/unbbayes.learning/src/test/java/unbbayes/learning/bench/DefaultLearnerShdTest.java":
