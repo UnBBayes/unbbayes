@@ -91,6 +91,9 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("13-medg", MebnEditor2Mockups::medg);
 			s.put("18-arranged", MebnEditor2Mockups::arranged);
 			s.put("19-colour", MebnEditor2Mockups::coloured);
+			s.put("42-delete-question", MebnEditor2Mockups::deleteQuestion);
+			s.put("43-undo-menu", MebnEditor2Mockups::undoMenu);
+			s.put("44-undone", MebnEditor2Mockups::undone);
 			s.put("20-load-clash", MebnEditor2Mockups::clash);
 			s.put("21-new-language", () -> editor(star(), 0, modelTab(), withNewTable(), residentInspector(), t("DangerToSelf(s, t): translated. Apply puts it in the model.", "DangerToSelf(s, t): traduzido. Aplicar põe no modelo.")));
 			s.put("22-number", MebnEditor2Mockups::number);
@@ -103,7 +106,7 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("29-number-limits", MebnNumberMockups::limits);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
-					DesignKit.paint(v.get(), k.contains("narrow") ? NARROW : W, H, new File(a[0], k + ".png"));
+					DesignKit.paint(v.get(), k.contains("narrow") ? NARROW : W, k.contains("menu") && k.startsWith("43") ? H + 30 : H, new File(a[0], k + ".png"));
 				}
 			});
 		});
@@ -1309,25 +1312,94 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 
 	/** An MFrag after Arrange nodes: a row for each kind, and the residents below their parents. The status line offers the way back. */
 	static JComponent arranged() {
+		return starship(star(), false, null, t("Nodes arranged.  Undo", "Nós organizados.  Desfazer"));
+	}
+
+	/** @param without whether CloakMode was deleted (#4820) @param selected the id of a node; null for none */
+	private static JComponent starship(Doc doc, boolean without, String selected, String status) {
 		List<JComponent> c = new ArrayList<>(List.of(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false)));
 		for (String f : new String[] { "DangerToOthers_MFrag", "DangerToSelf_MFrag", "StarshipExistence_MFrag", "SRData_MFrag", "StarshipData_MFrag", "Zone_MFrag" }) {
 			c.add(fold(f, false, false));
 		}
-		c.add(fold("Starship_MFrag", true, true));
+		c.add(fold("Starship_MFrag", true, selected == null));
 		String[][] in = { { "r", "OperatorSpecies(st)" }, { "r", "HarmPotential(st, t)" }, { "r", "CloakMode(st)" }, { "r", "StarshipClass(st)" }, { "r", "DistFromOwn(st, t)" }, { "i", "ZoneFShips(z)" }, { "i", "DistFromOwn(st, tPrev)" }, { "i", "ZoneEShips(z)" }, { "c", "ItExists(st)" }, { "c", "¬ IsOwnStarship(st)" }, { "c", "StarshipZone(st) = z" } };
 		for (String[] n : in) {
-			c.add(DesignKit.item(28, DesignKit.glyph(n[0].equals("r") ? R : n[0].equals("i") ? I : C), n[1], null, false));
+			if (!without || !n[1].equals("CloakMode(st)")) {
+				c.add(DesignKit.item(28, DesignKit.glyph(n[0].equals("r") ? R : n[0].equals("i") ? I : C), n[1], null, "cm".equals(selected) && n[1].equals("CloakMode(st)")));
+			}
 		}
 		c.add(fold("SensorReport_MFrag", false, false));
 		String zone = t("from Zone_MFrag", "de Zone_MFrag");
 		int a = 130, b = 196, d = 274, e = 366, f = 458, h = 550;
-		List<N> n = List.of(new N("z", V, "isA(z, Zone)", null, 190, a), new N("st", V, "isA(st, Starship)", null, 350, a), new N("t", V, "isA(t, TimeStep)", null, 524, a), new N("tp", V, "isA(tPrev, TimeStep)", null, 714, a),
+		List<N> n = new ArrayList<>(List.of(new N("z", V, "isA(z, Zone)", null, 190, a), new N("st", V, "isA(st, Starship)", null, 350, a), new N("t", V, "isA(t, TimeStep)", null, 524, a), new N("tp", V, "isA(tPrev, TimeStep)", null, 714, a),
 				new N("ex", C, "ItExists(st)", null, 260, b), new N("own", C, "¬ IsOwnStarship(st)", null, 440, b), new N("sz", C, "StarshipZone(st) = z", null, 640, b),
 				new N("dp", I, "DistFromOwn(st, tPrev)", t("from Starship_MFrag", "de Starship_MFrag"), 250, d), new N("fs", I, "ZoneFShips(z)", zone, 496, d), new N("es", I, "ZoneEShips(z)", zone, 672, d),
 				new N("do", R, "DistFromOwn(st, t)", t("Absurd · OutOfRange + 4 more", "Absurd · OutOfRange e mais 4"), 250, e), new N("os", R, "OperatorSpecies(st)", t("Absurd · Cardassian · Friend + 3 more", "Absurd · Cardassian · Friend e mais 3"), 584, e), new N("sc", R, "StarshipClass(st)", t("Absurd · Cruiser · Explorer + 3 more", "Absurd · Cruiser · Explorer e mais 3"), 450, f),
-				new N("hp", R, "HarmPotential(st, t)", "true · false · absurd", 300, h), new N("cm", R, "CloakMode(st)", "true · false · absurd", 584, h));
-		return editor(star(), 0, side(0, DesignKit.all(c)), canvas(new Frag("Starship_MTheory", "Starship_MFrag", t("5 residents · 3 inputs · 3 context nodes · 4 variables", "5 residentes · 3 entradas · 3 nós de contexto · 4 variáveis"), n,
-				new String[][] { { "dp", "do" }, { "fs", "os" }, { "es", "os" }, { "os", "sc" }, { "os", "cm" }, { "sc", "hp" }, { "sc", "cm" }, { "do", "hp" } }, null)), null, t("Nodes arranged.  Undo", "Nós organizados.  Desfazer"));
+				new N("hp", R, "HarmPotential(st, t)", "true · false · absurd", 300, h), new N("cm", R, "CloakMode(st)", "true · false · absurd", 584, h)));
+		List<String[]> arcs = new ArrayList<>(List.of(new String[][] { { "dp", "do" }, { "fs", "os" }, { "es", "os" }, { "os", "sc" }, { "os", "cm" }, { "sc", "hp" }, { "sc", "cm" }, { "do", "hp" } }));
+		if (without) {
+			n.removeIf(one -> one.id.equals("cm"));
+			arcs.removeIf(arc -> arc[1].equals("cm"));
+		}
+		String residents = without ? t("4 residents", "4 residentes") : t("5 residents", "5 residentes");
+		return editor(doc, 0, side(0, DesignKit.all(c)), canvas(new Frag("Starship_MTheory", "Starship_MFrag", residents + t(" · 3 inputs · 3 context nodes · 4 variables", " · 3 entradas · 3 nós de contexto · 4 variáveis"), n,
+				arcs.toArray(new String[0][]), selected)), null, status);
+	}
+
+	/** 42: the question before CloakMode is deleted. The nodes and tables that it names are what MEBN's own question lists for StarTrek. */
+	static JComponent deleteQuestion() {
+		JPanel dlg = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		dlg.setBorder(BorderFactory.createLineBorder(DesignKit.outline()));
+		dlg.add(DesignKit.pad(DesignKit.column(DesignKit.section(t("Delete CloakMode(st)?", "Excluir CloakMode(st)?")), DesignKit.gap(10), DesignKit.body(t("You lose:", "Você perde:")), DesignKit.gap(3),
+				DesignKit.body(t("- CloakMode(st): its probability table and 2 observations", "- CloakMode(st): a tabela de probabilidades e 2 observações")), DesignKit.gap(9),
+				DesignKit.wrapped(t("These tables use what you delete, and will have a problem until you correct them: ZoneMD, SRDistance, SRClass.", "Estas tabelas usam o que você vai excluir e terão um problema até você corrigi-las: ZoneMD, SRDistance, SRClass."), 350, DesignKit.BODY, DesignKit.p.text()), DesignKit.gap(9),
+				DesignKit.body(t("These input nodes stand for CloakMode, and will be empty:", "Estes nós de entrada representam CloakMode e vão ficar vazios:")), DesignKit.gap(3),
+				DesignKit.body(t("- IX5 in Zone_MFrag: CloakMode(st)", "- IX5 em Zone_MFrag: CloakMode(st)")), DesignKit.gap(3), DesignKit.body(t("- IX15 in SensorReport_MFrag: CloakMode(st)", "- IX15 em SensorReport_MFrag: CloakMode(st)")), DesignKit.gap(12),
+				DesignKit.strong(t("Undo brings everything back.", "Desfazer traz tudo de volta."))), 18, 18, 14, 18));
+		dlg.add(DesignKit.pad(DesignKit.edge(DesignKit.row(8, DesignKit.push(), DesignKit.button(t("Delete", "Excluir")), DesignKit.primary(t("Cancel", "Cancelar"))), 1, 0, 0, 0), 12, 18, 14, 18), BorderLayout.SOUTH);
+		return over(starship(star(), false, "cm", kbLoaded()), dlg, (W - 500) / 2, (H - 296) / 2, 500, 296, true);
+	}
+
+	/** 43: after Delete. Edit names the step, and the status line offers it. */
+	static JComponent undoMenu() {
+		Doc fewer = new Doc(star().title, t("Knowledge base: 34 observations", "Base: 34 observações"), null, null);
+		JPanel bar = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		String[] names = DesignKit.pt ? new String[] { "Arquivo", "Editar", "Exibir", "Ferramentas", "Janela", "Ajuda" } : new String[] { "File", "Edit", "View", "Tools", "Window", "Help" };
+		List<JComponent> menus = new ArrayList<>();
+		for (int i = 0; i < names.length; i++) {
+			DesignKit.Rounded m = new DesignKit.Rounded(i == 1 ? DesignKit.p.selectionFill() : null, null, 5);
+			m.setLayout(new BorderLayout());
+			m.add(DesignKit.body(names[i]));
+			menus.add(DesignKit.pad(m, 3, 8, 3, 8));
+		}
+		JPanel left = DesignKit.filled(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING, 2, 0), DesignKit.panel());
+		menus.forEach(left::add);
+		bar.add(DesignKit.pad(left, 3, 6, 3, 6));
+		JPanel all = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		all.add(DesignKit.edge(bar, 0, 0, 1, 0), BorderLayout.NORTH);
+		all.add(starship(fewer, true, null, t("Deleted CloakMode(st). 2 observations were deleted too.  Undo", "Excluído: CloakMode(st). 2 observações também foram excluídas.  Desfazer")));
+		JPanel menu = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		menu.setBorder(BorderFactory.createLineBorder(DesignKit.outline()));
+		menu.add(DesignKit.pad(DesignKit.column(command(t("Undo deletion of CloakMode", "Desfazer exclusão de CloakMode"), "⌘Z", true, true), command(t("Redo", "Refazer"), "⇧⌘Z", false, false), line(),
+				command(t("Cut", "Recortar"), "⌘X", false, false), command(t("Copy", "Copiar"), "⌘C", false, false), command(t("Paste", "Colar"), "⌘V", false, false), command(t("Delete", "Excluir"), "⌫", false, false), line(),
+				command(t("Select All", "Selecionar tudo"), "⌘A", true, false)), 5, 5, 5, 5));
+		return over(all, menu, DesignKit.pt ? 74 : 42, 32, 300, 200, false);
+	}
+
+	private static JComponent command(String name, String key, boolean on, boolean selected) {
+		JComponent x = DesignKit.item(0, null, name, key, false);
+		if (selected) {
+			DesignKit.Rounded r = new DesignKit.Rounded(DesignKit.p.selectionFill(), null, 6);
+			r.setLayout(new BorderLayout());
+			r.add(x);
+			x = DesignKit.wide(r);
+		}
+		return on ? x : DesignKit.wide(disabled(x));
+	}
+
+	/** 44: after Undo, the node is back with its arcs, selected, and the status line says what was undone. The inspector is closed here. */
+	static JComponent undone() {
+		return starship(star(), false, "cm", t("Undone: deletion of CloakMode.", "Desfeito: exclusão de CloakMode."));
 	}
 
 	/** The knowledge base menu, open, in an example: what is loaded, the evidence that comes with it, and everything that loads, saves or clears. */
