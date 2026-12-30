@@ -301,6 +301,14 @@ public class NodeValueList extends JPanel {
 		return link;
 	}
 
+	private static final FontRenderContext SHARP = new FontRenderContext(AffineTransform.getScaleInstance(2, 2), true, false);
+
+	/** @return how much wider that text is on a sharp screen than it is measured, which would cut its last letter */
+	static int sharpExtra(JComponent part, String text) {
+		double sharp = part.getFont().getStringBounds(text, SHARP).getWidth();
+		return Math.max(0, (int) Math.ceil(sharp) - part.getFontMetrics(part.getFont()).stringWidth(text));
+	}
+
 	/**
 	 * A link with room for its words on a sharper screen too: letters are measured at one pixel to the point, and drawn at two
 	 * they can be a little wider, so that the last one was cut.
@@ -309,8 +317,6 @@ public class NodeValueList extends JPanel {
 
 		private static final long serialVersionUID = 1L;
 
-		private static final FontRenderContext SHARP = new FontRenderContext(AffineTransform.getScaleInstance(2, 2), true, false);
-
 		LinkButton(String words) {
 			super(words);
 		}
@@ -318,8 +324,7 @@ public class NodeValueList extends JPanel {
 		@Override
 		public Dimension getPreferredSize() {
 			Dimension size = super.getPreferredSize();
-			double sharp = getFont().getStringBounds(getText(), SHARP).getWidth();
-			size.width += Math.max(0, (int) Math.ceil(sharp) - getFontMetrics(getFont()).stringWidth(getText()));
+			size.width += sharpExtra(this, getText());
 			return size;
 		}
 

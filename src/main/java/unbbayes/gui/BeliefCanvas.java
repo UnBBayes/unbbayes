@@ -168,6 +168,7 @@ public class BeliefCanvas extends UCanvas {
 	private int focusedState = -1;
 	/** Whether the focus is here and came from the keyboard, or was used by it since. Only then does the selected card show it. */
 	private boolean focusShown;
+	private boolean outOfDate;
 	private boolean clicking;
 	/** Whether another window or a menu has the focus only for a while, and what {@link #focusShown} was before. */
 	private boolean away, shownBefore;
@@ -1141,6 +1142,14 @@ public class BeliefCanvas extends UCanvas {
 		return new Rectangle(box.x + inside.x, box.y + inside.y, inside.width, inside.height);
 	}
 
+	/** @param old whether the beliefs are from before the last change, which fades them */
+	void setOutOfDate(boolean old) {
+		if (old != outOfDate) {
+			outOfDate = old;
+			repaint();
+		}
+	}
+
 	@Override
 	public void paintComponent(Graphics g0) {
 		super.paintComponent(g0);
@@ -1200,6 +1209,11 @@ public class BeliefCanvas extends UCanvas {
 						card.paintFocus(g, node, box, focusedState); // without words, its states have the focus in NodeBars
 					}
 				}
+			}
+			if (outOfDate && !onPaper) { // the numbers are old ones: a veil of the background's colour
+				g.setColor(NodeStyle.withAlpha(palette.canvas(), 90));
+				Rectangle all = g.getClipBounds();
+				g.fill(all != null ? all : new Rectangle(-shift.x, -shift.y, getWidth(), getHeight()));
 			}
 			if (band != null && !onPaper) {
 				g.translate(-shift.x, -shift.y);
