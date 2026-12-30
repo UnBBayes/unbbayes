@@ -2198,7 +2198,8 @@ public class PNEditionPane extends JPanel {
 			tableDock = new ModelTableDock(canvasPlace, resource);
 			canvasHolder = new JPanel(new BorderLayout());
 			// the line that says why the network didn't compile stands between the tools and the canvas
-			canvasPlace.add(tableDock.getRefusalLine().above(canvasHolder), BorderLayout.CENTER);
+			JComponent withKeys = KeysLine.model(netWindow.getGraphPane(), resource).under(canvasHolder);
+			canvasPlace.add(tableDock.getRefusalLine().above(withKeys), BorderLayout.CENTER);
 			tableDock.setWhenRefused(shown -> {
 				if (modelHeader != null) {
 					modelHeader.setSeeBeliefsMain(!shown);

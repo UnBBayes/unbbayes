@@ -21,6 +21,7 @@ import java.awt.Window;
 import java.awt.event.ContainerListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.Arrays;
 import java.util.ResourceBundle;
@@ -243,6 +244,15 @@ public class MainWindowTabsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("tool bar, tabs, list, cards, panel", 5, frame.keyParts().length));
 		focus(second.getBeliefs().getCanvas());
 		roundBothWays(second.getBeliefs().getCanvas(), "the cards");
+		// F6 brought the focus to the cards last, so the keys show under them; a press of the mouse there takes them away
+		EdtTestSupport.runOnEdt(() -> {
+			Component cards = second.getBeliefs().getCanvas();
+			Component line = named(second.getBeliefs(), "keysLine");
+			assertTrue(line.isShowing());
+			cards.dispatchEvent(new MouseEvent(cards, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, 1, 1, 1, false,
+					MouseEvent.BUTTON1));
+			assertFalse(line.isVisible());
+		});
 	}
 
 	private static Component focusOwner() {

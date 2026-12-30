@@ -2316,6 +2316,11 @@ public class UnBBayesFrame extends JFrame {
 		viewMenu.add(new ShowGridMenuItem(resource));
 		if (windowTabs != null) {
 			viewMenu.add(NamesMenu.create(resource));
+			JCheckBoxMenuItem keys = new JCheckBoxMenuItem(resource.getString("keysItem"), KeysLine.isWanted());
+			keys.setName("viewKeys");
+			keys.setMnemonic(resource.getString("keysItemMn").charAt(0));
+			keys.addActionListener(e -> KeysLine.setWanted(keys.isSelected()));
+			viewMenu.add(keys);
 		}
 		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
 		viewMenu.add(EvidenceTreeOrderControls.createMenu(resource));
