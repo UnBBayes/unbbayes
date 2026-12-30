@@ -17,6 +17,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.controller.ConfigurationsController;
 import unbbayes.gui.mebn.editor.MEBN2Editor;
 import unbbayes.gui.mebn.editor.MEBNEditorWindow;
 import unbbayes.gui.mebn.extension.MEBNWindowBuilder;
@@ -76,7 +77,11 @@ public class EditorChoiceTest {
 				EditorChoice.setClassic(false);
 				UnBBayesModule made = new MEBNWindowBuilder().buildUnBBayesModule();
 				assertEquals(MEBNEditorWindow.class, made.getClass());
-				made.dispose();
+				// the way the program opens a file: with the window that the builder makes
+				UnBBayesModule fromBuilder = made.openFile(model);
+				assertEquals(MEBNEditorWindow.class, fromBuilder.getClass());
+				assertTrue(ConfigurationsController.getInstance().getConfigurations().getPreviewOpenFiles().contains(model.toString()));
+				fromBuilder.dispose();
 				UnBBayesModule opened = classic.openFile(model); // the classic window's opening is the program's
 				assertEquals(MEBNEditorWindow.class, opened.getClass());
 				opened.dispose();

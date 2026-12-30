@@ -10,6 +10,7 @@ import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
 import javax.swing.plaf.basic.BasicHTML;
 
+import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.GraphPane;
@@ -208,6 +209,8 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		window.setTitle(((MultiEntityBayesianNetwork) graph).getName() + " \u2014 " + file.getName());
 		window.setFile(file);
 		window.editor.sayOpened(file.getName());
+		// for a start page's, a drop's and a menu's opening, which don't add it themselves
+		ConfigurationsController.getInstance().addFileToListRecentFiles(file);
 		dispose();
 		OpenedModelMessage.showFor(window, (MultiEntityBayesianNetwork) graph);
 		return window;

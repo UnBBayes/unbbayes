@@ -430,10 +430,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
 	
 	/** Opens the file in a window of the new editor, which takes this window's place. */
 	private UnBBayesModule openIn(NewEditor editor, File file) throws IOException {
-		UnBBayesModule window = editor.newWindow().openFile(file);
-		if (window != null) { // null if the user cancelled
-			ConfigurationsController.getInstance().addFileToListRecentFiles(file);
-		}
+		UnBBayesModule window = editor.newWindow().openFile(file); // null if the user cancelled
 		this.dispose();
 		return window;
 	}

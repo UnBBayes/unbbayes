@@ -59,6 +59,12 @@ Open **File > New...**: **MEBN** has its own icon, an MFrag; the same icon is on
 ![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/light/00-menu.png#only-light)
 ![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/dark/00-menu.png#only-dark)
 
+### The new editor
+
+From MEBN 2.0, the plug-in also holds a new editor. It is off until you choose it: in **MEBN Options**, in the tab **Miscellaneous**, clear
+**Open models in the classic editor**. The models that you open or create from then on use the new editor. The steps below use the classic one
+([#2967](https://github.com/UnBBayes/unbbayes/issues/2967)).
+
 ## The model
 
 The plug-in folder has the example `examples/mebn/StarTrek/`
