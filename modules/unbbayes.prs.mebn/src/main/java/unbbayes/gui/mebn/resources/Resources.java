@@ -103,8 +103,8 @@ public class Resources extends GuiResources {
 		{"barrenNodePrunerCheckBoxLabel" , " Prune barren nodes "},
 		{"dseparatedNodePrunerCheckBoxLabel" , " Prune nodes d-separated from queries "},
 		{"mainPanelBorderTitle" , "Choose the functionalities to be enabled"},
-		{"recursiveLimitRefused", "\"{0}\" is not a positive whole number. The limit stays {1}."},
-		{"recursiveLimitBorderTitle" , "Recursivity depth limit"},
+		{"recursiveLimitRefused", "\"{0}\" is not a positive whole number. Use digits only, such as 200000. The limit stays {1}."},
+		{"recursiveLimitBorderTitle" , "Most nodes for one question"},
 		{"simpleContextUncertaintyLabel" , " Enable uncertainty of context nodes with boolean predicates "},
 		
 		/* PLM file manager */

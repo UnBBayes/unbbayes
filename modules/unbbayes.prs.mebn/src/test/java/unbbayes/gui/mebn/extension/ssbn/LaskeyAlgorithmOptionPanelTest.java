@@ -100,7 +100,7 @@ public class LaskeyAlgorithmOptionPanelTest {
 			fail("the limit of 1 node didn't stop the question");
 		} catch (Exception stopped) {
 			String message = stopped.getMessage();
-			assertTrue(message, message.contains("more than 1 nodes") && message.contains("Recursivity depth limit"));
+			assertTrue(message, message.contains("more than 1 nodes") && message.contains("Most nodes for one question"));
 		}
 	}
 

@@ -34,7 +34,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"NoNetworkDefined","Nenhuma rede probabilística foi definida. Crie primeiro essa rede."},
 		{"DefaultNetworkName","RedeCriadaAutomaticamente"},
 		{"IncompatibleNetworks","Nós pais e filhos estão em redes diferentes"},
-		{"TooManyNodes", "A pergunta precisa de mais de {0} n\u00F3s, e por isso parou. Para permitir mais, aumente \"{1}\" nas op\u00E7\u00F5es da janela, nas configura\u00E7\u00F5es do algoritmo."},
+		{"TooManyNodes", "A pergunta precisa de mais de {0} n\u00F3s, e por isso foi interrompida. Para permitir mais, aumente \"{1}\" nas op\u00E7\u00F5es da janela, nas configura\u00E7\u00F5es do algoritmo."},
 		{"RecursiveLimit","Limite de recursividade atingida"}, 
 		{"OrdVariableProblemLimit","Esta implementação permite que apenas uma var. ordinária seja de busca"}, 
 		{"ContextNodeSearchDontFound","Nó de contexto de busca não encontrado"}, 
