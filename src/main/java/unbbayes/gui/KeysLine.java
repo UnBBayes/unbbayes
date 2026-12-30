@@ -28,7 +28,7 @@ import unbbayes.gui.util.Shortcuts;
 /**
  * The line under a canvas with the keys that work there (#2994; "Accessibility" in {@code docs/design/core-5.md}). It shows
  * while the canvas has the focus from the keyboard: after F6 or Tab brought the focus, or after a key was pressed there. A press
- * of the mouse on the canvas takes it away, and <i>View</i> &rsaquo; <i>Keys</i> hides it for good.
+ * of the mouse on the canvas takes it away, when the button comes up, and <i>View</i> &rsaquo; <i>Keys</i> hides it for good.
  */
 final class KeysLine extends JPanel {
 
@@ -44,6 +44,8 @@ final class KeysLine extends JPanel {
 	private transient AWTEventListener mouse;
 	/** Whether the canvas has the focus from the keyboard. */
 	private boolean byKeyboard;
+	/** Whether a button of the mouse is down. The line doesn't go then: see {@link #refresh}. */
+	private boolean mouseDown;
 
 	private KeysLine(Component canvas, String words) {
 		super(new BorderLayout());
@@ -118,9 +120,13 @@ final class KeysLine extends JPanel {
 		refresh();
 	}
 
+	/**
+	 * Shows or hides the line, which makes the canvas lower or higher. It doesn't go while the mouse is down: the canvas of
+	 * <i>Beliefs</i> centres its cards, so they would move, and the button would come up beside what it went down on.
+	 */
 	private void refresh() {
 		boolean shown = byKeyboard && isWanted();
-		if (shown != isVisible()) {
+		if (shown != isVisible() && (shown || !mouseDown)) {
 			setVisible(shown);
 			revalidate();
 		}
@@ -131,9 +137,14 @@ final class KeysLine extends JPanel {
 	public void addNotify() {
 		super.addNotify();
 		mouse = e -> {
-			if (e.getID() == MouseEvent.MOUSE_PRESSED && e.getSource() instanceof Component
-					&& SwingUtilities.isDescendingFrom((Component) e.getSource(), canvas)) {
-				setByKeyboard(false);
+			if (e.getID() == MouseEvent.MOUSE_PRESSED) {
+				mouseDown = true;
+				if (e.getSource() instanceof Component && SwingUtilities.isDescendingFrom((Component) e.getSource(), canvas)) {
+					setByKeyboard(false);
+				}
+			} else if (e.getID() == MouseEvent.MOUSE_RELEASED) {
+				mouseDown = false;
+				SwingUtilities.invokeLater(this::refresh); // after the canvas has had it
 			}
 		};
 		Toolkit.getDefaultToolkit().addAWTEventListener(mouse, AWTEvent.MOUSE_EVENT_MASK);
