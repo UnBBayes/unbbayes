@@ -101,20 +101,37 @@ for m in $MODULES; do
 	grep -q "<project.build.outputTimestamp>" "modules/$m/pom.xml" || continue
 	for archive in "modules/$m"/target/*.zip "modules/$m"/target/"$m"-*.jar; do
 		case "$archive" in *-tests.jar|*-sources.jar|*-javadoc.jar) continue ;; esac
+		# a module that makes no ZIP of its own (the MEBN 2.0 editor, which ships in MEBN's) has only its jar to check
+		if [[ "$archive" == *'/*.zip' ]] && grep -q "<assembly.skipAssembly>true<" "modules/$m/pom.xml"; then continue; fi
 		times="$([ -f "$archive" ] && entry_times "$archive")" || times=""
 		[ "$(echo "$times" | grep -c .)" -eq 1 ] || unfixed+=("$archive: $(echo $times | cut -c1-80)")
 	done
 done
 
-# The MEBN 2.0 editor is built with the modules and ships with MEBN 2.0, so until then no download holds it (#2877): not as a
-# jar of its own, and not inside another UnBBayes jar. Take this out in the release that ships it.
+# The MEBN 2.0 editor ships in the MEBN plug-in's ZIP (#2967): its descriptor and its jar in a folder of their own, and its
+# classes in no other download and in no other jar.
 early=()
+editor="$(find "$ZIPS"/unbbayes.prs.mebn-*-dist -path '*/unbbayes.prs.mebn.editor/*' -type f 2>/dev/null | sed 's:.*/::' | sort | tr '\n' ' ')"
+case "$editor" in
+	"plugin.xml unbbayes.prs.mebn.editor-"*.jar" ") ;;
+	*) early+=("MEBN's ZIP lacks the editor's plugin.xml and jar (found: ${editor:-nothing})") ;;
+esac
+# The editor and MEBN ask for the same major version of the core: with a different one, the editor doesn't load and nothing says so.
+core_major() {
+	sed -n 's:.*plugin-id="unbbayes.util.extension.core" plugin-version="\([0-9]*\)\..*:\1:p' "$1" 2>/dev/null | head -1
+}
+mebn_major="$(core_major "$(ls -d "$ZIPS"/unbbayes.prs.mebn-*-dist/unbbayes.prs.mebn-*/plugin.xml 2>/dev/null | head -1)")"
+editor_major="$(core_major "$(ls -d "$ZIPS"/unbbayes.prs.mebn-*-dist/unbbayes.prs.mebn.editor/plugin.xml 2>/dev/null | head -1)")"
+if [ -z "$mebn_major" ] || [ "$mebn_major" != "$editor_major" ]; then
+	early+=("MEBN asks for core ${mebn_major:-?}.x and the editor for ${editor_major:-?}.x: they must name the same major version")
+fi
 while IFS= read -r jar; do
-	case "$(basename "$jar")" in
-		unbbayes.prs.mebn.editor-*) early+=("${jar#"$WORK"/}"); continue ;;
+	case "$jar" in
+		*/unbbayes.prs.mebn-*-dist/unbbayes.prs.mebn.editor/unbbayes.prs.mebn.editor-*.jar) continue ;;
+		*/unbbayes.prs.mebn.editor-*.jar) early+=("in another place: ${jar#"$WORK"/}"); continue ;;
 	esac
 	# no grep -q: it would end the pipe early, and pipefail would call that a failure
-	if unzip -Z1 "$jar" 2>/dev/null | grep '^unbbayes/gui/mebn/editor/' > /dev/null; then early+=("${jar#"$WORK"/}"); fi
+	if unzip -Z1 "$jar" 2>/dev/null | grep '^unbbayes/gui/mebn/editor/' > /dev/null; then early+=("in another jar: ${jar#"$WORK"/}"); fi
 done < <(find "$ZIPS" "$BASE" -name 'unbbayes*.jar')
 
 # The ZIPs a ZIP needs: those providing its imports, transitively (the core's own plug-ins are already there)
@@ -175,8 +192,8 @@ for archive in ${unfixed[@]+"${unfixed[@]}"}; do
 	echo "-- FAIL $archive (expected one fixed time for all entries, #3058)"
 done
 for jar in ${early[@]+"${early[@]}"}; do
-	failed=$((failed + 1)); summary+=("FAIL $jar: holds the MEBN 2.0 editor, which is not released yet (#2877)")
-	echo "-- FAIL $jar: holds the MEBN 2.0 editor, which is not released yet (#2877)"
+	failed=$((failed + 1)); summary+=("FAIL the MEBN 2.0 editor: $jar (#2967)")
+	echo "-- FAIL the MEBN 2.0 editor: $jar (#2967)"
 done
 # First pass: the ZIPs that need no load check (skipped, or with a packaging fault), and an installed download per other ZIP
 # with its load check started. Second pass (below): the verdicts of those checks, in the order of the ZIPs.

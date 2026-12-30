@@ -17,6 +17,7 @@ import org.junit.Test;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.prs.Node;
+import unbbayes.controller.ConfigurationsController;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
@@ -45,6 +46,8 @@ public class DecisionModelOpensInClassicEditorTest {
 			assertTrue(opened.getClass().getName(), opened instanceof MEBNNetworkWindow);
 			assertSame(model, ((MEBNNetworkWindow) opened).getMultiEntityBayesianNetwork());
 			assertSame(file, ((MEBNNetworkWindow) opened).getFile());
+			assertTrue("in the recent files, as any model", ConfigurationsController.getInstance().getConfigurations()
+					.getPreviewOpenFiles().contains(file.toString()));
 			opened.dispose();
 		});
 		closeMessages();
