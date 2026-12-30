@@ -584,11 +584,10 @@ public class UnBBayesFrame extends JFrame {
 		return desktop.getSelectedFrame();
 	}
 
-	/** @return why the selected window can't be saved (see {@link UnBBayesModule#SAVE_OFF}), or null */
+	/** @return why the page in front isn't saved, or null when there is no page there or it gives no reason */
 	private String saveOffReason() {
 		JInternalFrame selected = getSelectedWindow();
-		Object reason = selected == null ? null : selected.getClientProperty(UnBBayesModule.SAVE_OFF);
-		return reason instanceof String ? (String) reason : null;
+		return selected instanceof PageWindow ? ((PageWindow) selected).getSaveOffReason() : null;
 	}
 
 	/**
@@ -791,18 +790,14 @@ public class UnBBayesFrame extends JFrame {
 
 		alSave = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				if (saveOffReason() == null) {
-					saveSelectedWindow(false);
-				}
+				saveSelectedWindow(false);
 			}
 		};
 
 		// Create an action listener for saving as.
 		alSaveAs = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				if (saveOffReason() == null) {
-					saveSelectedWindow(true);
-				}
+				saveSelectedWindow(true);
 			}
 		};
 
@@ -1695,9 +1690,8 @@ public class UnBBayesFrame extends JFrame {
 		// Like Edit: off only while the menu is open, because an entry that is off takes its shortcut with it
 		fileMenu.addMenuListener(new MenuListener() {
 			public void menuSelected(MenuEvent e) {
-				boolean canSave = hasModelInFront() && saveOffReason() == null;
-				save.setEnabled(canSave);
-				saveAs.setEnabled(canSave);
+				save.setEnabled(hasModelInFront());
+				saveAs.setEnabled(hasModelInFront());
 				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
 				picture.setEnabled(print.isEnabled());
 				recent.removeAll();
