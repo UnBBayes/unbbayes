@@ -77,7 +77,7 @@ final class QueryProblem {
 			said = words.get("askTableTooLarge", asQuestion(e.getWhat(), model), words.number(e.getCells()), limit);
 		}
 		if (e.getUnobserved().isEmpty()) {
-			return e.getNodeToNarrow() == null ? said + " " + words.get("askFewer") : said;
+			return canNarrow(e) ? said : said + " " + words.get("askFewer"); // else nothing would say what helps
 		}
 		List<String> labels = new ArrayList<String>();
 		for (String label : e.getUnobserved()) {
@@ -113,6 +113,13 @@ final class QueryProblem {
 			entities.add(asEntered(entity, model));
 		}
 		return label.substring(0, open + 1) + String.join(", ", entities) + ")";
+	}
+
+	/** @return whether the number that the engine names can be given the steps that it says, as the model is now */
+	static boolean canNarrow(SSBNTableTooLargeException e) {
+		ResidentNode node = e.getNodeToNarrow();
+		// a number given in shares has their steps, and its page has Steps off
+		return node != null && node.getNumber() != null && node.getNumber().getWantedBins() > e.getFewerSteps() && !NumberEdits.hasShares(node);
 	}
 
 	/** @return what the engine says about a table that is too large; null if that isn't the problem */

@@ -589,8 +589,7 @@ class QueryPanel extends JPanel {
 		SSBNTableTooLargeException large = running || failure == null ? null : tooLarge;
 		boolean numbers = large != null && !large.getUnobserved().isEmpty();
 		ResidentNode node = large == null ? null : large.getNodeToNarrow();
-		boolean fewer = node != null && node.getNumber() != null && node.getNumber().getWantedBins() > large.getFewerSteps()
-				&& !NumberEdits.hasShares(node);
+		boolean fewer = large != null && QueryProblem.canNarrow(large);
 		help.setVisible(numbers || fewer);
 		if (!numbers && !fewer) {
 			return;

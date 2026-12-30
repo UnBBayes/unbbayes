@@ -19,7 +19,10 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import unbbayes.prs.mebn.NodeNumber;
+import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
@@ -829,6 +832,17 @@ public class BeliefsViewTest {
 		assertTrue(QueryProblem.reason(one, model, words).endsWith(" Nobody observed Reading(S1)."));
 		assertTrue(QueryProblem.reason(seven, model, words)
 				.endsWith(" It depends on 7 numbers that nobody observed: B(1), B(2), B(3), B(4), B(5) and 2 more."));
+	}
+
+	@Test
+	public void aTableThatIsTooLargeStillSaysWhatHelpsWhenNoStepsCanBeGiven() throws Exception {
+		ResidentNode shares = new ResidentNode("N", new MFrag("F", new MultiEntityBayesianNetwork("m")));
+		shares.setNumber(new NodeNumber(NumericType.real(0, 10), 64, Collections.<Double>emptyList()));
+		shares.setTableFunction("lpd2\nbins { 0..5: 0.3, 5..10: 0.7 }");
+		SSBNTableTooLargeException large = new SSBNTableTooLargeException("", "N", 0, 9000, 5000);
+		large.setFewerSteps(shares, 32);
+		assertTrue(QueryProblem.reason(large, shares.getMFrag().getMultiEntityBayesianNetwork(), new Words(Locale.ENGLISH))
+				.endsWith(" With fewer entities in the knowledge base, it gets smaller."));
 	}
 
 	/** Copies a file, with one text in it replaced. */
