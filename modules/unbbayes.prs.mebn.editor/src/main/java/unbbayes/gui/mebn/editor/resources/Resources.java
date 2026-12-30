@@ -158,7 +158,7 @@ public class Resources extends ListResourceBundle {
 			{"noValuesYet", "{0} has no values to choose from yet."},
 			{"observationAdded", "Added {0}."},
 			{"numberLimits", "From {0} to {1}."},
-			{"wholeRange", "whole numbers, {0}"},
+			{"notWhole", "{0}: isn't a whole number"},
 			{"numberReading", "For a reading that can be wrong, make a node for it."},
 			{"numberReadingAs", "For a reading that can be wrong, make a node for it, as {0} is for {1}."},
 			{"uncertainStops", "With this, a question whose network has a number can't be answered."},

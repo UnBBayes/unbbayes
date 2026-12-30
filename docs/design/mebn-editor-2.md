@@ -499,7 +499,7 @@ distribution, and an observation that was added or removed.
 - **Value is a field,** with the unit beside it and the limits below it. Enter adds the observation. The list shows it with its unit: *S1 = 28.4 °C*.
 - **A value that can't be is refused beside the field,** and what was typed stays: *Type a number.* · *Type a whole number.* · *Reading has no value above 150 °C.*
 - **There is no *Uncertain evidence…* for a number.** When that option is on, a line says what to do instead: *For a reading that can be wrong, make a node for it, as Reading is for Temperature.* The example in it is the model's own
-  only if there is one; otherwise the line ends after *make a node for it*.
+  only if there is one; otherwise the line ends after *make a node for it*. On the node that is such a reading already there is no line.
 - **For a node with states, the form warns** before *Add*, when the model has a number: *With this, a question whose network has a number can't be answered.* **Add** stays on, because whether a number is in the network depends on the question. The question
   says it again [if it stops](#when-it-doesnt-fit).
 - **A file with a number outside the limits** loads without that line, which is in [the list](#when-a-file-doesnt-fit) with its reason. A clash shows both values with their unit.
@@ -1055,7 +1055,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | A step always ends at · for {0} · {0} stays while the table of {1} compares with it. | Um passo sempre termina em · para {0} · {0} fica enquanto a tabela de {1} comparar com ele. |
 | The other steps are chosen when you ask a question, where the values are likely. A number that was observed needs no steps. | Os outros passos são escolhidos quando você pergunta, onde os valores são prováveis. Um número observado não precisa de passos. |
 | From {0} to {1}. (below the field *Value*) | De {0} a {1}. (abaixo do campo *Valor*) |
-| {0}: doesn't fit {1} · whole numbers, {0} (*Visits(R1) = 2.5: doesn't fit whole numbers, 0 or more*) | {0}: não cabe em {1} · números inteiros, {0} |
+| {0}: doesn't fit {1} · {0}: isn't a whole number (*Visits(R1) = -3: doesn't fit 0 or more* · *Visits(R1) = 2.5: isn't a whole number*) | {0}: não cabe em {1} · {0}: não é um número inteiro |
 | For a reading that can be wrong, make a node for it, as {0} is for {1}. | Para uma leitura que pode estar errada, crie um nó para ela, como {0} é para {1}. |
 | observed · Add an observation… | observado · Adicionar observação… |
 | Most of the answer is in one step, {0}. With more steps it gets closer. · Use {0} steps | A maior parte da resposta está em um só passo, de {0}. Com mais passos, ela fica mais próxima. · Usar {0} passos |

@@ -103,20 +103,27 @@ class Evidence {
 	}
 
 	/**
-	 * What to do for a reading of a number that can be wrong, as a number can't have uncertain evidence. The example is the model's own.
+	 * What to do for a reading of a number that can be wrong, as a number can't have uncertain evidence. The example is the model's own, and
+	 * one about this node if there is one.
 	 *
-	 * @param node the number that is read, or the reading itself
+	 * @return the advice, or null on a node that is such a reading already: it depends on a number, and no number depends on it
 	 */
 	String adviceForReadings(ResidentNode node) {
 		ResidentNode reading = null, read = null;
+		boolean isReading = false;
 		for (ResidentNode child : nodes()) {
 			for (ResidentNode parent : NodeEdits.isNumber(child) ? nodes() : new ArrayList<ResidentNode>()) {
-				if (parent != child && NodeEdits.isNumber(parent) && NodeEdits.isChild(child, parent)
-						&& (reading == null || parent == node || child == node && read != node)) { // best an example that is about this node
-					reading = child;
-					read = parent;
+				if (parent != child && NodeEdits.isNumber(parent) && NodeEdits.isChild(child, parent)) {
+					isReading |= child == node;
+					if (reading == null || parent == node) { // best an example that is about this node
+						reading = child;
+						read = parent;
+					}
 				}
 			}
+		}
+		if (isReading && read != node) {
+			return null;
 		}
 		return reading == null ? words.get("numberReading") : words.get("numberReadingAs", reading.getName(), read.getName());
 	}

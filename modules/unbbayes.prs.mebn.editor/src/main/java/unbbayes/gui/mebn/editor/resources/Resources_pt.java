@@ -158,7 +158,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"noValuesYet", "{0} ainda n\u00e3o tem valores para escolher."},
 			{"observationAdded", "{0} adicionada."},
 			{"numberLimits", "De {0} a {1}."},
-			{"wholeRange", "n\u00fameros inteiros, {0}"},
+			{"notWhole", "{0}: n\u00e3o \u00e9 um n\u00famero inteiro"},
 			{"numberReading", "Para uma leitura que pode estar errada, crie um n\u00f3 para ela."},
 			{"numberReadingAs", "Para uma leitura que pode estar errada, crie um n\u00f3 para ela, como {0} \u00e9 para {1}."},
 			{"uncertainStops", "Com isto, uma pergunta cuja rede tem um n\u00famero n\u00e3o pode ser respondida."},

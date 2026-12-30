@@ -1091,7 +1091,14 @@ public class EvidenceTest {
 		openServerRoom(Locale.ENGLISH, new File(SERVER_ROOM, "ServerRoom.plm"));
 		on(() -> {
 			allowUncertain(true);
+			select(node("Temperature"));
+		});
+		on(() -> {
 			assertEquals("For a reading that can be wrong, make a node for it, as Reading is for Temperature.", text("evidenceHint"));
+			select(node("Reading"));
+		});
+		on(() -> {
+			assertFalse("Reading is such a node already", part("evidenceHint").isVisible());
 			select(node("Cooling"));
 		});
 		on(() -> {
@@ -1132,6 +1139,25 @@ public class EvidenceTest {
 			assertTrue(rows.get(1), rows.get(1).endsWith("Reading(S4) = WARM: not a number"));
 		});
 		on(() -> assertEquals(Arrays.asList("S1 = 30.25 \u00b0C", "S2 = 27.1 \u00b0C"), observations()));
+	}
+
+	/** Where only whole numbers go, a number with decimals is said to be no whole number, and one outside the limits not to fit them. */
+	@Test
+	public void aFileWithNumbersThatAreNotWhole() throws Exception {
+		openServerRoom(Locale.ENGLISH, new File(SERVER_ROOM, "ServerRoom.plm"));
+		File other = new File(folder.getRoot(), "whole.plm");
+		Files.write(other.toPath(), "(ASSERT (= (READING S3) 2.5))\n(ASSERT (= (READING S4) -3))\n".getBytes(StandardCharsets.UTF_8));
+		List<LoadDialog> shown = new ArrayList<>();
+		on(() -> {
+			node("Reading").setNumber(new NodeNumber(NumericType.whole(0, 150).withUnit("\u00b0C")));
+			editor.setShowDialog(shown::add);
+			load(other);
+			press(all(editor.getStatus(), "statusAction").get(0));
+			List<String> rows = cells(shown.get(0), "problems");
+			assertEquals(rows.toString(), 2, rows.size());
+			assertTrue(rows.get(0), rows.get(0).endsWith("Reading(S3) = 2.5: isn't a whole number"));
+			assertTrue(rows.get(1), rows.get(1).endsWith("Reading(S4) = -3: doesn't fit 0 to 150 \u00b0C"));
+		});
 	}
 
 	@Test

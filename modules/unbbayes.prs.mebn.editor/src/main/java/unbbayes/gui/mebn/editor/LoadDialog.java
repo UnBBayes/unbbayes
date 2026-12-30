@@ -37,6 +37,7 @@ import javax.swing.table.TableColumn;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.bn.numeric.NumericType;
 import unbbayes.prs.mebn.RandomVariableFinding;
@@ -134,12 +135,19 @@ final class LoadDialog extends JDialog {
 		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
 	}
 
-	/** @return the text of a type, such as "Real[-50..150] \u00b0C", as "-50 to 150 \u00b0C" */
-	private static String range(Words words, String type) {
+	/**
+	 * @param observation the line, such as "Visits(R1) = 2.5"
+	 * @param type        the node's type, such as "Real[-50..150] \u00b0C"
+	 * @return what is wrong with the number: it has decimals where only whole numbers go, or it is outside the limits
+	 */
+	private static String notInType(Words words, String observation, String type) {
 		String[] parts = type.split(" ", 2);
 		NumericType read = NumericType.parse(parts[0]).withUnit(parts.length > 1 ? parts[1] : null);
-		String range = NumberEdits.rangeOf(read, words);
-		return read.isWhole() ? words.get("wholeRange", range) : range;
+		NumberEntity number = NumberEntity.read(observation.substring(observation.lastIndexOf('=') + 1).trim());
+		if (read.isWhole() && number != null && number.getValue() != Math.rint(number.getValue())) {
+			return words.get("notWhole", observation);
+		}
+		return words.get("notInType", observation, NumberEdits.rangeOf(read, words));
 	}
 
 	/** @return a problem in the editor's words */
@@ -153,7 +161,7 @@ final class LoadDialog extends JDialog {
 		case NOT_A_NUMBER:
 			return words.get("notANumber", parts.toArray());
 		case NOT_IN_TYPE:
-			return words.get("notInType", problem.getObservation(), range(words, problem.getDetails().get(0)));
+			return notInType(words, problem.getObservation(), problem.getDetails().get(0));
 		case WRONG_TYPE:
 			return words.get("wrongType", parts.toArray());
 		case NO_NODE:
