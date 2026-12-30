@@ -920,7 +920,7 @@ In Portuguese:
 | Loading, replacing or clearing evidence; another knowledge base | The knowledge base itself changes, and it can be a program outside UnBBayes | The question of today where something is lost |
 | What a plug-in changes, and its nodes | The editor can't know everything a plug-in keeps | For a node, the question above |
 | Links to an ontology (PR-OWL 2) | They live in the ontology | A node that has such a link comes back with it. If it can't, the question says *This can't be undone.* |
-| Entities and their instances | In MEBN 2.1 | The question of today |
+| Entities and their instances | In MEBN 2.1 (#4920) | The question of today |
 
 - **These actions empty the list,** because the steps before them may no longer fit. If there were any, the status line adds *Earlier changes can't be undone any more.* after its own message.
 - An action that isn't a step yet does the same. The release notes list what has no Undo.
@@ -934,10 +934,10 @@ In Portuguese:
 | 3 | Nothing on screen: a node that is kept and put back with all its links | 2.0 |
 | 4 | Adding and deleting nodes and arcs, *Cut* and *Paste* | 2.0 |
 | 5 | Adding and deleting an MFrag | 2.0 |
-| 6 | Arguments, types, conditions and what an input node stands for | 2.0 if it is ready, else 2.1. Until then they empty the list, and the status line says so |
-| 7 | Entities and instances | 2.1 |
+| 6 | Entities and instances ([#4920](https://github.com/UnBBayes/unbbayes/issues/4920)) | 2.1 |
+| 7 | Arguments, types, conditions and what an input node stands for | 2.0 if it is ready, else 2.1. Until then they empty the list, and the status line says so |
 
-None of them holds the first release candidate. Each part changes the last line of its own questions.
+The numbers are those of #4820; 7 is new. None of them holds the first release candidate. Each part changes the last line of its own questions.
 
 ## Options
 
