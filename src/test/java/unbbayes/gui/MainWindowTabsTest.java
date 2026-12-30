@@ -22,6 +22,7 @@ import java.awt.event.ContainerListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.util.prefs.Preferences;
 import unbbayes.draw.NodeStyle;
 import java.awt.geom.Point2D;
 import java.awt.Rectangle;
@@ -81,10 +82,15 @@ public class MainWindowTabsTest {
 	public void needsADisplay() {
 		before = System.getProperty(WindowStyle.PROPERTY);
 		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
+		KeysLine.preferences = Preferences.userRoot().node("unbbayes-test-main-window");
 	}
 
 	@After
 	public void close() throws Throwable {
+		if (KeysLine.preferences != null) {
+			KeysLine.preferences.removeNode();
+			KeysLine.preferences = null;
+		}
 		EdtTestSupport.disposeAndSettle(first);
 		EdtTestSupport.disposeAndSettle(second);
 		EdtTestSupport.runOnEdt(() -> {
@@ -253,31 +259,34 @@ public class MainWindowTabsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("tool bar, tabs, list, cards, panel", 5, frame.keyParts().length));
 		focus(second.getBeliefs().getCanvas());
 		roundBothWays(second.getBeliefs().getCanvas(), "the cards");
-		// F6 brought the focus to the cards last, so the keys show under them. A click on a state counts while they do, and takes
-		// them away when the button comes up
+		// F6 brought the focus to the cards last, so the keys are listed under them. A click on a state counts, the canvas keeps
+		// its height, and a second click at the same place takes the observation back
 		BeliefCanvas cards = second.getBeliefs().getCanvas();
-		Component line = named(second.getBeliefs(), "keysLine");
+		KeysLine line = (KeysLine) named(second.getBeliefs(), "keysLine");
 		Point at = new Point();
 		int[] height = new int[1];
 		EdtTestSupport.runOnEdt(() -> {
-			assertTrue(line.isShowing());
+			assertTrue(line.isShowing() && line.isListing());
 			Rectangle box = cards.boxOf(second.getSingleEntityNetwork().getNode("D"));
 			Point2D place = cards.toView(new Point2D.Double(box.x + 30, box.y + NodeStyle.HEADER_HEIGHT + 1.5 * NodeStyle.STATE_ROW_HEIGHT));
 			at.setLocation(place);
 			height[0] = cards.getHeight();
-			click(cards, MouseEvent.MOUSE_PRESSED, at);
 		});
-		EdtTestSupport.settle();
-		EdtTestSupport.runOnEdt(() -> {
-			assertTrue("the cards stand still while the button is down", line.isVisible());
-			assertEquals(height[0], cards.getHeight());
-			click(cards, MouseEvent.MOUSE_RELEASED, at);
-		});
-		EdtTestSupport.settle();
-		EdtTestSupport.runOnEdt(() -> {
-			assertFalse(line.isVisible());
-			assertEquals("the state is observed", 1, second.getBeliefs().getUpdates().getObservations().size());
-		});
+		for (int expected : new int[] {1, 0}) {
+			EdtTestSupport.runOnEdt(() -> {
+				click(cards, MouseEvent.MOUSE_PRESSED, at);
+				click(cards, MouseEvent.MOUSE_RELEASED, at);
+			});
+			for (int waited = 0; waited < 100 && second.getBeliefs().getUpdates().isRunning(); waited++) {
+				Thread.sleep(50);
+			}
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> {
+				assertFalse("the mouse is in use", line.isListing());
+				assertEquals(height[0], cards.getHeight());
+				assertEquals(expected, second.getBeliefs().getUpdates().getObservations().size());
+			});
+		}
 	}
 
 	private static Component focusOwner() {

@@ -359,7 +359,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"viewMenu","Exibir"},
         {"tbMenu","Barras de Ferramentas"},
         {"keysItem","Teclas"},
-        {"keysItemMn","T"},
+        {"keysItemMn","C"},
         {"keysTitle","Teclas"},
         {"keysState","estado"},
         {"keysSpace","Espa\u00e7o"},

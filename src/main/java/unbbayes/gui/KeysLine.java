@@ -18,7 +18,6 @@ import java.util.prefs.Preferences;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -26,9 +25,10 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.util.Shortcuts;
 
 /**
- * The line under a canvas with the keys that work there (#2994; "Accessibility" in {@code docs/design/core-5.md}). It shows
- * while the canvas has the focus from the keyboard: after F6 or Tab brought the focus, or after a key was pressed there. A press
- * of the mouse on the canvas takes it away, when the button comes up, and <i>View</i> &rsaquo; <i>Keys</i> hides it for good.
+ * The line under a canvas with the keys that work there (#2994; "Accessibility" in {@code docs/design/core-5.md}). It lists
+ * them while the canvas has the focus from the keyboard: after F6 or Tab brought the focus, or after a key was pressed there,
+ * until the mouse is used. Its room under the canvas stays, so that the canvas never changes its height and the cards don't
+ * move under a click; while it lists nothing, it looks like the canvas. <i>View</i> &rsaquo; <i>Keys</i> takes the room away too.
  */
 final class KeysLine extends JPanel {
 
@@ -42,10 +42,10 @@ final class KeysLine extends JPanel {
 	private final Component canvas;
 	private final WrappedText text = new WrappedText(false);
 	private transient AWTEventListener mouse;
-	/** Whether the canvas has the focus from the keyboard. */
+	/** Whether the canvas has the focus, or has it but for a menu or another window. */
+	private boolean focused;
+	/** Whether the keyboard was used last: the program may take the focus away and give it back, as after an update. */
 	private boolean byKeyboard;
-	/** Whether a button of the mouse is down. The line doesn't go then: see {@link #refresh}. */
-	private boolean mouseDown;
 
 	private KeysLine(Component canvas, String words) {
 		super(new BorderLayout());
@@ -55,20 +55,23 @@ final class KeysLine extends JPanel {
 		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(6), UIScale.scale(16), UIScale.scale(6), UIScale.scale(16)));
 		text.setMarked(words);
 		add(text);
-		setVisible(false);
+		setVisible(isWanted());
 		canvas.addFocusListener(new FocusAdapter() {
 			@Override
 			public void focusGained(FocusEvent e) {
+				focused = true;
 				if (e.getCause() == FocusEvent.Cause.TRAVERSAL || e.getCause() == FocusEvent.Cause.TRAVERSAL_FORWARD
 						|| e.getCause() == FocusEvent.Cause.TRAVERSAL_BACKWARD) {
-					setByKeyboard(true);
+					byKeyboard = true;
 				}
+				repaint();
 			}
 
 			@Override
 			public void focusLost(FocusEvent e) {
 				if (!e.isTemporary()) { // a menu or another window: the line stays
-					setByKeyboard(false);
+					focused = false;
+					repaint();
 				}
 			}
 		});
@@ -78,7 +81,9 @@ final class KeysLine extends JPanel {
 				int code = e.getKeyCode();
 				if (!e.isMetaDown() && !e.isControlDown() && code != KeyEvent.VK_SHIFT && code != KeyEvent.VK_ALT
 						&& code != KeyEvent.VK_META && code != KeyEvent.VK_CONTROL) { // a shortcut says nothing
-					setByKeyboard(true);
+					focused = true;
+					byKeyboard = true;
+					repaint();
 				}
 			}
 		});
@@ -115,36 +120,19 @@ final class KeysLine extends JPanel {
 		return both;
 	}
 
-	private void setByKeyboard(boolean keyboard) {
-		byKeyboard = keyboard;
-		refresh();
+	/** @return whether the keys are listed now */
+	boolean isListing() {
+		return focused && byKeyboard && isWanted();
 	}
 
-	/**
-	 * Shows or hides the line, which makes the canvas lower or higher. It doesn't go while the mouse is down: the canvas of
-	 * <i>Beliefs</i> centres its cards, so they would move, and the button would come up beside what it went down on.
-	 */
-	private void refresh() {
-		boolean shown = byKeyboard && isWanted();
-		if (shown != isVisible() && (shown || !mouseDown)) {
-			setVisible(shown);
-			revalidate();
-		}
-	}
-
-	/** The shapes on a canvas take the mouse for themselves, so the press is heard for the whole window. */
+	/** The shapes on a canvas take the mouse for themselves, so a press is heard for every window. */
 	@Override
 	public void addNotify() {
 		super.addNotify();
 		mouse = e -> {
 			if (e.getID() == MouseEvent.MOUSE_PRESSED) {
-				mouseDown = true;
-				if (e.getSource() instanceof Component && SwingUtilities.isDescendingFrom((Component) e.getSource(), canvas)) {
-					setByKeyboard(false);
-				}
-			} else if (e.getID() == MouseEvent.MOUSE_RELEASED) {
-				mouseDown = false;
-				SwingUtilities.invokeLater(this::refresh); // after the canvas has had it
+				byKeyboard = false;
+				repaint();
 			}
 		};
 		Toolkit.getDefaultToolkit().addAWTEventListener(mouse, AWTEvent.MOUSE_EVENT_MASK);
@@ -158,8 +146,16 @@ final class KeysLine extends JPanel {
 
 	@Override
 	protected void paintComponent(Graphics g) {
-		g.setColor(CanvasPalette.current().selectionFill());
+		CanvasPalette palette = CanvasPalette.current();
+		g.setColor(isListing() ? palette.selectionFill() : palette.canvas());
 		g.fillRect(0, 0, getWidth(), getHeight());
+	}
+
+	@Override
+	protected void paintChildren(Graphics g) {
+		if (isListing()) {
+			super.paintChildren(g);
+		}
 	}
 
 	/** @return whether <i>View</i> &rsaquo; <i>Keys</i> is ticked, as it is until the user says otherwise */
@@ -167,7 +163,7 @@ final class KeysLine extends JPanel {
 		return preferences().getBoolean(KEY, true);
 	}
 
-	/** Keeps the choice and shows or hides the lines of every window. */
+	/** Keeps the choice and gives the lines of every window their room, or takes it away. */
 	static void setWanted(boolean wanted) {
 		preferences().putBoolean(KEY, wanted);
 		for (Window window : Window.getWindows()) {
@@ -177,7 +173,9 @@ final class KeysLine extends JPanel {
 
 	private static void refreshIn(Component in) {
 		if (in instanceof KeysLine) {
-			((KeysLine) in).refresh();
+			KeysLine line = (KeysLine) in;
+			line.setVisible(isWanted());
+			line.revalidate();
 		} else if (in instanceof java.awt.Container) {
 			for (Component child : ((java.awt.Container) in).getComponents()) {
 				refreshIn(child);
