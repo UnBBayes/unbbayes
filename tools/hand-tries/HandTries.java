@@ -214,6 +214,7 @@ public final class HandTries {
 		});
 
 		Object[] made = new Object[1];
+		int[] states = new int[1];
 		step("inspector-new-resident", () -> {
 			int count = nodes(mfrag()).size();
 			click(waitFor("the resident tool", () -> named("toolResident")));
@@ -228,6 +229,10 @@ public final class HandTries {
 
 		step("inspector-states", () -> {
 			click(inspector("editStates"));
+			// a new node is True or false, which has no states of its own to type
+			click(waitFor("A list of states", () -> named("valuesLIST")));
+			waitFor("the field for a new state", () -> named("newState"));
+			int had = ((List<?>) call(node(made[0]), "getPossibleValueLinkList")).size();
 			for (String state : new String[] { "low", "high" }) {
 				Component field = waitFor("the new state's field", () -> {
 					Component found = named("newState");
@@ -237,7 +242,9 @@ public final class HandTries {
 				type(state);
 				click(waitFor("Add", () -> named("addState")));
 			}
-			waitFor("two states", () -> ((List<?>) call(node(made[0]), "getPossibleValueLinkList")).size() == 2 ? Boolean.TRUE : null);
+			waitFor("two states more",
+					() -> ((List<?>) call(node(made[0]), "getPossibleValueLinkList")).size() == had + 2 ? Boolean.TRUE : null);
+			states[0] = had + 2;
 			picture("states-page");
 			click(waitFor("back", () -> named("back")));
 		});
@@ -296,7 +303,7 @@ public final class HandTries {
 				}
 			}
 			check(node != null, made[0] + " is read again");
-			check(((List<?>) call(node, "getPossibleValueLinkList")).size() == 2, "with its two states");
+			check(((List<?>) call(node, "getPossibleValueLinkList")).size() == states[0], "with its " + states[0] + " states");
 			check("tried by hand".equals(call(node, "getDescription")), "with its description");
 		});
 
@@ -336,7 +343,12 @@ public final class HandTries {
 	/** A control of the inspector, brought into sight; the panel is opened first if it is folded. */
 	private static Component inspector(String name) throws Exception {
 		if (onEdt(() -> named("nodeName") == null && named("back") == null)) {
-			click(waitFor("Details", () -> named("details")));
+			if (onEdt(() -> named("details") != null)) { // the window is narrow and the panel is folded
+				click(waitFor("Details", () -> named("details")));
+			} else { // it was closed: Enter on the selected node opens it
+				onEdt(() -> named("mfragCanvas").requestFocusInWindow());
+				press(java.awt.event.KeyEvent.VK_ENTER);
+			}
 		}
 		Component[] found = new Component[1];
 		onEdt(() -> {
