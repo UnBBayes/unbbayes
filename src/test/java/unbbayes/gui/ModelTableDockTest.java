@@ -190,6 +190,38 @@ public class ModelTableDockTest {
 		});
 	}
 
+	/** The smallest window the design supports: the table takes the place, a number can be typed, and Esc brings the network back. */
+	@Test
+	public void inALowWindowAnOpenTableTakesThePlaceOfTheNetwork() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		EdtTestSupport.runOnEdt(() -> frame.setSize(640, 400));
+		settle();
+		Node node = node("E");
+		EdtTestSupport.runOnEdt(() -> assertTrue(window.openTable(node)));
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			assertFalse("the network went away", window.getGraphPane().isShowing());
+			assertTrue("two rows are in view", table.getVisibleRect().height >= 2 * table.getRowHeight());
+			assertTrue(table.editCellAt(0, 1));
+			assertTrue(table.getEditorComponent().isShowing());
+			table.getCellEditor().cancelCellEditing();
+			frame.setSize(1000, 900);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("a larger window brings it back", window.getGraphPane().isShowing());
+			frame.setSize(640, 400);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse(window.getGraphPane().isShowing());
+			((JButton) named(dock().getPlace(), "modelTableClose")).doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("closed, the network is back", window.getGraphPane().isShowing()));
+	}
+
 	private static ProbabilisticNetwork drilling() throws Exception {
 		return (ProbabilisticNetwork) new NetIO()
 				.load(new File(ModelTableDockTest.class.getResource("/testCases/id/oil-wildcatter.net").toURI()));
