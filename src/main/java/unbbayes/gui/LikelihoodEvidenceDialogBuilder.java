@@ -6,16 +6,22 @@ package unbbayes.gui;
 import java.awt.Component;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
 import java.text.NumberFormat;
 import java.text.ParseException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.KeyStroke;
 
 import unbbayes.gui.table.CptTableModel;
 import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
@@ -188,6 +194,37 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 	private float likelihoodAt(JTable cells, int state) throws ParseException {
 		Float stored = cells.getModel() instanceof CptTableModel ? ((CptTableModel) cells.getModel()).numberAt(state, 1) : null;
 		return stored != null ? stored : getNumberFormat().parse((String) cells.getValueAt(state, 1)).floatValue();
+	}
+
+	/**
+	 * Makes a dialog leave the node as it was unless OK is pressed. The dialogs that take conditions change the node's list of
+	 * conditions while they are open, and the numbers that wait for the next propagation are read with that list: after
+	 * Cancel they would be read with other conditions, and give a wrong probability (#4466). Cancel, Esc and the close button
+	 * of the window all count.
+	 *
+	 * @param dialog closes on Esc from now on
+	 * @param node as it is when this is called
+	 */
+	static void keepNodeUnlessConfirmed(final JDialog dialog, INode node) {
+		dialog.getRootPane().registerKeyboardAction(e -> {
+			dialog.setVisible(false);
+			dialog.dispose();
+		}, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+		if (!(node instanceof TreeVariable)) {
+			return;
+		}
+		final TreeVariable variable = (TreeVariable) node;
+		final float[] numbers = variable.getLikelihood();
+		final List<INode> conditions = new ArrayList<INode>(variable.getLikelihoodParents());
+		// not a component listener: its event can come after the caller of a modal dialog has gone on
+		dialog.addHierarchyListener(e -> {
+			boolean hidden = (e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !dialog.isShowing();
+			// OK gives the node an array of its own
+			if (hidden && variable.getLikelihood() == numbers) {
+				variable.getLikelihoodParents().clear();
+				variable.getLikelihoodParents().addAll(conditions);
+			}
+		});
 	}
 
 	/**

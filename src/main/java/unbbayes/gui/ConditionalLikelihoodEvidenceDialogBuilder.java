@@ -162,6 +162,7 @@ public class ConditionalLikelihoodEvidenceDialogBuilder
 			}
 		}
 
+		keepNodeUnlessConfirmed(ret, nodeToAddLikelihood);
 		this.fillDialog(ret, graph, nodeToAddLikelihood);
 		this.fillDialogActionListeners(ret, graph, nodeToAddLikelihood);
 
