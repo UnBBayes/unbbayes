@@ -35,6 +35,8 @@ export interface EvidencePanelProps {
   onLoadEvidence?: ((file: File) => void) | null;
   /** Downloads the evidence as a file (#962); null when there is none. */
   onSaveEvidence?: (() => void) | null;
+  /** Only for looking, as a homework's teacher is: no button that clears, loads or saves evidence (#3892). */
+  lookOnly?: boolean;
   /** Selects a node and brings it into view. */
   onFind: (node: string) => void;
   onClose: () => void;
@@ -100,7 +102,7 @@ function Tree({ level, render }: { level: Level; render: (node: BeliefFlowNode) 
   );
 }
 
-export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose, waiting = false }: EvidencePanelProps) {
+export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose, waiting = false, lookOnly = false }: EvidencePanelProps) {
   const blocked = evidence.explain && onlyExplains(evidence.explain);
   const picker = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>('evidence');
@@ -162,35 +164,39 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
         <>
           <div className="evidence-summary">
             <span>{pEvidence ?? messages.noEvidence}</span>
-            <button type="button" className="ub-button" disabled={!blocked && !onClearAll} onClick={() => onClearAll?.()} {...blocked}>
-              <Icon name="bn-reset-evidence" />
-              {messages.clearAll}
-            </button>
+            {!lookOnly && (
+              <button type="button" className="ub-button" disabled={!blocked && !onClearAll} onClick={() => onClearAll?.()} {...blocked}>
+                <Icon name="bn-reset-evidence" />
+                {messages.clearAll}
+              </button>
+            )}
           </div>
-          <div className="evidence-files">
-            <button type="button" className="ub-button" disabled={!blocked && !onLoadEvidence} onClick={() => picker.current?.click()} {...blocked}>
-              <Icon name="folder-open" size={14} />
-              {messages.evidenceLoad}
-            </button>
-            <button type="button" className="ub-button" disabled={!onSaveEvidence} onClick={() => onSaveEvidence?.()}>
-              <Icon name="save" size={14} />
-              {messages.evidenceSave}
-            </button>
-            <input
-              ref={picker}
-              type="file"
-              hidden
-              accept=".txt,.in"
-              aria-label={messages.evidenceLoad}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (file) {
-                  onLoadEvidence?.(file);
-                }
-              }}
-            />
-          </div>
+          {!lookOnly && (
+            <div className="evidence-files">
+              <button type="button" className="ub-button" disabled={!blocked && !onLoadEvidence} onClick={() => picker.current?.click()} {...blocked}>
+                <Icon name="folder-open" size={14} />
+                {messages.evidenceLoad}
+              </button>
+              <button type="button" className="ub-button" disabled={!onSaveEvidence} onClick={() => onSaveEvidence?.()}>
+                <Icon name="save" size={14} />
+                {messages.evidenceSave}
+              </button>
+              <input
+                ref={picker}
+                type="file"
+                hidden
+                accept=".txt,.in"
+                aria-label={messages.evidenceLoad}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) {
+                    onLoadEvidence?.(file);
+                  }
+                }}
+              />
+            </div>
+          )}
           <p className="evidence-hint">{blocked ? evidence?.why ?? messages.account.viewOnlyWhy : messages.evidenceHint}</p>
           <ul className="evidence-tree" role="tabpanel" aria-label={messages.evidenceTab}>
             <Tree level={tree} render={(n) => <EvidenceNode key={n.id} node={n} evidence={evidence} />} />
