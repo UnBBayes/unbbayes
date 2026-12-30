@@ -29,6 +29,14 @@ public class NewModelPageTest {
 	}
 
 	@Test
+	public void theGuidesAreInTheProgramsLanguage() {
+		assertTrue(NewModelPage.guide(false, java.util.Locale.ENGLISH).toString().endsWith("/tutorials/mebn/"));
+		assertTrue(NewModelPage.guide(true, java.util.Locale.ENGLISH).toString().endsWith("/user-guide/mebn-numbers/"));
+		assertTrue(NewModelPage.guide(false, new java.util.Locale("pt", "BR")).toString().endsWith("/pt/mebn/"));
+		assertTrue(NewModelPage.guide(true, new java.util.Locale("pt", "BR")).toString().endsWith("/pt/mebn-numeros/"));
+	}
+
+	@Test
 	public void theFirstCardAddsAnMFragInATabBesideThePage() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			UnBBayesFrame frame = new MainController().getScreen();

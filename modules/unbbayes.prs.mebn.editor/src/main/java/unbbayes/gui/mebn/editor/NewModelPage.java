@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
+import java.util.Locale;
 
 import javax.swing.JInternalFrame;
 import javax.swing.event.InternalFrameAdapter;
@@ -21,6 +22,7 @@ import unbbayes.io.BaseIO;
 import unbbayes.prs.Graph;
 import unbbayes.util.Debug;
 import unbbayes.util.DocsLinks;
+import unbbayes.util.ResourceController;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
@@ -41,6 +43,8 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 	private final transient Words words = new Words();
 	private final transient UnBBayesPluginContextHolder holder = UnBBayesPluginContextHolder.newInstance();
 	private StartPage page;
+	/** Whether the main card has had the keys: after that the window keeps them where they were. */
+	private boolean focused;
 
 	NewModelPage() {
 		super("");
@@ -54,7 +58,8 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 		addInternalFrameListener(new InternalFrameAdapter() {
 			@Override
 			public void internalFrameActivated(InternalFrameEvent e) {
-				if (page != null) {
+				if (page != null && !focused) {
+					focused = true;
 					EventQueue.invokeLater(page::focusFirst);
 				}
 			}
@@ -72,8 +77,8 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 							new StartPage.Choice("folder-open", words.get("newPageOpen"), words.get("newPageOpenLine"),
 									frame::chooseFileToOpen)),
 					Arrays.asList(
-							new StartPage.LearnLink(words.get("newPageTutorial"), () -> browse("tutorials/mebn/")),
-							new StartPage.LearnLink(words.get("newPageNumbers"), () -> browse("user-guide/mebn-numbers/"))),
+							new StartPage.LearnLink(words.get("newPageTutorial"), () -> browse(guide(false, language()))),
+							new StartPage.LearnLink(words.get("newPageNumbers"), () -> browse(guide(true, language())))),
 					examples(), frame);
 			add(page, BorderLayout.CENTER);
 			revalidate();
@@ -100,9 +105,22 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 		window.getEditor().addMFrag();
 	}
 
-	private void browse(String path) {
-		// these two pages are in English only
-		DocsBrowser.open(this, URI.create(DocsLinks.base() + path), DocsBrowser.DESKTOP, DocsBrowser.DIALOG);
+	private static Locale language() {
+		return ResourceController.newInstance().getDefaultLocale();
+	}
+
+	/**
+	 * @param numbers whether the guide about numbers, and not the first question
+	 * @return the address of the guide in the program's language
+	 */
+	static URI guide(boolean numbers, Locale locale) {
+		boolean portuguese = "pt".equals(locale.getLanguage());
+		return URI.create(DocsLinks.base() + (numbers ? portuguese ? "pt/mebn-numeros/" : "user-guide/mebn-numbers/"
+				: portuguese ? "pt/mebn/" : "tutorials/mebn/"));
+	}
+
+	private void browse(URI address) {
+		DocsBrowser.open(this, address, DocsBrowser.DESKTOP, DocsBrowser.DIALOG);
 	}
 
 	/** @return the window of the file's model; this page is disposed of, as a window that hasn't been added */
