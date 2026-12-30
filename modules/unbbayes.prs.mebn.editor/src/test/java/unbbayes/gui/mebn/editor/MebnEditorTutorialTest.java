@@ -26,7 +26,9 @@ import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JTextField;
 import javax.swing.JTree;
+import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -71,6 +73,8 @@ public class MebnEditorTutorialTest {
 
 	private final Locale before = Locale.getDefault();
 	private final String theme = System.getProperty(Theme.PROPERTY);
+	/** The look of the tests that run after this one in the same process: the page's theme must not stay. */
+	private final LookAndFeel look = UIManager.getLookAndFeel();
 	private MEBNEditorWindow window;
 	private MEBNEditor editor;
 	private JFrame frame;
@@ -92,6 +96,7 @@ public class MebnEditorTutorialTest {
 			on(() -> {
 				frame.dispose();
 				window.dispose();
+				UIManager.setLookAndFeel(look);
 				return null;
 			});
 		}
