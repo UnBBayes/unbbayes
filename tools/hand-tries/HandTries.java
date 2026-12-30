@@ -524,20 +524,23 @@ public final class HandTries {
 			click(waitFor("Ask", () -> named("ask")));
 		}
 		javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
-		Point row = onEdt(() -> {
+		int chosen = onEdt(() -> {
 			for (int i = 0; i < tree.getRowCount(); i++) {
 				Object value = ((javax.swing.tree.DefaultMutableTreeNode) tree.getPathForRow(i).getLastPathComponent()).getUserObject();
 				if (value != null && asked.equals(call(value, "getName"))) {
 					tree.scrollRowToVisible(i);
 					reveal(tree, tree.getRowBounds(i));
-					java.awt.Rectangle r = tree.getRowBounds(i);
-					Point at = tree.getLocationOnScreen();
-					return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
+					return i;
 				}
 			}
 			throw new AssertionError("no " + asked + " to ask about");
 		});
-		settle();
+		settle(); // the panels have moved: where the row is now is read after that
+		Point row = onEdt(() -> {
+			java.awt.Rectangle r = tree.getRowBounds(chosen);
+			Point at = tree.getLocationOnScreen();
+			return new Point(at.x + r.x + r.width / 2, at.y + r.y + r.height / 2);
+		});
 		clickAt(row);
 		check(onEdt(() -> tree.getSelectionPath() != null && asked.equals(call(
 				((javax.swing.tree.DefaultMutableTreeNode) tree.getSelectionPath().getLastPathComponent()).getUserObject(), "getName"))),
