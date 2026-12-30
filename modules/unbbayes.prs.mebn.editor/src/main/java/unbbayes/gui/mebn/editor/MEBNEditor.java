@@ -119,6 +119,7 @@ import unbbayes.prs.mebn.ssbn.FindingsCheck;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.util.IBridgeImplementor;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -1879,6 +1880,18 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void useFewerSteps(ResidentNode node, int steps) {
+			if (useSteps(node, steps)) {
+				askAgain(true); // the question that was refused
+			}
+		}
+
+		@Override
+		public void addObservation(ResidentNode node, List<String> entities) {
+			observe(node, entities);
+		}
+
+		@Override
 		public boolean loadsEvidence() {
 			return knowledgeBase.loadsAndSaves();
 		}
@@ -2006,6 +2019,47 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** Opens the form of an observation of this node and these entities, where <i>Ask again</i> is offered after it. */
+	private void observe(ResidentNode node, List<String> entities) {
+		if (mfragOf(node) == null) {
+			status.setText(words.get("beliefsNodeGone", node.getName()));
+			return;
+		}
+		String gone = goneFrom(node, entities); // deleted or renamed since the question
+		if (gone != null) {
+			status.setText(words.get("beliefsEntityGone", gone), words.get("askAgainOpens"), () -> MEBNEditor.this.askAgain(false));
+			return;
+		}
+		header.views.setSelectedIndex(0);
+		leaveAsk(false);
+		canvas.quietly(() -> open(node));
+		selectionChanged(); // the canvas and its title are about the node: a later edit is then no new choice that closes the form
+		evidenceTree.select(node); // observations are on this tab
+		for (int tab = 0; tab < sideBar.getTabCount(); tab++) {
+			if (sideBar.getComponentAt(tab) == evidenceTree) {
+				sideBar.setSelectedIndex(tab);
+			}
+		}
+		showTabPanel(node);
+		openInspector(true);
+		if (tabPanel instanceof EvidencePanel) {
+			toAskAgain = node;
+			((EvidencePanel) tabPanel).choose(entities);
+		}
+	}
+
+	/** @return whether the number has these steps now, as one step of <i>Undo</i>; false with the reason in the status line */
+	private boolean useSteps(ResidentNode node, int steps) {
+		NodeNumber number = mfragOf(node) == null ? null : node.getNumber();
+		if (number == null) {
+			status.setText(words.get("beliefsNodeGone", node.getName()));
+			return false;
+		}
+		NodeNumber more = new NodeNumber(number.getType(), steps, number.getOwnEdges());
+		return partHost.editNode(node, words.get("stepSteps", node.getName()), null, () -> nodeEdits.getNumbers().change(node, more),
+				words.get("stepsNow", node.getName(), steps));
+	}
+
 	/** The engine has ended, so the model can change again. */
 	private void answered(String question, Query query, int observations, QueryRun.Result result, Answer answer) {
 		seconds.stop();
@@ -2014,6 +2068,7 @@ public class MEBNEditor extends JPanel {
 		queryPanel.showEnded();
 		String title = null, text = "", log = null;
 		ResidentNode table = null;
+		SSBNTableTooLargeException tooLarge = null;
 		if (result.stopped) {
 			status.setText(words.get("askStopped"));
 		} else if (result.problem != null) {
@@ -2022,6 +2077,7 @@ public class MEBNEditor extends JPanel {
 			text = QueryProblem.reason(result.problem, getModel(), words);
 			log = QueryProblem.log(result.problem);
 			table = QueryProblem.tableOf(result.problem, getModel(), words);
+			tooLarge = QueryProblem.tooLargeOf(result.problem);
 		} else if (result.outcome != FindingsCheck.Outcome.ANSWERED) {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
@@ -2029,7 +2085,7 @@ public class MEBNEditor extends JPanel {
 			showAnswer(question, observations, result.answer, answer);
 		}
 		if (title != null) {
-			queryPanel.showFailure(title, text, log, table);
+			queryPanel.showFailure(title, text, log, table, tooLarge);
 			String said = title + " " + text;
 			if (asking) {
 				status.setText(said);
@@ -2153,14 +2209,7 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void useSteps(ResidentNode node, int steps) {
-			NodeNumber number = mfragOf(node) == null ? null : node.getNumber();
-			if (number == null) {
-				status.setText(words.get("beliefsNodeGone", node.getName()));
-				return;
-			}
-			NodeNumber more = new NodeNumber(number.getType(), steps, number.getOwnEdges());
-			if (partHost.editNode(node, words.get("stepSteps", node.getName()), null, () -> nodeEdits.getNumbers().change(node, more),
-					words.get("stepsNow", node.getName(), steps))) {
+			if (MEBNEditor.this.useSteps(node, steps)) {
 				// the question of the answer that shows, not one asked since that was cancelled or failed
 				askedNode = answeredNode;
 				askedNames = answeredNames;
@@ -2170,31 +2219,7 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void addObservation(ResidentNode node, List<String> entities) {
-			if (mfragOf(node) == null) {
-				status.setText(words.get("beliefsNodeGone", node.getName()));
-				return;
-			}
-			String gone = goneFrom(node, entities); // deleted or renamed since the question
-			if (gone != null) {
-				status.setText(words.get("beliefsEntityGone", gone), words.get("askAgainOpens"), () -> MEBNEditor.this.askAgain(false));
-				return;
-			}
-			header.views.setSelectedIndex(0);
-			leaveAsk(false);
-			canvas.quietly(() -> open(node));
-			selectionChanged(); // the canvas and its title are about the node: a later edit is then no new choice that closes the form
-			evidenceTree.select(node); // observations are on this tab
-			for (int tab = 0; tab < sideBar.getTabCount(); tab++) {
-				if (sideBar.getComponentAt(tab) == evidenceTree) {
-					sideBar.setSelectedIndex(tab);
-				}
-			}
-			showTabPanel(node);
-			openInspector(true);
-			if (tabPanel instanceof EvidencePanel) {
-				toAskAgain = node;
-				((EvidencePanel) tabPanel).choose(entities);
-			}
+			observe(node, entities);
 		}
 
 		@Override

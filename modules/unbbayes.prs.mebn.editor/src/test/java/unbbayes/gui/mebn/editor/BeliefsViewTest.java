@@ -779,6 +779,43 @@ public class BeliefsViewTest {
 		});
 	}
 
+	@Test
+	public void aTableOfNumbersThatIsTooLargeSaysWhatHelps() throws Exception {
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom"), copy = folder.newFolder("large");
+		copy(room, copy, "ServerRoom.ubf", "Number_Bins=32", "Number_Bins=64");
+		copy(room, copy, "ServerRoom.owl", "any { s : Reading(s) > 30 }", "mean { s : Reading(s) } > 30");
+		String facts = new String(Files.readAllBytes(new File(room, "ServerRoom.plm").toPath()), StandardCharsets.UTF_8)
+				.replaceAll("\\(ASSERT \\(= \\(READING .*\\r?\\n", "").replace("(LOCATION S4) R2", "(LOCATION S4) R1");
+		Files.write(new File(copy, "ServerRoom.plm").toPath(), facts.getBytes(StandardCharsets.UTF_8));
+		openWindow(new File(copy, "ServerRoom.ubf"), new File(copy, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(status(), status().contains("The table of Alarm(R1) would have 33,554,432 numbers"));
+			assertTrue(status(), status().endsWith("Nobody observed these 4 numbers in it: "
+					+ "Reading(S1), Reading(S2), Reading(S3), Reading(S4)."));
+			assertEquals("What helps: observe one of them, or give Reading 16 steps in place of 64. With fewer steps, the answer is less close."
+					+ " Undo brings the 64 back.", ((JTextArea) part("queryHelp")).getText());
+			assertFalse(part("askNow").isVisible()); // it would only stop at the same table
+			picture("too-large");
+			press("queryAddObservation");
+			layOut(editor);
+			assertTrue("the form of the observation shows", isShown(part("evidencePanel")));
+			assertEquals("S1", ((Entity) ((JComboBox<?>) part("argument")).getSelectedItem()).getName());
+			return null;
+		});
+		ask("Alarm", "R1"); // refused again, with the same button
+		on(() -> {
+			press("queryUseSteps");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertEquals(16, editor.getModel().getDomainResidentNode("Reading").getNumber().getWantedBins());
+			assertEquals("Alarm(R1)", answer().nameOf(answer().getAsked()));
+			return null;
+		});
+	}
+
 	/** Copies a file, with one text in it replaced. */
 	private static void copy(File from, File to, String name, String old, String with) throws Exception {
 		String text = new String(Files.readAllBytes(new File(from, name).toPath()), StandardCharsets.UTF_8);

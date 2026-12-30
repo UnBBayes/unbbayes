@@ -73,7 +73,48 @@ final class QueryProblem {
 		} else {
 			said = words.get("askTableTooLarge", asQuestion(e.getWhat(), model), words.number(e.getCells()), limit);
 		}
-		return said + " " + words.get("askFewer");
+		if (e.getUnobserved().isEmpty()) {
+			return e.getNodeToNarrow() == null ? said + " " + words.get("askFewer") : said;
+		}
+		List<String> labels = new ArrayList<String>();
+		for (String label : e.getUnobserved()) {
+			labels.add(withEntitiesAsEntered(label, model));
+		}
+		String names = String.join(", ", labels);
+		int many = e.getUnobserved().size();
+		return said + " " + (many == 1 ? words.get("askUnobservedOne", names) : words.get("askUnobservedMany", many, names));
+	}
+
+	/** The engine can write an entity in other letters than the knowledge base has it (#3389). */
+	static String asEntered(String name, MultiEntityBayesianNetwork model) {
+		for (ObjectEntityInstance entity : model.getObjectEntityContainer().getListEntityInstances()) {
+			if (entity.getName().equalsIgnoreCase(name)) {
+				return entity.getName();
+			}
+		}
+		return name;
+	}
+
+	private static String withEntitiesAsEntered(String label, MultiEntityBayesianNetwork model) {
+		int open = label.indexOf('(');
+		if (open < 0 || !label.endsWith(")")) {
+			return label;
+		}
+		List<String> entities = new ArrayList<String>();
+		for (String entity : label.substring(open + 1, label.length() - 1).split(", ")) {
+			entities.add(asEntered(entity, model));
+		}
+		return label.substring(0, open + 1) + String.join(", ", entities) + ")";
+	}
+
+	/** @return what the engine says about a table that is too large; null if that isn't the problem */
+	static SSBNTableTooLargeException tooLargeOf(Throwable problem) {
+		for (Throwable e = problem; e != null; e = e.getCause()) {
+			if (e instanceof SSBNTableTooLargeException) {
+				return (SSBNTableTooLargeException) e;
+			}
+		}
+		return null;
 	}
 
 	/** @return a node of the network as a question is written: <code>DangerToSelf(ST0, T0)</code> for <code>DangerToSelf__ST0_T0</code> */
