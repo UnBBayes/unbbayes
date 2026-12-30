@@ -28,6 +28,8 @@ public class FileExtensionIODelegator implements BaseIO {
 	
 	/** The I/O that was used by the last call of {@link #load(File)}, or null (issue #116). */
 	private BaseIO lastLoadIO;
+	/** The file of that call. */
+	private File lastLoadFile;
 
 	/**
 	 * Default constructor is not public. Use {@link #newInstance()} instead.
@@ -73,6 +75,7 @@ public class FileExtensionIODelegator implements BaseIO {
 	 */
 	public Graph load(File input) throws LoadException, IOException {
 		this.lastLoadIO = null;
+		this.lastLoadFile = input;
 		if (this.getDelegators() == null || input == null) {
 			throw new LoadException();
 		}
@@ -377,6 +380,9 @@ public class FileExtensionIODelegator implements BaseIO {
 	@Override
 	public boolean keepsLearnedFromFile(File file) {
 		List<BaseIO> compatibleIOs = this.getCompatibleIOs(file, true);
+		if (compatibleIOs.size() > 1 && lastLoadIO != null && file.equals(lastLoadFile)) {
+			return lastLoadIO.keepsLearnedFromFile(file); // the reader that was picked for this file by its content
+		}
 		return compatibleIOs.size() == 1 && compatibleIOs.get(0).keepsLearnedFromFile(file);
 	}
 }

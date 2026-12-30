@@ -25,6 +25,12 @@ public class ReaderByContentTest {
 	private static class Reader implements BaseIO {
 		private final Boolean sure; // null: it fails while looking
 		final Graph read = new ProbabilisticNetwork("read");
+		boolean keeps;
+
+		@Override
+		public boolean keepsLearnedFromFile(File file) {
+			return keeps;
+		}
 
 		Reader(Boolean sure) {
 			this.sure = sure;
@@ -87,6 +93,18 @@ public class ReaderByContentTest {
 		Reader other = new Reader(false), sure = new Reader(true);
 		FileExtensionIODelegator delegator = of(other, sure, new Reader(null));
 		assertSame(sure.read, delegator.load(file));
+	}
+
+	/** What the file keeps inside is answered by the reader that was picked, so that a file beside it doesn't replace it. */
+	@Test
+	public void thePickedReaderSaysWhatTheFileKeeps() throws Exception {
+		Reader sure = new Reader(true);
+		sure.keeps = true;
+		FileExtensionIODelegator delegator = of(new Reader(false), sure);
+		assertEquals("nothing read yet", false, delegator.keepsLearnedFromFile(file));
+		delegator.load(file);
+		assertEquals(true, delegator.keepsLearnedFromFile(file));
+		assertEquals("another file", false, delegator.keepsLearnedFromFile(new File("other.net")));
 	}
 
 	@Test

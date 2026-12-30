@@ -122,6 +122,21 @@ public class ModelFormatsTest {
 		return windows.get(windows.size() - 1);
 	}
 
+	/** The window's wrapper of a format passes on whether the format knows the file by its content (#2223). */
+	@Test
+	public void aFormatIsAskedAboutTheContent() throws Exception {
+		UbfIO sure = new UbfIO() {
+			@Override
+			public boolean recognises(File file) {
+				return true;
+			}
+		};
+		on(() -> {
+			ModelFormats formats = (ModelFormats) empty().getIO();
+			assertTrue(formats.new Format(sure).recognises(new File("model.ubf")));
+		});
+	}
+
 	private MEBNEditorWindow empty() {
 		return new MEBNEditorWindow(new MultiEntityBayesianNetwork("Model"), holder);
 	}

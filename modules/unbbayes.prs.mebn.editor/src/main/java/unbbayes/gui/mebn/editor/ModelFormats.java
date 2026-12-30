@@ -96,12 +96,17 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 	}
 
 	/** A format, with what the window does when it saves. The main window may call it by itself, after it has asked for the format. */
-	private final class Format implements BaseIO {
+	final class Format implements BaseIO {
 
 		private final BaseIO format;
 
 		Format(BaseIO format) {
 			this.format = format;
+		}
+
+		@Override
+		public boolean recognises(File file) throws IOException {
+			return format.recognises(file); // else no model file is opened without the question
 		}
 
 		@Override
