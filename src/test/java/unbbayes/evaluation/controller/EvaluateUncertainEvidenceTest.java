@@ -231,6 +231,22 @@ public class EvaluateUncertainEvidenceTest {
 		});
 	}
 
+	/** The same for a node that the evidence depends on: C's numbers are a row for each state of B. */
+	@Test
+	public void aStateOfANodeTheEvidenceDependsOnCameInPlaceOfAnother() throws Throwable {
+		compile(junctionTree(false));
+		enter(() -> c.addLikeliHood(new float[] { .2f, .8f, .5f, .5f, .4f, .6f }, Collections.<INode>singletonList(b)));
+		edit();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().removeState(b, 0);
+			window.getController().insertState(b);
+			window.getController().evaluateNetwork();
+		});
+		assertFalse(c.hasEvidence());
+		assertEquals(messages.toString(), 1, messages.size());
+		assertTrue(messages.toString(), messages.get(0).contains(" C "));
+	}
+
 	@Test
 	public void aRenamedStateKeepsTheEvidence() throws Throwable {
 		compile(junctionTree(false));

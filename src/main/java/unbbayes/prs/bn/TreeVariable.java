@@ -324,7 +324,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     
     /**
      * @return a copy of the marginals, or null if there are none. When a state is added or removed they become zeros, one for
-     *         each state there is then, until the next calculation (#2986).
+     *         each state there is then, until the next calculation; a node whose finding stays shows the finding (#2986).
      */
     public float[] getMarginalProbabilities() {
     	return marginalList == null ? null : marginalList.clone();
