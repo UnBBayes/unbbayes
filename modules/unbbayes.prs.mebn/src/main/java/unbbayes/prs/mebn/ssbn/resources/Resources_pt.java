@@ -112,6 +112,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"IncompleteConditionInQuestion","Esta pergunta não pode ser respondida, porque falta uma parte da condição {0} em {1}: {2}. Escreva o que falta e pergunte de novo."},
 		{"IncompleteConditionsTitle","Condições incompletas"},
 		{"NumbersNotAnswered","Esta pergunta não pode ser respondida desta forma, porque estes nós são números: {0}. Só a forma usual de montar a rede, o algoritmo de Laskey com árvore de junção, conhece números."},
+		{"DecisionNotAnswered","{0} é uma decisão ou uma utilidade, e este algoritmo não responde a perguntas sobre ela. Escolha SSID generator nas opções de MEBN, aba Algoritmos de SSBN, e pergunte pela decisão: a resposta traz as utilidades esperadas."},
 		{"NumbersWithoutType","Esta pergunta não pode ser respondida, porque o modelo não diz se estes números são inteiros ou reais: {0}. Escolha um tipo para cada um."},
 		{"NumberWithoutTable","{0} não pode ser calculado. Ele não tem tabela, e um número sem limites não pode ter a mesma probabilidade em toda parte. Escreva uma tabela para ele ou dê limites a ele."},
 		{"NumberTableTooLarge","{0} não pode ser calculado. Sua tabela teria {1} células, e o limite é {2} (propriedade de sistema {3}). O que ajuda: uma evidência para um dos pais, ou uma tabela que leia menos pais."},

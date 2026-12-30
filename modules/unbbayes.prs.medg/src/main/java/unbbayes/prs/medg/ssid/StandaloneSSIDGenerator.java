@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 
+import unbbayes.prs.mebn.extension.IDecisionSSBNGenerator;
 import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.controller.NetworkController;
@@ -67,7 +68,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * @author Shou Matsumoto
  * @deprecated use {@link SSIDGenerator} instead, because it will reflect changes in {@link LaskeySSBNGenerator}
  */
-public class StandaloneSSIDGenerator extends LaskeySSBNGenerator implements IMediatorAwareSSBNGenerator {
+public class StandaloneSSIDGenerator extends LaskeySSBNGenerator implements IMediatorAwareSSBNGenerator, IDecisionSSBNGenerator {
 	
 	private INetworkMediator mediator = null;
 	

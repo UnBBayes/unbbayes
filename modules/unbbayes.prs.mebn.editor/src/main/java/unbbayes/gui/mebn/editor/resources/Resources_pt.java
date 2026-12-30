@@ -614,6 +614,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"classicOnly", "{0} s\u00f3 funciona no editor cl\u00e1ssico."},
 			{"classicOnlyUnnamed", "Um plug-in s\u00f3 funciona no editor cl\u00e1ssico. Ele acrescenta: {0}."},
 			{"openClassic", "Abrir no editor cl\u00e1ssico"},
+			{"openedInClassic", "Este modelo tem n\u00f3s que o novo editor ainda n\u00e3o edita, como decis\u00f5es e utilidades, por isso foi aberto no editor cl\u00e1ssico."},
 			{"dismiss", "Dispensar"},
 			{"pluginFailed", "N\u00e3o foi poss\u00edvel abrir {0}. O resto do editor continua funcionando."},
 			{"pluginError", "O plug-in n\u00e3o conseguiu fazer isto. A sa\u00edda de erros diz por qu\u00ea."},

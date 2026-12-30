@@ -13,6 +13,14 @@ export function ModelStrip({ messages, model }: { messages: Messages; model: Mod
     <aside className="guest-banner model-strip" aria-label={words.modelStripLabel}>
       <Icon name="info" />
       <p>
+        {model.retryBeliefs && (
+          <>
+            <span role="alert">{words.beliefsNotLoaded}</span>{' '}
+            <button type="button" className="ub-button" aria-disabled={model.retrying} onClick={model.retrying ? undefined : model.retryBeliefs}>
+              {words.tryAgain}
+            </button>{' '}
+          </>
+        )}
         {words.modelWhy}
         {guest && ` ${words.guestKeeps}`}{' '}
         <button type="button" className="ub-button" aria-disabled={model.copying} onClick={model.openCopy}>

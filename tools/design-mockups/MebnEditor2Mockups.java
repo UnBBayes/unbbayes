@@ -41,6 +41,19 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.contrast();
 				return;
 			}
+			if ("papers".equals(only)) { // the pictures that Save as picture… makes of the full view
+				for (String m : new String[] { "StarTrek", "ServerRoom", "VehicleIdentification", "VehicleIdentification_extended", "LahoreBombing", "UAVCriticalMaterialTransportation", "HeparII_01" }) {
+					for (int i = 0; i < 8; i++) {
+						java.util.List<MTheoryMockups.Frame> f = MTheoryMockups.full(m, (i & 1) == 0, (i & 2) == 0, (i & 4) == 0);
+						String name = m + ((i & 4) == 0 ? "-tall" : "-wide") + ((i & 1) == 0 ? "" : "-no-variables") + ((i & 2) == 0 ? "" : "-no-states");
+						if (i == 0 || i == 3 || i == 4) {
+							MTheoryMockups.save(f, new File(a[0], name + ".png"), new File(a[0], name + ".pdf"));
+						}
+						System.out.printf("%s: %.0f x %.0f, names %.1f points%n", name, MTheoryMockups.size(f).getWidth(), MTheoryMockups.size(f).getHeight(), MTheoryMockups.letters(f));
+					}
+				}
+				return;
+			}
 			Map<String, Supplier<JComponent>> s = new LinkedHashMap<>();
 			s.put("01-model", () -> editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), residentInspector(), kbLoaded()));
 			s.put("02-table", () -> editor(star(), 0, modelTab(), withTable(), residentInspector(), t("DangerToSelf(s, t): the table has no problems.", "DangerToSelf(s, t): a tabela não tem problemas.")));
@@ -57,9 +70,12 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("07-query-problem", () -> editor(own(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(2), t("No evidence loaded.", "Nenhuma evidência carregada.")));
 			s.put("30-example-evidence", () -> editor(example(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(3), comes()));
 			s.put("31-own-evidence", MebnEditor2Mockups::ownMenu);
-			s.put("32-example-question", () -> editor(example(), 0, modelTab(""), canvas(dangerToSelf(null)), queryPanel(4), comes()));
+			s.put("32-example-question", MebnEditor2Mockups::opened);
 			s.put("08-results", () -> results(false));
 			s.put("09-map", MebnEditor2Mockups::map);
+			s.put("34-full-mtheory", () -> full(true));
+			s.put("35-full-small", () -> full(false));
+			s.put("38-full-show", () -> full(true, true));
 			s.put("10-options", MebnEditor2Mockups::options);
 			s.put("11-new", () -> fresh(false));
 			s.put("33-new-narrow", () -> fresh(true));
@@ -100,9 +116,13 @@ public class MebnEditor2Mockups extends JComponent {
 
 	/** The page of a new model is there: nothing to draw on, so no tools and no zoom. */
 	static boolean starting;
+	/** Whether the window is maximised in the main window, whose tab has its title. */
+	static boolean inTab;
 
 	/** Below 800 px: the side bar is behind List, and the knowledge base is only its sign. */
 	static boolean narrow;
+	/** Whether a node is as wide as its words need in either language, so that the full MTheory has the same places in both. */
+	static boolean widest;
 
 	/** What the chrome needs to know about a document. */
 	record Doc(String title, String kb, String[] pluginTabs, DesignKit.Kind[] pluginTools) {
@@ -126,11 +146,14 @@ public class MebnEditor2Mockups extends JComponent {
 	static String[][] starEvidence() {
 		return new String[][] {
 				{ t("Four starships around ours", "Quatro naves ao redor da nossa"), t("Two are cloaked. Sensors report on three.", "Duas camufladas, três com relatórios.") },
-				{ t("One starship, distance unknown", "Uma nave, distância desconhecida"), t("ST4 is in our zone, with a friendly ship.", "ST4 na nossa zona, com uma nave amiga.") },
+				{ t("One starship, distance unknown", "Uma nave, distância desconhecida"), t("ST4 and a friendly ship are in our zone.", "ST4 e uma nave amiga estão na nossa zona.") },
 				{ t("One starship at phaser range", "Uma nave ao alcance do phaser"), t("ST1 is in our zone, with no friendly ship.", "ST1 na nossa zona, sem nave amiga.") } };
 	}
 
 	static JComponent frame(Doc d, JComponent content) {
+		if (inTab) {
+			return content;
+		}
 		JInternalFrame f = new JInternalFrame(d.title, true, true, true, true);
 		f.setFrameIcon(DesignKit.glyph(M)); // an MTheory is a set of MFrags; never the look and feel's Java icon
 		f.setContentPane(content);
@@ -248,7 +271,7 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 			r.add(right);
 			x.add(DesignKit.width(DesignKit.edge(r, 0, 1, 0, 0), 284), BorderLayout.EAST);
 		}
-		x.add(DesignKit.status(status, mode == 0 && !starting ? "100%" : null), BorderLayout.SOUTH);
+		x.add(DesignKit.status(status, mode == 0 && !starting ? inTab ? "76%" : "100%" : null), BorderLayout.SOUTH);
 		return frame(d, x);
 	}
 
@@ -284,6 +307,23 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 	}
 
 	static JComponent modelTab(String sel) {
+		return modelTab(sel, "DangerToSelf_MFrag");
+	}
+
+	/** @param open the MFrag whose nodes are listed */
+	static JComponent modelTab(String sel, String open) {
+		if (!open.equals("DangerToSelf_MFrag")) {
+			List<JComponent> c = new ArrayList<>(List.of(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false)));
+			for (String m : new String[] { "DangerToOthers_MFrag", "DangerToSelf_MFrag", "StarshipExistence_MFrag", "SRData_MFrag", "StarshipData_MFrag", "Zone_MFrag" }) {
+				c.add(fold(m, false, false));
+			}
+			c.add(fold(open, true, true));
+			for (String n : new String[] { "DistFromOwn(st, t)", "OperatorSpecies(st)", "StarshipClass(st)", "HarmPotential(st, t)", "CloakMode(st)" }) {
+				c.add(DesignKit.item(24, DesignKit.glyph(R), n, null, false));
+			}
+			c.add(fold("SensorReport_MFrag", false, false));
+			return side(0, DesignKit.column(c.toArray(new JComponent[0])));
+		}
 		return side(0, DesignKit.column(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8),
 				DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false), fold("DangerToOthers_MFrag", false, false), fold("DangerToSelf_MFrag", true, false),
 				DesignKit.item(24, DesignKit.glyph(R), "DangerToSelf(s, t)", null, sel.equals("DangerToSelf")), DesignKit.item(24, DesignKit.glyph(I), "HarmPotential(st, t)", null, false),
@@ -461,7 +501,7 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 		if (state == 4) { // an example that was just opened: no node is chosen yet, so there are no entities to choose either
 			c.add(DesignKit.strong(t("Try this question", "Experimente esta pergunta")));
 			c.add(DesignKit.gap(6));
-			c.add(card(t("How much danger is our ship ST0 in, at T0?", "Quanto perigo corre a nossa nave ST0, em T0?"), t("With “Four starships around ours”.", "Com “Quatro naves ao redor da nossa”."), true));
+			c.add(card(t("Can starship ST4 harm us, at T1?", "A nave ST4 pode nos causar dano, em T1?"), t("Loads “Four starships around ours”.", "Carrega “Quatro naves ao redor da nossa”."), true));
 			c.add(DesignKit.gap(18));
 		}
 		c.add(DesignKit.strong(state == 4 ? t("Or choose what you want to know", "Ou escolha o que quer saber") : t("What do you want to know?", "O que você quer saber?")));
@@ -569,6 +609,9 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 
 		Rectangle2D box() {
 			int w = Math.max(DesignKit.width(DesignKit.font(Font.BOLD, 13f), name), sub == null ? 0 : DesignKit.width(DesignKit.font(Font.PLAIN, 11.5f), sub));
+			if (widest && sub != null) { // as wide as in the other language
+				w = Math.max(w, DesignKit.width(DesignKit.font(Font.PLAIN, 11.5f), kind == I ? sub.replaceFirst("^de ", "from ") : sub.replaceFirst("(\\+ \\d+) (more|outro)$", "$1 outros")));
+			}
 			w += number() ? 66 : kind == I ? 58 : kind == DesignKit.Kind.UTILITY ? 120 : 34;
 			int h = kind == DesignKit.Kind.UTILITY ? 78 : sub != null ? 50 : kind == V ? 28 : kind == C ? 40 : 38;
 			return new Rectangle2D.Double(x - w / 2.0, y - h / 2.0, w, h);
@@ -587,7 +630,14 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 				new String[][] { { "os", "DangerToSelf" }, { "hp", "DangerToSelf" } }, selected);
 	}
 
+	/** How much smaller an MFrag is drawn so that all of it is in the canvas. */
+	static double fit(Frag f, int w, int h) {
+		double low = f.nodes.stream().mapToDouble(n -> n.box().getMaxY()).max().orElse(0), right = f.nodes.stream().mapToDouble(n -> n.box().getMaxX()).max().orElse(0);
+		return Math.min(1, Math.min((w - 40) / right, (h - 84 - 56) / low));
+	}
+
 	static JComponent canvas(Frag f) {
+		boolean whole = inTab;
 		return new JComponent() {
 			@Override
 			protected void paintComponent(Graphics g0) {
@@ -606,6 +656,14 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 				Map<String, N> by = new HashMap<>();
 				f.nodes.forEach(n -> by.put(n.id, n));
 				apart(f);
+				double right = f.nodes.stream().mapToDouble(n -> n.box().getMaxX()).max().orElse(0);
+				Graphics2D page = g;
+				if (whole) { // it opened at Fit, below its name and above the legend
+					double k = fit(f, getWidth(), getHeight());
+					g = (Graphics2D) page.create();
+					g.translate((getWidth() - right * k) / 2, 76);
+					g.scale(k, k);
+				}
 				g.setStroke(new BasicStroke(1.6f));
 				for (String[] e : f.edges) {
 					Rectangle2D a = by.get(e[0]).box(), b = by.get(e[1]).box();
@@ -615,6 +673,7 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 				for (N n : f.nodes) {
 					node(g, n, n.id.equals(f.selected));
 				}
+				g = page;
 				if (getHeight() > 400) {
 					legend(g, 20, getHeight() - 20);
 				}
@@ -1149,6 +1208,51 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 		return editor(star(), 1, side, centre, null, t("8 MFrags, 17 resident nodes. Double-click an MFrag to open it.", "8 MFrags, 17 nós residentes. Clique duas vezes em uma MFrag para abri-la."));
 	}
 
+	/** The <i>Map</i> with the full MTheory. @param all with the variables and the states; without them the Show menu is open */
+	static JComponent full(boolean all) {
+		return full(all, !all);
+	}
+
+	static JComponent full(boolean all, boolean open) {
+		java.util.List<MTheoryMockups.Frame> frames = MTheoryMockups.full("StarTrek", all, all, !all);
+		JComponent c = new JComponent() {
+			@Override
+			protected void paintComponent(Graphics g0) {
+				Graphics2D g = DesignKit.aa(g0);
+				DesignKit.grid(g, getWidth(), getHeight());
+				Rectangle2D size = MTheoryMockups.size(frames);
+				double k = Math.min(1, Math.min((getWidth() - 40) / size.getWidth(), (getHeight() - 90) / size.getHeight()));
+				Graphics2D h = (Graphics2D) g.create();
+				h.translate((getWidth() - size.getWidth() * k) / 2, 20);
+				h.scale(k, k);
+				MTheoryMockups.draw(h, frames, "Starship_MFrag");
+				h.dispose();
+				zoom(g, getWidth() - 20, getHeight() - 16);
+				g.dispose();
+			}
+		};
+		JPanel tools = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		tools.add(DesignKit.row(12, DesignKit.segments(1, t("Cards", "Cartões"), t("Full MTheory", "MTheory completa")), DesignKit.push(), DesignKit.menu(t("Show", "Mostrar")), DesignKit.menu(t("Arrange", "Organizar")),
+				DesignKit.button(t("Save as picture…", "Salvar como imagem…"))));
+		DesignKit.pad(DesignKit.edge(tools, 0, 0, 1, 0), 5, 14, 5, 14);
+		JPanel centre = DesignKit.panel(new BorderLayout());
+		centre.add(tools, BorderLayout.NORTH);
+		centre.add(c);
+		JComponent side = side(0, DesignKit.column(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false), fold("DangerToOthers_MFrag", false, false),
+				fold("DangerToSelf_MFrag", false, false), fold("StarshipExistence_MFrag", false, false), fold("SRData_MFrag", false, false), fold("StarshipData_MFrag", false, false), fold("Zone_MFrag", false, false), fold("Starship_MFrag", false, true), fold("SensorReport_MFrag", false, false)));
+		String size = String.format(DesignKit.t("en", "pt").equals("pt") ? Locale.forLanguageTag("pt") : Locale.ENGLISH, "%.1f", MTheoryMockups.letters(frames));
+		JComponent x = editor(star(), 1, side, centre, null, t("8 MFrags, 17 resident nodes. On a printed page, the names are " + size + " points high. From 6 on, they are easy to read." + (all ? " Show and Arrange can make them larger." : ""), "8 MFrags, 17 nós residentes. Em uma página impressa, os nomes têm " + size + " pontos. A partir de 6, são fáceis de ler." + (all ? " Mostrar e Organizar podem aumentá-los." : "")));
+		if (!open) {
+			return x;
+		}
+		DesignKit.Rounded menu = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 8);
+		menu.setLayout(new BorderLayout());
+		menu.add(DesignKit.column(ticked(t("Variables", "Variáveis"), t("As nodes, or in a line under the name", "Como nós ou em uma linha sob o nome"), all, true), ticked(t("States", "Estados"), t("Of the resident nodes", "Dos nós residentes"), all, false), line(),
+				evidence(t("Show all MFrags", "Mostrar todas as MFrags"), null, false, false)));
+		DesignKit.pad(menu, 6, 4, 6, 4);
+		return over(x, menu, t("en", "pt").equals("pt") ? 870 : 924, 112, 262, menu.getPreferredSize().height, false);
+	}
+
 	// ---- options ----
 
 	static JComponent options() {
@@ -1234,6 +1338,24 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 		return DesignKit.wide(DesignKit.pad(DesignKit.column(DesignKit.section(s), DesignKit.gap(1), DesignKit.caption(what)), 3, 12, 4, 12));
 	}
 
+	/** A line of a menu with a box that is ticked or empty. */
+	static JComponent ticked(String name, String line, boolean on, boolean selected) {
+		return row(DesignKit.icon(16, 16, g -> {
+			RoundRectangle2D box = new RoundRectangle2D.Double(1, 1.5, 14, 14, 4, 4);
+			g.setColor(on ? DesignKit.p.accent() : DesignKit.panel());
+			g.fill(box);
+			g.setColor(on ? DesignKit.p.accent() : DesignKit.p.mutedText());
+			g.setStroke(new BasicStroke(1.4f));
+			g.draw(box);
+			if (on) {
+				g.setColor(DesignKit.panel());
+				g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				g.draw(new Line2D.Double(4.5, 9, 7, 11.5));
+				g.draw(new Line2D.Double(7, 11.5, 11.5, 5.5));
+			}
+		}), name, line, selected);
+	}
+
 	/** One set of evidence in the menu: its name, a line about it, and a tick when it is loaded. */
 	static JComponent evidence(String name, String line, boolean loaded, boolean selected) {
 		Icon tick = DesignKit.icon(16, 16, g -> {
@@ -1244,6 +1366,10 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 				g.draw(new Line2D.Double(6.5, 12, 13, 4.5));
 			}
 		});
+		return row(tick, name, line, selected);
+	}
+
+	private static JComponent row(Icon tick, String name, String line, boolean selected) {
 		DesignKit.Rounded x = new DesignKit.Rounded(selected ? DesignKit.p.selectionFill() : null, null, 6);
 		x.setLayout(new BorderLayout(6, 0));
 		JLabel mark = new JLabel(tick);
@@ -1333,14 +1459,13 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 		JPanel x = new DesignKit.Rounded(DesignKit.panel(), main ? DesignKit.p.accent() : DesignKit.outline(), 9);
 		x.setLayout(new BorderLayout(12, 0));
 		x.add(new JLabel(icon), BorderLayout.WEST);
-		x.add(DesignKit.column(DesignKit.strong(title), DesignKit.gap(2), DesignKit.wrapped(line, (int) ((wide - 28 - 12 - icon.getIconWidth()) / 1.3), DesignKit.CAPTION, DesignKit.p.mutedText())));
+		x.add(DesignKit.column(DesignKit.strong(title), DesignKit.gap(2), DesignKit.wrapped(line, (int) ((wide - 28 - 12 - icon.getIconWidth()) / 1.36), DesignKit.CAPTION, DesignKit.p.mutedText())));
 		return DesignKit.wide(DesignKit.pad(x, 11, 14, 11, 14));
 	}
 
-	/** A new model: the page in the style of Core's start page, in the place of the tools and the canvas (#4747). */
+	/** A new model: the page in the style of Core's start page, in a tab of its own that stays (#4747). */
 	static JComponent fresh(boolean small) {
-		Doc d = new Doc(t("New_MTheory", "Nova_MTheory"), t("Knowledge base: empty", "Base: vazia"), null, null);
-		int left = small ? NARROW - 48 - 24 : 300, columns = small ? 2 : 3, right = small ? left : W - (DesignKit.pt ? 268 : 252) - 48 - 300 - 44 - 26, wide = (right - 14 * (columns - 1)) / columns;
+		int left = small ? NARROW - 48 - 24 : 300, columns = small ? 2 : 3, right = small ? left : 808, wide = (right - 14 * (columns - 1)) / columns;
 		JComponent start = DesignKit.column(DesignKit.section(t("Start", "Começar")), DesignKit.gap(12),
 				begin(DesignKit.glyph(M), t("Add an MFrag", "Adicionar uma MFrag"), t("An MFrag describes one piece of what you know, such as how a sensor report depends on the ship it saw. A model is a set of MFrags.",
 						"Uma MFrag descreve uma parte do que você sabe, como a relação entre o relatório de um sensor e a nave que ele viu. Um modelo é um conjunto de MFrags."), true, left),
@@ -1371,12 +1496,27 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 				list.setBounds(small ? x : x + left + 44, small ? 36 + start.getPreferredSize().height + 28 : 36, right, list.getPreferredSize().height);
 			}
 		});
-		JComponent side = small ? null : side(0, DesignKit.column(DesignKit.item(0, null, t("New_MTheory", "Nova_MTheory"), t("no MFrags", "sem MFrags"), true)));
-		starting = true;
-		narrow = small;
-		JComponent x = editor(d, 0, side, page, null, t("Ready.", "Pronto."));
-		starting = narrow = false;
+		return tabs(1, page, t("Ready.", "Pronto."), t("New MTheory", "Nova MTheory"));
+	}
+
+	/** The main window with its tabs: Start, then these. @param status null if the content has its own status line */
+	static JComponent tabs(int on, JComponent content, String status, String... names) {
+		String[] all = new String[names.length + 1];
+		all[0] = t("Start", "Início");
+		System.arraycopy(names, 0, all, 1, names.length);
+		boolean save = CoreMockups.save;
+		CoreMockups.save = on > 1; // a page has nothing to save
+		JComponent x = CoreMockups.app(on, content, status, null, all);
+		CoreMockups.save = save;
 		return x;
+	}
+
+	/** An example that was opened from the page of a new model: it has a tab of its own, and the page is still there. */
+	static JComponent opened() {
+		inTab = true;
+		JComponent x = editor(example(), 0, modelTab("", "Starship_MFrag"), canvas(MTheoryMockups.frag("StarTrek", "Starship_MFrag", t("5 residents · 3 inputs · 3 context nodes · 4 variables", "5 residentes · 3 entradas · 3 nós de contexto · 4 variáveis"))), queryPanel(4), comes());
+		inTab = false;
+		return tabs(2, x, null, t("New MTheory", "Nova MTheory"), t("Star Trek (example)", "Star Trek (exemplo)"));
 	}
 
 	// ---- plug-ins on the same chrome ----

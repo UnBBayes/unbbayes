@@ -71,7 +71,7 @@ import unbbayes.util.PercentText;
  * <i>Enter</i> or when the field is left. If it can't be used, it stays in the field, marked, with the reason below it, and the evidence
  * from before stays too.
  * <p>
- * It is an ordinary panel. {@link NumberWindow} shows it in Core 4.x. {@link BeliefDetails} shows it in Core 5.0 (#2989), as wide as the panel beside the
+ * It is an ordinary panel. {@link NumberAnswerPanel} gives it to other programs, to look only. {@link NumberWindow} shows it in Core 4.x. {@link BeliefDetails} shows it in Core 5.0 (#2989), as wide as the panel beside the
  * canvas, which has a title, a cross and a place of its own for {@link #getClose() why the numbers are close}.
  */
 final class KnownPanel extends JPanel {
@@ -102,6 +102,8 @@ final class KnownPanel extends JPanel {
 	private final transient Evidence evidence;
 	/** whether it is part of the panel beside the canvas */
 	private final boolean beside;
+	/** whether nothing can be observed in it: it has no question, and says itself why the numbers are close */
+	private final boolean lookOnly;
 	/** called when what is shown needs another height */
 	private final transient Runnable resized;
 	private transient ProbabilisticNode node;
@@ -187,10 +189,31 @@ final class KnownPanel extends JPanel {
 		}, moreSteps, close, resized);
 	}
 
+	/** A panel that shows the answer and takes no evidence, as wide as what holds it. */
+	static KnownPanel toLookAt(SENController controller, Runnable resized) {
+		return new KnownPanel(controller, null, number -> null, null, resized);
+	}
+
 	/** @param close for the cross and <i>Esc</i>; null if it is part of the panel beside the canvas */
 	KnownPanel(SENController controller, Evidence evidence, Function<ProbabilisticNode, String> moreSteps, Runnable close, Runnable resized) {
 		this.controller = controller;
-		this.evidence = evidence;
+		this.lookOnly = evidence == null;
+		this.evidence = lookOnly ? new Evidence() {
+			@Override
+			public NumericFinding getWanted(ProbabilisticNode number) {
+				return controller.getAnswer().getObserved(number);
+			}
+
+			@Override
+			public String observe(ProbabilisticNode number, NumericFinding finding) {
+				throw new IllegalStateException("This panel only shows the answer");
+			}
+
+			@Override
+			public boolean isRefusedAsTooLarge() {
+				return false;
+			}
+		} : evidence;
 		this.beside = close == null;
 		this.resized = resized;
 		setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
@@ -209,6 +232,9 @@ final class KnownPanel extends JPanel {
 			top.add(title);
 			top.add(Box.createHorizontalGlue());
 			top.add(cross);
+		} else if (lookOnly) {
+			top.add(title);
+			top.add(Box.createHorizontalGlue());
 		}
 		note.setName("knownNote");
 		farOff.setName("knownFarOff");
@@ -240,7 +266,10 @@ final class KnownPanel extends JPanel {
 			if (each != top && each != picture) {
 				each.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(above), 0, 0, 0));
 			}
-			add(each);
+			if (!lookOnly || each != addSteps && each != someSteps && each != asks && each != question && each != refusal && each != swap
+					&& each != wider) {
+				add(each);
+			}
 		}
 		asks.setName("knownQuestion");
 		if (beside) {
@@ -914,10 +943,10 @@ final class KnownPanel extends JPanel {
 			reason = loose == null ? reason : loose[1];
 		}
 		close = new String[] { about, reason };
-		closeTitle.setVisible(about != null && !beside);
+		closeTitle.setVisible(about != null && (!beside || lookOnly));
 		closeTitle.setText(about);
 		closeTitle.setFont(getFont().deriveFont(Font.BOLD));
-		closeWhy.setVisible(reason != null && !beside);
+		closeWhy.setVisible(reason != null && (!beside || lookOnly));
 		closeWhy.say(reason == null ? "" : reason);
 	}
 

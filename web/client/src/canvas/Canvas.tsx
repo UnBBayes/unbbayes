@@ -1198,7 +1198,8 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
   // core's "go to the Global Options" advice is one nobody here can follow (#2423). Say what is true instead, as a
   // note rather than an alert: the visitor did nothing wrong.
   const needsDesktop = !!beliefsFailed && !!doc && doc.nodes.some((n) => n.type === 'continuous');
-  const beliefsError = beliefsFailed && !needsDesktop
+  // a model's strip says it instead, with the button to try again (design §7)
+  const beliefsError = beliefsFailed && !needsDesktop && !model
       ? (beliefsFailed.guestLimit && account?.guest
           ? messages.account.limit[beliefsFailed.guestLimit](account.guest)
           : messages.beliefsError(beliefsFailed.message))

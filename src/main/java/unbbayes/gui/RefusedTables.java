@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.Node;
+import java.util.ArrayList;
 import java.awt.Component;
 import java.util.Arrays;
 import java.util.List;
@@ -70,8 +73,7 @@ class RefusedTables {
 			window.getGraphPane().selectAndShow(refused.getNamed().getNode());
 			window.getNetWindowEdition().showColumn(refused.getNamed().getIndex());
 		} else if (answer == 1) {
-			window.getGraphPane().makeColumnsAddUpTo1(refused.getColumns());
-			window.getNetWindowEdition().getBtnCompile().doClick();
+			scaleAndCompile(refused);
 		}
 	}
 
@@ -90,7 +92,50 @@ class RefusedTables {
 			return false;
 		}
 		window.getNetWindowEdition().showColumn(refused.getNamed().getIndex());
+		showLine(refused);
 		return true;
+	}
+
+	/** The line above the canvas says why the network didn't compile, and has the way out where there is one. */
+	private void showLine(TablesRefusedException refused) {
+		int columns = refused.getColumns().size();
+		int tables = refused.getNodes().size();
+		String text = !refused.canBeScaled() ? resource.getString("refusedLineCorrect")
+				: tables > 1 ? GraphPane.text("refusedLineTables", columns, tables) : refused.getTitle();
+		String button = null;
+		String does = null;
+		if (refused.canBeScaled()) {
+			button = resource.getString(columns == 1 ? "refusedScaleOne" : "refusedScaleMany");
+			does = whatScalingDoes(refused);
+		}
+		List<Object> found = lookAtNetwork();
+		window.getNetWindowEdition().getTableDock().showRefusal(text, button, does,
+				tables == 1 ? refused.getNamed().getNode() : null, () -> scaleAndCompile(refused),
+				() -> found.equals(lookAtNetwork()));
+	}
+
+	/**
+	 * What tells that the network changed, without a look at its numbers: there can be millions of them, and the line looks a few
+	 * times a second.
+	 */
+	private List<Object> lookAtNetwork() {
+		return Arrays.asList(window.getGraphPane().getUndoManager() instanceof ViewSteps
+				? ((ViewSteps) window.getGraphPane().getUndoManager()).getEditCount() : 0,
+				window.getSingleEntityNetwork().getNodeCount(), window.getSingleEntityNetwork().getEdges().size());
+	}
+
+	/** Repairs the columns that are wrong now, which may be others than the ones that the refusal named, and compiles. */
+	private void scaleAndCompile(TablesRefusedException refused) {
+		List<TableCheck.Column> wrong = new ArrayList<TableCheck.Column>();
+		for (Node node : window.getSingleEntityNetwork().getNodes()) {
+			if (refused.getNodes().stream().anyMatch(named -> named == node)) {
+				wrong.addAll(TableCheck.wrongColumnsOf(((ProbabilisticNode) node).getProbabilityFunction()));
+			}
+		}
+		if (!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled())) {
+			window.getGraphPane().makeColumnsAddUpTo1(wrong);
+		}
+		window.getNetWindowEdition().getBtnCompile().doClick();
 	}
 
 	private String firstParagraph(TablesRefusedException refused) {
@@ -106,16 +151,28 @@ class RefusedTables {
 			return resource.getString(refused.getColumns().size() == 1 ? "refusedOnlyCorrect"
 					: refused.getNodes().size() == 1 ? "refusedOnlyCorrectMany" : "refusedOnlyCorrectTables");
 		}
+		if (zeros(refused) == refused.getColumns().size()) {
+			return resource.getString("refusedAllZeros");
+		}
+		return resource.getString("refusedCorrect") + " " + whatScalingDoes(refused);
+	}
+
+	private static int zeros(TablesRefusedException refused) {
 		int zeros = 0;
 		for (TableCheck.Column column : refused.getColumns()) {
 			zeros += column.getKind() == TableCheck.Kind.ZEROS ? 1 : 0;
 		}
+		return zeros;
+	}
+
+	/** What the button that repairs the columns does: it divides, it fills a column of zeros, and Undo takes it back. */
+	private String whatScalingDoes(TablesRefusedException refused) {
 		int columns = refused.getColumns().size();
+		int zeros = zeros(refused);
 		if (zeros == columns) {
 			return resource.getString("refusedAllZeros");
 		}
-		StringBuilder ret = new StringBuilder(resource.getString("refusedCorrect"));
-		ret.append(' ').append(resource.getString(columns == 1 ? "refusedDivideOne" : "refusedDivideMany"));
+		StringBuilder ret = new StringBuilder(resource.getString(columns == 1 ? "refusedDivideOne" : "refusedDivideMany"));
 		if (zeros > 0) {
 			ret.append(' ').append(resource.getString("refusedZeros"));
 		}
