@@ -552,7 +552,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		copy.onceCompiled(() -> {
 			NetworkBeliefs there = copy.getBeliefs();
-			if (there == null || !there.updates.isNetworkChanging()) { // the algorithm couldn't be made for the copy
+			// the algorithm couldn't be made for the copy, or the copy didn't compile, which the program has said why
+			if (there == null || !copy.isCompiled() || !there.updates.isNetworkChanging()) {
 				closeCopy(copy);
 				say(words.getString("updateCopyNotPossible"));
 				return;
@@ -576,7 +577,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		updates.getObservations().forEach((node, observation) -> waiting.put(node.getName(), observation));
 		copy.onceCompiled(() -> {
 			NetworkBeliefs there = copy.getBeliefs();
-			if (there == null || !there.updates.isNetworkChanging()) {
+			if (there == null || !copy.isCompiled() || !there.updates.isNetworkChanging()) {
 				return;
 			}
 			Map<TreeVariable, Observation> same = new LinkedHashMap<TreeVariable, Observation>();

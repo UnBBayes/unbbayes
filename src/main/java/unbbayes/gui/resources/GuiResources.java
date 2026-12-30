@@ -757,7 +757,7 @@ public class GuiResources extends ListResourceBundle {
         {"refusedStateNot","{0} is not \u201c{1}\u201d"},
         {"refusedUncertain","Uncertain evidence for {0}"},
         {"updateCopy","Update a copy"},
-        {"updateCopyNotPossible","The copy couldn''t be updated: the algorithm can''t be used in it."},
+        {"updateCopyNotPossible","No copy was opened: this algorithm can't be used in a copy."},
         {"refusedImpossible","{0} can''t be true together with what you observed. It wasn''t added."},
         {"refusedTooUnlikely","{0} is possible, but too unlikely to calculate together with what you observed. It wasn''t added."},
         {"observationsDropped","Not observed any more, because of an edit in Model: {0}"},

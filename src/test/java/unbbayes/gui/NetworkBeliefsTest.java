@@ -951,6 +951,16 @@ public class NetworkBeliefsTest {
 		private boolean newProbabilities;
 		private volatile int updates;
 		private volatile RuntimeException refusal;
+		private static volatile boolean failNextCompile;
+
+		@Override
+		public void run() {
+			if (failNextCompile) {
+				failNextCompile = false;
+				throw new IllegalStateException("not this network");
+			}
+			super.run();
+		}
 
 		private List<INode> observed() {
 			List<INode> all = new ArrayList<INode>();
@@ -1771,7 +1781,11 @@ public class NetworkBeliefsTest {
 		switchToChanging(new Changing());
 		click("X", 0);
 		List<NetworkWindow> before = networkWindows();
-		EdtTestSupport.runOnEdt(() -> ((JButton) find(window, "updateCopy")).doClick(0));
+		EdtTestSupport.runOnEdt(() -> {
+			window.validate();
+			assertTrue("the blue button is at the right end", find(window, "updateHere").getX() < find(window, "updateCopy").getX());
+			((JButton) find(window, "updateCopy")).doClick(0);
+		});
 		await(() -> networkWindows().size() == before.size() + 1
 				&& networkWindows().stream().anyMatch(w -> !before.contains(w) && w.getSingleEntityNetwork().getNode("X") == null));
 		EdtTestSupport.runOnEdt(() -> {
@@ -1808,6 +1822,32 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals(before, networkWindows());
 			assertEquals(2, observed().size());
+		});
+	}
+
+	/** A copy that doesn't compile isn't updated, and doesn't stay. */
+	@Test
+	public void aCopyThatDoesNotCompileIsNotUpdated() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		Changing algorithm = switchToChanging(new Changing());
+		click("L", 0);
+		List<NetworkWindow> before = networkWindows();
+		List<String> messages = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			Changing.failNextCompile = true;
+			((JButton) find(window, "updateCopy")).doClick(0);
+			List<NetworkWindow> copies = networkWindows();
+			copies.removeAll(before);
+			copies.get(0).getController().getSENController().setErrorReporter((title, message) -> messages.add(message));
+		});
+		await(() -> word("updateCopyNotPossible").equals(window.getStatus().getText()));
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Collections.singletonList("not this network"), messages);
+			assertEquals(before, networkWindows());
+			assertEquals(1, observed().size());
+			assertEquals(0, algorithm.updates);
 		});
 	}
 

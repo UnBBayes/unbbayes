@@ -37,6 +37,8 @@ final class UpdateLine extends JPanel {
 	/** <i>Update a copy</i>, the safe way for an update that changes the network. */
 	private final JButton copy = new JButton();
 	private final Runnable updateCopy;
+	/** The buttons and the keys. The keys stand before the blue button, which is at the right end. */
+	private final JPanel middle;
 	/** The keys of <i>Update now</i>, in the muted colour. */
 	private final JLabel keys = new JLabel(Shortcuts.isMac() ? "\u2318\u21a9" : "Ctrl+Enter") {
 		private static final long serialVersionUID = 1L;
@@ -86,18 +88,17 @@ final class UpdateLine extends JPanel {
 		copy.setName("updateCopy");
 		copy.setText(words.getString("updateCopy"));
 		copy.addActionListener(e -> {
-			used = true;
-			this.updateCopy.run();
+			this.updateCopy.run(); // the line stays, so its button isn't remembered as used
 		});
 		copy.setVisible(false);
 		keys.setName("updateKeys");
-		JPanel middle = new JPanel(new GridBagLayout()); // the button keeps its height beside a text of three lines
+		middle = new JPanel(new GridBagLayout()); // the button keeps its height beside a text of three lines
 		middle.setOpaque(false);
 		GridBagConstraints beside = new GridBagConstraints();
-		beside.insets = new Insets(0, 0, 0, UIScale.scale(12));
+		beside.insets = new Insets(0, UIScale.scale(12), 0, 0);
 		middle.add(keys, beside);
+		middle.add(button, beside);
 		middle.add(copy, beside);
-		middle.add(button);
 		JLabel mark = new JLabel("!"); // so that the colour isn't the only sign
 		mark.setName("updateMark");
 		mark.setFont(mark.getFont().deriveFont(Font.BOLD));
@@ -122,6 +123,7 @@ final class UpdateLine extends JPanel {
 		button.setText(name);
 		keys.setVisible(byKey);
 		copy.setVisible(false);
+		middle.setComponentZOrder(keys, 0);
 		button.putClientProperty("FlatLaf.style", byKey ? ModelHeader.MAIN_CHOICE : null); // the other one changes the network for good
 	}
 
@@ -136,6 +138,7 @@ final class UpdateLine extends JPanel {
 		copy.setToolTipText(not);
 		copy.putClientProperty("FlatLaf.style", not == null ? ModelHeader.MAIN_CHOICE : null);
 		keys.setVisible(not == null);
+		middle.setComponentZOrder(button, 0); // Update here, which can't be undone, isn't where the blue button usually is
 	}
 
 	/** Remembers that the keyboard is on the button, before something else takes it. */
