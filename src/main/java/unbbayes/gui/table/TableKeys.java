@@ -79,10 +79,14 @@ public final class TableKeys {
 		table.getColumnModel().setSelectionModel(new NumberColumns());
 	}
 
-	/** @return whether the selection takes in the names too, so that a copy has them: after Select all, or Shift+Home */
+	/**
+	 * @return whether a copy has the names: whole rows are selected, and in a way that would have taken in the column of names, as
+	 *         Select all does. Never a part of a row: pasted a column further on, its name would be taken as a number.
+	 */
 	static boolean namesAsked(JTable table) {
 		ListSelectionModel columns = table.getColumnModel().getSelectionModel();
-		return columns instanceof NumberColumns && ((NumberColumns) columns).names;
+		return columns instanceof NumberColumns && ((NumberColumns) columns).names
+				&& table.getSelectedColumnCount() == table.getColumnCount() - 1;
 	}
 
 	/** @return whether the table's own first column is out of sight, its names standing beside it */
@@ -98,7 +102,7 @@ public final class TableKeys {
 
 		@Override
 		public void setSelectionInterval(int anchor, int lead) {
-			boolean asked = anchor == 0 || lead == 0;
+			boolean asked = (anchor == 0) != (lead == 0); // Left or Home at the first number only stays there
 			super.setSelectionInterval(number(anchor), number(lead));
 			names = asked;
 		}

@@ -287,9 +287,17 @@ public class ModelTableDockTest {
 			table.selectAll();
 			String all = copy(table);
 			assertTrue(all, all.startsWith("yes\t") && all.contains("\nno\t"));
+			for (String key : new String[] {"selectPreviousColumn", "selectFirstColumn",
+					"selectPreviousColumnExtendSelection", "selectFirstColumnExtendSelection"}) {
+				table.changeSelection(0, 1, false, false);
+				press(table, key);
+				assertFalse(key + " " + copy(table), copy(table).startsWith("yes"));
+			}
 			table.changeSelection(0, 2, false, false);
-			table.getActionMap().get("selectFirstColumnExtendSelection")
-					.actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, "Shift+Home"));
+			press(table, "selectFirstColumnExtendSelection");
+			assertFalse("a part of a row: " + copy(table), copy(table).startsWith("yes"));
+			table.changeSelection(0, table.getColumnCount() - 1, false, false);
+			press(table, "selectFirstColumnExtendSelection");
 			assertTrue(copy(table), copy(table).startsWith("yes\t"));
 			table.changeSelection(0, 1, false, false);
 			assertFalse(copy(table), copy(table).startsWith("yes"));
@@ -302,6 +310,10 @@ public class ModelTableDockTest {
 			assertEquals(0.7f, tableOf("D").getValue(0), 1e-6f);
 			assertEquals(second, tableOf("D").getValue(2), 1e-6f);
 		});
+	}
+
+	private static void press(JTable table, String key) {
+		table.getActionMap().get(key).actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, key));
 	}
 
 	private static String copy(JTable table) {
