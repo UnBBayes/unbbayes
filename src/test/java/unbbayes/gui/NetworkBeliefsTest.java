@@ -469,11 +469,19 @@ public class NetworkBeliefsTest {
 			beliefs().choose(order);
 			String waits = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
 			assertTrue(waits, waits.startsWith("Order, Decide Second first"));
+			beliefs().observe((TreeVariable) first, Observation.is(0)); // deciding it doesn't give it a number
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(reason, beliefs().getAssumedSentence(first));
+			assertEquals("", beliefs().getMostLikelyText(first));
+			beliefs().choose(first);
+			String made = beliefs().getCanvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(made, made.startsWith("First. s0, ?. s1, \u2013"));
 			beliefs().observe((TreeVariable) second, Observation.is(0)); // what the sentence asks for
 		});
 		EdtTestSupport.runOnEdt(() -> {
 			assertNull(beliefs().getAssumedSentence(first));
-			assertTrue(beliefs().getMostLikelyText(first), beliefs().getMostLikelyText(first).startsWith("s0  "));
+			assertEquals("s0  " + String.format("%.1f", 59.3), beliefs().getMostLikelyText(first));
 		});
 	}
 

@@ -1310,12 +1310,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 		/**
 		 * The decision that such a reason says to make says the same, so that it doesn't send the user back. If two decisions have a
-		 * reason of their own, the earlier one's counts.
+		 * reason of their own, the earlier one's counts. A decision that is made can have one too: then the number of its chosen
+		 * option is missing, and the one that the engine gives for it is wrong.
 		 *
 		 * @return why the decision has no expected values yet, where it is the evidence that stands in the way, or null
 		 */
 		private String getMissingReason(Node node) {
 			BestPlan.Entry entry = getEntry(node);
+			if (entry == null && node instanceof DecisionNode && missing.containsKey(node)) { // made: the plan says nothing about it
+				return missingText((DecisionNode) node);
+			}
 			if (entry == null || entry.getStatus() != BestPlan.Status.DECIDE_FIRST || missing.isEmpty()) {
 				return null;
 			}
@@ -1324,8 +1328,11 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				Map.Entry<DecisionNode, MissingUtilities> earliest = missing.entrySet().iterator().next();
 				without = earliest.getValue().getDecision() == node ? earliest.getKey() : null;
 			}
-			return without == null ? null
-					: missing.get(without).getText(without, this::getName, ResourceController.newInstance().getDefaultLocale());
+			return without == null ? null : missingText(without);
+		}
+
+		private String missingText(DecisionNode without) {
+			return missing.get(without).getText(without, this::getName, ResourceController.newInstance().getDefaultLocale());
 		}
 
 		@Override
@@ -1355,9 +1362,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			Observation observation = updates.getCounted().get(node); // as the numbers, also while it is taken back and waits
 			int chosen = observation == null ? -1 : observation.getState();
 			float[] values = beliefs.get(node);
+			boolean unknown = getMissingReason(node) != null;
 			List<ChoiceRows.Row> rows = new ArrayList<ChoiceRows.Row>();
 			for (int i = 0; i < values.length; i++) {
-				rows.add(new ChoiceRows.Row(node.getStateAt(i), chosen < 0 || chosen == i ? null : "\u2013", chosen < 0 || chosen == i ? values[i] : Double.NaN, chosen == i));
+				boolean counts = chosen < 0 || chosen == i;
+				rows.add(new ChoiceRows.Row(node.getStateAt(i), !counts ? "\u2013" : unknown ? "?" : null,
+						counts && !unknown ? values[i] : Double.NaN, chosen == i));
 			}
 			return rows;
 		}
@@ -1381,7 +1391,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			}
 			BestPlan.Entry entry = getEntry(node);
 			if (entry == null) {
-				return node instanceof DecisionNode ? words.getString("beliefCardExpectedValue") : null;
+				return node instanceof DecisionNode && getMissingReason(node) == null ? words.getString("beliefCardExpectedValue") : null;
 			}
 			switch (entry.getStatus()) {
 			case EXPECTED_UTILITIES:
@@ -1569,7 +1579,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			if (choices != null && entry != null && entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
 				return words.getString("listDepends"); // there is no one best option to name
 			}
-			if (choices == null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
+			if (choices == null || getMissingReason(node) != null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
 				return "";
 			}
 			return choices.stream().filter(ChoiceRows.Row::isBest).findFirst()
