@@ -36634,7 +36634,7 @@ public class MarkovEngineTest extends TestCase {
 			// if number of parents matches and all parents in old node are included in parents of new node, then they are equal
 			assertEquals(oldNode.getParentNodes().size(), newNode.getParentNodes().size());
 			for (INode oldParent : oldNode.getParentNodes()) {
-				assertTrue(oldParent + " is supposed to be a parent of " + newNode, newNode.getParentNodes().contains(oldParent));
+				assertTrue(oldParent + " is supposed to be a parent of " + newNode, unbbayes.prs.SameName.contains(newNode.getParentNodes(), oldParent));
 			}
 			// check that number of states are the same
 			assertEquals(oldNode.getName(), oldNode.getStatesSize(), newNode.getStatesSize());
@@ -36858,7 +36858,7 @@ public class MarkovEngineTest extends TestCase {
 			// if number of parents matches and all parents in old node are included in parents of new node, then they are equal
 			assertEquals(oldNode.getParentNodes().size(), newNode.getParentNodes().size());
 			for (INode oldParent : oldNode.getParentNodes()) {
-				assertTrue(oldParent + " is supposed to be a parent of " + newNode, newNode.getParentNodes().contains(oldParent));
+				assertTrue(oldParent + " is supposed to be a parent of " + newNode, unbbayes.prs.SameName.contains(newNode.getParentNodes(), oldParent));
 			}
 			// check that number of states are the same
 			assertEquals(oldNode.getName(), oldNode.getStatesSize(), newNode.getStatesSize());

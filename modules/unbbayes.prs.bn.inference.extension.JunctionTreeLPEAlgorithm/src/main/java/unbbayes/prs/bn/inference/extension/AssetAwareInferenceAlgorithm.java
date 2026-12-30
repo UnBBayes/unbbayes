@@ -19,6 +19,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.SameName;
 import unbbayes.prs.bn.AssetNetwork;
 import unbbayes.prs.bn.AssetNode;
 import unbbayes.prs.bn.Clique;
@@ -2093,7 +2094,9 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 							+ " is neither a hard nor a negative evidence, so it is not kept as permanent evidence.");
 					continue;
 				}
-				getPermanentEvidenceMap().put((TreeVariable)entry.getKey(), state);
+				// the caller may hold the node of another network: a node already kept under the same name stays the key (issue #37)
+				TreeVariable key = SameName.find(getPermanentEvidenceMap().keySet(), entry.getKey());
+				getPermanentEvidenceMap().put(key == null ? (TreeVariable)entry.getKey() : key, state);
 			}
 		}
 		
