@@ -436,7 +436,8 @@ public class OptionsDialogTest {
 				button(dialog, accepted ? "ok" : "cancel").doClick(0);
 
 				assertEquals(!accepted, controller.getSENController().isToGroupCPTHeaders());
-				assertEquals(accepted, window.getNetWindowEdition().isUseFloatingColumn());
+				// on to begin with in this window (#2987), so the click that OK keeps turns it off
+				assertEquals(!accepted, window.getNetWindowEdition().isUseFloatingColumn());
 				assertEquals("full names at first", !accepted, NamesPreference.isFull());
 				assertEquals(accepted, controller.getSingleEntityNetwork().isCreateLog());
 				if (accepted) {
