@@ -1527,7 +1527,7 @@ function Flow({ store, messages, fitView = true, layouter, start, model }: Canva
           [
             {
               items: [
-                ...(model ? [{ label: messages.gallery.aboutTitle, onSelect: toggleAbout, inBar: true }] : []),
+                ...(model ? [{ label: messages.gallery.aboutTitle, onSelect: toggleAbout }] : []),
                 { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
                 { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
                 { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },

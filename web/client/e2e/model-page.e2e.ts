@@ -21,6 +21,17 @@ test('a model is shown for looking only, and two clicks make one copy', async ({
   await expect(about).toBeHidden();
   await page.getByRole('button', { name: 'About', exact: true }).click();
   await expect(about).toBeVisible();
+  // where the bar is short, the menu opens it: a small window, and a phone
+  await about.getByRole('button', { name: 'Close' }).click();
+  for (const width of [800, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'About this model' }).click();
+    await expect(about).toBeVisible();
+    await about.getByRole('button', { name: 'Close' }).click();
+    await expect(about).toBeHidden();
+  }
+  await page.setViewportSize({ width: 1400, height: 860 });
   expect(made).toEqual([]);
 
   const open = page.getByRole('complementary', { name: 'Gallery model' }).getByRole('button', { name: 'Open a copy' });
