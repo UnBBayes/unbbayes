@@ -313,6 +313,11 @@ final class Answer {
 		return numbers;
 	}
 
+	/** @return whether the node is a number with an observed value, which there is nothing to calculate about */
+	boolean isObservedNumber(Node node) {
+		return observedNumbers.containsKey(node);
+	}
+
 	/** @return whether the node is a number that nobody observed, so that it has a curve and an average in the place of states */
 	boolean isNumber(Node node) {
 		return numbers != null && !observedNumbers.containsKey(node) && ssbn.getNumbers().isNumber(node);

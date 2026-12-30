@@ -147,6 +147,8 @@ class BeliefsView extends JPanel {
 	/** Told when a number that takes longer to calculate is ready, so that the cards and the lists show it too. */
 	private final Runnable numberReady = this::showNumbers;
 	private final JTextArea close = Look.wrapped("");
+	/** What an observed number was observed at, in the place of bars. */
+	private final JLabel value = new JLabel();
 	private final JTextArea missedHere = Look.wrapped("");
 	private final JTextArea changed = Look.wrapped("");
 	private final JTextArea fromKnowledgeBase;
@@ -313,8 +315,9 @@ class BeliefsView extends JPanel {
 		numberPart.setName("beliefsNumber");
 		numberPart.setOpaque(false);
 		close.setName("beliefsClose");
+		value.setName("beliefsValue");
 		close.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(8), 0));
-		addTo(details, name, space(12), bars, numberPart, close, missedHere, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
+		addTo(details, name, space(12), value, bars, numberPart, close, missedHere, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
 		panel.setName("beliefsPanel");
 		panel.setContent(details);
 		panel.addCloseListener(e -> columns().setPanelOpen(false));
@@ -450,6 +453,7 @@ class BeliefsView extends JPanel {
 		nodes.setTexts(null, null);
 		bars.setNode(null);
 		bars.setVisible(true);
+		value.setVisible(false);
 		numberPart.removeAll();
 		numberPanel = null;
 		close.setVisible(false);
@@ -497,6 +501,11 @@ class BeliefsView extends JPanel {
 		@Override
 		public double getBelief(Node node, int state) {
 			return answer.beliefIn(node, state);
+		}
+
+		@Override
+		public boolean hasNumbers(Node node) {
+			return !answer.isObservedNumber(node) && NodeBeliefs.super.hasNumbers(node); // its value says all
 		}
 
 		@Override
@@ -597,11 +606,11 @@ class BeliefsView extends JPanel {
 	/** @return the most likely state and its number; an observed one needs no number, which leaves more room for the name */
 	private String mostLikely(Node node) {
 		if (answer.isNumber(node)) {
-			return (answer.isApproximate(node) ? NumberTexts.CLOSE : "") + NumberTexts.caption(answer.numberOf(node));
+			return NumberTexts.beside(answer.numberOf(node), null, null);
 		}
 		int state = answer.mostLikely(node);
 		return isObserved(node) ? node.getStateAt(state)
-				: node.getStateAt(state) + " " + (answer.isApproximate(node) ? NumberTexts.CLOSE : "") + percent.format(answer.beliefIn(node, state));
+				: node.getStateAt(state) + " " + (answer.isApproximate(node) ? NumberTexts.CLOSE + " " : "") + percent.format(answer.beliefIn(node, state));
 	}
 
 	private void showEvidence() {
@@ -669,11 +678,16 @@ class BeliefsView extends JPanel {
 		panel.setTitle(null, words.get(asked ? "beliefsAnswer" : "beliefsOther"));
 		name.setText(answer.nameOf(node));
 		boolean number = answer.isNumber(node);
-		bars.setNode(number ? null : node);
-		bars.setVisible(!number);
+		boolean observed = answer.isObservedNumber(node);
+		bars.setNode(number || observed ? null : node);
+		bars.setVisible(!number && !observed);
+		value.setText(observed ? answer.observedState(node) : "");
+		value.setFont(value.getFont().deriveFont(Font.BOLD));
+		value.setVisible(observed);
 		if (numberPanel != null) {
 			numberPanel.setVisible(number && numberPanel.showNumber(node));
 		}
+		name.setVisible(numberPanel == null || !numberPanel.isVisible()); // Core's panel has the name, with the curve's sign
 		String why = answer.whyClose(node);
 		close.setText(why == null ? "" : why);
 		close.setVisible(why != null);
@@ -700,7 +714,7 @@ class BeliefsView extends JPanel {
 
 	/** @return what the user's own observations did to the state that changed most; empty while there are none */
 	private String whatChanged(Node node) {
-		if (answer.getAdded().isEmpty() || answer.isNumber(node)) { // the panel of a number says what it was before
+		if (answer.getAdded().isEmpty() || answer.isNumber(node) || answer.isObservedNumber(node)) { // the panel of a number says what it was before
 			return "";
 		}
 		int most = -1;
@@ -734,7 +748,11 @@ class BeliefsView extends JPanel {
 			return text.append(numberText(node)).append('\n').toString();
 		}
 		for (int state : answer.statesOf(node)) {
-			text.append(node.getStateAt(state)).append('\t').append(percent.format(answer.beliefIn(node, state))).append('\n');
+			text.append(node.getStateAt(state));
+			if (!answer.isObservedNumber(node)) {
+				text.append('\t').append(percent.format(answer.beliefIn(node, state)));
+			}
+			text.append('\n');
 		}
 		return text.toString();
 	}
