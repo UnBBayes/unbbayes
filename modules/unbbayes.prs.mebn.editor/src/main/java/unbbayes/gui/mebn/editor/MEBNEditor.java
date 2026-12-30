@@ -1682,8 +1682,17 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void describe(Object element, String text) {
+			if (describing != element) {
+				startDescription(element); // before the letter goes into the model
+			}
+			EditorController.setDescription(element, text);
+		}
+
+		@Override
 		public void described() {
-			controller.editedElsewhere();
+			flushDescription();
+			controller.editedByStep();
 		}
 
 		@Override
@@ -1698,9 +1707,24 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void setColour(List<Node> nodes, Color colour) {
-			edit(null, null, () -> nodes.forEach(node -> NodeLook.setOwnColour(node, colour)),
-					nodes.size() == 1 ? words.get("colourChanged", Part.label(nodes.get(0), words))
-							: words.get("coloursChanged", nodes.size()));
+			if (!mayEdit(null, null)) {
+				return;
+			}
+			List<Node> changed = new ArrayList<>(nodes);
+			List<Color> before = changed.stream().map(Node::getColor).collect(Collectors.toList());
+			changed.forEach(node -> NodeLook.setOwnColour(node, colour));
+			List<Color> after = changed.stream().map(Node::getColor).collect(Collectors.toList());
+			String said = changed.size() == 1 ? words.get("colourChanged", Part.label(changed.get(0), words))
+					: words.get("coloursChanged", changed.size());
+			if (after.equals(before)) {
+				status.setText(said);
+				return;
+			}
+			String step = changed.size() == 1 ? words.get("stepColour", canvas.shortName(changed.get(0)))
+					: words.get("stepColours", changed.size());
+			canvas.addStep(new ChangeStep(step, said, changed, () -> paint(changed, before), () -> paint(changed, after), MEBNEditor.this::restored));
+			controller.editedByStep();
+			canvas.offerUndo(said);
 		}
 
 		@Override
@@ -1757,6 +1781,90 @@ public class MEBNEditor extends JPanel {
 			status.setText(said);
 		} else if (said != null) {
 			canvas.offerUndo(said);
+		}
+	}
+
+	private static void paint(List<Node> nodes, List<Color> colours) {
+		for (int i = 0; i < nodes.size(); i++) {
+			nodes.get(i).setColor(colours.get(i));
+		}
+	}
+
+	/** The element whose description is being typed; null else. */
+	private transient Object describing;
+	/** The step of that visit to the field, and the description before it: as the model had it, and as the field showed it. */
+	private transient ChangeStep description;
+	private transient String describedBefore, shownBefore;
+	/** What the model had when the visit ended, for <i>Redo</i>. */
+	private transient String[] describedAfter;
+
+	/** @return the description as the model has it, which may be the name */
+	private static String descriptionOf(Object element) {
+		return element instanceof MFrag ? ((MFrag) element).getDescription()
+				: element instanceof Node ? ((Node) element).getDescription()
+						: ((MultiEntityBayesianNetwork) element).getDescription();
+	}
+
+	/**
+	 * Adds the step of a visit to a description field with its first letter, so that <i>Undo</i> names it while it's typed, and no
+	 * offer of an older step stays in the status line.
+	 */
+	private void startDescription(Object element) {
+		flushDescription();
+		String before = descriptionOf(element);
+		String[] after = new String[1];
+		String name = element instanceof Node ? canvas.shortName((Node) element) : RenameField.nameOf(element);
+		ChangeStep step = new ChangeStep(words.get("stepDescription", name), null, element,
+				() -> EditorController.setDescription(element, before), () -> EditorController.setDescription(element, after[0]),
+				this::restored);
+		canvas.addStep(step);
+		describing = element;
+		description = step;
+		describedBefore = before;
+		shownBefore = EditorController.getDescription(element);
+		describedAfter = after;
+	}
+
+	/** The visit to the description field ends: the step keeps what was typed, or goes when that is what was there before. */
+	private void flushDescription() {
+		Object element = describing;
+		if (element == null) {
+			return;
+		}
+		describing = null;
+		if (EditorController.getDescription(element).equals(shownBefore)) {
+			EditorController.setDescription(element, describedBefore);
+			description.drop();
+		} else {
+			describedAfter[0] = descriptionOf(element);
+		}
+	}
+
+	/** Shows what <i>Undo</i> or <i>Redo</i> changed of a name, a description or a colour. */
+	private void restored(ChangeStep step, boolean undone) {
+		header.views.setSelectedIndex(0);
+		canvas.quietly(() -> show(step.getShown()));
+		controller.editedByStep();
+		if (undone) {
+			status.setText(words.get("undone", step.getWholeName()));
+		} else if (step.getSaid() != null) {
+			canvas.offerUndo(step.getSaid());
+		} else {
+			status.setText(words.get("ready"));
+		}
+	}
+
+	/** Opens the MFrag of what changed and selects it. */
+	private void show(Object element) {
+		if (element instanceof List) {
+			@SuppressWarnings("unchecked")
+			List<Node> nodes = (List<Node>) element;
+			open(nodes.get(0));
+			if (nodes.size() > 1) {
+				selectOnCanvas(nodes);
+			}
+		} else {
+			open(element);
 		}
 	}
 
@@ -1822,6 +1930,8 @@ public class MEBNEditor extends JPanel {
 
 	/** The colour of the plug-in's node that is shown; else null. */
 	private Appearance pluginAppearance;
+	/** The description field in the inspector of a plug-in node; null when another node or none is shown. */
+	private Description pluginDescription;
 
 	private void inspect(Object selection) {
 		if (asking) {
@@ -1851,11 +1961,13 @@ public class MEBNEditor extends JPanel {
 			// what the user is typing in the plug-in's panel stays
 			pluginContent.setShownName(Part.label(pluginNode, words));
 			pluginAppearance.refresh();
+			pluginDescription.refresh(EditorController.getDescription(pluginNode));
 			return;
 		}
 		pluginNode = null;
 		pluginContent = null;
 		pluginAppearance = null;
+		pluginDescription = null;
 		if (selection instanceof List) {
 			inspector.setTitle(null, words.get("severalSelected", ((List<?>) selection).size()));
 			@SuppressWarnings("unchecked")
@@ -1888,10 +2000,10 @@ public class MEBNEditor extends JPanel {
 		pluginAppearance = new Appearance(Collections.singletonList(node), words, partHost);
 		content.addPart(pluginAppearance);
 		content.addPart(PartPanel.title(words.get("description"), null));
-		Description description = new Description(words.get("description"), words.get("descriptionNode"),
-				text -> EditorController.setDescription(node, text), partHost::described);
-		description.refresh(EditorController.getDescription(node));
-		content.addPart(description);
+		pluginDescription = new Description(words.get("description"), words.get("descriptionNode"),
+				text -> partHost.describe(node, text), partHost::described);
+		pluginDescription.refresh(EditorController.getDescription(node));
+		content.addPart(pluginDescription);
 		shownContent = content;
 		inspector.setContent(content);
 		pauseContent();
@@ -4048,11 +4160,11 @@ public class MEBNEditor extends JPanel {
 		/** Something changed that isn't a step: the steps before it would bring back a model that never was. */
 		private void forgetSteps() {
 			forgetOffer();
-			if (getUndoManager().canUndoOrRedo()) {
-				getUndoManager().discardAllEdits();
-				if (status.getText().equals(stepSaid)) {
-					status.setText(stepSaid); // without the offer
-				}
+			describing = null; // it began before this change
+			// without asking first: with a dropped step at the end, canUndoOrRedo() only asks whether something can be redone
+			getUndoManager().discardAllEdits();
+			if (status.getText().equals(stepSaid)) {
+				status.setText(stepSaid); // without the offer
 			}
 		}
 
@@ -4068,6 +4180,7 @@ public class MEBNEditor extends JPanel {
 
 		/** Adds a step. An offer in the status line goes: its <i>Undo</i> would take back this step, not what it names. */
 		void addStep(UndoableEdit step) {
+			flushDescription(); // it was typed first
 			getUndoManager().addEdit(step);
 			forgetOffer();
 			if (status.getText().equals(stepSaid)) {
@@ -4078,6 +4191,18 @@ public class MEBNEditor extends JPanel {
 		void offerUndo(String said) {
 			stepSaid = said;
 			status.setText(said, words.get("undo"), this::undo);
+		}
+
+		@Override
+		public void undo() {
+			flushDescription();
+			super.undo();
+		}
+
+		@Override
+		public void redo() {
+			flushDescription();
+			super.redo();
 		}
 
 		@Override

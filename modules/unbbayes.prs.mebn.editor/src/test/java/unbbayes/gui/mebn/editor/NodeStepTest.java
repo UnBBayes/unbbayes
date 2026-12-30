@@ -164,7 +164,7 @@ public class NodeStepTest {
 	}
 
 	/** What an .owl file says, one fact a line. Its writer doesn't always nest and order the same facts in the same way. */
-	private static String facts(File owl) throws Exception {
+	static String facts(File owl) throws Exception {
 		TreeSet<String> facts = new TreeSet<String>();
 		for (Element thing : children(DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(owl).getDocumentElement())) {
 			read(thing, facts);
