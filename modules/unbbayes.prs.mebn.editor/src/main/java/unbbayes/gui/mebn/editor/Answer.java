@@ -583,7 +583,7 @@ final class Answer {
 
 	/**
 	 * @return what the log says of the probability of the evidence as it is now: the percentage, or why there is none; null if the algorithm has no
-	 *         such number, or the new probabilities only just fit together
+	 *         such number, the new probabilities only just fit together, or all the observed numbers are whole
 	 */
 	String evidenceLine(Words words, Locale locale) {
 		if (!(ssbn.getAlgorithm() instanceof JunctionTreeAlgorithm)) {
@@ -597,8 +597,10 @@ final class Answer {
 				real = nameOf(node);
 			}
 		}
-		if (real != null) {
-			return words.get("logNoEvidenceProbability", real);
+		if (!observedNumbers.isEmpty()) {
+			// Core makes the largest entry of an observed number's table 1, so the engine's number is not the probability. When all of them
+			// are whole there is one, but not from here: the log says nothing
+			return real == null ? null : words.get("logNoEvidenceProbability", real);
 		}
 		JunctionTreeAlgorithm algorithm = (JunctionTreeAlgorithm) ssbn.getAlgorithm();
 		SoftEvidenceFit fit = algorithm.getSoftEvidenceFit();
