@@ -466,7 +466,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		}
 		if (!fitted) {
 			fitted = true;
-			SwingUtilities.invokeLater(() -> canvas.zoomToOpen(canvas::getSelectedBox)); // when it has its size
+			// the first time Beliefs has no selected card of its own: the node that is selected in Model counts
+			Node inModel = window.getController().getSelectedNode();
+			SwingUtilities.invokeLater(() -> canvas.zoomToOpen(() -> canvas.boxOf(inModel))); // when it has its size
 		}
 	}
 

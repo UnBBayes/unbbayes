@@ -60,11 +60,11 @@ public class OpenAtASizeThatFitsTest {
 		EdtTestSupport.settle();
 	}
 
-	/** @param spread how many times further apart than in the file the nodes are */
 	/** What a test changes in the network before it opens. */
 	private Consumer<ProbabilisticNetwork> file = network -> {
 	};
 
+	/** @param spread how many times further apart than in the file the nodes are */
 	private void open(String style, int spread) throws Throwable {
 		open(style, spread, 1100, 800);
 	}
@@ -90,6 +90,17 @@ public class OpenAtASizeThatFitsTest {
 		for (int i = 0; i < 5; i++) { // the window gets its size in several steps
 			EdtTestSupport.settle();
 		}
+	}
+
+	private static Component named(java.awt.Container in, String name) {
+		for (Component child : in.getComponents()) {
+			Component found = name.equals(child.getName()) ? child
+					: child instanceof java.awt.Container ? named((java.awt.Container) child, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	private Rectangle networkInView() {
@@ -129,6 +140,26 @@ public class OpenAtASizeThatFitsTest {
 		});
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(this::assertAllInView);
+	}
+
+	/** A node that is selected in Model is in view when Beliefs shows for the first time. */
+	@Test
+	public void theNodeSelectedInModelIsInViewInASmallWindowsBeliefs() throws Throwable {
+		open("new", 1, 640, 400);
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().selectNode(window.getSingleEntityNetwork().getNode("E"));
+			((javax.swing.AbstractButton) named(window, "seeBeliefs")).doClick(0);
+		});
+		for (int i = 0; i < 50 && (window.isCompiling() || i < 8); i++) { // it compiles first
+			Thread.sleep(100);
+			EdtTestSupport.settle();
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = window.getBeliefs().getCanvas();
+			Rectangle card = canvas.boxOf(window.getSingleEntityNetwork().getNode("E"));
+			assertEquals(1, canvas.getZoom(), 0);
+			assertTrue("its card " + card + " is in " + canvas.getVisibleRect(), canvas.getVisibleRect().contains(card));
+		});
 	}
 
 	/** The top left of a network can be empty: then the topmost node is brought into view. */
