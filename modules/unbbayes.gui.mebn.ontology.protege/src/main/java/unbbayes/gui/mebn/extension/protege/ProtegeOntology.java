@@ -1,5 +1,10 @@
 package unbbayes.gui.mebn.extension.protege;
 
+import unbbayes.gui.mebn.plugin.ontology.ExampleFact;
+import org.semanticweb.owlapi.model.OWLDataPropertyAssertionAxiom;
+import org.semanticweb.owlapi.model.OWLObjectPropertyAssertionAxiom;
+import org.semanticweb.owlapi.model.AxiomType;
+import java.util.Comparator;
 import java.awt.Component;
 import java.io.File;
 import java.net.URI;
@@ -102,6 +107,39 @@ class ProtegeOntology implements ModelOntology {
 
 	private static Collection<String> addresses(Collection<IRI> some) {
 		return some == null ? null : some.stream().map(IRI::toString).collect(Collectors.toList());
+	}
+
+	@Override
+	public void setSubjectOf(Argument argument, String property) {
+		clear(argument);
+		IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, argument, IRI.create(property));
+	}
+
+	@Override
+	public void setObjectOf(Argument argument, String property) {
+		clear(argument);
+		IRIAwareMultiEntityBayesianNetwork.addObjectToMEBN(model, argument, IRI.create(property));
+	}
+
+	@Override
+	public ExampleFact getExample(String property) {
+		IRI wanted = IRI.create(property);
+		List<ExampleFact> facts = new ArrayList<ExampleFact>();
+		for (OWLOntology one : ontology(model).getImportsClosure()) {
+			for (OWLObjectPropertyAssertionAxiom fact : one.getAxioms(AxiomType.OBJECT_PROPERTY_ASSERTION)) {
+				if (!fact.getProperty().isAnonymous() && fact.getProperty().asOWLObjectProperty().getIRI().equals(wanted)
+						&& !fact.getSubject().isAnonymous() && !fact.getObject().isAnonymous()) {
+					facts.add(new ExampleFact(fact.getSubject().asOWLNamedIndividual().getIRI().toString(),
+							fact.getObject().asOWLNamedIndividual().getIRI().toString()));
+				}
+			}
+			for (OWLDataPropertyAssertionAxiom fact : one.getAxioms(AxiomType.DATA_PROPERTY_ASSERTION)) {
+				if (fact.getProperty().asOWLDataProperty().getIRI().equals(wanted) && !fact.getSubject().isAnonymous()) {
+					facts.add(new ExampleFact(fact.getSubject().asOWLNamedIndividual().getIRI().toString(), fact.getObject().getLiteral()));
+				}
+			}
+		}
+		return facts.stream().min(Comparator.comparing(ExampleFact::getSubject).thenComparing(ExampleFact::getValue)).orElse(null);
 	}
 
 	@Override

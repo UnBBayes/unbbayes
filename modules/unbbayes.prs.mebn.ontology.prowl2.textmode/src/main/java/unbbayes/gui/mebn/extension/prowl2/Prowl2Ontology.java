@@ -5,17 +5,20 @@ import java.io.File;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.swing.JDialog;
 
 import org.semanticweb.owlapi.io.IRIDocumentSource;
 import org.semanticweb.owlapi.model.AddImport;
+import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLImportsDeclaration;
 import org.semanticweb.owlapi.model.OWLOntology;
@@ -31,6 +34,7 @@ import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
 import unbbayes.gui.mebn.extension.OWLPropertyViewerPanel;
 import unbbayes.gui.mebn.extension.PropertySelectionDialog;
 import unbbayes.gui.mebn.extension.Prowl2Icons;
+import unbbayes.gui.mebn.plugin.ontology.ExampleFact;
 import unbbayes.gui.mebn.plugin.ontology.ImportRefusedException;
 import unbbayes.gui.mebn.plugin.ontology.ImportedOntology;
 import unbbayes.gui.mebn.plugin.ontology.ModelOntology;
@@ -101,6 +105,43 @@ class Prowl2Ontology implements ModelOntology {
 
 	private static Collection<String> addresses(Collection<IRI> some) {
 		return some == null ? null : some.stream().map(IRI::toString).collect(Collectors.toList());
+	}
+
+	@Override
+	public void setSubjectOf(Argument argument, String property) {
+		clear(argument);
+		IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, argument, IRI.create(property));
+	}
+
+	@Override
+	public void setObjectOf(Argument argument, String property) {
+		clear(argument);
+		IRIAwareMultiEntityBayesianNetwork.addObjectToMEBN(model, argument, IRI.create(property));
+	}
+
+	@Override
+	public ExampleFact getExample(String property) {
+		IRI wanted = IRI.create(property);
+		Stream<ExampleFact> facts;
+		if (property.equals(OwlProperty.rdfType(null).getAddress())) {
+			facts = ontology.importsClosure().flatMap(one -> one.axioms(AxiomType.CLASS_ASSERTION))
+					.filter(fact -> fact.getIndividual().isNamed() && !fact.getClassExpression().isAnonymous())
+					.map(fact -> new ExampleFact(fact.getIndividual().asOWLNamedIndividual().getIRI().toString(),
+							fact.getClassExpression().asOWLClass().getIRI().toString()));
+		} else {
+			facts = Stream.concat(
+					ontology.importsClosure().flatMap(one -> one.axioms(AxiomType.OBJECT_PROPERTY_ASSERTION))
+							.filter(fact -> !fact.getProperty().isAnonymous()
+									&& fact.getProperty().asOWLObjectProperty().getIRI().equals(wanted)
+									&& fact.getSubject().isNamed() && fact.getObject().isNamed())
+							.map(fact -> new ExampleFact(fact.getSubject().asOWLNamedIndividual().getIRI().toString(),
+									fact.getObject().asOWLNamedIndividual().getIRI().toString())),
+					ontology.importsClosure().flatMap(one -> one.axioms(AxiomType.DATA_PROPERTY_ASSERTION))
+							.filter(fact -> fact.getProperty().asOWLDataProperty().getIRI().equals(wanted) && fact.getSubject().isNamed())
+							.map(fact -> new ExampleFact(fact.getSubject().asOWLNamedIndividual().getIRI().toString(),
+									fact.getObject().getLiteral())));
+		}
+		return facts.min(Comparator.comparing(ExampleFact::getSubject).thenComparing(ExampleFact::getValue)).orElse(null);
 	}
 
 	@Override

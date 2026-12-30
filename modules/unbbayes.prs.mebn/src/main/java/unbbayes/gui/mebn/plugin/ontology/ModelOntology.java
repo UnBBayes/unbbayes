@@ -36,6 +36,21 @@ public interface ModelOntology {
 	/** @return the properties that an argument is the object of; may be empty or null */
 	Collection<String> getObjectOf(Argument argument);
 
+	/**
+	 * Says that an argument is the one that a property's facts are about: the property of its node, or another one that then
+	 * links this argument. What was said about the argument before goes.
+	 */
+	void setSubjectOf(Argument argument, String property);
+
+	/** As {@link #setSubjectOf}, for an argument that is the value in a property's facts. */
+	void setObjectOf(Argument argument, String property);
+
+	/**
+	 * @return one fact that the ontology, or what it imports, states with the property; always the same one for the same facts.
+	 *         Null if there is none
+	 */
+	ExampleFact getExample(String property);
+
 	/** Forgets how an argument fits. */
 	void clear(Argument argument);
 
