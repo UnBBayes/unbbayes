@@ -964,6 +964,14 @@ public class SENController {
 	/** What the status line says after {@link #enterFileEvidence()}, and what it said before, which the next change of the evidence puts back. */
 	private String enteredStatus, compiledStatus;
 
+	/** how many findings of the file {@link #enteredStatus} speaks of; 0 if it says something else */
+	private int fileFindings;
+
+	/** @return how many findings of the file the status line still speaks of, else 0 */
+	public int getFileFindingsInStatus() {
+		return enteredStatus != null && enteredStatus.equals(screen.getStatus().getText()) ? fileFindings : 0;
+	}
+
 	/** @return the evidence that {@link #enterFileEvidence()} will enter; empty after it, and if the file had none */
 	public FileEvidence getFileEvidence() {
 		return fileEvidence;
@@ -1046,6 +1054,7 @@ public class SENController {
 			compiledStatus = status;
 		} // else it says that the evidence waits, and goes with this notice at the next change of the evidence
 		enteredStatus = copyNotice + " " + status;
+		fileFindings = 0;
 		copyNotice = null;
 		screen.setStatus(enteredStatus, screen.getStatus().getToolTipText());
 	}
@@ -1103,6 +1112,7 @@ public class SENController {
 	private void sayThatEvidenceWaits(String key) {
 		compiledStatus = screen.getStatus().getText();
 		enteredStatus = resource.getString(key);
+		fileFindings = 0;
 		screen.setStatus(enteredStatus);
 	}
 
@@ -1209,6 +1219,7 @@ public class SENController {
 		if (problem == null && impossibleOptionsStatus == null) {
 			compiledStatus = screen.getStatus().getText();
 			enteredStatus = MessageFormat.format(resource.getString("fileEvidenceEntered"), entered) + " " + compiledStatus;
+			fileFindings = entered;
 			screen.setStatus(enteredStatus, screen.getStatus().getToolTipText());
 		}
 		remember();
