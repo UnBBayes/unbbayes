@@ -158,6 +158,17 @@ export async function createNetwork(name: string, fetcher: typeof fetch = fetch)
   );
 }
 
+/** The person's copy of a gallery model (#1339): a new one, or the untouched one that they already have. */
+export async function copyModel(ref: string, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+  return view(
+    await fetcher('/api/networks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ from: ref }),
+    }),
+  );
+}
+
 /** A network as GET /api/networks lists it (NetworkService.Listed, #904). */
 export interface ListedNetwork {
   id: string;

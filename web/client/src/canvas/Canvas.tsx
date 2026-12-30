@@ -46,6 +46,10 @@ import { ShareDialog } from '../account/ShareDialog';
 import { ShareNote } from '../account/ShareNote';
 import { GivenStrip } from '../account/GivenStrip';
 import { SharedStrip } from '../account/SharedStrip';
+import { NoteBeside } from '../account/NoteBeside';
+import { START_PAGE } from '../account/account';
+import type { ModelShown } from '../gallery/model';
+import { ModelStrip } from '../gallery/ModelStrip';
 import { OnlyWatchChip, OnlyWatchNote, ViewOnlyChip, ViewOnlyNote, onlyExplains, whyViewOnly } from '../account/ViewOnly';
 import { AccountError } from '../account/account';
 import type { May } from '../account/messages';
@@ -131,6 +135,8 @@ export interface CanvasProps {
   layouter?: Layouter;
   /** For tests: how New network and Open a file reach the service and the next page (#1256). */
   start?: Partial<StartDeps>;
+  /** Set on a gallery model's page (#1339): the store then shows a model that nobody can change. */
+  model?: ModelShown;
 }
 
 export function Canvas(props: CanvasProps) {
@@ -184,7 +190,7 @@ function saveLeftPanel(open: boolean) {
   }
 }
 
-function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
+function Flow({ store, messages, fitView = true, layouter, start, model }: CanvasProps) {
   const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, given, viewOnly, onlyOwnerEdits, watching, ended, full, waiting, late, keptMade, signInEnded, dropped, notMade } = useNetwork(store);
   const { state: signIn, account, metLimit, refused, refresh, notify, explain: explainFailure, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
@@ -205,7 +211,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       void refresh(); // the top bar still shows who was signed in
     }
   }, [ended, signInEnded, refresh]);
-  const endedLegacy = useEndedLegacy(store.networkId);
+  const endedLegacy = useEndedLegacy(store.networkId); // never of a model: this browser keeps no token for one
   // with sign-in on, only its maker's browser may rename a network made before accounts (#2972)
   const canEdit = status !== 'closed' && !viewOnly;
   const canRename = canEdit && mayRename;
@@ -461,7 +467,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       return; // the sign-in ended or is another's, but the connection is still the first one's: its networks are not noted
     }
     // once `ready` has said whose it is, and the server who is signed in: that decides whether it is noted (#1349)
-    if (openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
+    // a model is not one of the person's networks
+    if (!model && openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
       noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member ? 'link' : 'own');
     }
   }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, signInEnded]);
@@ -1468,7 +1475,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       )}
       <TopBar
         messages={messages}
-        homeHref={homeUrl()}
+        homeHref={model ? START_PAGE : homeUrl()}
         renaming={renaming}
         onRenaming={setRenaming}
         onRename={doc && canRename ? (name) => send({ action: 'rename_network', args: { name } }) : undefined}
@@ -1481,14 +1488,17 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         title={doc?.name ?? messages.title}
         badge={doc && (explain ? <ViewOnlyChip messages={messages} watching={watching} explain={explain} /> : own && onlyOwnerEdits && status !== 'closed' && <OnlyWatchChip messages={messages} onOpen={setChipOpen} />)}
         exportHint={messages.exportHint}
-        onShare={canAskToShare ? share : undefined}
+        onShare={canAskToShare && !model ? share : undefined}
         exports={
           doc
             ? [
-                { label: messages.exportNet, href: exportUrl(doc.networkId, 'net') },
-                { label: messages.exportNetGz, href: exportUrl(doc.networkId, 'net.gz') },
-                { label: messages.exportXml, href: exportUrl(doc.networkId, 'xml') },
-                { label: messages.exportDne, href: exportUrl(doc.networkId, 'dne') },
+                // a model has no file of its own to download yet: a copy has
+                ...(model
+                  ? []
+                  : (['net', 'net.gz', 'xml', 'dne'] as const).map((format) => ({
+                      label: { net: messages.exportNet, 'net.gz': messages.exportNetGz, xml: messages.exportXml, dne: messages.exportDne }[format],
+                      href: exportUrl(doc.networkId, format),
+                    }))),
                 { label: messages.exportSvg, onSelect: () => void exportImage('svg') },
                 { label: messages.exportPng, onSelect: () => void exportImage('png') },
                 { label: messages.printNetwork, onSelect: () => void printNetwork() },
@@ -1599,6 +1609,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               label: rightShown === 'analysis' ? messages.hideAnalysis : messages.showAnalysis,
               active: rightShown === 'analysis',
               disabled: !doc,
+              // the analyses ask the server about a network, and a model is not one yet (#3607)
+              ...(model ? { disabled: false, explain } : {}),
               onClick: toggleAnalysis,
             },
             { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !explain && (!canPlace || layingOut || !doc?.nodes.length), explain, onClick: () => void autoLayout() },
@@ -1620,6 +1632,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
       ) : given && !deleted ? (
         <GivenStrip messages={messages} onShare={() => setSharing(true)} onClose={() => store.closeGiven()} />
+      ) : model ? (
+        <ModelStrip messages={messages} model={model} />
       ) : shared && !deleted ? (
         <SharedStrip messages={messages} networkId={store.networkId} shared={shared} watching={watching} onJoined={() => store.reconnect()} />
       ) : (
@@ -1818,14 +1832,23 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       {noShare && (shared || legacy) && (
         <ShareNote messages={messages} networkId={store.networkId} shared={shared} linkEnds={linkEnds} beside={noShare} onClaim={() => setClaiming(true)} onClose={() => setNoShare(null)} />
       )}
-      {explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
+      {model && explain && explained && (
+        <NoteBeside
+          label={messages.account.viewOnly}
+          text={messages.gallery.modelWhy}
+          beside={explained}
+          button={{ label: messages.gallery.openModelCopy, busy: model.copying, run: model.openCopy }}
+          onClose={() => setExplained(null)}
+        />
+      )}
+      {!model && explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} watching={watching} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
       {chipOpen && own && onlyOwnerEdits && <OnlyWatchNote messages={messages} beside={chipOpen} onSwitchOff={() => {
         // the chip goes away, so the focus goes to what stands for the same dialog
         document.querySelector<HTMLElement>('.share-open')?.focus();
         void switchAndSay(false);
       }} onClose={() => setChipOpen(null)} />}
       <StatusBar
-        connection={statusText}
+        connection={model ? messages.gallery.modelStatus(model.version) : statusText}
         connected={connected && !late}
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
