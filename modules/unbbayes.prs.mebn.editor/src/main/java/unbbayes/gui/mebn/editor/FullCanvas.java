@@ -5,10 +5,13 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import javax.swing.SwingUtilities;
@@ -26,6 +29,8 @@ import unbbayes.prs.mebn.MFrag;
 class FullCanvas extends UCanvas {
 
 	private static final long serialVersionUID = 1L;
+	/** How far <b>Alt</b> with an arrow moves a frame. */
+	private static final int STEP = 10;
 
 	private final transient MapCanvas.Listener listener;
 	private final Words words;
@@ -33,6 +38,12 @@ class FullCanvas extends UCanvas {
 	private transient List<FullFrame> frames = new ArrayList<FullFrame>();
 	private transient List<Rectangle> places = new ArrayList<Rectangle>();
 	private MFrag selected;
+	/** Where each frame was put, once the user moved one; null while <i>Arrange</i>'s places hold. */
+	private transient Map<MFrag, Point> kept;
+	/** The frame that the pointer drags, or -1, and where in it the pointer is. */
+	private int dragged = -1;
+	private Point grip;
+	private boolean moved;
 	/** What <i>Show</i> has ticked. */
 	private boolean variables = true, states = true;
 	/** What <i>Arrange</i> has chosen. */
@@ -60,13 +71,63 @@ class FullCanvas extends UCanvas {
 		for (Rectangle place : places) {
 			place.translate(FramePacking.MARGIN, FramePacking.MARGIN);
 		}
+		if (kept != null) {
+			placeAsKept();
+		}
+		resize();
+		describe();
+		revalidate();
+		repaint();
+	}
+
+	/** The frames go where the user had them; one that is new takes a free place, and one that grew pushes others. */
+	private void placeAsKept() {
+		List<Rectangle> taken = new ArrayList<Rectangle>();
+		List<Integer> unknown = new ArrayList<Integer>();
+		for (int i = 0; i < frames.size(); i++) {
+			Point at = kept.get(frames.get(i).getMFrag());
+			if (at == null) {
+				unknown.add(i);
+			} else {
+				places.get(i).setLocation(at);
+				taken.add(places.get(i));
+			}
+		}
+		for (int i : unknown) {
+			Rectangle first = new Rectangle(new Point(FramePacking.MARGIN, FramePacking.MARGIN), places.get(i).getSize());
+			places.get(i).setLocation(FramePacking.nearestFree(first, taken));
+			taken.add(places.get(i));
+		}
+		FramePacking.makeRoom(places);
+	}
+
+	private void resize() {
 		Rectangle all = getContentBounds();
 		Dimension size = all == null ? new Dimension() : new Dimension(all.x + all.width + FramePacking.MARGIN,
 				all.y + all.height + FramePacking.MARGIN);
 		setModelPreferredSize(size, size);
-		describe();
+	}
+
+	/** Puts a frame at a place that is free, and from now on keeps every frame where it is. */
+	private void put(int at, Point place) {
+		places.get(at).setLocation(place);
+		if (kept == null) {
+			kept = new IdentityHashMap<MFrag, Point>();
+		}
+		for (int i = 0; i < frames.size(); i++) {
+			kept.put(frames.get(i).getMFrag(), places.get(i).getLocation());
+		}
+		resize();
 		revalidate();
+		scrollRectToVisible(places.get(at));
 		repaint();
+	}
+
+	/** @return every place but that of one frame */
+	private List<Rectangle> others(int at) {
+		List<Rectangle> others = new ArrayList<Rectangle>(places);
+		others.remove(at); // by its index: two places may be equal
+		return others;
 	}
 
 	boolean showsVariables() {
@@ -90,6 +151,7 @@ class FullCanvas extends UCanvas {
 	/** How the frames are placed from the next {@link #show} on. */
 	void setShape(FramePacking.Shape chosen) {
 		shape = chosen;
+		kept = null;
 	}
 
 	/** Marks an MFrag's frame. @param mfrag null for none */
@@ -189,11 +251,23 @@ class FullCanvas extends UCanvas {
 		if (at >= 0 && frames.get(at).getMFrag() != selected) {
 			listener.select(frames.get(at).getMFrag());
 		}
+		if (at >= 0 && SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger()) {
+			Point in = new Point(e.getX() - places.get(at).x, e.getY() - places.get(at).y);
+			if (frames.get(at).nodeAt(in) == null) { // a frame is moved by its name or a free place in it
+				dragged = at;
+				grip = in;
+				moved = false;
+			}
+		}
 		menu(e);
 	}
 
 	@Override
 	public void mouseReleased(MouseEvent e) {
+		if (dragged >= 0 && moved) {
+			put(dragged, FramePacking.nearestFree(places.get(dragged), others(dragged)));
+		}
+		dragged = -1;
 		menu(e);
 	}
 
@@ -221,11 +295,28 @@ class FullCanvas extends UCanvas {
 	@Override
 	public void mouseDragged(MouseEvent e) {
 		// Core moves the canvas with Space or the middle button before this
+		if (dragged >= 0) {
+			Point to = new Point(e.getX() - grip.x, e.getY() - grip.y);
+			if (moved || to.distance(places.get(dragged).getLocation()) > 3) { // a click that shakes moves nothing
+				moved = true;
+				places.get(dragged).setLocation(to);
+				repaint();
+			}
+		}
 	}
 
 	@Override
 	public void keyPressed(KeyEvent e) {
 		int from = indexOf(selected);
+		if (e.getModifiersEx() == InputEvent.ALT_DOWN_MASK && from >= 0) {
+			int right = e.getKeyCode() == KeyEvent.VK_LEFT ? -1 : e.getKeyCode() == KeyEvent.VK_RIGHT ? 1 : 0;
+			int down = e.getKeyCode() == KeyEvent.VK_UP ? -1 : e.getKeyCode() == KeyEvent.VK_DOWN ? 1 : 0;
+			if (right != 0 || down != 0) {
+				e.consume();
+				put(from, FramePacking.step(places.get(from), right, down, STEP, others(from)));
+			}
+			return;
+		}
 		if (e.getModifiersEx() != 0 && e.getKeyCode() != KeyEvent.VK_F10 || frames.isEmpty()) {
 			return;
 		}

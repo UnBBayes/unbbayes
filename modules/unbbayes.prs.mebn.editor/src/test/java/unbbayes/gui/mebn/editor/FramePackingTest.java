@@ -45,4 +45,20 @@ public class FramePackingTest {
 				FramePacking.arrange(Collections.singletonList(new Dimension(200, 100)), FramePacking.Shape.WIDE));
 		assertTrue(FramePacking.arrange(Collections.<Dimension>emptyList(), FramePacking.Shape.TALL).isEmpty());
 	}
+	/** A frame that is dropped on another goes to the nearest free place, and a step of the keyboard jumps over it. */
+	@Test
+	public void aMovedFrameNeverEndsOnAnother() {
+		java.awt.Rectangle first = new java.awt.Rectangle(20, 20, 100, 100), second = new java.awt.Rectangle(148, 20, 100, 100);
+		java.util.List<java.awt.Rectangle> others = java.util.Collections.singletonList(second);
+		java.awt.Point near = FramePacking.nearestFree(new java.awt.Rectangle(130, 30, 100, 100), others);
+		org.junit.Assert.assertTrue(FramePacking.isFree(new java.awt.Rectangle(near.x, near.y, 100, 100), others));
+		org.junit.Assert.assertEquals(new java.awt.Point(276, 20), FramePacking.step(first, 1, 0, 10, others));
+		org.junit.Assert.assertEquals("not past the edge", first.getLocation(), FramePacking.step(first, -1, 0, 10, others));
+		org.junit.Assert.assertEquals(new java.awt.Point(20, 30), FramePacking.step(first, 0, 1, 10, others));
+		java.awt.Rectangle grown = new java.awt.Rectangle(20, 20, 140, 100);
+		java.util.List<java.awt.Rectangle> all = java.util.Arrays.asList(grown, new java.awt.Rectangle(second));
+		FramePacking.makeRoom(all);
+		org.junit.Assert.assertEquals("pushed as little as it takes", new java.awt.Point(188, 20), all.get(1).getLocation());
+	}
+
 }

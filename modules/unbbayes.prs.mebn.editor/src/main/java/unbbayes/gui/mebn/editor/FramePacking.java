@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.Dimension;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -126,6 +127,83 @@ final class FramePacking {
 			}
 		}
 		return true;
+	}
+
+	/** @return the free place nearest to where a frame was put, no closer to the top and left edges than {@link #MARGIN} */
+	static Point nearestFree(Rectangle wanted, List<Rectangle> others) {
+		List<Integer> across = new ArrayList<Integer>(), down = new ArrayList<Integer>();
+		across.add(Math.max(MARGIN, wanted.x));
+		down.add(Math.max(MARGIN, wanted.y));
+		across.add(MARGIN);
+		down.add(MARGIN);
+		for (Rectangle other : others) { // a nearest place touches a frame, or an edge, unless it is the wanted one
+			across.add(other.x + other.width + GAP);
+			across.add(other.x - GAP - wanted.width);
+			down.add(other.y + other.height + GAP);
+			down.add(other.y - GAP - wanted.height);
+		}
+		Point best = null;
+		for (int x : across) {
+			for (int y : down) {
+				if (x >= MARGIN && y >= MARGIN && (best == null || wanted.getLocation().distanceSq(x, y) < wanted.getLocation().distanceSq(best))
+						&& isFree(new Rectangle(x, y, wanted.width, wanted.height), others)) {
+					best = new Point(x, y);
+				}
+			}
+		}
+		return best; // never null: right of every frame and at the top is free
+	}
+
+	/**
+	 * A step of the keyboard: {@code by} pixels that way, or past what is in the way to the next free place.
+	 *
+	 * @param right -1, 0 or 1
+	 * @param down  -1, 0 or 1
+	 * @return the new place; the old one if there is none before the edge
+	 */
+	static Point step(Rectangle from, int right, int down, int by, List<Rectangle> others) {
+		Rectangle to = new Rectangle(from);
+		to.translate(right * by, down * by);
+		while (!isFree(to, others)) {
+			for (Rectangle other : others) {
+				if (!isFree(to, java.util.Collections.singletonList(other))) {
+					if (right != 0) {
+						to.x = right > 0 ? other.x + other.width + GAP : other.x - GAP - to.width;
+					} else {
+						to.y = down > 0 ? other.y + other.height + GAP : other.y - GAP - to.height;
+					}
+					break;
+				}
+			}
+			if (to.x < MARGIN || to.y < MARGIN) {
+				break;
+			}
+		}
+		return to.x < MARGIN || to.y < MARGIN ? from.getLocation() : to.getLocation();
+	}
+
+	/** Moves the frames that overlap one above or to the left, after some grew, right or down by as little as it takes. */
+	static void makeRoom(List<Rectangle> places) {
+		List<Rectangle> order = new ArrayList<Rectangle>(places);
+		order.sort((a, b) -> a.y != b.y ? Integer.compare(a.y, b.y) : Integer.compare(a.x, b.x));
+		List<Rectangle> done = new ArrayList<Rectangle>();
+		for (Rectangle at : order) {
+			while (!isFree(at, done)) {
+				int right = at.x, below = at.y;
+				for (Rectangle other : done) {
+					if (!isFree(at, java.util.Collections.singletonList(other))) {
+						right = Math.max(right, other.x + other.width + GAP);
+						below = Math.max(below, other.y + other.height + GAP);
+					}
+				}
+				if (right - at.x < below - at.y) {
+					at.x = right;
+				} else {
+					at.y = below;
+				}
+			}
+			done.add(at);
+		}
 	}
 
 	/** @return the size of the drawing that these places make, from 0 */

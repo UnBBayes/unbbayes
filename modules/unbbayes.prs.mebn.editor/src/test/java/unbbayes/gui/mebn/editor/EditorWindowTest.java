@@ -553,6 +553,12 @@ public class EditorWindowTest {
 			java.awt.Rectangle tall = full.getContentBounds();
 			assertTrue("Arrange places the frames in a taller shape", tall.height * wide.width > wide.height * tall.width);
 			unbbayes.prs.mebn.MFrag mfrag = editor.getModel().getDomainMFragList().get(0);
+			full.select(mfrag);
+			java.awt.Rectangle before = full.placeOf(mfrag);
+			full.keyPressed(new java.awt.event.KeyEvent(full, java.awt.event.KeyEvent.KEY_PRESSED, 0,
+					java.awt.event.InputEvent.ALT_DOWN_MASK, java.awt.event.KeyEvent.VK_DOWN, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+			java.awt.Rectangle after = full.placeOf(mfrag);
+			assertTrue("Alt with an arrow moves the frame", after.y > before.y && after.x == before.x);
 			unbbayes.prs.Node node = mfrag.getResidentNodeList().get(0);
 			java.awt.Rectangle frame = full.placeOf(mfrag);
 			java.awt.Rectangle body = new FullFrame(mfrag, new Words(), true, true).bodyOf(node);
