@@ -1,4 +1,4 @@
-# The tries with a real mouse on the Windows app as built: the new MEBN editor (issue #2967) or the plug-in manager (#4938).
+# The tries with a real mouse on the Windows app as built (the plug-in manager runs on the Mac app too): the new MEBN editor (issue #2967) or the plug-in manager (#4938).
 # Started by hand and before a release, not on each pull request.
 name: Windows tries
 
@@ -8,7 +8,7 @@ on:
       what:
         description: What to try
         type: choice
-        options: [mebn-editor, plugin-manager]
+        options: [mebn-editor, plugin-manager, plugin-manager-mac]
         default: mebn-editor
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   tries:
-    runs-on: windows-latest
+    runs-on: ${{ inputs.what == 'plugin-manager-mac' && 'macos-latest' || 'windows-latest' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -38,8 +38,12 @@ jobs:
           set -euo pipefail
           mvn -B -q -DskipTests install assembly:single
           tools/release/desktop/build-plugins.sh
-          tools/release/desktop/package.sh app-image windows-x64
-          if [ "$WHAT" = plugin-manager ]; then
+          if [ "$WHAT" = plugin-manager-mac ]; then
+            tools/release/desktop/package.sh app-image macos-aarch64
+          else
+            tools/release/desktop/package.sh app-image windows-x64
+          fi
+          if [ "$WHAT" != mebn-editor ]; then
             mvn -B -q -DskipTests -f modules/pom.xml -pl unbbayes.metaphor -am package assembly:single
           fi
 
@@ -49,11 +53,11 @@ jobs:
         run: tools/hand-tries/run.sh
 
       - name: The plug-in manager's tries
-        if: inputs.what == 'plugin-manager'
+        if: inputs.what != 'mebn-editor'
         shell: bash
         env:
           PYTHONUTF8: '1'
-        run: python tools/hand-tries/plugin-tries.py
+        run: python3 tools/hand-tries/plugin-tries.py
 
       - uses: actions/upload-artifact@v7
         if: always()
