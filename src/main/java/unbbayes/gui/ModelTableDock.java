@@ -1,5 +1,9 @@
 package unbbayes.gui;
 
+import java.awt.FlowLayout;
+import javax.swing.JTabbedPane;
+import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
+import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl.PagedGUIPotentialTableImpl;
 import javax.accessibility.AccessibleContext;
 import unbbayes.gui.table.CptTableModel;
 import unbbayes.gui.table.TableKeys;
@@ -20,6 +24,7 @@ import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
+import unbbayes.prs.extension.IPluginNode;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -96,6 +101,11 @@ class ModelTableDock extends JPanel {
 	};
 	/** the table of a chance node that is shown, or null */
 	private PotentialTable numbers;
+	/** what the title line has for this table before <i>Fill</i>: the buttons of its tabs, and its pages */
+	private final JPanel extras = new JPanel(new FlowLayout(FlowLayout.TRAILING, UIScale.scale(8), 0));
+	/** the title line, and the line under it that the pages take when what is wrong needs their room */
+	private final JPanel head;
+	private final JPanel second = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
 	private final TableModelListener changed = e -> SwingUtilities.invokeLater(() -> {
 		hideRefusal(); // the line speaks of the table as it was
@@ -115,6 +125,8 @@ class ModelTableDock extends JPanel {
 	private final Timer watch = new Timer(300, e -> lookAtRefusal());
 	/** the node whose table is here, or null */
 	private Node owned;
+	/** whether the numbers here were learned for a node without states, which can't be typed over */
+	private boolean fromData;
 	/** what {@link #say} shows, or null */
 	private String said;
 	private final KeyEventDispatcher nextKey = e -> {
@@ -179,7 +191,15 @@ class ModelTableDock extends JPanel {
 		close.getAccessibleContext().setAccessibleName(words.getString("modelTableClose"));
 		close.putClientProperty("JButton.buttonType", "toolBarButton");
 		close.addActionListener(e -> close());
-		JPanel head = new JPanel(new BorderLayout(UIScale.scale(8), 0));
+		head = new JPanel(new BorderLayout(UIScale.scale(8), 0)) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void doLayout() {
+				placePages();
+				super.doLayout();
+			}
+		};
 		head.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
 		problem.setName("modelTableProblem");
 		problem.addPropertyChangeListener("text", e -> problem.setToolTipText(problem.getText())); // whole, when it is cut
@@ -207,6 +227,7 @@ class ModelTableDock extends JPanel {
 		});
 		JPanel end = new JPanel();
 		end.setLayout(new BoxLayout(end, BoxLayout.LINE_AXIS));
+		end.add(extras);
 		end.add(fill);
 		end.add(Box.createHorizontalStrut(UIScale.scale(8)));
 		end.add(close);
@@ -219,6 +240,7 @@ class ModelTableDock extends JPanel {
 		line.add(repair);
 		head.add(line, BorderLayout.CENTER);
 		head.add(end, BorderLayout.EAST);
+		head.add(second, BorderLayout.SOUTH);
 		place.add(head, BorderLayout.NORTH);
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
 		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
@@ -340,6 +362,9 @@ class ModelTableDock extends JPanel {
 
 	/** @return why the table that is shown can't be changed, or null if it can */
 	private String calculated() {
+		if (fromData) {
+			return words.getString("modelTableFromData");
+		}
 		return numbers == null || numbers.getVariablesSize() == 0 ? null
 				: CptTableModel.tableRefusal((Node) numbers.getVariableAt(0));
 	}
@@ -428,10 +453,15 @@ class ModelTableDock extends JPanel {
 			JTable table = (JTable) ((JScrollPane) in).getViewport().getView();
 			table.getModel().addTableModelListener(changed);
 			listened.add(table.getModel());
+			if (fromData) {
+				table.setDefaultEditor(Object.class, null); // a typed number wouldn't be kept; selecting and copying stay
+			}
 			table.putClientProperty(CptTableListener.SAY, (Consumer<String>) this::say);
 			TableKeys.install(table);
 			followNextPage(table);
-			if (numbers != null) {
+			followPages(table);
+			// Fill, the totals and the line about pasting are about Core's table: what a plug-in's cells mean isn't known here
+			if (numbers != null && !(numbers.getVariableAt(0) instanceof IPluginNode)) {
 				fill.setVisible(true);
 				filled = table;
 				fill.setEnabled(calculated() == null);
@@ -447,15 +477,115 @@ class ModelTableDock extends JPanel {
 				}
 				place.add(under, BorderLayout.SOUTH);
 				table.addHierarchyListener(e -> { // not under another tab, such as a plug-in's
-					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && filled == table) {
 						under.setVisible(table.isShowing());
 						fill.setVisible(table.isShowing());
 					}
 				});
 			}
+		} else if (in instanceof JTabbedPane && ((JTabbedPane) in).getTabCount() > 0) {
+			// the first tab has the table; a table that a plug-in's tab has of its own gets no totals, and no Fill
+			follow(((JTabbedPane) in).getComponentAt(0));
 		} else if (in instanceof Container) {
 			for (Component child : ((Container) in).getComponents()) {
 				follow(child);
+			}
+		}
+	}
+
+	/** Puts the pages of a table in pages on the title line. */
+	private void followPages(JTable table) {
+		Object pages = table.getClientProperty(PagedGUIPotentialTableFactoryImpl.PAGES);
+		if (!(pages instanceof PagedGUIPotentialTableImpl)) {
+			return;
+		}
+		PagedGUIPotentialTableImpl paged = (PagedGUIPotentialTableImpl) pages;
+		CasePager pager = new CasePager(paged, words, this, this::takeTyped, () -> SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> {
+			JTable now = paged.getTable(); // once the new page is followed
+			if (now.getRowCount() > 0 && now.getColumnCount() > 1) {
+				now.changeSelection(0, 1, false, false);
+				now.requestFocusInWindow();
+			}
+		})));
+		paged.hideBar(); // a plug-in's tab, which this doesn't reach, keeps its own
+		extras.add(pager, 0);
+		boolean more = paged.getCurrentPageCell() + paged.getPageSize() < paged.getPotentialTable().tableSize();
+		table.putClientProperty(TableKeys.NEXT_PAGE, more ? (Runnable) () -> pager.turn(1) : null);
+		table.addHierarchyListener(e -> { // not under another tab
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+				pager.setVisible(table.isShowing());
+			}
+		});
+	}
+
+	/**
+	 * Gives the pages a line of their own when what is wrong and its button don't fit whole beside them, with room for
+	 * the title, and brings them back when they do.
+	 */
+	private void placePages() {
+		Component pages = pagesIn(extras);
+		boolean below = pages == null;
+		if (below) {
+			pages = pagesIn(second);
+		}
+		if (pages == null || head.getWidth() == 0) {
+			return;
+		}
+		int beside = UIScale.scale(120) + pages.getPreferredSize().width + fill.getPreferredSize().width;
+		for (Component said : new Component[] {problem, repair}) {
+			beside += said.isVisible() ? UIScale.scale(12) + said.getPreferredSize().width : 0;
+		}
+		for (Component other : extras.getComponents()) {
+			beside += other != pages && other.isVisible() ? UIScale.scale(8) + other.getPreferredSize().width : 0;
+		}
+		beside += UIScale.scale(80); // the x, and the room around and between
+		if (below == head.getWidth() < beside) {
+			return;
+		}
+		Component moved = pages;
+		JPanel to = below ? extras : second;
+		SwingUtilities.invokeLater(() -> { // not while the line is laid out
+			if (moved.getParent() == (to == extras ? second : extras)) {
+				to.add(moved, 0);
+				head.revalidate();
+				split.revalidate();
+				place.repaint();
+			}
+		});
+	}
+
+	private static Component pagesIn(JPanel line) {
+		for (Component each : line.getComponents()) {
+			if (each instanceof CasePager) {
+				return each;
+			}
+		}
+		return null;
+	}
+
+	/** Takes away the pages; the buttons of the tabs stay with their content. */
+	private void forgetPages() {
+		for (JPanel line : new JPanel[] {extras, second}) {
+			Component pages = pagesIn(line);
+			if (pages != null) {
+				line.remove(pages);
+			}
+		}
+		for (String name : new String[] {"previousCases", "nextCases"}) {
+			getActionMap().remove(name);
+		}
+	}
+
+	/** Puts the buttons of the content's tabs on the title line. */
+	private void showTabs(Component in) {
+		if (in instanceof JTabbedPane) {
+			extras.add(new TabButtons((JTabbedPane) in, words.getString("modelTableViews"), () -> {
+				split.revalidate();
+				place.repaint();
+			}));
+		} else if (in instanceof Container) {
+			for (Component child : ((Container) in).getComponents()) {
+				showTabs(child);
 			}
 		}
 	}
@@ -509,6 +639,7 @@ class ModelTableDock extends JPanel {
 	private void forgetTables() {
 		fill.setVisible(false);
 		filled = null;
+		forgetPages();
 		Component totals = ((BorderLayout) place.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
 		if (totals != null) {
 			place.remove(totals);
@@ -534,13 +665,17 @@ class ModelTableDock extends JPanel {
 			place.remove(content);
 		}
 		forgetTables();
+		extras.removeAll();
 		unsay();
 		content = table;
-		numbers = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode
-				? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
+		boolean chance = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode;
+		// an average and a deviation for each class, such as of Naive Bayes; a plug-in's node without states has its own panel
+		fromData = chance && owner.getStatesSize() == 0 && !(owner instanceof IPluginNode);
+		numbers = chance && owner.getStatesSize() > 0 ? ((ProbabilisticNode) owner).getProbabilityFunction() : null;
 		if (content != null) {
 			askForItsRows(content);
 			place.add(content, BorderLayout.CENTER);
+			showTabs(content);
 			follow(content);
 		}
 		owned = owner;
@@ -577,6 +712,9 @@ class ModelTableDock extends JPanel {
 	}
 
 	private String titleOf(Node owner) {
+		if (owner instanceof IPluginNode) { // what is below need not be a table
+			return NamesPreference.fullNameOf(owner);
+		}
 		String key = owner.getType() == Node.UTILITY_NODE_TYPE ? "modelTableOfValues"
 				: owner.getType() == Node.DECISION_NODE_TYPE ? "modelTableOfOptions" : "modelTableOf";
 		return MessageFormat.format(words.getString(key), NamesPreference.fullNameOf(owner));
@@ -706,6 +844,21 @@ class ModelTableDock extends JPanel {
 		if (content != null) {
 			endEditing(content);
 		}
+	}
+
+	/**
+	 * Takes the number that is being typed in a table, before another one takes its place.
+	 *
+	 * @return false when the number was refused, and the title line says why
+	 */
+	private boolean takeTyped(JTable table) {
+		if (!table.isEditing()) {
+			return true;
+		}
+		unsay();
+		check();
+		endEditing();
+		return said == null;
 	}
 
 	/** Ends the editing of a cell of the table that is here, without what was typed. */

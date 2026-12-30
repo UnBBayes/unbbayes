@@ -80,7 +80,10 @@ class ChoicePage<T> extends OptionStack {
 		}
 	}
 
-	/** Chooses the one that is in use: this very one, or else the one of the same type, as the classic dialog does. */
+	/**
+	 * Chooses the one that is in use: this very one, or else the one of the same type, as the classic dialog does. The type is
+	 * told by its name, because a plug-in that was loaded again brings a new class (#3281).
+	 */
 	void selectInUse(T engine) {
 		OptionChoice<T> same = null;
 		for (OptionChoice<T> choice : buttons.keySet()) {
@@ -88,7 +91,7 @@ class ChoicePage<T> extends OptionStack {
 				select(choice);
 				return;
 			}
-			if (same == null && choice.getEngine() != null && choice.getEngine().getClass() == engine.getClass()) {
+			if (same == null && choice.getEngine() != null && choice.getEngine().getClass().getName().equals(engine.getClass().getName())) {
 				same = choice;
 			}
 		}

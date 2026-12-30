@@ -16,6 +16,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -479,6 +481,84 @@ public class MEBNEditorTest {
 			editor.getCanvas().DeleteSelectedShape();
 			assertFalse(data.getResidentNodeList().contains(zone));
 			assertNull(editor.getCanvas().getNodeUShape(zone));
+		});
+	}
+
+	/** A table and observations can't be brought back, so every way of deleting asks, and names them (#4769). */
+	@Test
+	public void deletingANodeWithATableOrObservationsAsksFirst() throws Exception {
+		open(1280);
+		MFrag data = mfrag("StarshipData_MFrag");
+		List<String> asked = new ArrayList<>();
+		on(() -> {
+			editor.setConfirm(question -> !asked.add(question));
+			editor.getController().getModelController().getModel().setCurrentMFrag(data);
+			editor.getCanvas().resetGraph();
+			ResidentNode drawn = (ResidentNode) editor.getController().insertResidentNode(100, 100);
+			editor.getCanvas().update();
+			editor.getCanvas().getNodeUShape(drawn).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().DeleteSelectedShape();
+			assertEquals("a node just drawn goes without a question: " + asked, 0, asked.size());
+			assertFalse(data.getResidentNodeList().contains(drawn));
+
+			ResidentNode species = starTrek.getDomainResidentNode("OperatorSpecies");
+			String name = Part.label(species, new Words(Locale.ENGLISH));
+			species.setTableFunction("[ Cardassian = 1 ]");
+			species.addRandomVariableFinding(new RandomVariableFinding(species,
+					new ObjectEntityInstance[0], species.getPossibleValueLinkList().get(0).getState(), starTrek));
+			editor.getController().getModelController().getModel().setCurrentMFrag(species.getMFrag());
+			editor.getCanvas().resetGraph();
+			editor.getCanvas().getNodeUShape(species).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().DeleteSelectedShape();
+			assertEquals(1, asked.size());
+			String question = asked.get(0);
+			assertTrue(question, question.startsWith("Delete " + name + "?\nYou lose:\n- " + name
+					+ ": its probability table and 1 observation\n"));
+			assertTrue(question, question.contains("These tables use what you delete, and will have a problem until you correct them: "
+					+ "DangerToSelf, CloakMode, StarshipClass."));
+			assertTrue(question, question.contains("This can't be undone."));
+			editor.getCanvas().cutSelection();
+			assertEquals("Cut keeps the table, which Paste brings back", question.replace("its probability table and ", ""),
+					asked.get(1));
+			choose(species, "menuDelete");
+			assertEquals("and the tree", question, asked.get(2));
+			choose(species.getMFrag(), "menuDelete");
+			assertTrue("one question for the MFrag: " + asked.get(3), asked.get(3).contains("all its nodes")
+					&& asked.get(3).contains("its probability table and 1 observation"));
+			assertTrue("nothing changes on Cancel", species.getMFrag().getResidentNodeList().contains(species)
+					&& species.getRandomVariableFindingList().size() == 1);
+			MFrag shown = editor.getController().getModelController().getModel().getCurrentMFrag();
+			ResidentNode written = (ResidentNode) editor.getController().insertResidentNode(200, 100);
+			written.setTableFunction("[ true = 1 ]");
+			editor.getCanvas().update();
+			editor.getCanvas().setShapeStateAll(unbbayes.draw.UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(written).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().cutSelection();
+			assertEquals("Paste brings the table back, so there is nothing to ask: " + asked, 4, asked.size());
+			assertFalse(shown.getResidentNodeList().contains(written));
+			editor.getCanvas().setShapeStateAll(unbbayes.draw.UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(species).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.setConfirm(q -> true);
+			editor.getCanvas().DeleteSelectedShape();
+			assertFalse(species.getMFrag().getResidentNodeList().contains(species));
+
+			editor.setConfirm(q -> !asked.add(q));
+			MFrag open = editor.getController().getModelController().getModel().getCurrentMFrag();
+			ResidentNode typed = (ResidentNode) editor.getController().insertResidentNode(300, 100);
+			editor.getCanvas().update();
+			editor.openTable(typed);
+			editor.getDock().getTable().getScript().setText("[ true = 1 ]");
+			editor.getCanvas().setShapeStateAll(unbbayes.draw.UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(typed).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			int before = asked.size();
+			editor.getCanvas().DeleteSelectedShape();
+			editor.getCanvas().cutSelection();
+			assertEquals("text that isn't applied is lost by both: " + asked, before + 2, asked.size());
+			assertTrue(asked.get(before), asked.get(before).contains("its probability table"));
+			assertTrue(open.getResidentNodeList().contains(typed));
+			editor.setConfirm(q -> true);
+			editor.getCanvas().DeleteSelectedShape();
+			assertFalse(open.getResidentNodeList().contains(typed));
 		});
 	}
 

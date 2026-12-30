@@ -28,6 +28,7 @@ export interface NetworkSnapshot {
   shared: Shared | null;
   /** A deleted account gave it to the one signed in, which has not closed the note yet (#3825). */
   given: boolean;
+  teacher: boolean;
   /** Whether this browser may look at it but not change it (#1349). */
   viewOnly: boolean;
   /** Whether the owner has switched editing off for everybody else (#3888). */
@@ -70,6 +71,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       linkEnds: store.linkEnds,
       shared: store.shared,
       given: store.given,
+      teacher: store.teacher,
       viewOnly: store.viewOnly,
       onlyOwnerEdits: store.onlyOwnerEdits,
       watching: store.watching,
@@ -98,6 +100,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.linkEnds === next.linkEnds &&
       old.shared === next.shared &&
       old.given === next.given &&
+      old.teacher === next.teacher &&
       old.viewOnly === next.viewOnly &&
       old.onlyOwnerEdits === next.onlyOwnerEdits &&
       old.watching === next.watching &&

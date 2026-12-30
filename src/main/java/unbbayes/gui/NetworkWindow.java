@@ -1139,6 +1139,12 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 	}
 
+	/** @return whether the network has notes and the file is of a format that drops them: any but .net */
+	boolean notesLeftOut(File written) {
+		NetworkContent now = content();
+		return now != null && now.hasNotes() && !written.getName().toLowerCase(java.util.Locale.ROOT).matches(".*\\.net(\\.gz)?");
+	}
+
 	/**
 	 * @return the parts of the network that the last save could not write, if there is no other unsaved change; else empty
 	 */

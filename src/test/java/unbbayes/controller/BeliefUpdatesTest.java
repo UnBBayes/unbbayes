@@ -358,6 +358,41 @@ public class BeliefUpdatesTest {
 		assertFirstStates(1, 1, .98, .573);
 	}
 
+	/** What the window works out from the beliefs, such as the best plan, can take seconds: the interface thread doesn't do it (#2993). */
+	@Test
+	public void theWindowsOwnCalculationRunsWithTheUpdate() throws Exception {
+		boolean[] due = { true };
+		List<String> calculated = Collections.synchronizedList(new ArrayList<String>());
+		updates = new BeliefUpdates(net, () -> algorithm, new Log() {
+			@Override
+			public boolean isCalculationDue() {
+				return due[0];
+			}
+
+			@Override
+			public Runnable calculate(Map<TreeVariable, Observation> counted) {
+				calculated.add("counts " + counted.size() + (BeliefUpdates.isUpdateThread() ? " off" : " on") + " the interface thread");
+				return () -> {
+					due[0] = false;
+					calculated.add(SwingUtilities.isEventDispatchThread() ? "taken over" : "taken over on the wrong thread");
+				};
+			}
+		});
+		compiled(10);
+		onEdt(() -> {
+			updates.update(); // the beliefs are up to date: it runs for the calculation
+			return null;
+		});
+		waitUntilOver();
+		assertEquals("[counts 0 off the interface thread, taken over]", calculated.toString());
+		onEdt(() -> {
+			updates.update(); // nothing is due any more
+			return null;
+		});
+		waitUntilOver();
+		assertEquals(2, calculated.size());
+	}
+
 	@Test
 	public void aFailedUpdateKeepsTheBeliefsAndCanBeTriedAgain() throws Exception {
 		hold();
@@ -757,7 +792,15 @@ public class BeliefUpdatesTest {
 		assertEquals(Observation.isNoneOf(Arrays.asList(1, 2)), Observation.ofWeights(.4f, 0, 0, .4f));
 		assertEquals(Arrays.asList(1, 2), Observation.isNoneOf(Arrays.asList(2, 1, 2)).getExcluded());
 		assertEquals("one state is a finding", Observation.isNot(1), Observation.isNoneOf(Arrays.asList(1)));
-		for (float[] weights : new float[][] {{.4f, 0, 0, .5f}, {1, 0}, {1, 0, 1}, {0, 0}}) {
+		for (float[] weights : new float[][] {{1, 0}, {1, 0, 1}}) {
+			Observation one = Observation.ofWeights(weights);
+			assertEquals("one zero rules its state out too", Arrays.asList(1), one.getExcluded());
+			assertEquals(1, one.getState());
+			assertTrue(one.isNot());
+			assertNull(one.getLikelihood());
+			assertTrue("and they stay the weights that the node holds", one.hasProportionsOf(weights));
+		}
+		for (float[] weights : new float[][] {{.4f, 0, .5f}, {.4f, 0, 0, .5f}, {1, 1, 1}, {0, 0}}) {
 			assertEquals(Observation.uncertain(weights), Observation.ofWeights(weights));
 		}
 	}

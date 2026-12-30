@@ -1,5 +1,6 @@
 package unbbayes.gui.table;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import unbbayes.gui.WindowStyle;
@@ -58,6 +59,11 @@ public class ExcelAdapter implements ActionListener {
 		return jTable1;
 	}
 
+	private static final String LINES = "\r\n|\r|\n";
+
+	/** the lines of the last copy, of whatever table, if each starts with its row's name; null otherwise (#2987) */
+	private static String[] copyWithNames;
+
 	public void setJTable(JTable jTable1) {
 		this.jTable1 = jTable1;
 	}
@@ -89,7 +95,13 @@ public class ExcelAdapter implements ActionListener {
 						"Invalid Copy Selection", JOptionPane.ERROR_MESSAGE);
 				return;
 			}
+			boolean names = TableKeys.namesAsked(jTable1) && colsselected[0] == 1; // they stand beside the table (#2987)
+			// in a table in pages the names are its own first column, so a copy from there has them too
+			boolean withNames = names || WindowStyle.current() == WindowStyle.NEW && colsselected[0] == 0 && numcols > 1;
 			for (int i = 0; i < numrows; i++) {
+				if (names) {
+					sbf.append(CptTableModel.exactText(jTable1, rowsselected[i], 0)).append('\t');
+				}
 				for (int j = 0; j < numcols; j++) {
 					// all decimals, not only those shown (#4426)
 					sbf.append(CptTableModel.exactText(jTable1, rowsselected[i], colsselected[j]));
@@ -98,6 +110,7 @@ public class ExcelAdapter implements ActionListener {
 				}
 				sbf.append(System.getProperty("line.separator"));
 			}
+			copyWithNames = withNames ? sbf.toString().split(LINES) : null;
 			stsel = new StringSelection(sbf.toString());
 			system = Toolkit.getDefaultToolkit().getSystemClipboard();
 			system.setContents(stsel, stsel);
@@ -133,7 +146,16 @@ public class ExcelAdapter implements ActionListener {
 		List<String[]> lines = new ArrayList<String[]>();
 		String refusal = null;
 		// split, not StringTokenizer: an empty cell or row keeps its place (issue #4505)
-		for (String row : text.split("\r\n|\r|\n")) {
+		String[] rows = text.split(LINES);
+		if (startCol >= 1 && WindowStyle.current() == WindowStyle.NEW && Arrays.equals(rows, copyWithNames)) {
+			// our own copy with names, pasted among the numbers: a name such as 0 or 1 would go in as a probability
+			for (int i = 0; i < rows.length; i++) {
+				rows[i] = rows[i].substring(rows[i].indexOf('\t') + 1);
+			}
+		} else if (startCol == 1 && TableKeys.namesAreBeside(jTable1)) {
+			dropNames(rows, startRow); // such a copy that came back from elsewhere, with its whole rows
+		}
+		for (String row : rows) {
 			String[] line = row.split("\t", -1);
 			for (int j = 0; j < line.length; j++) {
 				if (refusal == null && !line[j].isEmpty() && isInside(startRow + lines.size(), startCol + j)
@@ -166,6 +188,23 @@ public class ExcelAdapter implements ActionListener {
 					jTable1.setValueAt(lines.get(i)[j], startRow + i, startCol + j);
 				}
 			}
+		}
+	}
+
+	/**
+	 * Takes the names off a block whose rows start with each row's own name and are as wide as the table with them: a copy of
+	 * whole rows, pasted back where the numbers are.
+	 */
+	private void dropNames(String[] rows, int startRow) {
+		for (int i = 0; i < rows.length; i++) {
+			String[] cells = rows[i].split("\t", -1);
+			if (cells.length != jTable1.getColumnCount() || startRow + i >= jTable1.getRowCount()
+					|| !cells[0].trim().equals(String.valueOf(jTable1.getValueAt(startRow + i, 0)))) {
+				return;
+			}
+		}
+		for (int i = 0; i < rows.length; i++) {
+			rows[i] = rows[i].substring(rows[i].indexOf('\t') + 1);
 		}
 	}
 

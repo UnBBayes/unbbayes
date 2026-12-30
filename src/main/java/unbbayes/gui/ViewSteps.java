@@ -173,6 +173,16 @@ final class ViewSteps extends UndoManager {
 			}
 
 			@Override
+			public boolean isCalculationDue() {
+				return beliefs.isCalculationDue();
+			}
+
+			@Override
+			public Runnable calculate(Map<TreeVariable, Observation> counted) {
+				return beliefs.calculate(counted);
+			}
+
+			@Override
 			public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
 				beliefs.refused(node, observation, why);
 			}

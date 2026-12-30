@@ -77,7 +77,8 @@ The server says at each start if it isn't `delete`.
 
 **How long the guest cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
 was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a
-network that still exists. The server refuses to start otherwise.
+network that still exists. The server refuses to start otherwise. With homework on, it must also be longer than a homework copy can
+last (88 days with the default `delete.retention`).
 
 **What needs an account:** more than the limits above, everything under `/api/v1` except what anonymous callers may
 read, sharing a network, and, when they come, tokens. A script with no cookies gets `401 login_required` when it creates a

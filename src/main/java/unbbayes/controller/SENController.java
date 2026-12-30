@@ -55,6 +55,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.TableCheck;
 import unbbayes.prs.bn.TablesRefusedException;
@@ -504,6 +505,21 @@ public class SENController {
 	}
 
 	/**
+	 * Moves a state or option of a node to another place; its numbers go with it (#2986).
+	 *
+	 * @param from its place now, from 0
+	 * @param to the place it gets, from 0
+	 * @throws IllegalStateException if {@link StateOrder#canMove} says no
+	 */
+	public void moveState(Node node, int from, int to) {
+		if (!StateOrder.canMove(node)) {
+			throw new IllegalStateException("the states of " + node.getName() + " keep their order");
+		}
+		StateOrder.apply(singleEntityNetwork, (TreeVariable) node, StateOrder.moving(node.getStatesSize(), from, to));
+		screen.setTable(makeTable(node), node);
+	}
+
+	/**
 	 * Reset the beliefs for the prior probabilities.
 	 */
 	public void initialize() {
@@ -588,9 +604,15 @@ public class SENController {
 	 * Call it after a propagation or a reset, before the evidence tree is updated. The tree and the status line then say which
 	 * options have no expected utility, because the findings are impossible under them (#3490) or another decision comes first (#3528).
 	 *
+	 * A controller without a window only renews {@link #getAnswer()}: a program that calculates the network itself calls it after each calculation.
+	 *
 	 * @param shown true if the numbers of the network include its findings; false after a reset or if there is no answer
 	 */
 	public void showFindings(boolean shown) {
+		if (screen == null) {
+			answer.renew(singleEntityNetwork, shown);
+			return;
+		}
 		clearFindingsStatus();
 		if (enteredStatus != null && enteredStatus.equals(screen.getStatus().getText())) {
 			screen.setStatus(compiledStatus); // this evidence isn't only that of the file any more

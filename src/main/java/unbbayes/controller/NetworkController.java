@@ -403,6 +403,13 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			senController.insertState(node);
 	}
 
+	/** Moves a state or option to another place: see {@link SENController#moveState(Node, int, int)}. */
+	public void moveState(Node node, int from, int to) {
+		if (senController != null) {
+			senController.moveState(node, from, to);
+		}
+	}
+
 	/** Removes one state or option of a node, any of them: see {@link SENController#removeState(Node, int)}. */
 	public void removeState(Node node, int index) {
 		if (senController != null) {

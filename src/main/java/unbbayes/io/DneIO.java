@@ -1,5 +1,6 @@
 package unbbayes.io;
 
+import java.util.LinkedHashSet;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -98,7 +99,7 @@ public class DneIO implements BaseIO {
 	private boolean isToAppendLevelsToState = false;
 	
 	/** The nodes that got the "absurd" state while loading (see {@link #isToUseAbsurdState()}) */
-	private Set<Node> nodesWithAbsurdState = new HashSet<Node>();
+	private Set<Node> nodesWithAbsurdState = new LinkedHashSet<Node>();
 
 	/** Non-fatal problems found by the last load (issue #116). */
 	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
@@ -236,7 +237,7 @@ public class DneIO implements BaseIO {
 		for (Node node : nodes) {
 			this.checkNodeCanBeSaved(node);
 		}
-		Map<Node, String> ids = new HashMap<Node, String>();
+		Map<Node, String> ids = new LinkedHashMap<Node, String>();
 		Set<String> usedIds = new HashSet<String>();
 		for (Node node : nodes) {
 			ids.put(node, this.toNeticaId(node.getName(), usedIds));
@@ -2031,7 +2032,7 @@ public class DneIO implements BaseIO {
 	 */
 	protected List<Node> parentsFirst(SingleEntityNetwork net) {
 		List<Node> ordered = new ArrayList<Node>();
-		Set<Node> visited = new HashSet<Node>();
+		Set<Node> visited = new LinkedHashSet<Node>();
 		for (Node node : net.getOwnNodes()) {
 			this.addParentsFirst(node, ordered, visited);
 		}

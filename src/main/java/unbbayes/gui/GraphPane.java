@@ -1,5 +1,8 @@
 package unbbayes.gui;
 
+import unbbayes.prs.undo.ExplanationEdit;
+import unbbayes.io.NetIO;
+import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CompoundEdit;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
@@ -2949,9 +2952,37 @@ public class GraphPane extends UCanvas {
 			tellRefused("nothingChangedTitle", refusal);
 			return;
 		}
+		if (before.isMove()) {
+			record(edit); // no name changed: what names a state stays as written, and the tables are only calculated again
+			return;
+		}
 		record(edit, burstKey, () -> NumericNodes.edited(node, before.getName(), before.getStates()),
 				lines -> lines.renamed(before.getName(), node.getName(), NumericNodes.newNames(before.getStates(), node)),
 				Collections.singletonMap(node, before.getStates()));
+	}
+
+	/** @return whether the node has lines of a formula that aren't finished; they give chances in the order of its states */
+	boolean hasUnfinishedLines(Node node) {
+		return numbers != null && numbers.hasUnfinishedLines(node);
+	}
+
+	/**
+	 * As {@link #recordingNodeEdit}, for a change that moves the node's states to other places, so that <i>Undo</i> moves them
+	 * back with their numbers (#2986).
+	 *
+	 * @param order for each new place, the old place of its state
+	 */
+	void recordingStateMove(Node node, int[] order, Runnable change) {
+		endTableEditing();
+		NodeEdit.State before = captureNodeForUndo(node);
+		if (before != null) {
+			before.moves(order);
+		}
+		try {
+			change.run();
+		} finally {
+			recordNodeEdit(before, "moveStateEdit", null);
+		}
 	}
 
 	/** Does an entry of the menu <i>Fill</i> with a node's table, as one step of Undo, and draws the table again. */
@@ -3040,6 +3071,49 @@ public class GraphPane extends UCanvas {
 		node.setColorRGB(rgb);
 		return NodeColorEdit.between(node, before, unbbayes.util.ResourceController.newInstance()
 				.getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("nodeColorEdit"), this::showColours);
+	}
+
+	/**
+	 * Sets the notes of a node, or of the network for no node, as one step of <i>Undo</i> (issue #2986).
+	 *
+	 * @param node the node, or null for the network's own notes
+	 */
+	void setNotes(Node node, String notes) {
+		String name = resource.getString("notesEdit");
+		if (node != null) {
+			ExplanationEdit.State before = ExplanationEdit.capture(node);
+			node.setExplanationDescription(notes);
+			ExplanationEdit edit = ExplanationEdit.between(node, before, name, this::update);
+			if (edit != null) {
+				record(edit);
+			}
+			return;
+		}
+		Network network = (Network) controller.getGraph();
+		Object before = network.getProperty(NetIO.NOTES);
+		network.addProperty(NetIO.NOTES, notes);
+		record(new AbstractUndoableEdit() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void undo() {
+				super.undo();
+				network.addProperty(NetIO.NOTES, before == null ? "" : before);
+				update();
+			}
+
+			@Override
+			public void redo() {
+				super.redo();
+				network.addProperty(NetIO.NOTES, notes);
+				update();
+			}
+
+			@Override
+			public String getPresentationName() {
+				return name;
+			}
+		});
 	}
 
 	/**

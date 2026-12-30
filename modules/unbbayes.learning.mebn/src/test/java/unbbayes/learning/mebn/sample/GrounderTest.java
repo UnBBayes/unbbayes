@@ -1,5 +1,6 @@
 package unbbayes.learning.mebn.sample;
 
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -283,4 +284,11 @@ public class GrounderTest {
 			assertTrue(u, u.startsWith("worksFor(") || u.startsWith("hasProcurementOwner("));
 		}
 	}
+	/** A world is grounded whatever its size: nothing there could raise the limit that the window has (#3281). */
+	@Test
+	public void theNumberOfNodesHasNoLimit() {
+		assertEquals(String.valueOf(Long.MAX_VALUE),
+				Grounder.newGenerator().getParameters().getParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT));
+	}
+
 }

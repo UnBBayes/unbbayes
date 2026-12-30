@@ -144,6 +144,8 @@ public class OptionsDialog extends JDialog {
   	private ResourceBundle resource;
 
 	private JPanel miscellaneousPanel;
+	/** Null if the new editor isn't installed. */
+	private JCheckBox classicEditorCheckbox;
 
 	private JCheckBox useSoftEvidence;
 
@@ -250,6 +252,13 @@ public class OptionsDialog extends JDialog {
 		
 		isPolymorphismEnabledCheckbox = new JCheckBox(resource.getString("isPolymorphismEnabled"), getController().isPolymorphismEnabled());
 		miscellaneousPanel.add(isPolymorphismEnabledCheckbox);
+		
+		if (EditorChoice.installed() != null) { // without the new editor there is nothing to choose
+			classicEditorCheckbox = new JCheckBox(resource.getString("openInClassicEditor"), EditorChoice.isClassic());
+			classicEditorCheckbox.setName("openInClassicEditor");
+			classicEditorCheckbox.setToolTipText(resource.getString("openInClassicEditorToolTip"));
+			miscellaneousPanel.add(classicEditorCheckbox);
+		}
 
 	    // fill miscellaneous action listeners
 	    
@@ -268,6 +277,9 @@ public class OptionsDialog extends JDialog {
 	                	}
 	                	
 	                	getController().setPolymorphismEnabled(isPolymorphismEnabledCheckbox.isSelected());
+	                	if (classicEditorCheckbox != null) {
+	                		EditorChoice.setClassic(classicEditorCheckbox.isSelected());
+	                	}
 	                }
 	            });
 
@@ -279,6 +291,9 @@ public class OptionsDialog extends JDialog {
 				getUseNewLPDEditorCheckbox().setSelected(getController().getLPDFrameFactory() != MEBNController.DEFAULT_CPT_FRAME_FACTORY);
 				getUseNewLPDEditorCheckbox().updateUI();
 				getUseNewLPDEditorCheckbox().repaint();
+				if (classicEditorCheckbox != null) {
+					classicEditorCheckbox.setSelected(EditorChoice.isClassic());
+				}
 			}
 			public void componentResized(ComponentEvent e) {}
 			public void componentMoved(ComponentEvent e) {}
@@ -751,7 +766,7 @@ public class OptionsDialog extends JDialog {
 			this.getKbRadioPanel().add(radioItem);
 			
 			// use class equivalency to update the currently selected option
-			if (this.getController().getKnowledgeBase().getClass().equals(this.getKbToOptionMap().get(radioItem).getKB().getClass())) {
+			if (this.getController().getKnowledgeBase().getClass().getName().equals(this.getKbToOptionMap().get(radioItem).getKB().getClass().getName())) {
 				radioItem.doClick();
 				this.lastConfirmedKBOption = radioItem;
 				this.lastSelectedKBOption = radioItem;
@@ -789,7 +804,7 @@ public class OptionsDialog extends JDialog {
 			this.getSSBNRadioPanel().add(radioItem);
 			
 			// use class equivalency to update the currently selected option
-			if (this.getController().getSSBNGenerator().getClass().equals(this.getSSBNToOptionMap().get(radioItem).getSSBNGenerator().getClass())) {
+			if (this.getController().getSSBNGenerator().getClass().getName().equals(this.getSSBNToOptionMap().get(radioItem).getSSBNGenerator().getClass().getName())) {
 				radioItem.doClick();
 				this.lastConfirmedSSBNOption = radioItem;
 				this.lastSelectedSSBNOption = radioItem;

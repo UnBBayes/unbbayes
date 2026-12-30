@@ -17,11 +17,14 @@ import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
 import javax.swing.plaf.basic.BasicHTML;
 
+import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.EditableCanvasWindow;
+import unbbayes.draw.UCanvas;
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.ZoomableWindow;
 import unbbayes.gui.mebn.OpenedModelMessage;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
@@ -37,7 +40,7 @@ import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
  * <p>
  * <b>Not in the program yet (#2206):</b> the module that holds it is in no release before MEBN 2.0.
  */
-public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWindow {
+public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWindow, ZoomableWindow {
 
 	private static final long serialVersionUID = 1L;
 
@@ -238,6 +241,8 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	 *         editor if the model needs it. This window is disposed of
 	 */
 	UnBBayesModule open(MultiEntityBayesianNetwork model, File file) {
+		// for a start page's, a drop's and a menu's opening, which don't add it themselves
+		ConfigurationsController.getInstance().addFileToListRecentFiles(file);
 		if (needsClassicEditor(model)) {
 			MEBNNetworkWindow classic = newClassicWindow(model);
 			classic.setFile(file);
@@ -309,5 +314,10 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	@Override
 	public String getSavingMessage() {
 		return words.get("savingMessage");
+	}
+
+	@Override
+	public UCanvas getZoomCanvas() {
+		return editor.getZoomCanvas();
 	}
 }

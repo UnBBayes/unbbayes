@@ -291,11 +291,11 @@ public class OwnClassLoaderComparisonTest {
 	}
 
 	@Test
-	public void theSettingChoosesTheLoaderAndJpfIsTheDefault() {
-		assertEquals(PluginLoaders.Loader.JPF, PluginLoaders.read(null));
+	public void theSettingChoosesTheLoaderAndOursIsTheDefault() {
+		assertEquals(PluginLoaders.Loader.OWN, PluginLoaders.read(null));
 		assertEquals(PluginLoaders.Loader.JPF, PluginLoaders.read("jpf"));
 		assertEquals(PluginLoaders.Loader.OWN, PluginLoaders.read("own"));
-		assertEquals(PluginLoaders.Loader.JPF, PluginLoaders.read("mine"));
+		assertEquals("an unknown value means the default", PluginLoaders.Loader.OWN, PluginLoaders.read("mine"));
 		try {
 			PluginLoaders.use(PluginLoaders.Loader.OWN);
 			assertTrue(PluginLoaders.newManager() instanceof OwnPluginManager);

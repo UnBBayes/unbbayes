@@ -7,14 +7,9 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Supplier;
 
 import javax.swing.tree.TreePath;
 
@@ -30,7 +25,6 @@ import unbbayes.gui.NumberTexts;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
-import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.AnswerPrecision;
@@ -46,9 +40,6 @@ import unbbayes.prs.mebn.ssbn.SSBNNode;
  * the sign \u2248 of a number. They take them from the {@link SENController} of their window, so such a network gets one.
  */
 final class NumbersInWindow {
-
-	/** More observed numbers than this are only counted. */
-	private static final int MOST_NAMES = 5;
 
 	private final SSBN ssbn;
 	private final SENController controller;
@@ -177,7 +168,7 @@ final class NumbersInWindow {
 		if (answer == null || !answer.isApproximate(node)) {
 			return null;
 		}
-		AnswerPrecision precision = withFormulas(() -> answer.getPrecision(node));
+		AnswerPrecision precision = answer.getPrecision(node);
 		SSBNNode child = precision.isExact() ? null : numbers.getNodeOfModel(precision.getChild());
 		SSBNNode parent = precision.isExact() ? null : numbers.getNodeOfModel(precision.getParent());
 		return child == null || parent == null ? null
@@ -198,62 +189,9 @@ final class NumbersInWindow {
 		return NumberNetwork.text("ObservedNumberStays", observed.getStateAt(0));
 	}
 
-	/**
-	 * Saves the network of the question. One table of it can hold what several observed numbers say, and the tables of the others nothing, so for the
-	 * file each of these nodes gets a table of its own (#4212). Where that can't make the file right, the file is right only with the number entered:
-	 * those nodes say so in the file, if the format keeps the explanation of a node.
-	 * @return what to tell the user, or null if the file is right with any of its observed numbers
-	 */
+	/** @see NumberNetwork#save(BaseIO, File, Graph) */
 	String save(BaseIO io, File file, Graph network) throws IOException {
-		Map<ProbabilisticNode, float[]> used = new IdentityHashMap<ProbabilisticNode, float[]>();
-		List<ProbabilisticNode> needed = new ArrayList<ProbabilisticNode>();
-		List<String> names = new ArrayList<String>();
-		Map<ProbabilisticNode, String> texts = new IdentityHashMap<ProbabilisticNode, String>();
-		Map<ProbabilisticNode, Integer> types = new IdentityHashMap<ProbabilisticNode, Integer>();
-		try {
-			Map<ProbabilisticNode, float[]> tables = ssbn.getNumbers().getOwnTables();
-			Set<Node> inTables = ssbn.getNumbers().getUsedInTables();
-			for (ProbabilisticNode node : ssbn.getNumbers().getObservedNumbers().keySet()) {
-				float[] own = tables.get(node);
-				if (own == null || inTables.contains(node)) {
-					needed.add(node);
-					names.add(node.getDescription() + " = " + node.getStateAt(0));
-				}
-				if (own != null) {
-					PotentialTable table = node.getProbabilityFunction();
-					used.put(node, new float[table.tableSize()]);
-					for (int i = 0; i < own.length; i++) {
-						used.get(node)[i] = table.getValue(i);
-						table.setValue(i, own[i]);
-					}
-				}
-			}
-			if (needed.isEmpty()) {
-				io.save(file, network);
-				return null;
-			}
-			Collections.sort(names);
-			String all = String.join(", ", names.subList(0, Math.min(MOST_NAMES, names.size())));
-			if (names.size() > MOST_NAMES) {
-				all = NumberNetwork.text("AndMore", all, names.size() - MOST_NAMES);
-			}
-			for (ProbabilisticNode node : needed) {
-				texts.put(node, node.getExplanationDescription());
-				types.put(node, node.getInformationType());
-				node.setExplanationDescription(NumberNetwork.text("SavedWithObservedNumbers", all, " "));
-				node.setInformationType(Node.EXPLANATION_TYPE); // a .net file keeps the text of such nodes only
-			}
-			io.save(file, network);
-			return NumberNetwork.text("SavedWithObservedNumbers", all, "\n");
-		} finally {
-			texts.forEach(ProbabilisticNode::setExplanationDescription);
-			types.forEach(ProbabilisticNode::setInformationType);
-			used.forEach((node, cells) -> {
-				for (int i = 0; i < cells.length; i++) {
-					node.getProbabilityFunction().setValue(i, cells[i]);
-				}
-			});
-		}
+		return ssbn.getNumbers().save(io, file, network);
 	}
 
 	/** @return what to say after all evidence was taken back: the observed numbers are still there. Null if there is none */
@@ -274,29 +212,7 @@ final class NumbersInWindow {
 
 	/** @param counts false if the nodes show the probabilities without any finding */
 	void show(boolean counts) {
-		withFormulas(() -> {
-			controller.showFindings(counts);
-			return null;
-		});
-	}
-
-	/**
-	 * The core finds out from the formulas whether an answer is exact. An observed number says something about its parents, and its formula may use their
-	 * values, but in this network it is only a node with two states. So it gets a formula for the time of the work, and not for longer, because the
-	 * formula doesn't belong to the table of such a node: it would be saved with the network.
-	 */
-	private <T> T withFormulas(Supplier<T> work) {
-		Set<ProbabilisticNode> observed = ssbn.getNumbers().getObservedNumbers().keySet();
-		try {
-			for (ProbabilisticNode node : observed) {
-				node.setNumericPart(ssbn.getNumbers().getUsedValues(node));
-			}
-			return work.get();
-		} finally {
-			for (ProbabilisticNode node : observed) {
-				node.setNumericPart(null);
-			}
-		}
+		controller.showFindings(counts);
 	}
 
 	/** @return whether a number was observed. Then the network has no probability of its findings, because a number has a density */

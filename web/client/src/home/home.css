@@ -478,3 +478,10 @@
     flex: 1 1 100%;
   }
 }
+
+/* over the card's own link, which covers the whole card (#1339) */
+.home-card-copy {
+  position: relative;
+  z-index: 1;
+  margin: 6px 14px 0;
+}

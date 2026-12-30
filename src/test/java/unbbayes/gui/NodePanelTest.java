@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import unbbayes.prs.bn.ProbabilisticNode;
+import java.util.Collections;
 import static org.junit.Assert.assertNotNull;
 import java.util.ResourceBundle;
 import java.text.MessageFormat;
@@ -205,6 +207,284 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> assertFalse("the last state stays", find(columns().getNodePanel(), "removeState0").isEnabled()));
 	}
 
+	@Test
+	public void aStateIsMovedByItsDotsOrWithAltAndAnArrowOneStepEach() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		press("editStates");
+		float first = ((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction().getValue(0);
+		String keys = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("nodePanelMoveState");
+		EdtTestSupport.runOnEdt(() -> assertEquals("a screen reader hears of the keys", keys,
+				field("state0").getAccessibleContext().getAccessibleDescription()));
+		type("state0", "no");
+		EdtTestSupport.runOnEdt(() -> {
+			String said = field("state0").getAccessibleContext().getAccessibleDescription();
+			assertTrue(said, said.endsWith(" " + keys) && said.length() > keys.length() + 1);
+		});
+		type("state0", "yes");
+		drag("moveState0", "state1");
+		assertEquals("no", node.getStateAt(0));
+		assertEquals("yes", node.getStateAt(1));
+		assertEquals("the number went with its state", first,
+				((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction().getValue(1), 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("no", field("state0").getText());
+			assertEquals("yes", field("state1").getText());
+			field("state1").getActionMap().get("move-1").actionPerformed(null);
+		});
+		settle();
+		assertEquals("yes", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("no", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("yes", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> assertEquals("yes", field("state0").getText()));
+	}
+
+	/** Drags the handle to the height of another part of the panel, with the events a mouse sends. */
+	private void drag(String handle, String onto) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			java.awt.Component from = find(columns().getNodePanel(), handle);
+			java.awt.Component to = find(columns().getNodePanel(), onto);
+			java.awt.Point at = javax.swing.SwingUtilities.convertPoint(to, 1, to.getHeight() / 2, from);
+			for (int id : new int[] { java.awt.event.MouseEvent.MOUSE_DRAGGED, java.awt.event.MouseEvent.MOUSE_RELEASED }) {
+				from.dispatchEvent(new java.awt.event.MouseEvent(from, id, System.currentTimeMillis(),
+						java.awt.event.InputEvent.BUTTON1_DOWN_MASK, at.x, at.y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+			}
+		});
+		settle();
+	}
+
+	@Test
+	public void aMoveRenamesNothingInFormulasAndOneUndoTakesItBack() throws Throwable {
+		ProbabilisticNode cause = (ProbabilisticNode) net.getNode("E");
+		ProbabilisticNode result = (ProbabilisticNode) net.getNode("X");
+		unbbayes.prs.bn.numeric.NumericPart part = unbbayes.prs.bn.numeric.NumericPart.discrete(
+				unbbayes.prs.bn.numeric.NumericParser.discrete("case { E = yes -> yes; else -> no }",
+						java.util.Arrays.asList("yes", "no"), unbbayes.prs.bn.numeric.ParentTypes.of(Collections.emptyMap(),
+								Collections.singletonMap("E", java.util.Arrays.asList("yes", "no")))));
+		EdtTestSupport.runOnEdt(() -> unbbayes.prs.bn.numeric.NumericEdit.change(net,
+				Collections.singletonMap(result, part), "Formula", null));
+		String formula = result.getNumericPart().getDistribution().toString();
+		for (ProbabilisticNode moved : new ProbabilisticNode[] { cause, result }) {
+			select(moved);
+			press("editStates");
+			drag("moveState0", "state1");
+			assertEquals("no", moved.getStateAt(0));
+			assertEquals(formula, result.getNumericPart().getDistribution().toString());
+			assertFollowsTheFormula(result);
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+			settle();
+			assertEquals("yes", moved.getStateAt(0));
+			assertEquals(formula, result.getNumericPart().getDistribution().toString());
+			assertFollowsTheFormula(result);
+		}
+	}
+
+	/** The node is yes exactly when its parent is, however their states are ordered. */
+	private static void assertFollowsTheFormula(ProbabilisticNode result) {
+		unbbayes.prs.bn.PotentialTable table = result.getProbabilityFunction();
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			int[] place = table.getMultidimensionalCoord(cell);
+			boolean same = result.getStateAt(place[0]).equals(table.getVariableAt(1).getStateAt(place[1]));
+			assertEquals(same ? 1f : 0f, table.getValue(cell), 0);
+		}
+	}
+
+	@Test
+	public void theStatesKeepTheirOrderWhereAContinuousNodeDependsOnThem() throws Throwable {
+		Node node = net.getNode("A");
+		EdtTestSupport.runOnEdt(() -> {
+			unbbayes.prs.hybridbn.ContinuousNode child = new unbbayes.prs.hybridbn.ContinuousNode();
+			child.setName("height");
+			net.addNode(child);
+			net.addEdge(new unbbayes.prs.Edge(node, child));
+		});
+		select(node);
+		press("editStates");
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(find(columns().getNodePanel(), "moveState0"));
+			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("nodePanelStateFixed"),
+					((javax.swing.JTextArea) find(columns().getNodePanel(), "statesOrder")).getText());
+		});
+	}
+
+	@Test
+	public void theStatesKeepTheirOrderWhereAFormulaGivesTheProbabilitiesByPlace() throws Throwable {
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("X");
+		unbbayes.prs.bn.numeric.NumericPart part = unbbayes.prs.bn.numeric.NumericPart.discrete(
+				unbbayes.prs.bn.numeric.NumericParser.discrete("case { E = yes -> categorical([0.7, 0.3]); else -> no }",
+						java.util.Arrays.asList("yes", "no"), unbbayes.prs.bn.numeric.ParentTypes.of(Collections.emptyMap(),
+								Collections.singletonMap("E", java.util.Arrays.asList("yes", "no")))));
+		EdtTestSupport.runOnEdt(() -> unbbayes.prs.bn.numeric.NumericEdit.change(net, Collections.singletonMap(node, part),
+				"Formula", null));
+		select(node);
+		press("editStates");
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(find(columns().getNodePanel(), "moveState0"));
+			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("nodePanelStateFixedFormula"),
+					((javax.swing.JTextArea) find(columns().getNodePanel(), "statesOrder")).getText());
+		});
+	}
+
+	/** A plug-in's node, which this panel has no fields for, leaves the network's notes alone. */
+	@Test
+	public void theNetworksNotesAreNotOfferedForANodeWithoutFields() throws Throwable {
+		Node plugin = new ProbabilisticNode() {
+			private static final long serialVersionUID = 1L;
+		};
+		plugin.setName("Plugin");
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().getController().getGraph().addNode(plugin);
+			window.getGraphPane().createNode(plugin);
+		});
+		select(plugin);
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertFalse(javax.swing.SwingUtilities.getAncestorOfClass(NotesField.class, notes()).isVisible()));
+	}
+
+	/** A plug-in's node has the fields of any node, and a button for its own panel in the place of the table's line. */
+	@Test
+	public void aPluginNodeHasItsFields() throws Throwable {
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		NodePanel panel = window.getNetWindowEdition().getModelColumns().getNodeFields();
+		PluginNode plugin = new PluginNode();
+		plugin.setName("Plugin");
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(NodePanel.shows(plugin));
+			panel.show(plugin);
+			assertEquals(words.getString("nodePanelPlugin"), panel.titleOf(plugin));
+			assertTrue(shows(panel, words.getString("nodePanelOpenPanel")));
+			assertFalse("no states, so no States part", shows(panel, words.getString("nodePanelStates")));
+			assertFalse(shows(panel, words.getString("nodePanelEditTable")));
+			plugin.appendState("low");
+			plugin.appendState("high");
+			panel.show(null);
+			panel.show(window.getGraphPane().getController().getGraph().getNodes().get(0));
+			panel.show(plugin);
+			assertFalse(shows(panel, words.getString("nodePanelAppearance")));
+			assertTrue(shows(panel, words.getString("nodePanelStates")));
+			assertFalse("its panel changes them", shows(panel, words.getString("nodePanelEdit")));
+		});
+	}
+
+	/** True if a label or a button under {@code in} says {@code text}, with every part around it showing. */
+	private static boolean shows(Container in, String text) {
+		for (Component each : in.getComponents()) {
+			if (each.isVisible() && (each instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel) each).getText())
+					|| each instanceof javax.swing.AbstractButton && text.equals(((javax.swing.AbstractButton) each).getText())
+					|| each instanceof Container && shows((Container) each, text))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A plug-in's node without states has a panel of its own, so nothing says that its numbers come from data. */
+	@Test
+	public void thePanelOfAPluginNodeWithoutStatesIsNotCalledData() throws Throwable {
+		ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+		EdtTestSupport.runOnEdt(() -> {
+			dock.show(new javax.swing.JPanel(), new PluginNode());
+			assertFalse(said(dock.getPlace(), ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("modelTableFromData")));
+		});
+	}
+
+	/** The table in a plug-in's panel is the plug-in's: nothing of Core's table goes around it, and the sums are still checked. */
+	@Test
+	public void aPluginNodesTableHasNoFillTotalsOrPasteLine() throws Throwable {
+		ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		PluginNode plugin = new PluginNode();
+		plugin.appendState("low");
+		plugin.appendState("high");
+		plugin.getProbabilityFunction().addVariable(plugin);
+		EdtTestSupport.runOnEdt(() -> {
+			dock.show(new javax.swing.JScrollPane(new javax.swing.JTable(2, 2)), plugin);
+			assertFalse(said(dock.getPlace(), words.getString("modelTablePasteWorks")));
+			assertFalse(said(dock.getPlace(), words.getString("modelTableTotal")));
+			assertFalse(shows(dock.getPlace(), words.getString("modelTableFill")));
+			assertTrue("the sums", said(dock.getPlace(), "adds up to 0"));
+		});
+	}
+
+	/** True if a label under {@code in} that shows says {@code text}. */
+	private static boolean said(Container in, String text) {
+		for (Component each : in.getComponents()) {
+			if ((each.isVisible() && each instanceof javax.swing.JLabel && String.valueOf(((javax.swing.JLabel) each).getText()).contains(text)
+					|| each instanceof Container && said((Container) each, text))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A node of a plug-in's own type. */
+	private static final class PluginNode extends ProbabilisticNode implements unbbayes.prs.extension.IPluginNode {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Node getNode() {
+			return this;
+		}
+	}
+
+	@Test
+	public void theNotesOfANodeAndOfTheNetworkAreTakenInOneStepEach() throws Throwable {
+		Node node = net.getNode("A");
+		select(node);
+		typeNotes("first\nsecond");
+		assertEquals("first\nsecond", node.getExplanationDescription());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("", node.getExplanationDescription());
+		EdtTestSupport.runOnEdt(() -> assertEquals("", notes().getText()));
+
+		select();
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+				.getString("nodePanelNetworkNotesEmpty"), notes().getAccessibleContext().getAccessibleDescription()));
+		typeNotes("about the network");
+		assertEquals("about the network", net.getProperty(unbbayes.io.NetIO.NOTES));
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.notesLeftOut(new java.io.File("model.xml")));
+			assertFalse(window.notesLeftOut(new java.io.File("model.NET")));
+			assertFalse(window.notesLeftOut(new java.io.File("model.net.gz")));
+		});
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("", net.getProperty(unbbayes.io.NetIO.NOTES));
+	}
+
+	@Test
+	public void aPastedNodeBringsItsNotes() throws Throwable {
+		select(net.getNode("A"));
+		typeNotes("where it comes from");
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().copySelection();
+			window.getGraphPane().pasteFromClipboard();
+		});
+		settle();
+		assertEquals("where it comes from", net.getNode("A_1").getExplanationDescription());
+	}
+
+	private javax.swing.JTextArea notes() {
+		return (javax.swing.JTextArea) find(columns().getNodePanel(), "notes");
+	}
+
+	private void typeNotes(String text) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			notes().setText(text);
+			columns().getNodeFields().applyTypedText(); // as Save does
+		});
+		settle();
+	}
+
 	/** A click that makes a field refuse its text only shows why. The next click does its work. */
 	@Test
 	public void theClickThatRefusesANameDoesNothingElse() throws Throwable {
@@ -397,6 +677,10 @@ public class NodePanelTest {
 		assertEquals(MessageFormat.format(words.getString("nodePanelSizeAddsUp"), 2,
 				MessageFormat.format(words.getString("nodePanelCases"), 4)), label("tableSize").getText());
 		assertFalse(label("tableProblem").isVisible());
+		select(net.getNode("A")); // no parents: one column
+		assertEquals(MessageFormat.format(words.getString("nodePanelSizeAddsUpOne"), 2, words.getString("nodePanelOneCase")),
+				label("tableSize").getText());
+		select(node);
 
 		press("editTable");
 		javax.swing.JTable[] table = new javax.swing.JTable[1];

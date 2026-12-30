@@ -103,7 +103,8 @@ public class Resources extends GuiResources {
 		{"barrenNodePrunerCheckBoxLabel" , " Prune barren nodes "},
 		{"dseparatedNodePrunerCheckBoxLabel" , " Prune nodes d-separated from queries "},
 		{"mainPanelBorderTitle" , "Choose the functionalities to be enabled"},
-		{"recursiveLimitBorderTitle" , "Recursivity depth limit"},
+		{"recursiveLimitRefused", "\"{0}\" is not a positive whole number. Use digits only, such as 200000. The limit stays {1}."},
+		{"recursiveLimitBorderTitle" , "Most nodes for one question"},
 		{"simpleContextUncertaintyLabel" , " Enable uncertainty of context nodes with boolean predicates "},
 		
 		/* PLM file manager */
@@ -136,6 +137,8 @@ public class Resources extends GuiResources {
 		{"nonNegativeError" , "Only non-negative numbers are allowed"},
 		
 		{"isPolymorphismEnabled" , "Enable node aliases/polymorphism (beta)"},
+		{"openInClassicEditor" , "Open models in the classic editor"},
+		{"openInClassicEditorToolTip" , "Counts for the models that you open or create from now on."},
 		
 		{"btnEquivalentPolymorphicNodeTip" , "Edit node aliases (polymorphism)"},
 		{"AliasTitle" , "Aliases (polymorphism)"},

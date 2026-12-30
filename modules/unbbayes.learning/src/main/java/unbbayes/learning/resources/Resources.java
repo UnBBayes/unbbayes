@@ -53,6 +53,7 @@ public class Resources extends ListResourceBundle {
 		{"errorTitle","Error"},
 		{"chooseVariablesLabel","Check the variables to include in the belief network"},
 		{"chooseClassVariableLabel","Choose the class variable"},
+		{"classVariableAlwaysUsed","The class variable is always used"},
 		{"chooseClassVariableError","Choose the variable to predict."},
 		{"compactFileQuestion","Is this a compacted file (one column counts how many times each row occurs)?"},
 		{"compactChooseLabel","Select the column that has the frequencies"},

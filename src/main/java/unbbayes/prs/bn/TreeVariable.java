@@ -86,6 +86,63 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
 
     /**
+     * Puts the states or options in another order (#2986). The numbers go with their states, here and in the tables of the
+     * children, and so does a finding. Uncertain evidence stays as it is and is taken back by the next evaluation, as after
+     * any change of the states. {@link StateOrder#apply} also moves the counts that the network keeps.
+     *
+     * @param order for each new place, the old place of its state
+     * @throws IllegalArgumentException if it doesn't name each state once
+     */
+    public void reorderStates(int[] order) {
+    	int size = getStatesSize();
+    	int[] place = new int[size]; // where each old state goes
+    	Arrays.fill(place, -1);
+    	for (int i = 0; order.length == size && i < size; i++) {
+    		if (order[i] >= 0 && order[i] < size) {
+    			place[order[i]] = i;
+    		}
+    	}
+    	for (int i = 0; i < size; i++) {
+    		if (order.length != size || place[i] < 0) {
+    			throw new IllegalArgumentException(getName() + ": not an order of its states: " + Arrays.toString(order));
+    		}
+    	}
+    	List<Node> owners = new ArrayList<Node>();
+    	owners.add(this);
+    	owners.addAll(getChildren());
+    	for (Node owner : owners) {
+    		Object function = owner instanceof IRandomVariable ? ((IRandomVariable) owner).getProbabilityFunction() : null;
+    		if (function instanceof PotentialTable) {
+    			StateOrder.permute((PotentialTable) function, this, order);
+    		}
+    	}
+    	String[] names = new String[size];
+    	for (int i = 0; i < size; i++) {
+    		names[i] = getStateAt(order[i]);
+    	}
+    	for (int i = 0; i < size; i++) {
+    		setStateAt(names[i], i);
+    	}
+    	stateChanges++;
+    	marginalList = permuted(marginalList, order);
+    	marginalCopy = permuted(marginalCopy, order);
+    	if (evidence >= 0 && !hasLikelihood() && vectorFinding == null) {
+    		evidence = place[evidence];
+    	}
+    }
+
+    private static float[] permuted(float[] values, int[] order) {
+    	if (values == null || values.length != order.length) {
+    		return values;
+    	}
+    	float[] result = new float[values.length];
+    	for (int i = 0; i < values.length; i++) {
+    		result[i] = values[order[i]];
+    	}
+    	return result;
+    }
+
+    /**
      * Adds a state or option at the end, or removes the last one, and brings the tables of the children along (#4015):
      * <ul>
      * <li>a column that still exists keeps its numbers exactly, wherever this node stands among the parents;</li>

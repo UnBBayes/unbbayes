@@ -109,6 +109,19 @@ e inicie o UnBBayes por um terminal.
 - **A mensagem acima o cita?** Veja de novo a importação, no `plugin.xml` *dentro da pasta descompactada*.
 - **Um teste seu pode conferir a importação antiga.** Nosso exemplo hello-world tem um assim.
 
+## O novo carregador de plug-ins
+
+O UnBBayes 5 carrega os plug-ins com um carregador próprio em vez do JPF. Seu plug-in não precisa de uma versão
+nova por causa dele, e o `plugin.xml` e as interfaces de `org.java.plugin` continuam. Confira:
+
+- seu `plugin.xml` não tem fragmento nem importação opcional, exportada ou *reverse-lookup*, e exporta só `*`;
+- seu código não chama nenhum
+  [dos métodos que agora lançam exceção](plugins.md#o-que-muda-do-jpf-no-código-java), como `Parameter.valueAsBoolean()`;
+- seu código não conta com as classes do JPF em `org.java.plugin.standard`.
+
+Se o seu plug-in se comportar de outro modo, [inicie o UnBBayes com o JPF](plugins.md#voltar-ao-jpf-para-comparar)
+(`-Dunbbayes.plugin.loader=jpf`, só na 5.0.x) e compare.
+
 ## O que mudou no núcleo
 
 **A 5.0 retira os caminhos pelos quais o modelo e os algoritmos chegavam à janela, e alguns nomes antigos que tinham

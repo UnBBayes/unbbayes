@@ -1,5 +1,7 @@
 package unbbayes.actions;
 
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -65,9 +67,9 @@ public final class CompileCost {
 	 * @param limit stop once the total passes this many cells
 	 */
 	public static CompileCost of(ProbabilisticNetwork net, long limit) {
-		Map<Node, Set<Node>> neighbours = new HashMap<Node, Set<Node>>();
+		Map<Node, Set<Node>> neighbours = new LinkedHashMap<Node, Set<Node>>();
 		for (Node node : net.getNodes()) {
-			neighbours.put(node, new HashSet<Node>());
+			neighbours.put(node, new LinkedHashSet<Node>());
 		}
 		for (Node node : net.getNodes()) {
 			List<Node> parents = new ArrayList<Node>(node.getParents());
@@ -109,7 +111,7 @@ public final class CompileCost {
 				java.util.Collections.sort(largest);
 			}
 			// an elimination clique inside one already counted is not a clique of the tree
-			Set<Node> members = new HashSet<Node>(clique);
+			Set<Node> members = new LinkedHashSet<Node>(clique);
 			members.add(best);
 			boolean inside = false;
 			for (Set<Node> earlier : counted) {

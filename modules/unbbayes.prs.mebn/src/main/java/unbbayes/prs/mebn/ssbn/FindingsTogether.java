@@ -130,6 +130,8 @@ final class FindingsTogether {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT,
+				callers.getParameters().getParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT));
 		LaskeySSBNGenerator own = new LaskeySSBNGenerator(parameters) {
 			@Override
 			protected void checkTables(SSBN ssbn, CountingChains chains) throws SSBNTableTooLargeException {

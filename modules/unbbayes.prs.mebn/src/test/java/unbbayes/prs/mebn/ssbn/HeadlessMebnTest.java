@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.ssbn;
 
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -659,4 +660,11 @@ public class HeadlessMebnTest {
 			assertTrue(e.getMessage(), !e.getMessage().contains("Can't evaluate"));
 		}
 	}
+	/** The query of the command line has no window: nothing there could raise the limit that the window has (#3281). */
+	@Test
+	public void theNumberOfNodesHasNoLimit() {
+		assertEquals(String.valueOf(Long.MAX_VALUE),
+				HeadlessMebn.newGenerator(true, 0).getParameters().getParameterValue(LaskeyAlgorithmParameters.NUMBER_NODES_LIMIT));
+	}
+
 }

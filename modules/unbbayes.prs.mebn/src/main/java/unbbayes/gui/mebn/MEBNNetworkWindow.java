@@ -33,6 +33,7 @@ import javax.swing.JToolBar;
 import javax.swing.JTree;
 import javax.swing.JViewport;
 
+import unbbayes.gui.mebn.plugin.NewEditor;
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.IconController;
 import unbbayes.controller.mebn.IMEBNMediator;
@@ -427,12 +428,23 @@ public class MEBNNetworkWindow extends NetworkWindow {
 		}
 	}
 	
+	/** Opens the file in a window of the new editor, which takes this window's place. */
+	private UnBBayesModule openIn(NewEditor editor, File file) throws IOException {
+		UnBBayesModule window = editor.newWindow().openFile(file); // null if the user cancelled
+		this.dispose();
+		return window;
+	}
+
 	/**
 	 * Opens a new desktop window into currently used java desktop
 	 * @see unbbayes.util.extension.UnBBayesModule#openFile(java.io.File)
 	 */
 	@Override
 	public UnBBayesModule openFile(File file) throws IOException {
+		NewEditor editor = EditorChoice.chosen();
+		if (editor != null) {
+			return openIn(editor, file);
+		}
 		
 		Graph g = null;
 		

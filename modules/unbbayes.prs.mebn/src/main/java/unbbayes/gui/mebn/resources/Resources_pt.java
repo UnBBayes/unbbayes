@@ -106,7 +106,8 @@ public class Resources_pt extends GuiResources_pt {
 		{"barrenNodePrunerCheckBoxLabel" , " Podar nós improdutivos "},
 		{"dseparatedNodePrunerCheckBoxLabel" , " Podar nós d-separados do(s) nó(s) principal(is) "},
 		{"mainPanelBorderTitle" , "Selecione as funcionalidades a habilitar"},
-		{"recursiveLimitBorderTitle" , "Limite de profundidade na recursividade"},
+		{"recursiveLimitRefused", "\"{0}\" n\u00E3o \u00E9 um n\u00FAmero inteiro positivo. Use s\u00F3 algarismos, como 200000. O limite continua em {1}."},
+		{"recursiveLimitBorderTitle" , "M\u00E1ximo de n\u00F3s por pergunta"},
 		{"simpleContextUncertaintyLabel" , " Habilitar incerteza em nós de contexto com predicados booleanos "},
 		
 		/* PLM file manager */
@@ -140,6 +141,8 @@ public class Resources_pt extends GuiResources_pt {
 		
 
 		{"isPolymorphismEnabled" , "Habilitar alias/polimorfismo (beta)"},
+		{"openInClassicEditor" , "Abrir os modelos no editor cl\u00e1ssico"},
+		{"openInClassicEditorToolTip" , "Vale para os modelos que voc\u00ea abrir ou criar daqui em diante."},
 		
 		{"btnEquivalentPolymorphicNodeTip" , "Editar nós equivalentes (polimorfismo)"},
 		{"AliasTitle" , "Alias (polimorfismo)"},
