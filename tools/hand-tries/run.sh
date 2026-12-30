@@ -1,0 +1,18 @@
+#!/bin/sh
+# Builds the agent, unzips the Windows app as built and runs the tries in it (issue #2967). GitHub's Windows computers only.
+set -eu
+[ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "${RUNNER_OS:-}" = Windows ] || { echo "runs on GitHub's Windows computers only" >&2; exit 2; }
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+WORK="$ROOT/target/hand-tries"
+rm -rf "$ROOT/target/hand-tries"
+mkdir -p "$WORK/classes" "$WORK/pictures"
+javac -encoding UTF-8 -d "$WORK/classes" "$ROOT/tools/hand-tries/HandTries.java"
+printf 'Premain-Class: HandTries\n' > "$WORK/manifest"
+jar --create --file "$WORK/hand-tries.jar" --manifest "$WORK/manifest" -C "$WORK/classes" .
+
+unzip -q "$ROOT"/target/desktop-release/unbbayes-*-windows-x64.zip -d "$WORK/app"
+
+# the app reads its options from JAVA_TOOL_OPTIONS, as check-launcher.sh does; the paths have no spaces
+JAVA_TOOL_OPTIONS="-javaagent:$(cygpath -m "$WORK/hand-tries.jar")=$(cygpath -m "$WORK/pictures")" \
+	timeout 900 "$WORK/app/UnBBayes/UnBBayes.exe" "$(cygpath -w "$ROOT/examples/mebn/StarTrek/StarTrek.ubf")"

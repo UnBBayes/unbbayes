@@ -1,12 +1,11 @@
-# The tries by hand of #2967 on Windows, for who has no Windows computer: a script moves the real mouse and types with real
-# keys on GitHub's Windows computer. Run it by hand and before a release, not on pull requests.
+# The tries by hand of the new MEBN editor (issue #2967): a real mouse on the Windows app as built. Started by hand and before a
+# release, not on each pull request.
 name: Windows tries
 
 on:
   workflow_dispatch:
-  # for the proof only, until the file is on main (a workflow can only be started by hand from there)
   push:
-    branches: [ci/2967-windows-tries]
+    branches: [ci/2967-windows-tries]  # while the script is being written; removed before the pull request
 
 permissions:
   contents: read
@@ -14,18 +13,33 @@ permissions:
 jobs:
   tries:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
           java-version: '21'
-      - name: One real drag and one typed name
+          scope: desktop
+
+      - name: Build the core, the plug-ins and the Windows app
         shell: bash
-        run: java tools/hand-tries/Proof.java pictures
+        env:
+          MVN: mvn
+        run: |
+          set -euo pipefail
+          mvn -B -q -DskipTests install assembly:single
+          tools/release/desktop/build-plugins.sh
+          tools/release/desktop/package.sh app-image windows-x64
+
+      - name: The tries
+        shell: bash
+        run: tools/hand-tries/run.sh
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pictures
-          path: pictures/
+          path: target/hand-tries/pictures
