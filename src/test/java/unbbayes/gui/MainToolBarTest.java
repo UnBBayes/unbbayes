@@ -301,7 +301,7 @@ public class MainToolBarTest {
 			frame.addWindow(other[0]);
 			other[0].setVisible(true);
 			other[0].setSelected(true);
-			assertClassicSave(false, words.getString("saveOffNoFile"));
+			assertClassicSave(false, words.getString("saveOffNoFileClassic"));
 			network[0].setSelected(true);
 			assertClassicSave(true, null);
 			other[0].setSelected(true);

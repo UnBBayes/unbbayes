@@ -600,7 +600,8 @@ public class UnBBayesFrame extends JFrame {
 		if (selected instanceof PageWindow) {
 			return ((PageWindow) selected).getSaveOffReason();
 		}
-		return selected == null || canSaveWindowInFront() ? null : resource.getString("saveOffNoFile");
+		return selected == null || canSaveWindowInFront() ? null
+				: resource.getString(windowTabs != null ? "saveOffNoFile" : "saveOffNoFileClassic");
 	}
 
 	/**
