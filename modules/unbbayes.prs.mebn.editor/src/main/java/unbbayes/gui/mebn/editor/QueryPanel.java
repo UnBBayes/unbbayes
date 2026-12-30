@@ -89,8 +89,8 @@ class QueryPanel extends JPanel {
 		void openTable(ResidentNode node);
 
 		/** Changes the steps of the number in the model and asks again. */
-		/** Shows the observations of a node on the <i>Evidence</i> tab. */
-		void showEvidence(String node);
+		/** Shows an observation on the <i>Evidence</i> tab: that of the node about these entities. */
+		void showEvidence(String node, List<String> entities);
 
 		void showOptions();
 
@@ -205,8 +205,11 @@ class QueryPanel extends JPanel {
 		observe.setText(words.get("beliefsAddObservation"));
 		observe.addActionListener(e -> commands.addObservation(((SSBNTableTooLargeException) helped).getNodeToObserve(), entitiesToObserve()));
 		showEvidence.setText(words.get("askShowEvidence"));
-		showEvidence.addActionListener(e -> commands.showEvidence(((UncertainFindingWithNumberException) helped).getNode()));
-		options.setText(words.get("askOptions"));
+		showEvidence.addActionListener(e -> {
+			UncertainFindingWithNumberException finding = (UncertainFindingWithNumberException) helped;
+			commands.showEvidence(finding.getNode(), finding.getEntities());
+		});
+		options.setText(words.get("options"));
 		options.addActionListener(e -> commands.showOptions());
 		for (JComponent part : new JComponent[] { helpText, (JComponent) Box.createVerticalStrut(UIScale.scale(6)), narrow,
 				(JComponent) Box.createVerticalStrut(UIScale.scale(6)), observe, showEvidence, options }) {

@@ -69,7 +69,6 @@ public class Resources extends ListResourceBundle {
 			{"askUncertain", "The evidence of {0} is uncertain, and that isn't possible in a network with a number."},
 			{"askHelpUncertain", "What helps: a node for the reading, with a table that says how often it is wrong."},
 			{"askShowEvidence", "Show the evidence"},
-			{"askOptions", "Options…"},
 			{"askHelpObserve", "What helps: observe some of them."},
 			{"askHelpObserveIt", "What helps: observe it."},
 			{"askHelpObserveItOrSteps", "What helps: observe it, or give {0} {1} steps in place of {2}. With fewer steps, the answer is less close. Undo brings the {2} back."},

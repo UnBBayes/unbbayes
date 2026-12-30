@@ -69,7 +69,6 @@ public class Resources_pt extends ListResourceBundle {
 			{"askUncertain", "A evidência de {0} é incerta, e isso não é possível em uma rede com um número."},
 			{"askHelpUncertain", "O que ajuda: um nó para a leitura, com uma tabela que diga com que frequência ela erra."},
 			{"askShowEvidence", "Mostrar a evidência"},
-			{"askOptions", "Opções…"},
 			{"askHelpObserve", "O que ajuda: observar alguns deles."},
 			{"askHelpObserveIt", "O que ajuda: observ\u00e1-lo."},
 			{"askHelpObserveItOrSteps", "O que ajuda: observ\u00e1-lo, ou dar a {0} {1} passos no lugar de {2}. Com menos passos, a resposta fica menos pr\u00f3xima. Desfazer traz os {2} de volta."},

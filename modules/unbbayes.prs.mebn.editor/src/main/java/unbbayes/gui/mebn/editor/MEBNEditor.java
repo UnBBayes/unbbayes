@@ -183,6 +183,8 @@ public class MEBNEditor extends JPanel {
 	private final EditorColumns columns;
 	/** The node whose observation was asked for in the <i>Beliefs</i> view, so that the question is offered again after it. */
 	private transient ResidentNode toAskAgain;
+	/** The node whose uncertain evidence stopped a question and was then shown: a change to it offers the question again. */
+	private transient ResidentNode changeAsksAgain;
 	private final StatusLine status = new StatusLine() {
 
 		private static final long serialVersionUID = 1L;
@@ -1043,6 +1045,7 @@ public class MEBNEditor extends JPanel {
 
 	private void leaveTab() {
 		toAskAgain = null;
+		changeAsksAgain = null;
 		if (tabPanel != null) {
 			tabPanel = null;
 			entityTree.select(null);
@@ -1095,14 +1098,18 @@ public class MEBNEditor extends JPanel {
 					.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded");
 			if (NodeEdits.isNumber(node)) {
 				changeNode(node, words.get("stepObservation", node.getName()), () -> problem[0] = evidence.add(node, arguments, value), said);
-				if (problem[0] == null && toAskAgain == node) {
-					status.setText(said.get(), words.get("askAgain"), () -> askAgain(true)); // Edit > Undo takes it back
+				if (problem[0] == null && (toAskAgain == node || changeAsksAgain == node)) {
+					offerToAskAgain(said.get()); // Edit > Undo takes it back
 				}
 			} else {
 				problem[0] = evidence.add(node, arguments, value);
 				if (problem[0] == null) {
 					controller.editedElsewhere();
-					status.setText(said.get());
+					if (changeAsksAgain == node) {
+						offerToAskAgain(said.get());
+					} else {
+						status.setText(said.get());
+					}
 				}
 			}
 			return problem[0];
@@ -1121,6 +1128,9 @@ public class MEBNEditor extends JPanel {
 				evidence.remove(observation);
 				controller.editedElsewhere();
 				status.setText(said);
+			}
+			if (changeAsksAgain == node) {
+				offerToAskAgain(said);
 			}
 			SwingUtilities.invokeLater(() -> {
 				if (tabPanel != null) {
@@ -1880,14 +1890,16 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
-		public void showEvidence(String name) {
+		public void showEvidence(String name, List<String> entities) {
 			ResidentNode node = getModel().getDomainResidentNode(name);
 			if (node == null) {
 				status.setText(words.get("beliefsNodeGone", name));
 				return;
 			}
 			showOnEvidenceTab(node);
-			focus(PartKeys.firstControl(tabPanel)); // the button that was pressed is gone
+			changeAsksAgain = node;
+			JComponent remover = tabPanel instanceof EvidencePanel ? ((EvidencePanel) tabPanel).removerOf(entities) : null;
+			focus(remover != null ? remover : PartKeys.firstControl(tabPanel)); // the button that was pressed is gone
 		}
 
 		@Override
@@ -2051,6 +2063,10 @@ public class MEBNEditor extends JPanel {
 			toAskAgain = node;
 			((EvidencePanel) tabPanel).choose(entities);
 		}
+	}
+
+	private void offerToAskAgain(String said) {
+		status.setText(said, words.get("askAgain"), () -> askAgain(true));
 	}
 
 	/** Shows a node on the <i>Evidence</i> tab, with its observations in the inspector. */

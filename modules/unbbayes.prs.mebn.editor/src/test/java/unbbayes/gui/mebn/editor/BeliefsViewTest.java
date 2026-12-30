@@ -871,6 +871,12 @@ public class BeliefsViewTest {
 		on(() -> {
 			ResidentNode cooling = editor.getModel().getDomainResidentNode("Cooling");
 			ObjectEntityInstance r1 = editor.getModel().getObjectEntityContainer().getEntityInstanceByName("R1");
+			ObjectEntityInstance r2 = editor.getModel().getObjectEntityContainer().getEntityInstanceByName("R2");
+			for (RandomVariableFinding old : new ArrayList<RandomVariableFinding>(cooling.getRandomVariableFindingList())) {
+				cooling.removeRandomVariableFinding(old);
+			}
+			cooling.addRandomVariableFinding(new RandomVariableFinding(cooling, new ObjectEntityInstance[] {r2},
+					(Entity) cooling.getPossibleValueListIncludingEntityInstances().get(0), editor.getModel())); // listed first, and certain
 			float[] chances = new float[cooling.getPossibleValueListIncludingEntityInstances().size()];
 			Arrays.fill(chances, 1f / chances.length);
 			List<Float> numbers = new ArrayList<Float>();
@@ -892,6 +898,20 @@ public class BeliefsViewTest {
 			layOut(editor);
 			assertTrue("the observations of Cooling show", isShown(part("evidencePanel")));
 			assertEquals("Cooling", editor.getEvidenceTree().getSelected().getName());
+			return null;
+		});
+		on(() -> {
+			JButton focused = (JButton) editor.getFocusAskedFor();
+			String spoken = focused.getAccessibleContext().getAccessibleName();
+			assertTrue(spoken, spoken.contains("R1"));
+			((JButton) focused).doClick(0);
+			assertTrue(status(), status().startsWith("Removed uncertain evidence: Cooling(R1)."));
+			pressStatus("Ask again");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertFalse(status(), status().contains("uncertain"));
 			return null;
 		});
 	}
