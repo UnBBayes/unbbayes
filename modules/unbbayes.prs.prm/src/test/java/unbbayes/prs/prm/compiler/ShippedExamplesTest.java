@@ -6,7 +6,9 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -38,18 +40,19 @@ public class ShippedExamplesTest {
 		assertEquals(Collections.emptyList(), wrong);
 	}
 
+	/** One empty cell of each attribute: compiling every cell is slow, and the test above checks every value. */
 	@Test
-	public void noEmptyCellOfTheLahoreExampleIsRefused() throws Exception {
+	public void theLahoreExampleCompiles() throws Exception {
 		IPRM prm = load(EXAMPLES[2]);
-		int compiled = 0;
+		Set<IAttributeDescriptor> compiled = new HashSet<IAttributeDescriptor>();
 		for (IAttributeValue cell : cells(prm)) {
-			if (cell.getAttributeDescriptor().getStatesSize() > 0 && cell.getValue() == null) {
+			if (cell.getAttributeDescriptor().getStatesSize() > 0 && cell.getValue() == null
+					&& compiled.add(cell.getAttributeDescriptor())) {
 				// throws UnknownStateException if a value the network uses is not a state
 				PRMToBNCompiler.newInstance().compile(null, prm, Collections.singletonList(cell));
-				compiled++;
 			}
 		}
-		assertTrue("empty cells compiled: " + compiled, compiled > 0);
+		assertTrue("no empty cell to compile", !compiled.isEmpty());
 	}
 
 	private static boolean isState(IAttributeDescriptor attribute, String value) {
