@@ -703,6 +703,25 @@ public class BeliefsViewTest {
 	}
 
 	@Test
+	public void theLogHasTheProbabilityOfTheEvidenceOrWhyThereIsNone() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			String first = beliefs().log();
+			assertTrue(first, first.matches("(?s).*The probability of the evidence is [^\n]*%\\.$"));
+			beliefs().observe(answer().getAsked(), 0);
+			assertEquals(2, beliefs().log().split("The probability of the evidence is", -1).length - 1);
+			return null;
+		});
+		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
+		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));
+		ask("Alarm", "R1");
+		on(() -> {
+			assertTrue(beliefs().log(), beliefs().log().contains("There is no probability here, because one exact value of Reading(S1) has none."));
+			return null;
+		});
+	}
+
+	@Test
 	public void newProbabilitiesInAQuestionWithNumbersGiveTheBeliefsOfTheQuery() throws Exception {
 		File room = new File("../unbbayes.prs.mebn/examples/mebn/ServerRoom");
 		openWindow(new File(room, "ServerRoom.ubf"), new File(room, "ServerRoom.plm"));

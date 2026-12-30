@@ -1,5 +1,10 @@
 package unbbayes.gui.mebn.editor;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.text.NumberFormat;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
+import unbbayes.prs.bn.SoftEvidenceFit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -553,6 +558,33 @@ final class Answer {
 			added.clear();
 			calculate();
 		}
+	}
+
+	/**
+	 * @return what the log says of the probability of the evidence as it is now: the percentage, or why there is none; null if the algorithm has no
+	 *         such number, or the new probabilities only just fit together
+	 */
+	String evidenceLine(Words words) {
+		if (!(ssbn.getAlgorithm() instanceof JunctionTreeAlgorithm)) {
+			return null;
+		}
+		for (Node node : observedNumbers.keySet()) {
+			ResidentNode resident = residentOf(node);
+			if (resident == null || resident.getNumber() == null || !resident.getNumber().getType().isWhole()) {
+				return words.get("logNoEvidenceProbability", nameOf(node));
+			}
+		}
+		JunctionTreeAlgorithm algorithm = (JunctionTreeAlgorithm) ssbn.getAlgorithm();
+		SoftEvidenceFit fit = algorithm.getSoftEvidenceFit();
+		if (fit != null && !fit.isExact()) {
+			return null;
+		}
+		float probability = fit != null ? fit.getProbabilityOfEvidence() : algorithm.getNet().PET();
+		double log = fit != null ? fit.getLogProbabilityOfEvidence() : algorithm.getNet().getJunctionTree().getLogN();
+		double percent = probability * 100.0;
+		String text = percent >= 0.001 ? NumberFormat.getInstance().format(new BigDecimal(percent).round(new MathContext(3))) + "%"
+				: JunctionTreeAlgorithmGUIListener.percentText(probability, log);
+		return words.get("logEvidence", text);
 	}
 
 	private FindingsCheck.Outcome calculate() {

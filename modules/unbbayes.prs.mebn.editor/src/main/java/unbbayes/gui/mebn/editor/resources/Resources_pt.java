@@ -719,6 +719,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"beliefsNodeGone", "{0} n\u00e3o est\u00e1 mais no modelo."},
 			{"beliefsEntityGone", "{0} n\u00e3o est\u00e1 mais na base de conhecimento."},
 			{"beliefsNotKept", "N\u00e3o foi poss\u00edvel adicionar de novo o que voc\u00ea adicionou para {0}."},
+			{"logEvidence", "A probabilidade das evid\u00eancias \u00e9 {0}."},
+			{"logNoEvidenceProbability", "Aqui n\u00e3o h\u00e1 probabilidade, porque um valor exato de {0} n\u00e3o tem nenhuma."},
 			{"chooseEntities", "Escolha antes uma entidade para cada argumento."},
 			{"beliefsStale", "O modelo mudou depois desta resposta."},
 			{"print", "Imprimir\u2026"},

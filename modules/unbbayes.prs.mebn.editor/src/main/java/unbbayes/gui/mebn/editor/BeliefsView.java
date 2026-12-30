@@ -59,6 +59,7 @@ import unbbayes.prs.mebn.ssbn.FindingsCheck;
 import unbbayes.prs.mebn.ssbn.NewProbabilities;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.util.PercentText;
+import unbbayes.util.Debug;
 
 /**
  * The editor's <i>Beliefs</i> view (#2881): the network that answers a question. The evidence and the nodes are at the left, the network is in the
@@ -147,6 +148,8 @@ class BeliefsView extends JPanel {
 	private final NodeBars bars;
 	/** Holds Core's panel about a number. There is one panel for each answer, because its controller keeps it as long as it lives. */
 	private final JPanel numberPart = new JPanel(new BorderLayout());
+	/** The lines of the log about the probability of the evidence, the oldest first. */
+	private final transient List<String> evidenceLines = new ArrayList<String>();
 	/** How an observation of the chosen number is added. */
 	private final JPanel measured = column();
 	private final JLabel knowTitle = new JLabel();
@@ -412,6 +415,8 @@ class BeliefsView extends JPanel {
 		forget();
 		this.answer = answer;
 		this.observations = observations;
+		evidenceLines.clear();
+		sayEvidence();
 		refusedLine.setVisible(false);
 		if (answer.getNumbers() != null) {
 			numberPanel = new NumberAnswerPanel(answer.getNumbers());
@@ -840,8 +845,13 @@ class BeliefsView extends JPanel {
 					state = i;
 				}
 			}
-			if (state < 0 || (answer.isKnown(node) ? !one.getValue().equals(answer.observedState(node))
-					: answer.observe(node, state) != FindingsCheck.Outcome.ANSWERED)) {
+			try {
+				if (state < 0 || (answer.isKnown(node) ? !one.getValue().equals(answer.observedState(node))
+						: answer.observe(node, state) != FindingsCheck.Outcome.ANSWERED)) {
+					left.add(one.getKey());
+				}
+			} catch (RuntimeException e) { // the answer is as before this one; the others are still tried
+				Debug.println(getClass(), "Could not add " + one.getKey() + " again", e);
 				left.add(one.getKey());
 			}
 		}
@@ -905,6 +915,9 @@ class BeliefsView extends JPanel {
 		refused.getAccessibleContext().setAccessibleName(null); // a change of the name is how a screen reader learns of it, also for the same text again
 		refused.getAccessibleContext().setAccessibleName(problem);
 		refusedLine.setVisible(problem != null);
+		if (problem == null) {
+			sayEvidence();
+		}
 		canvas.beliefsChanged();
 		showMissed();
 		showNodeTexts();
@@ -926,10 +939,22 @@ class BeliefsView extends JPanel {
 		files.showText(words.get("showLog"), log(), question());
 	}
 
+	/** The log has the probability of the evidence after the question and after each observation that is added or taken back. */
+	private void sayEvidence() {
+		String line = answer.evidenceLine(words);
+		if (line != null) {
+			evidenceLines.add(line);
+		}
+	}
+
 	/** @return the log of the question; empty if its algorithm wrote none */
 	String log() {
 		String log = answer == null || answer.getSSBN().getLogManager() == null ? null : answer.getSSBN().getLogManager().getLog();
-		return log == null ? "" : log;
+		StringBuilder all = new StringBuilder(log == null ? "" : log);
+		for (String line : evidenceLines) {
+			all.append(all.length() == 0 ? "" : "\n").append(line);
+		}
+		return all.toString();
 	}
 
 	/** Opens the details, also in a narrow window, with the focus on the states. */
