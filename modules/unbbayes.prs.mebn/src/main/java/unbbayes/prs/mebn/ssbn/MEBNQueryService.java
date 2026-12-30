@@ -1,5 +1,9 @@
 package unbbayes.prs.mebn.ssbn;
 
+import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.prs.mebn.extension.IDecisionGraphNode;
+import unbbayes.util.ResourceController;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -107,6 +111,7 @@ public class MEBNQueryService {
 		if (!(generator instanceof LaskeySSBNGenerator && ((LaskeySSBNGenerator) generator).isAnsweringNumbers())) {
 			NumberNotAnsweredException.check(queries); // here too, for the generators of plug-ins that are older than numbers (#2595)
 		}
+		checkDecisions(queries, generator);
 		// asked before the builder for polymorphism goes in: that one checks the signal like the default one it extends
 		boolean stoppable = cancelled != null && generator instanceof CancellableSSBNGenerator
 				&& ((CancellableSSBNGenerator) generator).isCancellable();
@@ -126,6 +131,23 @@ public class MEBNQueryService {
 		} finally {
 			if (backup != null) {
 				((LaskeySSBNGenerator) generator).setBuilderStructure(backup);
+			}
+		}
+	}
+
+	/**
+	 * @throws MEBNException if a question is about a decision or a utility and the algorithm is one of MEBN's own, which can't
+	 *         answer it (#2218); the message is for the user and names the one to choose
+	 */
+	private static void checkDecisions(List<Query> queries, ISSBNGenerator generator) throws MEBNException {
+		if (!generator.getClass().getName().startsWith("unbbayes.prs.mebn.ssbn.")) {
+			return; // a plug-in's algorithm says itself what it can answer
+		}
+		for (Query query : queries) {
+			if (query.getResidentNode() instanceof IDecisionGraphNode) {
+				throw new MEBNException(MessageFormat.format(ResourceController.newInstance()
+						.getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString("DecisionNotAnswered"),
+						query.getResidentNode().getName()));
 			}
 		}
 	}

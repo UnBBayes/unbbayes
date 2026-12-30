@@ -1,6 +1,13 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.GraphicsEnvironment;
+import javax.swing.SwingUtilities;
+import unbbayes.gui.mebn.plugin.EditorContextAware;
+import unbbayes.prs.Node;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
@@ -186,7 +193,10 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		return classic;
 	}
 
-	/** @return a new window with the file's model. This window is disposed of */
+	/**
+	 * @return a new window with the file's model. This window is disposed of. A model with nodes that this editor can't edit
+	 *         (see {@link #needsClassicEditor(MultiEntityBayesianNetwork)}) opens in a window of the classic editor instead
+	 */
 	@Override
 	public UnBBayesModule openFile(File file) throws IOException {
 		Graph graph;
@@ -203,14 +213,56 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		if (!(graph instanceof MultiEntityBayesianNetwork)) {
 			throw new IOException(words.get("notAModel", file.getName()));
 		}
-		MEBNEditorWindow window = new MEBNEditorWindow((MultiEntityBayesianNetwork) graph, holder);
+		return open((MultiEntityBayesianNetwork) graph, file);
+	}
+
+	/**
+	 * @return the window that shows the model that was read from the file: a new window of this editor, or one of the classic
+	 *         editor if the model needs it. This window is disposed of
+	 */
+	UnBBayesModule open(MultiEntityBayesianNetwork model, File file) {
+		if (needsClassicEditor(model)) {
+			MEBNNetworkWindow classic = new MEBNNetworkWindow(model);
+			classic.setFile(file);
+			dispose();
+			sayWhyClassic(classic);
+			OpenedModelMessage.showFor(classic, model);
+			return classic;
+		}
+		MEBNEditorWindow window = new MEBNEditorWindow(model, holder);
 		window.io.openedBy(io);
-		window.setTitle(((MultiEntityBayesianNetwork) graph).getName() + " \u2014 " + file.getName());
+		window.setTitle(model.getName() + " \u2014 " + file.getName());
 		window.setFile(file);
 		window.editor.sayOpened(file.getName());
 		dispose();
-		OpenedModelMessage.showFor(window, (MultiEntityBayesianNetwork) graph);
+		OpenedModelMessage.showFor(window, model);
 		return window;
+	}
+
+	/**
+	 * @return whether the model has a node of a plug-in that only the classic editor edits: one that isn't
+	 *         {@link EditorContextAware}, such as MEDG's decision and utility nodes. The new editor must not open such a model
+	 */
+	static boolean needsClassicEditor(MultiEntityBayesianNetwork model) {
+		for (MFrag mfrag : model.getMFragList()) {
+			for (Node node : mfrag.getNodeList()) {
+				if (node instanceof IMEBNPluginNode && !(node instanceof EditorContextAware)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Says why the model is in the classic editor, once its window is on the screen. */
+	private void sayWhyClassic(Component classic) {
+		if (GraphicsEnvironment.isHeadless()) {
+			return;
+		}
+		String message = words.get("openedInClassic");
+		String title = words.get("moduleName");
+		SwingUtilities.invokeLater(
+				() -> JOptionPane.showMessageDialog(classic, message, title, JOptionPane.INFORMATION_MESSAGE));
 	}
 
 	/** Asks which format to read a file in, with the question of the classic editor. @return null if the user cancelled */
