@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -90,6 +92,15 @@ final class AsOpened {
 			}
 		}
 		return state;
+	}
+
+	/** @return each entity, by its name and type, and each observation: what can be looked for later */
+	Set<Object> items() {
+		Set<Object> items = new HashSet<Object>(observations);
+		for (Instance instance : instances) {
+			items.add(Arrays.asList(instance.name, instance.type));
+		}
+		return items;
 	}
 
 	/**
