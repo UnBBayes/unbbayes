@@ -31,18 +31,34 @@ public class ReadingNotes implements ModelNotes {
 		for (LoadWarning warning : reading.warnings) {
 			Object[] names = warning instanceof ReadingWarnings.Found ? ((ReadingWarnings.Found) warning).names() : null;
 			boolean order = names != null && ReadingWarnings.ORDER_INCOMPLETE.equals(warning.getCode());
-			ModelNote note = new ModelNote(ReadingWarnings.text("noteHeading"),
-					names == null ? warning.getMessage() : ReadingWarnings.text("note." + warning.getCode(), names));
+			String key = "note." + warning.getCode();
+			boolean one = false;
 			if (order) {
-				note = note.with(ReadingWarnings.text("noteOrder"), context::showEntities);
-			} else {
-				note = note.with(ReadingWarnings.text("noteDetails"), () -> ReadingWarnings.showDialog(reading.file, reading.warnings));
+				List<String> left = ((ReadingWarnings.Found) warning).stillUnplaced(model);
+				if (left != null && left.isEmpty()) {
+					continue; // all of them have a place now
+				}
+				if (left != null) {
+					names = new Object[] {names[0], ReadingWarnings.list(left)};
+					one = left.size() == 1;
+				}
+			} else if (names != null && ReadingWarnings.DECISION_NODES.equals(warning.getCode())) {
+				one = !String.valueOf(names[0]).contains(", ");
+			}
+			ModelNote note = new ModelNote(ReadingWarnings.text("noteHeading"),
+					names == null ? warning.getMessage() : ReadingWarnings.text(one ? key + ".one" : key, names)).asWarning();
+			if (order) {
+				note = note.with(ReadingWarnings.text(one ? "noteOrder.one" : "noteOrder"), context::showEntities);
 			}
 			Node node = names == null ? null : ((ReadingWarnings.Found) warning).node();
 			if (isIn(model, node)) {
 				note = note.about(node);
 			}
 			notes.add(note);
+		}
+		if (!notes.isEmpty()) {
+			notes.add(ModelNote.link(ReadingWarnings.text("noteHeading"), ReadingWarnings.text("noteDetails"),
+					() -> ReadingWarnings.showDialog(reading.file, reading.warnings)));
 		}
 		return notes;
 	}

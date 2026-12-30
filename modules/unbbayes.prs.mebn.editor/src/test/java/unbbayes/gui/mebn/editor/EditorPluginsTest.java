@@ -956,6 +956,32 @@ public class EditorPluginsTest {
 		on(() -> assertSame(resident("DangerToSelf"), editor.getController().getSelectedNode()));
 	}
 
+	/** A warning has a box of its own, with what is its own inside; the link for all of them is under the boxes. */
+	@Test
+	public void aWarningHasItsOwnBox() throws Exception {
+		plugin(ID, extension("EditorModelNotes", "notes", code(Warnings.class)));
+		open(null);
+		on(() -> editor.showModelNotes());
+		on(() -> {
+			List<Component> boxes = all(editor, "noteWarning");
+			assertEquals(2, boxes.size());
+			assertEquals(1, all((Container) boxes.get(0), "noteNode0").size());
+			assertEquals(1, all((Container) boxes.get(1), "noteButton1").size());
+			assertEquals(0, all((Container) boxes.get(1), "noteButton2").size());
+			assertEquals(1, all(editor, "noteButton2").size());
+		});
+	}
+
+	public static class Warnings implements ModelNotes {
+		@Override
+		public List<ModelNote> notes(EditorContext context) {
+			Node node = context.getModel().getDomainResidentNode("DangerToSelf");
+			return Arrays.asList(new ModelNote("Missing in the file", "One node has no table.").about(node).asWarning(),
+					new ModelNote("Missing in the file", "T0 has no place in the order.").with("Put it in order", () -> { }).asWarning(),
+					ModelNote.link("Missing in the file", "Details", () -> { }));
+		}
+	}
+
 	/** Has nothing for this model (#4794). */
 	public static class NoPanel implements InspectorPanel {
 		@Override

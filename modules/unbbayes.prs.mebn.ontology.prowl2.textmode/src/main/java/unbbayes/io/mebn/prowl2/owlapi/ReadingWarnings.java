@@ -6,6 +6,7 @@ import java.lang.ref.WeakReference;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,6 +20,10 @@ import unbbayes.io.LoadWarning;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.util.ResourceController;
 
 /**
@@ -127,6 +132,11 @@ public final class ReadingWarnings {
 		if (noted.isEmpty()) {
 			READINGS.remove(model);
 		} else {
+			for (LoadWarning warning : noted) {
+				if (model instanceof MultiEntityBayesianNetwork && warning instanceof Found && ORDER_INCOMPLETE.equals(warning.getCode())) {
+					((Found) warning).findUnplaced((MultiEntityBayesianNetwork) model);
+				}
+			}
 			READINGS.put(model, new Reading(file, noted));
 		}
 	}
@@ -193,6 +203,45 @@ public final class ReadingWarnings {
 
 		Object[] names() {
 			return names;
+		}
+
+		/** The entities that the file left without a place, right after it was read; null when the model has no such type. */
+		private transient List<WeakReference<ObjectEntityInstance>> unplaced;
+
+		private void findUnplaced(MultiEntityBayesianNetwork model) {
+			ObjectEntity type = model.getObjectEntityContainer().getObjectEntityByName(String.valueOf(names[0]));
+			if (type != null) {
+				unplaced = new ArrayList<WeakReference<ObjectEntityInstance>>();
+				for (ObjectEntityInstance instance : type.getInstanceList()) {
+					if (hasNoPlace(instance)) {
+						unplaced.add(new WeakReference<ObjectEntityInstance>(instance));
+					}
+				}
+			}
+		}
+
+		/** @return the names of those that still have no place, or null when the model can't tell */
+		List<String> stillUnplaced(MultiEntityBayesianNetwork model) {
+			if (unplaced == null) {
+				return null;
+			}
+			ObjectEntity type = model.getObjectEntityContainer().getObjectEntityByName(String.valueOf(names[0]));
+			List<String> left = new ArrayList<String>();
+			for (WeakReference<ObjectEntityInstance> reference : unplaced) {
+				ObjectEntityInstance instance = reference.get();
+				// an only entity has nothing to be before or after
+				if (instance != null && type != null && type.getInstanceList().size() > 1
+						&& type.getInstanceList().contains(instance) && hasNoPlace(instance)) {
+					left.add(instance.getName());
+				}
+			}
+			Collections.sort(left);
+			return left;
+		}
+
+		private static boolean hasNoPlace(ObjectEntityInstance instance) {
+			return instance instanceof ObjectEntityInstanceOrdereable && ((ObjectEntityInstanceOrdereable) instance).getPrev() == null
+					&& ((ObjectEntityInstanceOrdereable) instance).getProc() == null;
 		}
 	}
 }

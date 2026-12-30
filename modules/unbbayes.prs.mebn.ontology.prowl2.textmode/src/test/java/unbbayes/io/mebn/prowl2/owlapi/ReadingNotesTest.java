@@ -1,6 +1,7 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -17,6 +18,9 @@ import unbbayes.io.LoadWarning;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 
 /** The warnings of this reader are said once: on the model's page of the MEBN editor, or in the dialog (#4794). */
 public class ReadingNotesTest {
@@ -45,8 +49,11 @@ public class ReadingNotesTest {
 		warnings.add(ReadingWarnings.UBF_INCOMPLETE, "model.ubf", "model.owl");
 		read();
 		List<ModelNote> notes = new ReadingNotes().notes(editor());
-		assertEquals(1, notes.size());
-		assertEquals("Details", notes.get(0).getButton());
+		assertEquals("the warning and the link to all of them", 2, notes.size());
+		assertTrue(notes.get(0).isWarning());
+		assertNull(notes.get(0).getButton());
+		assertEquals("Details", notes.get(1).getButton());
+		assertEquals("", notes.get(1).getSentence());
 		assertTrue(notes.get(0).getSentence(), notes.get(0).getSentence().contains("model.owl"));
 		assertTrue(ReadingWarnings.forTheDialog(model, warnings.getAll()).isEmpty());
 	}
@@ -71,18 +78,32 @@ public class ReadingNotesTest {
 		model.addDomainMFrag(mfrag);
 		ResidentNode node = new ResidentNode("Speed", mfrag);
 		mfrag.addResidentNode(node);
+		ObjectEntity type = model.getObjectEntityContainer().createObjectEntity("TimeStep");
+		type.setOrdereable(true);
+		for (String name : new String[] {"T3", "T4"}) {
+			model.getObjectEntityContainer().addEntityInstance(type.addInstance(name));
+		}
 		warnings.add(ReadingWarnings.ORDER_INCOMPLETE, "TimeStep", "T3, T4");
 		warnings.addLostState(node, "urn:test#Fast");
 		warnings.add(ReadingWarnings.INCOMPLETE_CONDITION, "CX1", "Speed_MFrag", "x");
 		read();
 		List<ModelNote> notes = new ReadingNotes().notes(editor());
-		assertEquals("MEBN tells about an incomplete condition", 2, notes.size());
+		assertEquals("MEBN tells about an incomplete condition", 3, notes.size());
 		assertEquals("T3, T4 have no place in the order.", notes.get(0).getSentence());
 		notes.get(0).getAction().run();
 		assertEquals("[showEntities]", called.toString());
 		assertEquals("The state Fast of Speed couldn't be read, so its table may not fit.", notes.get(1).getSentence());
 		assertSame(node, notes.get(1).getNode());
 		model.removeDomainMFrag(mfrag);
-		assertEquals("no link to a node that is gone", null, new ReadingNotes().notes(editor()).get(1).getNode());
+		assertNull("no link to a node that is gone", new ReadingNotes().notes(editor()).get(1).getNode());
+		ObjectEntityInstance first = type.getInstanceByName("T3");
+		type.removeInstance(type.getInstanceByName("T4"));
+		assertEquals("an only entity has nothing to be before or after", 2, new ReadingNotes().notes(editor()).size());
+		ObjectEntityInstance added = type.addInstance("T5");
+		assertEquals("T3 has no place in the order.", new ReadingNotes().notes(editor()).get(0).getSentence());
+		assertEquals("Put it in order", new ReadingNotes().notes(editor()).get(0).getButton());
+		ObjectEntityInstanceOrdereable.upEntityInstance((ObjectEntityInstanceOrdereable) added);
+		assertTrue(first.getName(), ((ObjectEntityInstanceOrdereable) first).getPrev() != null);
+		assertEquals("the lost state and Details", 2, new ReadingNotes().notes(editor()).size());
 	}
 }

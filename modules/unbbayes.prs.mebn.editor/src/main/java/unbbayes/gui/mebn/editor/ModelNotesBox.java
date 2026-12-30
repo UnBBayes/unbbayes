@@ -1,5 +1,9 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.draw.CanvasPalette;
+import com.formdev.flatlaf.ui.FlatLineBorder;
+import java.awt.Insets;
+import java.awt.Container;
 import java.awt.Component;
 import java.awt.KeyboardFocusManager;
 import java.awt.Font;
@@ -53,42 +57,84 @@ class ModelNotesBox extends JPanel {
 		for (ModelNote note : new ArrayList<ModelNote>(notes.get())) {
 			if (!note.getHeading().equals(heading)) {
 				heading = note.getHeading();
-				line(new PartPanel.Text(heading, Font.BOLD, 0, false));
+				line(this, new PartPanel.Text(heading, Font.BOLD, 0, false));
 			}
+			Box inside = note.isWarning() ? new WarningBox() : null;
+			Container place = inside == null ? this : inside;
 			Node node = note.getNode();
-			JTextArea sentence = Look.wrapped(note.getSentence());
-			if (node == null && note.getButton() == null) { // the keyboard, and so a screen reader, gets to it
-				sentence.setName("noteText" + number);
-				sentence.setFocusable(true);
-				sentence.getAccessibleContext().setAccessibleName(note.getHeading() + ". " + note.getSentence());
+			if (!note.getSentence().isEmpty()) {
+				JTextArea sentence = Look.wrapped(note.getSentence());
+				if (node == null && note.getButton() == null) { // the keyboard, and so a screen reader, gets to it
+					sentence.setName("noteText" + number);
+					sentence.setFocusable(true);
+					sentence.getAccessibleContext().setAccessibleName(note.getHeading() + ". " + note.getSentence());
+				}
+				line(place, sentence);
 			}
-			line(sentence);
 			if (node != null) {
 				JButton link = Pause.stays(Look.link("noteNode" + number, Part.label(node, words)));
 				link.addActionListener(e -> show.accept(node));
-				line(link);
+				line(place, link);
 			}
 			if (note.getButton() != null) {
-				JButton button = Look.button("noteButton" + number, note.getButton(), null);
-				button.getAccessibleContext().setAccessibleDescription(note.getSentence());
+				boolean alone = note.getSentence().isEmpty();
+				JButton button = alone ? Pause.stays(Look.link("noteButton" + number, note.getButton()))
+						: Look.button("noteButton" + number, note.getButton(), null);
+				button.getAccessibleContext().setAccessibleDescription(alone ? note.getHeading() : note.getSentence());
 				button.addActionListener(e -> run.accept(note.getAction()));
-				line(button);
+				line(place, button);
 			}
-			add(Box.createVerticalStrut(8)); // so that one note ends where the next begins
+			if (inside != null) {
+				line(this, inside);
+				add(Box.createVerticalStrut(8)); // 12 with the 4 of the line, so that two warnings don't read as one
+			}
 			number++;
 		}
 		setVisible(number > 0);
 		revalidate();
-		for (Component part : getComponents()) {
-			if (kept != null && kept.equals(part.getName())) {
+		if (kept != null) {
+			focus(this, kept);
+		}
+	}
+
+	private static void focus(Container place, String name) {
+		for (Component part : place.getComponents()) {
+			if (name.equals(part.getName())) {
 				part.requestFocusInWindow();
+			} else if (part instanceof Container) {
+				focus((Container) part, name);
 			}
 		}
 	}
 
-	private void line(JComponent part) {
+	private void line(Container place, JComponent part) {
 		part.setAlignmentX(LEFT_ALIGNMENT);
-		add(part);
-		add(Box.createVerticalStrut(4));
+		place.add(part);
+		place.add(Box.createVerticalStrut(4));
+	}
+
+	/** A warning's own box, in the colors of the editor's notes. */
+	private static final class WarningBox extends Box {
+
+		private static final long serialVersionUID = 1L;
+
+		private WarningBox() {
+			super(BoxLayout.Y_AXIS);
+			setName("noteWarning");
+			setOpaque(true);
+			applyTheme();
+		}
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			applyTheme();
+		}
+
+		private void applyTheme() {
+			CanvasPalette palette = CanvasPalette.current();
+			setBackground(palette.warningFill());
+			setBorder(new FlatLineBorder(new Insets(8, 10, 4, 10), palette.warning(), 1, 8));
+		}
 	}
 }
