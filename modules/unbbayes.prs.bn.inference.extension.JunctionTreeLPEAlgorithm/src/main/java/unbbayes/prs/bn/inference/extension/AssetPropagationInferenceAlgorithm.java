@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 
+import unbbayes.prs.SameName;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -3158,7 +3159,8 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 				boolean hasAllNodesInSameClique = false;
 				// try to find child node in parentCliques (since parentCliques supposedly has all parent nodes, then if we find any with child, it contains all nodes)
 				for (Clique clique : parentCliques) {
-					if (clique.getNodesList().contains(child)) {
+					// by name: the clique holds asset nodes, and the child may be the probability net's node
+					if (SameName.contains(clique.getNodesList(), child)) {
 						hasAllNodesInSameClique = true;
 						break;
 					}

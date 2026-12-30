@@ -16,6 +16,7 @@ import java.util.Map;
 
 import unbbayes.io.NetIO;
 import unbbayes.io.exception.LoadException;
+import unbbayes.prs.SameName;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
@@ -550,8 +551,10 @@ public class ValueTreeNetIO extends NetIO {
 		// the following portion is not equal to what the superclass does 
 		
 		// tag nodes marked as virtual parents. Make sure the caller has filled the mapping of virtual parents.
-		if (getVirtualParents() != null && !getVirtualParents().isEmpty() && getVirtualParents().containsKey(node)) {
-			Collection<INode> virtualParents = getVirtualParents().get(node);
+		// by name: the mapping may hold the nodes of another net than the one being saved
+		INode mappedNode = getVirtualParents() == null ? null : SameName.find(getVirtualParents().keySet(), node);
+		if (mappedNode != null) {
+			Collection<INode> virtualParents = getVirtualParents().get(mappedNode);
 			if (virtualParents != null && !virtualParents.isEmpty()) {
 				stream.print("%virtual ");
 				for (INode parent : virtualParents) {
