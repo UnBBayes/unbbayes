@@ -606,6 +606,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"galleryAllOpenFolder","Abrir pasta"},
         {"galleryAllCopyReport","Copiar relatório"},
         {"saveItem","Salvar"},     
+        {"saveOffNoFile","Esta aba n\u00e3o tem arquivo para salvar."},
         {"saveAsItem","Salvar como..."},
         {"exitItem","Sair"},
         {"tbNewProject","Barra de Ferramenta de Novo Projeto"},

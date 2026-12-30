@@ -584,10 +584,16 @@ public class UnBBayesFrame extends JFrame {
 		return desktop.getSelectedFrame();
 	}
 
-	/** @return why the page in front isn't saved, or null when there is no page there or it gives no reason */
+	/**
+	 * @return why the window in front isn't saved, or null when it can be saved, when there is no window, or when it is a
+	 *         page that gives no reason
+	 */
 	private String saveOffReason() {
 		JInternalFrame selected = getSelectedWindow();
-		return selected instanceof PageWindow ? ((PageWindow) selected).getSaveOffReason() : null;
+		if (selected instanceof PageWindow) {
+			return ((PageWindow) selected).getSaveOffReason();
+		}
+		return selected == null || canSaveWindowInFront() ? null : resource.getString("saveOffNoFile");
 	}
 
 	/**
@@ -636,9 +642,17 @@ public class UnBBayesFrame extends JFrame {
 		return false;
 	}
 
-	/** @return whether the window in front is a model, which <i>Save</i> would save: there is one, and it isn't a page */
-	boolean hasModelInFront() {
-		return getSelectedWindow() != null && !(getSelectedWindow() instanceof PageWindow);
+	/**
+	 * Whether <i>Save</i> has something to save in the window in front: it is a module with a file format (see
+	 * {@link IPersistenceAwareWindow#getIO()}) and not a page, or the case table of a network, which saves the network.
+	 */
+	boolean canSaveWindowInFront() {
+		JInternalFrame selected = getSelectedWindow();
+		if (selected instanceof CasesWindow) {
+			return true;
+		}
+		return selected instanceof UnBBayesModule && !(selected instanceof PageWindow)
+				&& ((UnBBayesModule) selected).getIO() != null;
 	}
 
 	/**
@@ -1453,14 +1467,15 @@ public class UnBBayesFrame extends JFrame {
 
 	/** File > Save and File > Save as: saves the window in front, and says how it went. */
 	void saveSelectedWindow(boolean saveAs) {
+		// the menu entries stay on while the menu is closed, so the shortcut arrives here on any window (#4871)
+		if (!canSaveWindowInFront()) {
+			Debug.println(this.getClass(), "No focused window to save.");
+			return;
+		}
 		JInternalFrame selected = desktop.getSelectedFrame();
 		if (selected instanceof CasesWindow) {
 			((CasesWindow) selected).toNetwork(); // the table is a part of that window's network
 			selected = desktop.getSelectedFrame();
-		}
-		if (!(selected instanceof UnBBayesModule) || selected instanceof PageWindow) {
-			Debug.println(this.getClass(), "No focused window to save.");
-			return;
 		}
 		setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
@@ -1690,8 +1705,11 @@ public class UnBBayesFrame extends JFrame {
 		// Like Edit: off only while the menu is open, because an entry that is off takes its shortcut with it
 		fileMenu.addMenuListener(new MenuListener() {
 			public void menuSelected(MenuEvent e) {
-				save.setEnabled(hasModelInFront());
-				saveAs.setEnabled(hasModelInFront());
+				boolean canSave = canSaveWindowInFront();
+				save.setEnabled(canSave);
+				saveAs.setEnabled(canSave);
+				save.setToolTipText(saveOffReason());
+				saveAs.setToolTipText(saveOffReason());
 				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
 				picture.setEnabled(print.isEnabled());
 				recent.removeAll();
@@ -3016,7 +3034,7 @@ public class UnBBayesFrame extends JFrame {
 	 * and {@link #getPluginToolBar()}, which stand at its right end.
 	 */
 	private void createMainToolBar() {
-		mainToolBar = new MainToolBar(resource, () -> editMenu, this::hasModelInFront, topPanel);
+		mainToolBar = new MainToolBar(resource, () -> editMenu, this::canSaveWindowInFront, topPanel);
 		mainToolBar.setWordsFrom(EditorColumns.LIST_FOLDS); // with the list, the words go (#2994)
 		mainToolBar.onNew(alNewBN);
 		mainToolBar.onOpen(alOpen);

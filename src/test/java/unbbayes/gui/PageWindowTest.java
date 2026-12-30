@@ -93,7 +93,7 @@ public class PageWindowTest {
 
 			assertEquals(1, frame.getDesktop().getAllFrames().length);
 			assertSame(first, frame.getSelectedWindow());
-			assertFalse("nothing to save", frame.hasModelInFront());
+			assertFalse("nothing to save", frame.canSaveWindowInFront());
 		});
 	}
 

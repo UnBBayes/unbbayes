@@ -47,6 +47,7 @@ import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.util.extension.UnBBayesModule;
 
 /** The one tool bar of the new main window (#2983), and the bars of today's window, which stay as they are. */
 public class MainToolBarTest {
@@ -225,6 +226,85 @@ public class MainToolBarTest {
 			assertNull(tool("saveItem").getToolTipText());
 			page.dispose();
 		});
+	}
+
+	/** A window with no file format, as UnBMiner's and MLN's are. */
+	private static final class NoFormatModule extends UnBBayesModule {
+		private static final long serialVersionUID = 1L;
+
+		NoFormatModule() {
+			super("No format");
+			setClosable(true);
+		}
+
+		@Override
+		public String getModuleName() {
+			return "New thing";
+		}
+
+		@Override
+		public unbbayes.io.BaseIO getIO() {
+			return null;
+		}
+
+		@Override
+		public unbbayes.prs.Graph getPersistingGraph() {
+			return null;
+		}
+
+		@Override
+		public UnBBayesModule openFile(File file) {
+			return null;
+		}
+	}
+
+	@Test
+	public void saveFollowsWhetherTheTabHasAFileFormat() throws Throwable {
+		open("new", new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			NetworkWindow network = addAsia();
+			NoFormatModule other = new NoFormatModule();
+			other.setSize(200, 100);
+			frame.addWindow(other);
+			other.setVisible(true);
+			other.setSelected(true);
+			bar().refresh();
+			assertSave(false, words.getString("saveOffNoFile"));
+			// the shortcut reaches the command itself: it must open no file window, which would block here
+			frame.saveSelectedWindow(false);
+			frame.saveSelectedWindow(true);
+
+			network.setSelected(true);
+			bar().refresh();
+			assertSave(true, null);
+
+			other.setSelected(true);
+			other.dispose();
+			network.setSelected(true);
+			bar().refresh();
+			assertSave(true, null);
+		});
+	}
+
+	/** Checks the tool bar's <i>Save</i> and, with the <i>File</i> menu open, both of its entries. */
+	private void assertSave(boolean on, String tooltip) {
+		assertEquals(on, tool("saveItem").isEnabled());
+		assertEquals(tooltip, tool("saveItem").getToolTipText());
+		JMenu file = menu("fileMenu");
+		file.setSelected(true);
+		int found = 0;
+		for (Component item : file.getMenuComponents()) {
+			if (item instanceof JMenuItem) {
+				String text = ((JMenuItem) item).getText();
+				if (words.getString("saveItem").equals(text) || words.getString("fileSaveAs").equals(text)) {
+					found++;
+					assertEquals(text, on, item.isEnabled());
+					assertEquals(text, tooltip, ((JMenuItem) item).getToolTipText());
+				}
+			}
+		}
+		assertEquals(2, found);
+		file.setSelected(false);
 	}
 
 	@Test
