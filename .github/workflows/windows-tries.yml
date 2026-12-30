@@ -4,8 +4,6 @@ name: Windows tries
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ci/2967-windows-tries]  # while the script is being written; removed before the pull request
 
 permissions:
   contents: read
