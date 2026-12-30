@@ -48,6 +48,14 @@ public final class PluginLoaders {
 		return ObjectFactory.newInstance().createRegistry();
 	}
 
+	/**
+	 * @return a new empty registry to list the plug-ins on the disk, not to load them: with our loader it also reads the
+	 *         manifests that it refuses to load for their form
+	 */
+	public static PluginRegistry newListingRegistry() {
+		return loader() == Loader.OWN ? OwnPluginRegistry.forListing() : newRegistry();
+	}
+
 	/** @return the loader of this run; the property is read the first time only */
 	static synchronized Loader loader() {
 		if (chosen == null) {

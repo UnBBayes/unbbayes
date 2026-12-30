@@ -155,7 +155,8 @@ can't be used either. At the start, UnBBayes names the plug-in and the reason.
   - `Extension.Parameter`: `getSuperParameter` and every `valueAs...` except `valueAsString`. For the others, read
     `rawValue()` and convert it yourself;
   - `ParameterDefinition`: `getSubDefinition`, `getSuperDefinition`;
-  - `getDocsPath` and `getDocumentation`, for the documentation of a `plugin.xml`.
+  - for the documentation in a `plugin.xml`: `getDocsPath`, and `getDocumentation` on everything but the
+    `PluginDescriptor` (`PluginDescriptor.getDocumentation()` works).
 - **Don't count on JPF's own classes** in `org.java.plugin.standard`: the manager, the registry and the class loaders
   are UnBBayes' own, so a cast to JPF's fails.
 - **A native library inside a jar** isn't unpacked. Put the file in a `type="resources"` library of the plug-in.
@@ -172,7 +173,8 @@ there in 5.0.x only. UnBBayes writes `Plug-ins are loaded by JPF` to its log whe
   `UnBBayes.app/Contents/app/UnBBayes.cfg` (macOS) or `UnBBayes/lib/app/UnBBayes.cfg` (Linux), and remove it
   afterwards. This is for support and developers: **on macOS, editing the file breaks the app's signature.** It was tried
   on local arm64 builds for macOS and Linux, where the edited macOS app still started from a terminal; a downloaded copy
-  that macOS has quarantined was not tried, nor was Windows.
+  that macOS has quarantined was not tried. The installed Windows app isn't covered here: it wasn't tried, so compare
+  with the zip download there.
 
 ## Say which core your plug-in needs
 

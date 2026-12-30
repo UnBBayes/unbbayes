@@ -155,7 +155,8 @@ também não podem ser usados. Na abertura, o UnBBayes diz o nome do plug-in e o
   - `Extension.Parameter`: `getSuperParameter` e todo `valueAs...` menos `valueAsString`. Para os outros, leia
     `rawValue()` e converta você mesmo;
   - `ParameterDefinition`: `getSubDefinition`, `getSuperDefinition`;
-  - `getDocsPath` e `getDocumentation`, para a documentação de um `plugin.xml`.
+  - para a documentação de um `plugin.xml`: `getDocsPath`, e `getDocumentation` em tudo menos no
+    `PluginDescriptor` (`PluginDescriptor.getDocumentation()` funciona).
 - **Não conte com as classes do próprio JPF** em `org.java.plugin.standard`: o gerenciador, o registro e os
   carregadores de classes são do UnBBayes, então uma conversão (*cast*) para os do JPF falha.
 - **Uma biblioteca nativa dentro de um jar** não é extraída. Ponha o arquivo numa biblioteca `type="resources"` do
@@ -173,7 +174,8 @@ compare, e [relate o problema](https://github.com/UnBBayes/unbbayes/issues/new).
   em `UnBBayes.app/Contents/app/UnBBayes.cfg` (macOS) ou `UnBBayes/lib/app/UnBBayes.cfg` (Linux), e retire-a depois.
   Isto é para suporte e desenvolvedores: **no macOS, editar o arquivo quebra a assinatura do aplicativo.** Foi testado
   em versões locais para macOS e Linux arm64, nas quais o aplicativo do macOS editado ainda iniciou pelo terminal; uma
-  cópia baixada e posta em quarentena pelo macOS não foi testada, nem o Windows.
+  cópia baixada e posta em quarentena pelo macOS não foi testada. O aplicativo instalado no Windows não é coberto aqui:
+  não foi testado, portanto compare lá com o download em zip.
 
 ## Onde isto está no código
 

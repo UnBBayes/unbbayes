@@ -6,9 +6,11 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.stream.Collectors;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -16,6 +18,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.gui.PluginProblemsNotice;
+import unbbayes.util.extension.install.PluginCopy;
 import unbbayes.util.extension.loader.TinyPlugins;
 
 /**
@@ -118,5 +121,15 @@ public class UnsupportedPluginFormsTest {
 		assertEquals(shown.toString(), 1, shown.size());
 		assertTrue(shown.get(0), shown.get(0).startsWith("version 2.0.0 of the plug-in t.two is not used: its import of t.base is "
 				+ "optional=\"true\"") && shown.get(0).endsWith("Version 1.0.0 is used instead."));
+	}
+
+	/** The plug-in manager lists what our loader refuses, as JPF did, so that it can be removed there. */
+	@Test
+	public void aRefusedPluginIsStillInTheManagersList() throws IOException {
+		everyForm();
+		TinyPlugins.use("own");
+		List<String> listed = PluginCopy.readUserFolder(plugins).stream().map(PluginCopy::getName).collect(Collectors.toList());
+		// a fragment has no plug-in of its own to list, with either loader
+		assertEquals(Arrays.asList("t.base", "t.exported", "t.optional", "t.partial", "t.reverse-lookup"), listed);
 	}
 }
