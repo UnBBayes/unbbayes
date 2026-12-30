@@ -13,6 +13,7 @@ import javax.swing.Icon;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.prs.mebn.ResidentNode;
 
 /** The small shape of an MFrag, an entity type, an entity or a kind of node. It reads the palette when it paints, so it follows the theme. */
 class PartIcon implements Icon {
@@ -20,9 +21,20 @@ class PartIcon implements Icon {
 	private static final int WIDTH = 18, HEIGHT = 14;
 
 	private final Part part;
+	private final boolean number;
 
 	PartIcon(Part part) {
+		this(part, false);
+	}
+
+	private PartIcon(Part part, boolean number) {
 		this.part = part;
+		this.number = number;
+	}
+
+	/** @return the shape of an element; a resident node that is a number has a curve (#4151) */
+	static PartIcon of(Object element) {
+		return new PartIcon(Part.of(element), element instanceof ResidentNode && NodeEdits.isNumber((ResidentNode) element));
 	}
 
 	@Override
@@ -33,6 +45,13 @@ class PartIcon implements Icon {
 		g.translate(x, y);
 		g.scale(UIScale.scale(1f), UIScale.scale(1f));
 		CanvasPalette palette = CanvasPalette.current();
+		if (number) {
+			g.setColor(NodeLook.line(part, palette));
+			g.setStroke(NodeLook.CURVE_LINE);
+			g.draw(NodeLook.curve(1, 1.5, 16, 11));
+			g.dispose();
+			return;
+		}
 		Shape shape = shape();
 		g.setColor(NodeLook.fill(part, palette));
 		g.fill(shape);

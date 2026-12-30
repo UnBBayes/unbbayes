@@ -441,8 +441,7 @@ public class SENController {
 	 */
 	public void insertState(Node node) {
 		if (node instanceof ProbabilisticNode) {
-			node.appendState(resource.getString("stateProbabilisticName")
-					+ node.getStatesSize());
+			node.appendState(unusedStateName(node, "stateProbabilisticName"));
 			// TODO ROMMEL - The node class should have a listener to its change.
 			// The code below is just temporary (implement NodeChangeListener)
 			for (Node child : node.getChildren()) {
@@ -451,8 +450,7 @@ public class SENController {
 				}
 			}
 		} else if (node instanceof DecisionNode) {
-			node.appendState(resource.getString("stateDecisionName")
-					+ node.getStatesSize());
+			node.appendState(unusedStateName(node, "stateDecisionName"));
 		}
 		screen.setTable(makeTable(node), node);
 	}
@@ -477,6 +475,34 @@ public class SENController {
 		screen.setTable(makeTable(node), node);
 	}
 	
+	/** @return the usual name of a new state, with the first number from the count of the states on that no state has */
+	private String unusedStateName(Node node, String word) {
+		List<String> used = new ArrayList<String>();
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			used.add(node.getStateAt(i));
+		}
+		int number = node.getStatesSize();
+		while (used.contains(resource.getString(word) + number)) {
+			number++;
+		}
+		return resource.getString(word) + number;
+	}
+
+	/**
+	 * Removes one state or option of a node, any of them (#2986).
+	 *
+	 * @param index the state, from 0
+	 */
+	public void removeState(Node node, int index) {
+		((TreeVariable) node).removeState(index);
+		for (Node child : node.getChildren()) {
+			if (child.getType() == Node.CONTINUOUS_NODE_TYPE) {
+				((ContinuousNode) child).getCnNormalDistribution().refreshParents();
+			}
+		}
+		screen.setTable(makeTable(node), node);
+	}
+
 	/**
 	 * Reset the beliefs for the prior probabilities.
 	 */

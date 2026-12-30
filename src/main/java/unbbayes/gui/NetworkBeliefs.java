@@ -50,6 +50,7 @@ import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.INode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.DecisionOrder;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.BestPlan;
@@ -771,10 +772,14 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				menu.addSeparator();
 			}
 			boolean shape = canvas.isShape(node);
-			ModelHeader.item(menu, shape ? "cardBars" : "cardShape", words, null, () -> canvas.setShapes(chance, !shape));
+			ModelHeader.item(menu, shape ? "cardBars" : "cardShape", words, null, () -> {
+				canvas.setShapes(chance, !shape);
+				showSelected(); // the panel says other things about a shape
+			});
 		}
 		if (selected.size() > 1 && selected.contains(node)) {
-			if (menu.getComponentCount() > 0) {
+			// with the entry for shapes they are one group
+			if (menu.getComponentCount() > 0 && node.getType() != Node.PROBABILISTIC_NODE_TYPE) {
 				menu.addSeparator();
 			}
 			JMenu align = new JMenu(words.getString("cardsAlign")), distribute = new JMenu(words.getString("cardsDistribute"));
@@ -1123,6 +1128,16 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		return panel[0];
 	}
 
+	/** @return the heading and the sentence of a decision's panel */
+	DecisionWords getDecisionWords(Node node) {
+		return shown.getDecisionWords(node);
+	}
+
+	/** @return what the numbers of a decision's options assume about what comes later, a sentence a line; empty if nothing */
+	String getDecisionAssumes(Node node) {
+		return shown.getDecisionAssumes(node);
+	}
+
 	WindowAnswer getAnswer() {
 		return window.getController().getSENController().getAnswer();
 	}
@@ -1349,6 +1364,48 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		private String decide(String pattern, String decision) {
 			String name = getNodes().stream().filter(node -> node.getName().equals(decision)).map(this::getName).findFirst().orElse(decision);
 			return MessageFormat.format(words.getString(pattern), name);
+		}
+
+		DecisionWords getDecisionWords(Node node) {
+			List<ChoiceRows.Row> choices = getChoices(node);
+			BestPlan.Entry entry = getEntry(node);
+			if (choices == null || entry != null && entry.getStatus() != BestPlan.Status.EXPECTED_UTILITIES) {
+				return DecisionWords.NONE;
+			}
+			Observation made = updates.getCounted().get(node);
+			return DecisionWords.of(choices, made == null ? -1 : made.getState(), words);
+		}
+
+		String getDecisionAssumes(Node node) {
+			if (plan == null || getChoices(node) == null) {
+				return "";
+			}
+			List<String> lines = new ArrayList<String>();
+			List<DecisionNode> order = DecisionOrder.of(getNodes()).getDecisions();
+			List<DecisionNode> later = order.subList(order.indexOf(node) + 1, order.size()).stream()
+					.filter(each -> !updates.getCounted().containsKey(each)).collect(Collectors.toList());
+			if (later.size() == 1) {
+				lines.add(MessageFormat.format(words.getString("decisionAssumesOne"),
+						DecisionWords.BOLD + getName(later.get(0)) + DecisionWords.BOLD));
+			} else if (later.size() > 1) {
+				lines.add(MessageFormat.format(words.getString("decisionAssumesSeveral"), String.valueOf(later.size())));
+			}
+			if (!updates.getCounted().containsKey(node) && showsAfter(node, new HashSet<Node>())) {
+				lines.add(words.getString("decisionNodesAfter"));
+			}
+			return String.join("\n", lines);
+		}
+
+		/** Whether a chance node that the arrows lead to from this one shows what follows from a best choice. */
+		private boolean showsAfter(Node node, Set<Node> seen) {
+			for (Node child : node.getChildren()) {
+				BestPlan.Entry entry = getEntry(child);
+				if (seen.add(child) && (child instanceof ProbabilisticNode && entry != null && entry.getStatus() == BestPlan.Status.PROBABILITIES
+						|| showsAfter(child, seen))) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/** @return the best or the decided option with its expected value, for the list; empty where there is none */

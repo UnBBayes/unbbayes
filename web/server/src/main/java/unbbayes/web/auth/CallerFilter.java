@@ -95,7 +95,8 @@ public class CallerFilter extends OncePerRequestFilter {
 			if (guest != null) {
 				caller = GuestCookies.guest(guest, caller.clientKey());
 				// a call or a connection of the editor's; not its files, which caches may share
-				if (request.getServletPath().startsWith("/api/") || request.getServletPath().startsWith("/ws/")) {
+				if (!answersEverybodyAlike(request.getServletPath())
+						&& (request.getServletPath().startsWith("/api/") || request.getServletPath().startsWith("/ws/"))) {
 					guests.renew(request, response);
 				}
 			}
@@ -105,6 +106,11 @@ public class CallerFilter extends OncePerRequestFilter {
 		}
 		request.setAttribute(ATTRIBUTE, caller);
 		chain.doFilter(request, response);
+	}
+
+	/** The gallery's answers (#1339) are public: a shared cache may keep them, so no cookie may go with them. */
+	private static boolean answersEverybodyAlike(String path) {
+		return path.equals("/api/gallery") || path.startsWith("/api/gallery/");
 	}
 
 	/** An answer in the API's own form; the handlers that usually write it are not reached. */

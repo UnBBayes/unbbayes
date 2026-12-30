@@ -184,6 +184,14 @@ B. Faça o tipo sanguíneo de uma pessoa depender do da mãe e pergunte o de XX.
     Eles foram inventados para esta página: o filho tem o tipo da mãe com 70 % e cada outro tipo com 10 %. A
     herança real depende do pai e da mãe, como no exemplo do PRM acima.
 
+    Um pai que não está no banco é desconhecido. Se o atributo depende dele mesmo, como aqui, e a linha não tem pai
+    nenhum, ela usa a primeira tabela do passo 2 como está. Se a linha tem um pai por outra dependência, ou se o pai
+    que falta é outro atributo, a tabela dos estados conhecidos é ponderada: cada estado do pai que falta pesa o que
+    diz a tabela de "sem pai" dele, e todos pesam igual se ele não tem essa tabela.
+    Quando várias linhas são pais
+    pela mesma dependência (os vários filhos de uma mãe, por exemplo), a função de agregação combina as colunas delas:
+    **mean**, **min**, **max** ou **add**. A **subtract** só funciona com um pai, pois as linhas não têm ordem.
+
     ![A tabela de PERSON.BLOODTYPE dado o da mãe, com 0.7 na diagonal e 0.1 no resto](../assets/tutorials/prm-ru-pt/light/09-ru-table.png#only-light)
     ![A tabela de PERSON.BLOODTYPE dado o da mãe, com 0.7 na diagonal e 0.1 no resto](../assets/tutorials/prm-ru-pt/dark/09-ru-table.png#only-dark)
 

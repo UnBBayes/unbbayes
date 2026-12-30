@@ -195,6 +195,8 @@ public class NetworkService {
 	private volatile RateLimiter guestCreations;
 	/** Held while an owner's networks are counted and one is added, so two at once cannot both be the last one allowed. */
 	private final Object[] ownerLocks = java.util.stream.Stream.generate(Object::new).limit(64).toArray();
+	/** As {@link #ownerLocks}, held while a gallery model is copied (#1339): until the copy's first op is logged. */
+	private final Object[] copyLocks = java.util.stream.Stream.generate(Object::new).limit(64).toArray();
 	/** How fast one client may delete networks (#1261): the same rate as creating them. */
 	private final RateLimiter deletions;
 	/** How long a deleted network can be restored before the purge (#1283). */
@@ -692,6 +694,18 @@ public class NetworkService {
 	/** As {@link #importNetwork(String, String, byte[], String, String)}, for this owner (#1349). */
 	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client,
 			String example, Ownership ownership) {
+		return importNetwork(author, fileName, content, client, example, ownership, null);
+	}
+
+	/**
+	 * What a copy of a gallery model adds to its file (#1339): the version it is, the model's name, and its starting
+	 * findings, each {@code {"node": ..., "finding": ...}}. All of it is in the one op that makes the copy.
+	 */
+	public record FromGallery(String ref, String name, JSONArray evidence) {
+	}
+
+	private CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client,
+			String example, Ownership ownership, FromGallery model) {
 		if (example != null) {
 			if (!EXAMPLE_ID.matcher(example).matches()) {
 				return CompletableFuture.completedFuture(OpResult.rejected(null, -1, null,
@@ -715,6 +729,10 @@ public class NetworkService {
 		if (guest != null && loaded.network().getNodeCount() > guest.nodes()) {
 			throw tooManyNodes(guest);
 		}
+		if (model != null && !model.evidence().isEmpty()) {
+			loaded = new NetworkFiles.Loaded(loaded.network(), loaded.warnings(), model.evidence());
+		}
+		NetworkFiles.Loaded read = loaded;
 		String id = createChecked(ownership);
 		String by = author == null || author.isBlank() ? ANONYMOUS : author;
 		String clientOpId = "import-" + id;
@@ -723,24 +741,31 @@ public class NetworkService {
 		if (example != null) {
 			args.put("example", example);
 		}
+		if (model != null) {
+			args.put("name", model.name()).put("gallery", model.ref());
+			oplog.setFromGallery(id, model.ref());
+		}
 		return onExecutor(id, clientOpId, net -> {
 			if (net.version != 0) {
 				return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
 						"network " + net.id + " is not empty", null);
 			}
-			NetworkSession session = newSession(loaded.network());
+			NetworkSession session = newSession(read.network());
+			if (model != null) {
+				actions.run(session, "rename_network", new JSONObject().put("name", model.name()));
+			}
 			net.guests = guest != null;
-			if (enterFileEvidence(net, session, loaded)) {
-				args.put("evidence", loaded.evidence());
+			if (enterFileEvidence(net, session, read)) {
+				args.put("evidence", read.evidence());
 			}
 			ActionResult described = actions.run(session, "describe_network", new JSONObject());
 			if (!described.isOk()) {
 				return OpResult.rejected(net.id, net.version, clientOpId, described);
 			}
 			JSONObject result = described.toJSON().put("action", IMPORT);
-			result.getJSONObject("data").put("warnings", loaded.warnings());
-			result.put("summary", "Imported " + fileName + ": " + loaded.network().getNodeCount() + " nodes and "
-					+ loaded.network().getEdges().size() + " arcs.");
+			result.getJSONObject("data").put("warnings", read.warnings());
+			result.put("summary", "Imported " + (model == null ? fileName : model.name()) + ": " + read.network().getNodeCount() + " nodes and "
+					+ read.network().getEdges().size() + " arcs.");
 			OpRecord record = new OpRecord(net.id, 1, by, clientOpId, 0, IMPORT, args.toString(), result.toString(),
 					Instant.now());
 			try {
@@ -754,6 +779,89 @@ public class NetworkService {
 			net.version = 1;
 			return OpResult.accepted(net.id, 1, clientOpId, true, result);
 		});
+	}
+
+	/**
+	 * A copy of a gallery model, or the caller's untouched one (#1339).
+	 *
+	 * @param result accepted when the copy is there; its data is describe_network's only when it was made now
+	 * @param made   false if the caller already had an untouched copy of this version
+	 */
+	public record Copied(OpResult result, boolean made) {
+	}
+
+	/**
+	 * Copies a gallery model for this owner (#1339). A guest or an account who has an untouched copy of the same version
+	 * gets that one back, and a guest's days start again. Else the limits are checked and the copy is made with one op. One
+	 * owner's requests run one at a time, so clicking twice makes one copy. Without an owner (sign-in off) nothing is
+	 * reused: the server doesn't know whose copy is whose.
+	 *
+	 * @param reuse false to make another copy although the caller has an untouched one
+	 * @throws LimitExceededException as {@link #importNetwork(String, String, byte[], String, String, Ownership)}
+	 */
+	public Copied copy(String author, String fileName, byte[] content, FromGallery model, String client, Ownership ownership,
+			boolean reuse) {
+		Object lock = ownership.needsToken() ? new Object()
+				: copyLocks[Math.floorMod(ownership.hashCode(), copyLocks.length)];
+		synchronized (lock) {
+			if (reuse) {
+				Optional<OpLog.Copy> had = oplog.copies(ownership).stream()
+						.filter(copy -> copy.from().equals(model.ref()) && copy.untouched()).findFirst();
+				if (had.isPresent()) {
+					String id = had.get().networkId();
+					oplog.keep(id, Instant.ofEpochMilli(clock.getAsLong()));
+					return new Copied(OpResult.accepted(id, 1, null, false, new JSONObject()), false);
+				}
+			}
+			OpResult result = importNetwork(author, fileName, content, client, null, ownership, model).join();
+			// a copy that could not be saved must not stay: empty, it would count against a guest and never be found again
+			if (!result.isAccepted() && result.networkId() != null) {
+				close(result.networkId());
+				oplog.delete(result.networkId());
+			}
+			return new Copied(result, true);
+		}
+	}
+
+	/** The live copies of gallery models that this guest or account has (#1339), the most recently changed first. */
+	public List<OpLog.Copy> copies(Ownership owner) {
+		return oplog.copies(owner);
+	}
+
+	/** The gallery model's version the network was copied from (#1339); empty if it is not a copy. */
+	public Optional<String> fromGallery(String networkId) {
+		return oplog.fromGallery(networkId);
+	}
+
+	/**
+	 * What a file and its starting findings look like and answer, without making a network (#1339): for a gallery model's
+	 * read-only page. Each action runs on one fresh session, with the findings entered.
+	 *
+	 * @param calls each a read-only action's name with its arguments
+	 * @return each action's answer, in the calls' order
+	 * @throws IllegalStateException if the file can't be read or an action refuses: a model that we ship does neither
+	 */
+	public List<JSONObject> describeFile(String fileName, byte[] content, FromGallery model,
+			List<Map.Entry<String, JSONObject>> calls) {
+		try {
+			NetworkSession session = newSession(NetworkFiles.read(fileName, content, Integer.MAX_VALUE).network());
+			ok(model, "rename_network", actions.run(session, "rename_network", new JSONObject().put("name", model.name())));
+			if (!model.evidence().isEmpty()) {
+				ok(model, "set_evidence", setEvidence(model.evidence(), each -> actions.run(session, "set_evidence", each)));
+			}
+			return calls.stream()
+					.map(call -> ok(model, call.getKey(), actions.run(session, call.getKey(), call.getValue())).toJSON())
+					.toList();
+		} catch (ActionException e) {
+			throw new IllegalStateException(model.ref() + " can't be read: " + e.getMessage(), e);
+		}
+	}
+
+	private static ActionResult ok(FromGallery model, String action, ActionResult result) {
+		if (!result.isOk()) {
+			throw new IllegalStateException(model.ref() + ": " + action + " answered " + result.getError().getMessage());
+		}
+		return result;
 	}
 
 	/**
@@ -1759,6 +1867,9 @@ public class NetworkService {
 		try {
 			NetworkSession session = newSession(NetworkFiles.read(args.getString("fileName"),
 					Base64.getDecoder().decode(args.getString("content")), Integer.MAX_VALUE).network());
+			if (args.has("gallery")) {
+				actions.run(session, "rename_network", new JSONObject().put("name", args.getString("name")));
+			}
 			JSONArray evidence = args.optJSONArray("evidence");
 			ActionResult result = evidence == null ? null
 					: setEvidence(evidence, each -> actions.run(session, "set_evidence", each));

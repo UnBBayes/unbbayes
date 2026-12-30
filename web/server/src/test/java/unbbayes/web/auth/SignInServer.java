@@ -70,7 +70,7 @@ final class SignInServer {
 				"--unbbayes.web.auth.oidc.mock.name=Mock ID", "--unbbayes.web.auth.oidc.mock.issuer-uri=" + provider.issuer,
 				"--unbbayes.web.auth.oidc.mock.client-id=" + MockProvider.CLIENT_ID,
 				"--unbbayes.web.auth.oidc.mock.client-secret=" + MockProvider.CLIENT_SECRET,
-				"--unbbayes.web.allowed-origins=http://localhost"));
+				"--unbbayes.web.allowed-origins=http://localhost", "--unbbayes.web.gallery.enabled=true"));
 		ret.addAll(List.of(more));
 		// a repeated option would be joined with a comma: keep the last
 		var last = new java.util.LinkedHashMap<String, String>();

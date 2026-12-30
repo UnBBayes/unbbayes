@@ -623,6 +623,26 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public void setFromGallery(String networkId, String ref) {
+				store.setFromGallery(networkId, ref);
+			}
+
+			@Override
+			public java.util.Optional<String> fromGallery(String networkId) {
+				return store.fromGallery(networkId);
+			}
+
+			@Override
+			public java.util.List<Copy> copies(Ownership owner) {
+				return store.copies(owner);
+			}
+
+			@Override
+			public void keep(String networkId, java.time.Instant at) {
+				store.keep(networkId, at);
+			}
+
+			@Override
 			public void setOwnerHash(String networkId, String hash) {
 				store.setOwnerHash(networkId, hash);
 			}

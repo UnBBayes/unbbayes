@@ -77,7 +77,7 @@ final class NodeState {
 			node.getPossibleValueLinkList().add(state.link); // the same link in the same place, which addPossibleValueLink doesn't give
 			setKnown(state.link.getState(), state.known);
 		}
-		if (!Objects.equals(table, node.getTableFunction())) {
+		if (table != node.getTableFunction()) { // the same object, by which NumberEdits knows the starting distribution
 			node.setTableFunction(table);
 		}
 		node.getRandomVariableFindingList().clear();
@@ -93,6 +93,11 @@ final class NodeState {
 		} else {
 			state.removeNodeFromListIsPossibleValueOf(node);
 		}
+	}
+
+	/** @return whether the node is a number in both, or in none */
+	boolean isNumberAs(NodeState other) {
+		return (number != null || numberWithoutType) == (other.number != null || other.numberWithoutType);
 	}
 
 	boolean hasTableOf(NodeState other) {
