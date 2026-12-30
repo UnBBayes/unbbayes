@@ -279,7 +279,9 @@ public final class HandTries {
 			select(made[0]);
 			click(inspector("description"));
 			type("tried by hand");
-			clickAt(emptySpot(mfrag()));
+			say("in the field: " + onEdt(() -> named("description") == null ? "(no field)"
+					: ((JTextComponent) named("description")).getText()));
+			press(KeyEvent.VK_TAB); // leaving the field writes it
 			waitFor("the description",
 					() -> "tried by hand".equals(call(node(made[0]), "getDescription")) ? Boolean.TRUE : null);
 		});
@@ -489,6 +491,12 @@ public final class HandTries {
 			click(waitFor("Ask", () -> named("ask")));
 		}
 		javax.swing.JTree tree = (javax.swing.JTree) waitFor("what to ask", () -> named("queryNodes"));
+		onEdt(() -> { // the list scrolls, and so does the panel around it
+			JComponent list = (JComponent) javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, tree);
+			list.scrollRectToVisible(new java.awt.Rectangle(list.getSize()));
+			return null;
+		});
+		settle();
 		Point row = onEdt(() -> {
 			for (int i = 0; i < tree.getRowCount(); i++) {
 				Object value = ((javax.swing.tree.DefaultMutableTreeNode) tree.getPathForRow(i).getLastPathComponent()).getUserObject();
@@ -503,6 +511,9 @@ public final class HandTries {
 		});
 		settle();
 		clickAt(row);
+		check(onEdt(() -> tree.getSelectionPath() != null && asked.equals(call(
+				((javax.swing.tree.DefaultMutableTreeNode) tree.getSelectionPath().getLastPathComponent()).getUserObject(), "getName"))),
+				asked + " is chosen in the list");
 		if (last) { // the second box is the time step
 			Component time = waitFor("the time step's box", () -> {
 				List<Component> boxes = all("argument");
