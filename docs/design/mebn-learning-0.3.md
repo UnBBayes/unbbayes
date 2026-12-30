@@ -1,6 +1,6 @@
 # MEBN Learning 0.3.0: learn from your own data
 
-**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking), #3400 and #4121 ([added in 0.5.0](#added-in-050-numbers-and-the-data-with-the-model)), #3358, #4872 and #3317 ([the version for Core 5.0](#in-the-window-of-core-50), in review) — **Updated:** 2026-12-30
+**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking), #3400 and #4121 ([added in 0.5.0](#added-in-050-numbers-and-the-data-with-the-model)), #3358, #4872 and #3317 ([the version for Core 5.0](#in-the-window-of-core-50), approved in [#4874](https://github.com/UnBBayes/unbbayes/pull/4874)) — **Updated:** 2026-12-30
 
 **Context.** MEBN Learning learns a *multi-entity Bayesian network* (MEBN) theory, an **MTheory**, from tables that
 point at each other. Version 0.2.0 can do it only as a test: it draws data from an MTheory you already have, learns a
@@ -474,8 +474,8 @@ Today only the model arrives there.
 ![Save as: the tick Also save the data, what the file gets, and the warning about the person's rows](../assets/design/mebn-learning-0.3/light/30-save-data.png#only-light)
 ![Save as: the tick Also save the data, what the file gets, and the warning about the person's rows](../assets/design/mebn-learning-0.3/dark/30-save-data.png#only-dark)
 
-- **One tick in the dialog of *Save as…*: Also save the data.** It is off each time, because the rows can be about people.
-- **When it is on,** three things stand below it: the name of the file with its rows and columns, the warning, and how to open it. *These are your rows. Look through the file before you share it.*
+- **One tick in the dialog of *Save as…*: Also save the data.** It is off each time, because the rows can be about people. It stands below **Save** and **Cancel**, the only place that the system's own dialog leaves for it. Who misses it saves the model alone, and can save again.
+- **When it is on,** three things stand below it: the name of the file with its rows and columns, the warning, and how to open it. *These are your rows. Look through the file before you share it.* A line about the time (from 3,000 rows on), about names or about *Ask* follows only when it applies.
 - **The file is a knowledge base,** `.plm`, beside the model and with the same name. If the name of the model changes, this one follows. In the MEBN editor, **Load Knowledge Base** opens it after the model.
 - **What is in it:** each learned table's rows, their links, and every known value of the learned columns. The keys are always in it, because they name the rows. A key column that is also learned is saved as a value too.
 - **A number is saved as the number,** if it is a number in the model. In a column that stays a category because of *missing*, and in a run made with 0.4.0, the model has only the groups. Then the file has the name of the group.
@@ -484,10 +484,12 @@ Today only the model arrives there.
 - **What isn't in it:** columns that weren't learned, rows left out in *Data*, values taken out or tried in *Ask*, and links that are missing: nobody knows where they lead. An empty cell in a column without the state *missing* stays unknown, and the first lines
   of the file say how many there are.
 - **A merged value is saved as what the model knows,** *other*. The first lines of the file say which values that was.
-- **When a name is in two tables, all rows of these tables get the table before it,** such as *House 7* and *Town 7*. The same holds for a table with a name that the MEBN editor can't use, such as *type*. One line in the dialog says so, with an example.
-- **All other names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them from 1.26.0 on, so the dialog has one more line then, below the one on how to open it: *12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later.*
-  It has up to three examples. In *Review* the line above the buttons is only about the model.
-- **Many tables:** the three with the most rows are named, then *and 1,204 of 5 other tables*. The tooltip and the description for screen readers have all of them. The same holds in the window for a lot of data.
+- **When a name is in two tables, all rows of these tables get the table before it,** such as *House 7* and *Town 7*. The same holds for a table with a name that the MEBN editor can't use, such as *type*. The dialog says so, with an example.
+- **Names that differ only in capital letters get a number,** such as *Town A7 (2)*, because the MEBN editor takes them for one.
+- **In a name, `#` and `?` become `_`.** The MEBN editor cuts a name at the first and takes the second for any row. The dialog says in how many names.
+- **All other names stay as they are in the table,** such as `9`, `ST 5` or `São Paulo`. The MEBN editor reads them, and numbers, from 1.26.0 on. When the file has any, the line on how to open it ends with *It needs the MEBN plug-in 1.26.0 or later.*
+  In *Review* the line above the buttons is only about the model.
+- **Many tables:** the three with the most rows are named, then *and 1,204 of 5 other tables*. The tooltip and the description for screen readers have all of them.
 - **If *Ask* had to leave out linked rows** in a question of this run, one more line says: *In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ.*
 - **PR-OWL 2 (0.7.0)** isn't decided here. The tick is only there for a format whose model the MEBN editor can open together with the data file.
 - **All files are written, or none.** If something fails, the old files are still there: *Couldn't save factory-tables.plm: the disk is full. Nothing was changed.*
@@ -796,7 +798,7 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Whether at least one other Reading of the same Machine has a Temperature over 71.6 · When a Temperature over 71.6 is in: at least one | Se ao menos uma outra linha de Reading da mesma Machine tem Temperature acima de 71,6 · Quando Temperature acima de 71,6 está em: ao menos uma | ANY, exists |
 | up to 62.33 · 62.33 to 71.6 · over 71.6 | até 62,33 · 62,33 a 71,6 · acima de 71,6 | Bin, interval |
 | No row of Reading has Machine m3 and Day d9 · This row was left out in Data | Nenhuma linha de Reading tem Machine m3 e Day d9 · Esta linha foi deixada de fora em Dados | Key error, not found |
-| Support and cases stay with this run | O apoio e os casos ficam nesta execução | Metadata |
+| Support and cases stay with this run | O apoio e os casos ficam com esta execução | Metadata |
 | You can give the model any number · It finds the number's group and answers for that group. The first and the last group have no end. | O modelo aceita qualquer número · Ele acha o grupo do número e responde por esse grupo. O primeiro e o último grupo não têm fim. | Continuous, discretized |
 | It stays a category in the model, because “missing” is one of its values. | Ela continua uma categoria no modelo, porque “missing” é um dos seus valores. | Unsupported |
 | learned from 32 to 99.7 | aprendido de 32 a 99,7 | Min, max, range |
@@ -804,7 +806,11 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | 120 is more than any Load the model learned from (5 to 100). It counts as over 65.97. · 2 is less than any Load the model learned from (5 to 100). It counts as up to 50.7. · None of them has Load over 100. | 120 é mais do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como acima de 65,97. · 2 é menos do que qualquer Load com que o modelo aprendeu (5 a 100). Conta como até 50,7. · Nenhum deles tem Load acima de 100. | Out of range, extrapolation, invalid |
 | Also save the data · factory-tables.plm gets 3,393 rows: 400 of Machine, 2,210 of Reading and 783 of Alarm, with their keys and the 5 columns you learned. | Salvar também os dados · factory-tables.plm recebe 3.393 linhas: 400 de Machine, 2.210 de Reading e 783 de Alarm, com as chaves e as 5 colunas que você aprendeu. | Export findings, evidence |
 | These are your rows. Look through the file before you share it. | São as suas linhas. Olhe o arquivo antes de compartilhá-lo. | Sensitive data, privacy risk |
-| 12 names, such as ST 5 and São Paulo, need the MEBN plug-in 1.26.0 or later. | 12 nomes, como ST 5 e São Paulo, precisam do plug-in MEBN 1.26.0 ou mais novo. | Identifiers, escaping |
+| It needs the MEBN plug-in 1.26.0 or later. | É preciso o plug-in MEBN 1.26.0 ou mais novo. | Incompatible, version |
+| With this many rows, a question in the MEBN editor can take a minute, or several with many columns. | Com tantas linhas, uma pergunta no editor MEBN pode levar um minuto, ou vários se houver muitas colunas. | Performance |
+| So that no two names are the same, all rows of Town and Flat get the table in front, such as Town 1. · So that the MEBN editor can use them, all rows of Town get the table in front, such as Town type. | Para que não haja nomes iguais, todas as linhas de Town e Flat recebem a tabela na frente, como Town 1. · Para que o editor MEBN possa usá-las, todas as linhas de Town recebem a tabela na frente, como Town type. | Prefix, duplicate, reserved word |
+| Also, 5 get a number, such as Town A7 (2). · So that no two names are the same, 5 rows get a number, such as A7 (2). | Além disso, 5 recebem um número, como Town A7 (2). · Para que não haja nomes iguais, 5 linhas recebem um número, como A7 (2). | Suffix, case-insensitive |
+| In 4 names, # or ? becomes _. | Em 4 nomes, # ou ? vira _. | Identifiers, escaping |
 | and 1,204 of 5 other tables | e 1.204 de outras 5 tabelas | etc. |
 | In Ask, some linked rows were left out. The MEBN editor uses them all, so its answer can differ. | Em Perguntar, algumas linhas ligadas ficaram de fora. O editor MEBN usa todas, então a resposta dele pode ser outra. | Approximate, truncated |
 | An empty cell of your tables is there as "missing". To see what the value would have been, take that observation out first. | Uma célula vazia das suas tabelas está aqui como "missing". Para ver qual teria sido o valor, retire antes essa observação. | Null, NaN |
@@ -851,8 +857,7 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
 - **The picture has a list form** for screen readers and the keyboard: *TerrainType to GISReport, support 1.00, helps on
   hidden rows*. Arrow keys move between arcs; Enter selects.
 - **Steps** read *Step 4, Quality, done*. A row in Quality reads *GISReport, better, gain 0.62, from 0.49 to 0.75*.
-- **Also save the data** follows the file type in the focus order. Its three lines are its description, so a screen reader reads the warning when the tick gets the focus. In the window for a lot of data, a new count is read out
-  after typing stops, with the sentence on what can differ. **Esc** is *Back*. A row's ✕ reads *Take off m3, d3*, and the focus goes to the next row, or to the first key field.
+- **Also save the data** follows the dialog's buttons in the focus order. The lines below it are its description, so a screen reader reads the warning when the tick gets the focus. When the tick is off because of the limit, the reason is its description.
 - **The line about a number beyond the data** is read out when the field is left.
 - **Nothing depends on colour alone:** arcs have a mark and a line style, results have a word, and warnings have an icon.
 - **Contrast:** text uses `text()` and `mutedText()`. Lines, rings and bars use `arc()`, `mutedText()` or `accent()`, which
@@ -931,7 +936,7 @@ Core 4.50.0's theme and today's palette.
 - **The gains** in `08` and `09` hide whole regions with their objects and reports, in five rounds. In `18`, the random days are also in five rounds.
 - **The tables where nothing can be predicted** (`19`) are the first 120 objects and reports, with every column shuffled.
 - **The factory tables** (`22` to `25`) are made up: 400 machines, 2,210 readings and 783 alarms. `factory.py` in the same folder draws them. `mebn-learning` learned the arcs, supports and tables. The same script gave the gains, the 20 halves and the answer in `25`, because no command gives them yet; the answer wasn't run through `ask`.
-- **Numbers and saving** (`27` to `32`) use the same factory tables, and `tools/design-mockups/MebnLearningNumbers.java` paints them. `factory.py` gave the answer in `29`, like the one in `25`, and counted the rows in `31` and `32` in a second set with 4,000 machines. **The limit of 10,000 is made up** until it is measured.
+- **Numbers and saving** (`27` to `30`): `tools/design-mockups/MebnLearningNumbers.java` paints them. `27` to `29` use the same factory tables, and `factory.py` gave the answer in `29`, like the one in `25`. The rows and names in `30` are those of the made-up towns that [#4477](https://github.com/UnBBayes/unbbayes/pull/4477) was tried with.
 - **Problems on purpose:** the tables in `04` are a copy with 15 keys and 25 values spoiled by hand.
 - **Illustrative:** the times in `21`, the failed run, the moment shown in Learn, the text in Details, and the times in Recent.
 
@@ -946,5 +951,5 @@ for theme in light dark; do
 done
 ```
 
-`-Duser.language=pt` and a screen name (`01-start`) give the Portuguese ones. For `27` to `32`, compile `MebnLearningNumbers.java` with the other two and run it in the same way, with `-Dmock.folder=<an empty folder>` for the file dialog.
+`-Duser.language=pt` and a screen name (`01-start`) give the Portuguese ones. For `27` to `30`, compile `MebnLearningNumbers.java` with the other two and run it in the same way, with `-Dmock.folder=<an empty folder>` for the file dialog.
 They were painted on Core 4.53.0.
