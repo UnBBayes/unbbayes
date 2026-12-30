@@ -34,6 +34,7 @@ public class PrmRuResources_pt extends ListResourceBundle {
 		{ "noPathTitle", "Sem caminho" },
 		{ "error", "Erro" },
 		{ "errorPrefix", "Erro: " },
+		{ "subtractManyParents", "A subtração (subtract) exige um só pai: com vários, a ordem deles, e portanto a diferença, não é definida. Escolha outra função de agregação." },
 		{ "dbConnectionError", "Erro ao conectar ao banco de dados: " },
 	};
 }

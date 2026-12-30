@@ -6,7 +6,7 @@ import unbbayes.prs.mebn.ResidentNode;
 
 /**
  * A change of one resident node, as a step of <i>Undo</i> and <i>Redo</i> (#4151). It brings back all that went away with the change: states,
- * limits, the table and observations. Text that was typed in the table and not applied is brought back too, if the change replaced the table.
+ * limits, the table and observations. Text that was typed in the table and not applied is brought back too, if the change took it away.
  */
 final class NodeStep extends AbstractUndoableEdit {
 
@@ -22,29 +22,35 @@ final class NodeStep extends AbstractUndoableEdit {
 		 * The node is what it was before the step, or after it.
 		 *
 		 * @param undone       whether the step was taken back; else it was done again
-		 * @param tableChanged whether the node has another table now
+		 * @param tableChanged whether the open table shows another text now; else what is typed there stays
 		 * @param typed        the text to show in the table that isn't in the model, or null; only if the table changed
+		 * @return false if that text couldn't be shown, because the user stayed with the text of another table
 		 */
-		void restored(NodeStep step, boolean undone, boolean tableChanged, String typed);
+		boolean restored(NodeStep step, boolean undone, boolean tableChanged, String typed);
 	}
 
 	private final transient ResidentNode node;
 	private final transient NodeState before, after;
 	private final String name, said;
+	private final boolean replacesTable;
 	private final transient Host host;
 	private String typedBefore, typedAfter;
+	/** Whether the text of the last Undo or Redo wasn't shown, so that the step is the only one that has it. */
+	private boolean waits;
 
 	/**
 	 * @param name        what the change is called in the menu
 	 * @param said        what the status line says when it was done; null for nothing
+	 * @param replacesTable whether what was typed in the table went into the model or away with this change
 	 * @param typedBefore the text that the change took out of the table, or null
 	 */
-	NodeStep(ResidentNode node, NodeState before, NodeState after, String name, String said, String typedBefore, Host host) {
+	NodeStep(ResidentNode node, NodeState before, NodeState after, String name, String said, boolean replacesTable, String typedBefore, Host host) {
 		this.node = node;
 		this.before = before;
 		this.after = after;
 		this.name = name;
 		this.said = said;
+		this.replacesTable = replacesTable;
 		this.typedBefore = typedBefore;
 		this.host = host;
 	}
@@ -65,16 +71,21 @@ final class NodeStep extends AbstractUndoableEdit {
 	@Override
 	public void undo() {
 		super.undo();
-		typedAfter = host.typedIn(node); // typed since then: Redo shows it again
+		typedAfter = typedNow(typedAfter); // typed since then: Redo shows it again
 		before.restore();
-		host.restored(this, true, !before.hasTableOf(after), typedBefore);
+		waits = !host.restored(this, true, replacesTable, typedBefore);
+	}
+
+	private String typedNow(String shownLast) {
+		String typed = host.typedIn(node);
+		return typed == null && waits ? shownLast : typed;
 	}
 
 	@Override
 	public void redo() {
 		super.redo();
-		typedBefore = host.typedIn(node);
+		typedBefore = typedNow(typedBefore);
 		after.restore();
-		host.restored(this, false, !before.hasTableOf(after), typedAfter);
+		waits = !host.restored(this, false, replacesTable, typedAfter);
 	}
 }

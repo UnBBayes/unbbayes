@@ -429,7 +429,8 @@ The pictures use the example `ServerRoom`: a room's cooling may be broken, and s
 - **A field counts when you leave it or press Enter.** Text that can't be used stays in its field with an outline and the reason below it, and the model keeps the value it had. A comma or a point
   can be the decimal sign, as in Core.
 - **The unit is only a label.** Changing it changes no number and asks nothing.
-- **A new number can answer a question at once.** It goes from 0 to 100 in 32 steps and is normal, with average 50 and standard deviation 20. As in Core, these starting numbers follow the limits until the user writes
+- **A new number can answer a question at once.** It goes from 0 to 100 in 32 steps and is normal, with average 50 and standard deviation 20, cut at the two limits: `truncate(normal(50, 20), 0, 100)`. The language refuses a normal that
+  can give a number outside the limits. As in Core, these starting numbers follow the limits until the user writes
   their own or a limit is empty.
 - **Whole numbers can't be normal,** in Core too. While the node still has the starting numbers, ticking *Whole numbers only* makes them uniform. After that, the box is off while the user's own text has a normal, and the reason stands below it:
   *Its distribution uses a normal, which gives numbers with decimals.* Core doesn't have the first of these two rules yet. Without it, nobody could tick the box of a new number here before part 4.
@@ -954,7 +955,6 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
 | Open models in the classic editor | Abrir modelos no editor clássico |
 | Which knowledge base should hold the evidence? | Qual base de conhecimento deve guardar as evidências? |
-| (Bayes-Ball) Can miss a finding, so an answer can be wrong. Finds the nodes that matter while it builds the network, not after. | Pode deixar uma evidência de fora, então uma resposta pode estar errada. Encontra os nós que importam enquanto constrói a rede, não depois. |
 | Maximum number of nodes · Allow uncertain conditions | Número máximo de nós · Permitir condições incertas |
 | When the evidence doesn't say whether a condition holds, its probability is used. Only for a condition that is a single true-or-false node. | Quando as evidências não dizem se uma condição vale, a probabilidade dela é usada. Só para uma condição que é um único nó de verdadeiro ou falso. |
 | {0}: these settings can't be used, so nothing has changed. Correct them and press OK again. | {0}: não é possível usar estas configurações, então nada mudou. Corrija-as e clique em OK de novo. |
@@ -989,6 +989,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | (tooltip of the name in *Table of {0}*) Go to {0} | Ir para {0} |
 | New language · 1 thing to know · {0} things to know | Nova linguagem · 1 aviso · {0} avisos |
 | {0}: the table has no problems. · {0}: the table has a problem. | {0}: a tabela não tem problemas. · {0}: a tabela tem um problema. |
+| {0}: the distribution has no problems. · {0}: the distribution has a problem. (a number) | {0}: a distribuição não tem problemas. · {0}: a distribuição tem um problema. |
 | The table of {0} is in the model now. · Nothing has changed. · Correct the problem first. | A tabela de {0} agora está no modelo. · Nada mudou. · Corrija antes o problema. |
 | They can't be applied, because there is a problem: | Elas não podem ser aplicadas, porque há um problema: |
 | The table of {0} has a problem. Correct it and ask again. | A tabela de {0} tem um problema. Corrija-o e pergunte de novo. |
@@ -1034,12 +1035,21 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | These tables may use its states and need a look: {0}. · These conditions use it and need a look: {0}. | Estas tabelas podem usar os estados e precisam ser conferidas: {0}. · Estas condições usam o nó e precisam ser conferidas: {0}. |
 | Undo brings everything back. | Desfazer traz tudo de volta. |
 | Undone: {0}. (in the status line, with the name of the step) | Desfeito: {0}. |
-| table of {0} · observation of {0} (steps, after *Undo* in the menu) | tabela de {0} · observação de {0} |
+| values of {0} · unit of {0} · steps of {0} · ends of the steps of {0} · distribution of {0} · observation of {0} (steps, after *Undo* in the menu) | valores de {0} · unidade de {0} · passos de {0} · fins dos passos de {0} · distribuição de {0} · observação de {0} |
 | Give {0} states? · Give it states · Keep the number · Its limits and its distribution go away. | Dar estados a {0}? · Dar estados · Manter o número · Os limites e a distribuição são apagados. |
 | Change {0}? · Change and remove them · Keep it as it is · {0} has no value below {1}. · {0} has no value above {1}. | Mudar {0}? · Mudar e apagar · Manter como está · {0} não tem valor abaixo de {1}. · {0} não tem valor acima de {1}. |
 | {0} is a number now. · {0} goes from {1} to {2} now. · {0} has {1} steps now. | {0} agora é um número. · {0} agora vai de {1} a {2}. · {0} agora tem {1} passos. |
 | the highest · the lowest · the average · the sum · The highest {0} | o maior · o menor · a média · a soma · O maior {0} |
 | when there is no {0} | quando não há {0} |
+| Its state goes away: {0}. · Its values go away: the entities of {0}. · {0} has only whole numbers. | O estado é apagado: {0}. · Os valores são apagados: as entidades de {0}. · {0} só tem números inteiros. |
+| These tables use it and need a look: {0}. · {0} and {1} more | Estas tabelas usam o nó e precisam ser conferidas: {0}. · {0} e mais {1} |
+| The values of {0} now: {1}. · The unit of {0} is {1} now. · {0} has no unit now. | Os valores de {0} agora: {1}. · A unidade de {0} agora é {1}. · {0} agora não tem unidade. |
+| {0} has only whole numbers now. · {0} can have decimals now. | {0} agora só tem números inteiros. · {0} agora pode ter casas decimais. |
+| Until you choose a type, the node stays a number. · A number in this MFrag has no type. | Até você escolher um tipo, o nó continua sendo um número. · Um número neste MFrag não tem tipo. |
+| Type a value inside the limits: {0}. · {0} is in the list already. · No value yet. | Digite um valor dentro dos limites: {0}. · {0} já está na lista. · Nenhum valor ainda. |
+| A step of {0} always ends at {1} now. · {1} is no longer an end that {0} always has. | Um passo de {0} agora sempre termina em {1}. · {0} não tem mais {1} como fim fixo de um passo. |
+| {0}, in {1} cases (*Normal, in 2 cases*) · Distribution of {0} · The distribution of {0} is in the model now. | {0}, em {1} casos · Distribuição de {0} · A distribuição de {0} agora está no modelo. |
+| There are no two whole numbers between its limits. | Não há dois números inteiros entre seus limites. |
 | Its distribution uses a normal, which gives numbers with decimals. | Sua distribuição usa uma normal, que dá números com casas decimais. |
 | A step always ends at · for {0} · {0} stays while the table of {1} compares with it. | Um passo sempre termina em · para {0} · {0} fica enquanto a tabela de {1} comparar com ele. |
 | The other steps are chosen when you ask a question, where the values are likely. A number that was observed needs no steps. | Os outros passos são escolhidos quando você pergunta, onde os valores são prováveis. Um número observado não precisa de passos. |

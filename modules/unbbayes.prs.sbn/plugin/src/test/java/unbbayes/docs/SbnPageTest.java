@@ -122,11 +122,8 @@ public class SbnPageTest {
 		IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
 		algorithm.setNet(net);
 		algorithm.run();
-		for (List<String> row : marginals.rows()) {
-			double computed = marginal(net, row.get(marginals.column(p.node)), row.get(marginals.column(p.state)));
-			assertNumber(marginals, row, marginals.column(p.compiled), computed * 100, 2);
-		}
 		double[] sums = new double[marginals.rows().size()];
+		double[] compiled = new double[marginals.rows().size()];
 		for (int run = 0; run < RUNS; run++) {
 			ProbabilisticNetwork fresh = load();
 			IterativeJunctionTreeSBNAlgorithm sbn = new IterativeJunctionTreeSBNAlgorithm();
@@ -134,6 +131,10 @@ public class SbnPageTest {
 			sbn.setSeed(SEED + run);
 			sbn.setNet(fresh);
 			sbn.run();
+			for (int i = 0; i < compiled.length; i++) {
+				List<String> row = marginals.rows().get(i);
+				compiled[i] += marginal(fresh, row.get(marginals.column(p.node)), row.get(marginals.column(p.state)));
+			}
 			TreeVariable alarmNode = (TreeVariable) fresh.getNode("Alarm");
 			alarmNode.addFinding(alarmNode.getStateIndex("on"));
 			sbn.propagate();
@@ -142,14 +143,20 @@ public class SbnPageTest {
 				sums[i] += marginal(fresh, row.get(marginals.column(p.node)), row.get(marginals.column(p.state)));
 			}
 		}
-		int column = marginals.column(p.given);
+		assertAverages(marginals, p, p.compiled, compiled);
+		assertAverages(marginals, p, p.given, sums);
+	}
+
+	/** Each value of the column is, up to {@link #TOLERANCE}, the average of the {@link #RUNS} runs. */
+	private static void assertAverages(TutorialPage.Table marginals, Page p, String header, double[] sums) {
+		int column = marginals.column(header);
 		for (int i = 0; i < sums.length; i++) {
 			List<String> row = marginals.rows().get(i);
 			double average = 100 * sums[i] / RUNS;
 			double onPage = marginals.number(row, column);
 			assertTrue(Math.abs(average - onPage) <= TOLERANCE,
 					marginals.where() + ", " + row.get(marginals.column(p.node)) + " = "
-							+ row.get(marginals.column(p.state)) + ", column \"" + p.given + "\": page " + onPage
+							+ row.get(marginals.column(p.state)) + ", column \"" + header + "\": page " + onPage
 							+ " %, average of " + RUNS + " runs " + average + " %");
 		}
 	}

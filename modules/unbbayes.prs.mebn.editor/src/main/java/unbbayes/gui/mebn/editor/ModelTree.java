@@ -39,6 +39,7 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 
 /**
@@ -534,7 +535,7 @@ class ModelTree extends JPanel {
 
 		@Override
 		Icon icon(Object element) {
-			return element instanceof MultiEntityBayesianNetwork ? null : new PartIcon(Part.of(element));
+			return element instanceof MultiEntityBayesianNetwork ? null : PartIcon.of(element);
 		}
 
 		@Override
@@ -546,7 +547,8 @@ class ModelTree extends JPanel {
 		String problem(Object element) {
 			Node hidden = element instanceof MFrag ? hiddenProblem((MFrag) element) : null;
 			return hidden == null ? problems.get(element)
-					: getWords().get(Part.of(hidden) == Part.RESIDENT ? "tableProblemInMFrag" : "problemInMFrag");
+					: getWords().get(Part.of(hidden) != Part.RESIDENT ? "problemInMFrag"
+							: ((ResidentNode) hidden).isNumberWithoutType() ? "numberProblemInMFrag" : "tableProblemInMFrag");
 		}
 
 		@Override

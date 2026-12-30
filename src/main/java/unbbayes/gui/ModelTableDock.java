@@ -1,5 +1,10 @@
 package unbbayes.gui;
 
+import javax.accessibility.AccessibleContext;
+import unbbayes.gui.table.CptTableModel;
+import unbbayes.gui.table.TableKeys;
+import java.awt.KeyEventDispatcher;
+import unbbayes.gui.table.CptTableListener;
 import javax.swing.UIManager;
 import javax.swing.BoxLayout;
 import javax.swing.Box;
@@ -76,6 +81,14 @@ class ModelTableDock extends JPanel {
 	private PotentialTable numbers;
 	private Consumer<List<TableCheck.Column>> repairing = columns -> { };
 	private final TableModelListener changed = e -> SwingUtilities.invokeLater(this::check);
+	/** what {@link #say} shows, or null */
+	private String said;
+	private final KeyEventDispatcher nextKey = e -> {
+		if (e.getID() == KeyEvent.KEY_PRESSED) {
+			unsay();
+		}
+		return false; // the key still does what it does
+	};
 	/** the models that {@link #changed} listens to */
 	private final List<TableModel> listened = new ArrayList<TableModel>();
 	private final ResourceBundle words;
@@ -127,6 +140,7 @@ class ModelTableDock extends JPanel {
 		JPanel head = new JPanel(new BorderLayout(UIScale.scale(8), 0));
 		head.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
 		problem.setName("modelTableProblem");
+		problem.addPropertyChangeListener("text", e -> problem.setToolTipText(problem.getText())); // whole, when it is cut
 		problem.setVisible(false);
 		repair.setName("modelTableRepair");
 		repair.putClientProperty("JButton.buttonType", "borderless");
@@ -182,8 +196,53 @@ class ModelTableDock extends JPanel {
 		repairing = action;
 	}
 
+	/** @return why the table that is shown can't be changed, or null if it can */
+	private String calculated() {
+		return numbers == null || numbers.getVariablesSize() == 0 ? null
+				: CptTableModel.tableRefusal((Node) numbers.getVariableAt(0));
+	}
+
+	/** Puts a sentence about what was just typed or pasted on the title line, in the place of what is wrong with the table. */
+	private void say(String why) {
+		if (said == null) {
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(nextKey);
+		}
+		said = why;
+		check();
+		// read out by a screen reader, as the dialog that this replaces was
+		problem.getAccessibleContext().firePropertyChange(AccessibleContext.ACCESSIBLE_NAME_PROPERTY, null, why);
+	}
+
+	/** Takes the sentence of {@link #say} away. */
+	private void unsay() {
+		if (said != null) {
+			said = null;
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(nextKey);
+			check();
+		}
+	}
+
 	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
 	private void check() {
+		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
+			problem.setText("! " + said);
+			problem.getAccessibleContext().setAccessibleName(said); // a screen reader gets the sentence without the sign
+			problem.setForeground(CanvasPalette.current().warning());
+			problem.setVisible(true);
+			repair.setVisible(false);
+			place.repaint();
+			return;
+		}
+		problem.getAccessibleContext().setAccessibleName(null); // the other sentences are read as they stand
+		String calculated = calculated();
+		if (calculated != null) { // nothing to repair: the numbers can only be read and copied
+			problem.setText(calculated);
+			problem.setForeground(CanvasPalette.current().tableHeaderText());
+			problem.setVisible(true);
+			repair.setVisible(false);
+			place.repaint();
+			return;
+		}
 		List<TableCheck.Column> wrong = numbers == null ? Collections.emptyList() : TableCheck.wrongColumnsOf(numbers);
 		problem.setVisible(!wrong.isEmpty());
 		repair.setVisible(!wrong.isEmpty() && wrong.stream().allMatch(column -> column.getKind().canBeScaled()));
@@ -215,13 +274,27 @@ class ModelTableDock extends JPanel {
 			JTable table = (JTable) ((JScrollPane) in).getViewport().getView();
 			table.getModel().addTableModelListener(changed);
 			listened.add(table.getModel());
+			table.putClientProperty(CptTableListener.SAY, (Consumer<String>) this::say);
+			TableKeys.install(table);
 			followNextPage(table);
 			if (numbers != null) {
 				ColumnTotals totals = new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal"));
-				place.add(totals, BorderLayout.SOUTH);
+				JPanel under = new JPanel(new BorderLayout());
+				under.add(totals, BorderLayout.NORTH);
+				String paste = words.getString("modelTablePasteWorks");
+				JLabel hint = new JLabel(numbers.getVariableAt(0).getStatesSize() == 2
+						? words.getString("modelTableTypeFills") + " " + paste : paste);
+				hint.setName("modelTableHint");
+				hint.setToolTipText(hint.getText()); // whole, also when the window cuts it
+				hint.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(4), UIScale.scale(8)));
+				hint.setForeground(CanvasPalette.current().mutedText());
+				if (calculated() == null) {
+					under.add(hint, BorderLayout.SOUTH);
+				}
+				place.add(under, BorderLayout.SOUTH);
 				table.addHierarchyListener(e -> { // not under another tab, such as a plug-in's
 					if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
-						totals.setVisible(table.isShowing());
+						under.setVisible(table.isShowing());
 					}
 				});
 			}
@@ -283,6 +356,7 @@ class ModelTableDock extends JPanel {
 			place.remove(content);
 		}
 		forgetTables();
+		unsay();
 		content = table;
 		numbers = owner != null && owner.getType() == Node.PROBABILISTIC_NODE_TYPE && owner instanceof ProbabilisticNode
 				? ((ProbabilisticNode) owner).getProbabilityFunction() : null;

@@ -48,6 +48,8 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	/** How many states a resident node names before it only counts them. */
 	static final int STATES_NAMED = 4;
 
+	/** The curve of a number, and the room it takes to the left of the text. */
+	private static final int CURVE_WIDTH = 22, CURVE_HEIGHT = 14, CURVE_ROOM = 32;
 	private static final int SIDE = 14, ABOVE = 7, MIN_HEIGHT = 28;
 	/** The accent line of a selected node, and the line of the others. */
 	private static final float SELECTED_LINE = 2f, LINE = 1.5f;
@@ -129,6 +131,11 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		return detail;
 	}
 
+	/** @return how much room the curve of a number takes; 0 for the other nodes */
+	private int curveRoom() {
+		return part == Part.RESIDENT && NodeEdits.isNumber((ResidentNode) getNode()) ? CURVE_ROOM : 0;
+	}
+
 	private Font nameFont() {
 		Font font = NodeStyle.labelFont();
 		return part == Part.RESIDENT ? font.deriveFont(Font.BOLD) : font;
@@ -141,7 +148,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	/** Reads the node, and takes the size that shows it. */
 	private void fit() {
 		FontMetrics name = getFontMetrics(nameFont()), small = getFontMetrics(detailFont());
-		int insets = 2 * (SIDE + (part == Part.INPUT ? NodeLook.SLANT : 0));
+		int insets = 2 * (SIDE + (part == Part.INPUT ? NodeLook.SLANT : 0)) + curveRoom();
 		String label = Part.label(getNode(), words);
 		String whole = detailOf(Integer.MAX_VALUE);
 		detail = detailOf(STATES_NAMED);
@@ -228,15 +235,21 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		int roof = part == Part.CONTEXT ? NodeLook.ROOF : 0;
 		int high = lines.size() * name.getHeight() + (detail == null ? 0 : small.getHeight());
 		int y = GAP + roof + (getHeight() - 2 * GAP - roof - high) / 2;
+		int curve = curveRoom();
+		if (curve > 0) {
+			g.setStroke(NodeLook.CURVE_LINE); // in the colour of the outline
+			g.setColor(own == null ? selected ? palette.accent() : NodeLook.line(part, palette) : palette.textOn(own));
+			g.draw(NodeLook.curve(GAP + SIDE, (getHeight() - CURVE_HEIGHT) / 2.0, CURVE_WIDTH, CURVE_HEIGHT));
+		}
 		g.setFont(nameFont());
 		g.setColor(own == null ? palette.text() : palette.textOn(own));
 		for (String line : lines) {
-			g.drawString(line, (getWidth() - name.stringWidth(line)) / 2, y + name.getAscent());
+			g.drawString(line, (getWidth() + curve - name.stringWidth(line)) / 2, y + name.getAscent());
 			y += name.getHeight();
 		}
 		link = null;
 		if (detail != null) {
-			int wide = small.stringWidth(detail), x = (getWidth() - wide) / 2;
+			int wide = small.stringWidth(detail), x = (getWidth() + curve - wide) / 2;
 			g.setFont(detailFont());
 			g.setColor(own == null ? palette.mutedText() : palette.textOn(own));
 			g.drawString(detail, x, y + small.getAscent());

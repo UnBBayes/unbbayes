@@ -104,6 +104,10 @@ A MTheory ainda não conhece nenhuma nave. O primeiro botão à direita de **KB:
 Conhecimento** (*Load Knowledge Base*): clique nele, abra `KnowledgeBase_Situation1.plm`, e o UnBBayes avisa
 que carregou.
 
+Uma mensagem também diz quais entidades do seu próprio arquivo têm um nome que não pode ser usado. A base de conhecimento guarda
+algumas palavras para si, como `type`, e essas não são carregadas. `true`, `false` e nomes com `#` são carregados, mas uma consulta que
+chega a um deles falha.
+
 ![A mensagem "Base de conhecimento carregado com sucesso" sobre o editor MEBN](../assets/tutorials/mebn-pt/light/02-kb-loaded.png#only-light)
 ![A mensagem "Base de conhecimento carregado com sucesso" sobre o editor MEBN](../assets/tutorials/mebn-pt/dark/02-kb-loaded.png#only-dark)
 
@@ -236,8 +240,8 @@ as entidades *y*, e a MTheory tem três, **a**, **b** e **c**, cada Parent valen
    **NoisyMaxSSBN** e clique em **Confirmar** (*Confirm*). O parâmetro ε é a margem de erro abaixo da qual uma
    tabela conta como Noisy-MAX.
 
-    ![O diálogo Opções para MEBN, aba Algoritmos de SSBN: os algoritmos Bayes-Ball Algorithm, Algoritmo Padrão e NoisyMaxSSBN, NoisyMaxSSBN selecionado; o parâmetro ε 5.0E-5; Confirmar e Cancelar](../assets/tutorials/mebn-noisy-max-pt/light/02-options.png#only-light)
-    ![O diálogo Opções para MEBN, aba Algoritmos de SSBN: os algoritmos Bayes-Ball Algorithm, Algoritmo Padrão e NoisyMaxSSBN, NoisyMaxSSBN selecionado; o parâmetro ε 5.0E-5; Confirmar e Cancelar](../assets/tutorials/mebn-noisy-max-pt/dark/02-options.png#only-dark)
+    ![O diálogo Opções para MEBN, aba Algoritmos de SSBN: os algoritmos Algoritmo Padrão e NoisyMaxSSBN, NoisyMaxSSBN selecionado; o parâmetro ε 1.0E-6; Confirmar e Cancelar](../assets/tutorials/mebn-noisy-max-pt/light/02-options.png#only-light)
+    ![O diálogo Opções para MEBN, aba Algoritmos de SSBN: os algoritmos Algoritmo Padrão e NoisyMaxSSBN, NoisyMaxSSBN selecionado; o parâmetro ε 1.0E-6; Confirmar e Cancelar](../assets/tutorials/mebn-noisy-max-pt/dark/02-options.png#only-dark)
 
 3. Faça a mesma pergunta de novo. A resposta é a mesma, mas a SSBN tem um nó *Leak* abaixo de cada pai e um
    nó *Partition* que combina dois deles, de modo que OR tem dois pais em vez de três.

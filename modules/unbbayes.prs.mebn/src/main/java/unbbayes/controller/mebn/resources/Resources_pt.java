@@ -60,6 +60,8 @@ public class Resources_pt extends ControllerResources_pt {
 		{"findingLeftOut", "{0} tem mais de um valor. Este vale: {1}. Este ficou de fora: {2}."},
 		{"findingsLeftOutMore", "... e mais {0}."},
 		{"loadedButLeftOut", "O arquivo foi carregado, mas nem todas as suas evid\u00eancias."},
+		{"nameCantBeAsked", "{0}: carregado, mas uma consulta que chega a ele falha. D\u00ea outro nome a ele."},
+		{"nameNotLoaded", "{0}: a base de conhecimento n\u00e3o aceita este nome, ent\u00e3o ele e as evid\u00eancias dele n\u00e3o foram carregados."},
 
 		/* Exceptions MEBN */
 		{"withoutMFrag", "Nenhuma MFrag encontrada"}, 

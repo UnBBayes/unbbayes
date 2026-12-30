@@ -1,5 +1,8 @@
 package unbbayes.gui.table;
 
+import java.util.HashSet;
+import java.util.Set;
+import unbbayes.gui.WindowStyle;
 import java.awt.*;
 import java.awt.event.*;
 import javax.swing.*;
@@ -140,6 +143,19 @@ public class ExcelAdapter implements ActionListener {
 			}
 			lines.add(line);
 		}
+		if (WindowStyle.current() == WindowStyle.NEW) { // today's window leaves out what doesn't fit (#2987)
+			int columns = lines.stream().mapToInt(line -> line.length).max().orElse(0);
+			if (columns > jTable1.getColumnCount() - startCol) {
+				refusal = TableNumber.message("tableNotPasted",
+						TableNumber.message("tableTooManyColumns", columns, jTable1.getColumnCount() - startCol));
+			} else if (lines.size() > jTable1.getRowCount() - startRow) {
+				refusal = TableNumber.message("tableNotPasted",
+						TableNumber.message("tableTooManyRows", lines.size(), jTable1.getRowCount() - startRow));
+			}
+		}
+		if (refusal == null && startCol == 0 && WindowStyle.current() == WindowStyle.NEW) {
+			refusal = takenName(lines, startRow);
+		}
 		if (refusal != null) {
 			tellRefused(refusal);
 			return;
@@ -153,6 +169,31 @@ public class ExcelAdapter implements ActionListener {
 		}
 	}
 
+	/**
+	 * Names of states are stored one by one, so the whole block is judged first. A name that another state has now is refused
+	 * too, even if that state gets another one from the same paste: names in another order would change what the numbers, and
+	 * the tables of the children, are about.
+	 *
+	 * @return why the names of the block can't be pasted, or null if they can
+	 */
+	private String takenName(List<String[]> lines, int startRow) {
+		Set<String> pasted = new HashSet<String>();
+		for (int i = 0; i < lines.size(); i++) {
+			String name = lines.get(i)[0].trim();
+			if (name.isEmpty()) {
+				continue;
+			}
+			boolean taken = !pasted.add(name);
+			for (int row = 0; row < jTable1.getRowCount(); row++) {
+				taken |= row != startRow + i && name.equals(String.valueOf(jTable1.getValueAt(row, 0)));
+			}
+			if (taken) {
+				return TableNumber.message("tableNotPasted", TableNumber.message("tableStateTaken", name));
+			}
+		}
+		return null;
+	}
+
 	/** @return why this text can't go into this cell of the view, or null if it can */
 	private String refusal(CptTableModel model, String text, int row, int column) {
 		int modelColumn = jTable1.convertColumnIndexToModel(column);
@@ -161,7 +202,11 @@ public class ExcelAdapter implements ActionListener {
 		if (refusal != null || !hasNumber || text.trim().isEmpty()) {
 			return refusal;
 		}
-		String problem = TableNumber.read(text, Locale.getDefault()).getProblem();
+		TableNumber number = TableNumber.read(text, Locale.getDefault());
+		String problem = number.getProblem();
+		if (problem == null && number.getValue() < 0 && WindowStyle.current() == WindowStyle.NEW) {
+			problem = TableNumber.message("tableBelowZero");
+		}
 		return problem == null ? null : TableNumber.message("tableNotPasted", problem);
 	}
 
@@ -171,7 +216,9 @@ public class ExcelAdapter implements ActionListener {
 
 	/** Shows why nothing was pasted. */
 	void tellRefused(String why) {
-		if (!GraphicsEnvironment.isHeadless()) {
+		if (jTable1.getClientProperty(CptTableListener.SAY) != null) {
+			CptTableListener.tell(jTable1, why);
+		} else if (!GraphicsEnvironment.isHeadless()) {
 			JOptionPane.showMessageDialog(jTable1, why, CptTableModel.resource("nothingChangedTitle"), JOptionPane.INFORMATION_MESSAGE);
 		}
 	}

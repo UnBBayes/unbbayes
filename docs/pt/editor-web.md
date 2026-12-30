@@ -514,6 +514,9 @@ entrou há mais de 10 minutos, ela pede que você entre de novo.
 - **Outro navegador** que estava sem conexão nesse momento pode ainda ter alterações que não foram salvas. Não é mais possível salvá-las, e esse navegador as esquece
   depois de 30 dias, quando o UnBBayes for aberto ali de novo. Para removê-las na hora, exclua os dados deste site nesse navegador.
 
+![Excluindo uma conta: uma rede compartilhada vai para alguém que pode editá-la](../assets/user-guide/web-pt/delete-account.png#only-light)
+![Excluindo uma conta: uma rede compartilhada vai para alguém que pode editá-la](../assets/user-guide/web-pt/delete-account-dark.png#only-dark)
+
 
 ### Tokens de API
 

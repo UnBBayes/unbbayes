@@ -510,6 +510,9 @@ it asks you to sign in again.
 - **Another browser** that had no connection at that moment can still have changes that weren't saved. They can't be saved any more, and that browser forgets them
   after 30 days, when UnBBayes is next opened there. To remove them at once, delete this site's data in that browser.
 
+![Deleting an account: a shared network goes to somebody who can edit it](../assets/user-guide/web/delete-account.png#only-light)
+![Deleting an account: a shared network goes to somebody who can edit it](../assets/user-guide/web/delete-account-dark.png#only-dark)
+
 
 ### API tokens
 

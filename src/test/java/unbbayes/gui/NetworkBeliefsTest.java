@@ -9,7 +9,9 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import java.util.stream.Collectors;
 import java.awt.BorderLayout;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import java.util.ResourceBundle;
 import java.awt.Color;
@@ -350,19 +352,54 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("no  20.0", beliefs().getMostLikelyText(network.getNode("Test"))));
 	}
 
-	/** A decision that waits for an earlier one lists its options, and still neither Space nor a click decides it (#2993). */
+		private String said(String name) {
+		return ((WrappedText) find(beliefs().getDetails(), name)).getText();
+	}
+
+	private static String menuTexts(JPopupMenu menu) {
+		return Arrays.stream(menu.getComponents()).filter(each -> each instanceof JMenuItem).map(each -> ((JMenuItem) each).getText())
+				.collect(Collectors.joining(", "));
+	}
+
+	/** As with a state, a click on an option decides it and another one takes it back. A row for a result isn't an option (#2993). */
 	@Test
-	public void aDecisionCardDecidesNothing() throws Throwable {
-		open(load("examples/bn/net/car_buyer.net"));
+	public void aClickOnAnOptionDecidesIt() throws Throwable {
+		ProbabilisticNetwork network = load("examples/bn/net/oil-wildcatter.net");
+		open(network);
 		seeBeliefs();
+		TreeVariable test = (TreeVariable) network.getNode("Test"), drill = (TreeVariable) network.getNode("Drill");
+		click("Drill", 0);
+		assertFalse("a row for a result takes no click", drill.hasEvidence());
 		EdtTestSupport.runOnEdt(() -> {
-			BeliefCanvas canvas = beliefs().getCanvas();
-			beliefs().choose(window.getSingleEntityNetwork().getNode("D3"));
-			press(canvas, KeyEvent.VK_DOWN, 0);
-			canvas.spaceTapped();
+			beliefs().choose(test);
+			assertEquals("Best choice: yes", said("decisionHeading"));
+			assertEquals("Expected value 22.5. The other option, \u201cno\u201d, has 20.0: 2.5 less.", said("decisionSentence"));
+			assertEquals("These numbers assume the best choice in Drill? afterwards.\nThe nodes that come later show what follows from the best choice.",
+					said("decisionAssumes"));
+			beliefs().choose(drill); // only the utility comes after it
+			assertEquals("", said("decisionAssumes"));
 		});
-		click("D3", 0);
-		assertFalse(((TreeVariable) window.getSingleEntityNetwork().getNode("D3")).hasEvidence());
+		click("Test", 0);
+		await(() -> test.hasEvidence());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("Decided: Seismic test? = \u201cyes\u201d", window.getStatus().getText().split(" \u00b7 ")[0]);
+			beliefs().choose(test);
+			assertEquals("You decided: yes", said("decisionHeading"));
+			assertEquals("Expected value 22.5.", said("decisionSentence"));
+			assertEquals("These numbers assume the best choice in Drill? afterwards.", said("decisionAssumes"));
+			assertEquals("What did you decide?", ((JLabel) find(beliefs().getDetails(), "knowTitle")).getText());
+			assertEquals("Nothing", ((WrappedText) find(beliefs().getDetails(), "dependsNone")).getText());
+			assertTrue(find(beliefs().getDetails(), "editInModelBelow").isShowing());
+			assertEquals("Take back \u201cyes\u201d", menuTexts(beliefs().menu(test, 0)));
+			assertEquals("Decide \u201cno\u201d, Take back \u201cyes\u201d", menuTexts(beliefs().menu(test, 1)));
+		});
+		click("Test", 0);
+		await(() -> !test.hasEvidence());
+		click("Test", 1, 2, InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK); // "not no" is nothing to say about a decision
+		EdtTestSupport.runOnEdt(() -> {
+			Observation decided = observed().get(test);
+			assertTrue(String.valueOf(decided), decided == null || decided.getExcluded().isEmpty());
+		});
 	}
 
 	/** The words are longer in Portuguese, and no card cuts its node's name to make room for them (#2993). */
@@ -3114,6 +3151,151 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			JMenu open = (JMenu) named(beliefs().menu(node("X"), -1), menu);
 			((AbstractButton) find(open.getPopupMenu(), how)).doClick(0);
+			frame.validate();
+		});
+		runQueued();
+	}
+
+	/** A node can be shown as a shape: it keeps its place, shows no state, and stays so after an update (#2989, part 6). */
+	@Test
+	public void aNodeShowsAsAShapeAndWithBarsAgain() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		Map<String, Rectangle> before = cards();
+		assertNull("not for one that is one already", shapeEntry("X", "cardBars"));
+		choose("X", "cardShape");
+		Rectangle card = before.get("X"), shape = cards().get("X");
+		assertTrue(shape.toString(), card.contains(shape) && shape.height < card.height);
+		assertEquals("in its middle", card.getCenterX(), shape.getCenterX(), 1);
+		assertEquals("the others keep their places", before.get("S"), cards().get("S"));
+		click("X", -1); // a click on a shape selects it, and observes nothing
+		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			assertEquals(node("X"), canvas.getSelectedNode());
+			String heard = canvas.getAccessibleContext().getAccessibleDescription();
+			assertTrue(heard, heard.startsWith(node("X").getDescription() + ": ") && heard.contains(node("X").getStateAt(1) + " "));
+			assertTrue(press(canvas, KeyEvent.VK_DOWN, 0));
+			canvas.spaceTapped();
+			assertEquals("no state has the focus", heard, canvas.getAccessibleContext().getAccessibleDescription());
+		});
+		assertTrue(observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> assertFalse("no states to click", find(beliefs().getDetails(), "knowHint").isVisible()));
+		choose("X", "cardBars");
+		EdtTestSupport.runOnEdt(() -> assertTrue(find(beliefs().getDetails(), "knowHint").isVisible()));
+		choose("X", "cardShape");
+		click("S", 0); // an update keeps the choice
+		assertEquals(shape.height, cards().get("X").height);
+		choose("S", "cardShape"); // an observed node says what it was observed as
+		EdtTestSupport.runOnEdt(() -> assertEquals(node("S").getStateAt(0), beliefs().getShapeText(node("S"))));
+		EdtTestSupport.runOnEdt(window::changeToPNEditionPane); // so does a visit to Model
+		seeBeliefs();
+		assertEquals(shape.height, cards().get("X").height);
+		choose("X", "cardBars");
+		assertEquals(before.get("X"), cards().get("X"));
+	}
+
+	/** A drag of a shape stops at the edges as a card does: it never jumps back, and no other node moves. */
+	@Test
+	public void aDraggedShapeStopsAtTheEdgesAndMovesNothingElse() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		choose("X", "cardShape");
+		for (int way : new int[] {1, -1}) {
+			Map<String, Rectangle> before = cards();
+			dragShape("X", way * 6, way * 6);
+			assertFalse("it follows the drag", way * (cards().get("X").x - before.get("X").x) < 0);
+			dragShape("X", way * 3000, way * 3000);
+			Map<String, Rectangle> after = cards();
+			assertTrue("in the drag's direction", way * (after.get("X").x - before.get("X").x) > 0);
+			assertEquals("a node that wasn't dragged", before.get("S"), after.get("S"));
+			assertEquals(before.get("A"), after.get("A"));
+		}
+	}
+
+	/** Names that don't fit under a shape's name are counted, as in Model. */
+	@Test
+	public void aShapeCountsStateNamesThatDoNotFit() throws Throwable {
+		ProbabilisticNetwork network = load(ASIA);
+		Node x = network.getNode("X"); // two states, so it is the width that decides
+		x.setStateAt("a very long name of the first state", 0);
+		x.setStateAt("a very long name of the second state", 1);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(ModelNodeLines.of(node("X")).get(1), beliefs().getShapeText(node("X")));
+			assertEquals(ModelNodeLines.of(node("S")).get(0), beliefs().getShapeText(node("S")));
+		});
+	}
+
+	private void dragShape(String node, int right, int down) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			Rectangle box = canvas.boxOf(node(node));
+			Point2D place = canvas.toView(new Point2D.Double(box.getCenterX(), box.getCenterY()));
+			drag(new Point((int) place.getX(), (int) place.getY()), right, down);
+		});
+		runQueued();
+	}
+
+	/** The entry is for every selected chance node, and shapes can be aligned. */
+	@Test
+	public void severalSelectedNodesBecomeShapes() throws Throwable {
+		open(load(ASIA));
+		seeBeliefsInALargeWindow();
+		Map<String, Rectangle> before = cards();
+		EdtTestSupport.runOnEdt(beliefs().getCanvas()::selectAll);
+		choose("X", "cardShape");
+		for (String name : before.keySet()) {
+			assertTrue(name, cards().get(name).height < before.get(name).height);
+		}
+		Map<String, Rectangle> shapes = cards();
+		EdtTestSupport.runOnEdt(() -> {
+			JPopupMenu menu = beliefs().menu(node("X"), -1);
+			Component before2 = menu.getComponent(menu.getComponentZOrder(named(menu, "cardsAlign")) - 1);
+			assertEquals("one group", "cardBars", before2.getName());
+		});
+		arrange("cardsAlign", "cardsLeft");
+		int left = shapes.values().stream().mapToInt(box -> box.x).min().getAsInt();
+		for (String name : shapes.keySet()) {
+			assertEquals(name, left, cards().get(name).x);
+			assertEquals(name, shapes.get(name).y, cards().get(name).y);
+		}
+		EdtTestSupport.runOnEdt(beliefs()::putCardsBack);
+		assertEquals(shapes, cards());
+		choose("X", "cardBars");
+		assertEquals(before, cards());
+	}
+
+	/** Shapes beside cards, one of them observed and one with uncertain evidence, for the pull request. */
+	@Test
+	public void picturesOfShapes() throws Throwable {
+		for (FlatLaf look : looks()) {
+			open("new", look, load(ASIA));
+			EdtTestSupport.runOnEdt(() -> {
+				frame.setSize(1280, 800);
+				frame.validate();
+			});
+			seeBeliefs();
+			click("A", 0);
+			click("X", 0);
+			for (String name : new String[] {"A", "S", "T"}) {
+				choose(name, "cardShape");
+			}
+			click("L", -1);
+			picture(look, "shapes-");
+		}
+	}
+
+	private AbstractButton shapeEntry(String node, String entry) throws Throwable {
+		AbstractButton[] found = new AbstractButton[1];
+		EdtTestSupport.runOnEdt(() -> found[0] = named(beliefs().menu(node(node), -1), entry));
+		return found[0];
+	}
+
+	private void choose(String node, String entry) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			named(beliefs().menu(node(node), -1), entry).doClick(0);
 			frame.validate();
 		});
 		runQueued();

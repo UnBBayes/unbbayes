@@ -144,9 +144,15 @@ class NodePanel extends PartPanel {
 			addTo(facts, 4, rows);
 		}
 
-		addTo(facts, 18, title(states, link("editStates", "editMore", states, () -> pages.open(StatesPage::new, node))));
-		if (NodeEdits.isNumber(node)) {
-			addTo(facts, 2, note("statesNumber", NodeEdits.numberOf(node, words)));
+		boolean isNumber = NodeEdits.isNumber(node);
+		if (isNumber) {
+			states = words.get("values");
+		}
+		String about = states;
+		addTo(facts, 18, title(states, link("editStates", "editMore", about, () -> pages.open(StatesPage::new, node))));
+		if (isNumber) {
+			addTo(facts, 2, note("statesNumber", node.getNumber() == null ? NodeEdits.numberOf(node, words)
+					: words.get("number", NodeEdits.numberOf(node, words))));
 		} else if (node.getPossibleValueLinkList().isEmpty()) {
 			addTo(facts, 2, note("statesNone", words.get("noStates")));
 		} else if (NodeEdits.valuesOf(node) == NodeEdits.Values.ENTITIES) {
@@ -165,7 +171,7 @@ class NodePanel extends PartPanel {
 		addTo(facts, 18, title(words.get("dependsOn"), null));
 		List<INode> parents = node.getParentNodes();
 		for (INode parent : parents) {
-			JButton row = Pause.stays(Look.row("parent", new PartIcon(Part.of(parent)), Part.label((Node) parent, words)));
+			JButton row = Pause.stays(Look.row("parent", PartIcon.of(parent), Part.label((Node) parent, words)));
 			row.addActionListener(e -> host.show((Node) parent));
 			addTo(facts, 2, row);
 		}
@@ -185,14 +191,20 @@ class NodePanel extends PartPanel {
 			addTo(facts, 6, more);
 		}
 
-		addTo(facts, 18, title(words.get("probabilityTable"), null));
+		addTo(facts, 18, title(words.get(isNumber ? "distribution" : "probabilityTable"), null));
 		int cases = NodeEdits.casesOf(node);
-		addTo(facts, 2, note("tableFacts", cases == 0 ? words.get(NodeEdits.isNumber(node) ? "tableNoneNumber" : "tableNone") : TableCheck.isRefused(node, words) ? words.get("tableWithError")
+		String shape = isNumber ? NumberEdits.shapeOf(node, words) : null;
+		addTo(facts, 2, note("tableFacts", cases == 0 ? words.get(isNumber ? "tableNoneNumber" : "tableNone") : TableCheck.isRefused(node, words) ? words.get("tableWithError")
 				: cases < 0 ? words.get("tableByPlugin") // another language
-				: words.count("tableCases", cases)));
-		JButton table = Look.button("editTable", words.get("editTable"), null);
+				: shape == null ? words.count("tableCases", cases) : cases == 1 ? shape : words.get("shapeInCases", shape, cases)));
+		JButton table = Look.button("editTable", words.get(isNumber ? "editDistribution" : "editTable"), null);
 		table.addActionListener(e -> host.openTable(node));
 		addTo(facts, 8, table);
+		if (node.getNumber() != null) {
+			String accuracy = words.get("accuracy");
+			addTo(facts, 18, title(accuracy, link("editAccuracy", "changeMore", accuracy, () -> pages.open(AccuracyPage::new, node))));
+			addTo(facts, 2, note("accuracyFacts", words.count("calculationSteps", node.getNumber().getWantedBins())));
+		}
 	}
 
 	private void showInput(InputNode node) {

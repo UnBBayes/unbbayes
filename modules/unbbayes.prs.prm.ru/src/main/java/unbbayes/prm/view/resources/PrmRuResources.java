@@ -41,6 +41,7 @@ public class PrmRuResources extends ListResourceBundle {
 		{ "noPathTitle", "No path" },
 		{ "error", "Error" },
 		{ "errorPrefix", "Error: " },
+		{ "subtractManyParents", "Subtract needs one parent: with several, their order, and so the difference, is undefined. Choose another aggregate function." },
 		{ "dbConnectionError", "Error connecting to DB: " },
 	};
 }

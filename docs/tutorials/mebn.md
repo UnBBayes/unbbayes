@@ -99,6 +99,9 @@ An MFrag has three kinds of nodes:
 The MTheory knows no starship yet. The first button right of **KB: Default** is **Load Knowledge Base**: click
 it, open `KnowledgeBase_Situation1.plm`, and UnBBayes says it loaded.
 
+A message also names each entity of your own file whose name can't be used. The knowledge base keeps some words for itself, such as
+`type`, so those aren't loaded. `true`, `false` and names with `#` are loaded, but a question that reaches one of them fails.
+
 ![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/light/02-kb-loaded.png#only-light)
 ![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/dark/02-kb-loaded.png#only-dark)
 
@@ -226,8 +229,8 @@ entities *y*, and the MTheory has three, **a**, **b** and **c**, each Parent bei
    **SSBN Algorithm**, select **NoisyMaxSSBN** and click **Confirm**. The parameter ε is the error margin
    below which a table counts as a Noisy-MAX.
 
-    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Bayes-Ball Algorithm, Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 5.0E-5; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/light/02-options.png#only-light)
-    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Bayes-Ball Algorithm, Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 5.0E-5; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/dark/02-options.png#only-dark)
+    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 1.0E-6; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/light/02-options.png#only-light)
+    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 1.0E-6; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/dark/02-options.png#only-dark)
 
 3. Run the same query again. The answer is the same, but the SSBN has a *Leak* node under each parent and a
    *Partition* node that combines two of them, so OR has two parents instead of three.

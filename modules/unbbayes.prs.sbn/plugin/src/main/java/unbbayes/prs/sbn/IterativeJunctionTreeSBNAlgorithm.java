@@ -1,5 +1,6 @@
 package unbbayes.prs.sbn;
 
+import java.util.HashMap;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -90,6 +91,9 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	// Error = 1/2 precision = 0.0001/2 = 0.00005
 	private float probErrorMargin = 5E-5f;
 
+	/** The opinions that the nodes showed after the last {@link #run()}, for {@link #reset()}. */
+	private Map<TreeVariable, float[]> opinionsAtCompile = new HashMap<TreeVariable, float[]>();
+
 	public static final IInferenceAlgorithmListener DEFAULT_SBN_ALGORITHM_LISTENER = new IInferenceAlgorithmListener() {
 
 		/**
@@ -142,6 +146,29 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 			// append the new "uncertainty" states to the original network
 			algorithm.addUncertaintyStates(originalNet);
+		}
+
+		/** @return true if there is more than one state and the samples of some state differ */
+		private boolean isVarying(List<StatisticalSummary> statList) {
+			if (statList.size() < 2) {
+				return false;
+			}
+			for (StatisticalSummary state : statList) {
+				if (state.getVariance() >= MarginalOpinionEstimatorImpl.ERROR_MARGIN) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/** @return false if a belief or the uncertainty is not a finite number */
+		private boolean isNumber(IOpinionDTO opinion) {
+			for (Float belief : opinion.getMarginals()) {
+				if (!Float.isFinite(belief)) {
+					return false;
+				}
+			}
+			return Float.isFinite(opinion.getEpistemicUncertainty());
 		}
 
 		/**
@@ -232,8 +259,17 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 						continue;
 					}
 
-					// calculate the opinion
-					IOpinionDTO opinion = opinionEstimator.getOpinion(nodeInOrigNet, statList);
+					// Samples that don't vary (a node without counts, or with a great many) hold no opinion to estimate, and
+					// the estimator reads them as evidence or gives no number (#562). Such a node shows its average.
+					IOpinionDTO opinion = isVarying(statList) ? opinionEstimator.getOpinion(nodeInOrigNet, statList) : null;
+					if (opinion == null || !isNumber(opinion)) {
+						for (int state = 0; state < statList.size(); state++) {
+							((TreeVariable) nodeInOrigNet).setMarginalAt(state, (float) statList.get(state).getMean());
+						}
+						((TreeVariable) nodeInOrigNet).setMarginalAt(
+								nodeInOrigNet.getStateIndex(algorithm.getUncertaintyStateName()), 0f);
+						continue;
+					}
 
 					// fill marginals with the above opinion
 					List<Float> opinionMarginals = opinion.getMarginals();
@@ -650,11 +686,52 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 			listener.onBeforeRun(this);
 		}
 
+		// asked before run(), which propagates with what the nodes have
+		boolean hadEvidence = hasAnyEvidence(false);
+		boolean hadLikelihood = hasAnyEvidence(true);
+
 		delegate.run();
 
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 			listener.onAfterRun(this);
 		}
+
+		// The opinions come from sampling, which only a propagation does: without one, every node shows no uncertainty (#562)
+		// The sampling can't take a likelihood yet: such a compile shows the answer of the junction tree, as before
+		if (!hadLikelihood) {
+			this.propagate();
+		}
+		// what reset() goes back to is the answer without evidence, which this isn't if there was some
+		opinionsAtCompile = hadEvidence ? null : opinionsOnScreen();
+	}
+
+	/** @return true if a node of the network has a likelihood or, unless only those count, a finding */
+	private boolean hasAnyEvidence(boolean likelihoodsOnly) {
+		if (getNet() == null) {
+			return false;
+		}
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof TreeVariable
+					&& (((TreeVariable) node).hasLikelihood() || !likelihoodsOnly && ((TreeVariable) node).hasEvidence())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return what each node of the network shows now */
+	private Map<TreeVariable, float[]> opinionsOnScreen() {
+		Map<TreeVariable, float[]> ret = new HashMap<TreeVariable, float[]>();
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof TreeVariable) {
+				float[] values = new float[node.getStatesSize()];
+				for (int state = 0; state < values.length; state++) {
+					values[state] = ((TreeVariable) node).getMarginalAt(state);
+				}
+				ret.put((TreeVariable) node, values);
+			}
+		}
+		return ret;
 	}
 
 	/**
@@ -671,6 +748,20 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 			listener.onAfterReset(this);
+		}
+
+		if (opinionsAtCompile == null) {
+			// Compiled with evidence: sample once without it, and keep that for the next resets
+			propagate();
+			opinionsAtCompile = opinionsOnScreen();
+			return;
+		}
+
+		// Back to what Compile showed (#562). Sampling again would give other numbers each time.
+		for (Map.Entry<TreeVariable, float[]> each : opinionsAtCompile.entrySet()) {
+			for (int state = 0; state < each.getValue().length; state++) {
+				each.getKey().setMarginalAt(state, each.getValue()[state]);
+			}
 		}
 	}
 

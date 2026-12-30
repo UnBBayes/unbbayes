@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.ResourceBundle;
 
+import javax.swing.SwingConstants;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -64,11 +65,17 @@ final class BeliefDetails extends JPanel {
 	private final JLabel legend;
 	private final WrappedText sentence = new WrappedText(false);
 	private final WrappedText clickName = new WrappedText(true);
+	private final WrappedText decisionHeading = new WrappedText(false);
+	private final WrappedText decisionSentence = new WrappedText(false);
+	private final WrappedText decisionAssumes = new WrappedText(true);
 	private final JLabel knowTitle = new JLabel();
 	private final JPanel choices = new JPanel();
 	private final WrappedText knowHint = new WrappedText(true);
 	private final JLabel dependsTitle = new JLabel();
 	private final JPanel dependsLine = new JPanel(new BorderLayout());
+	private final JButton edit;
+	/** The same link below the list of a decision: between its longer heading and the list it would look like a node of it. */
+	private final JButton editBelow;
 	private final NodeValueList parents;
 	private final WrappedText noParents = new WrappedText(true);
 	private final JPanel below = new JPanel(new BorderLayout());
@@ -102,16 +109,25 @@ final class BeliefDetails extends JPanel {
 		legend = new JLabel(words.getString("detailsBefore"), new BeforeMark(), JLabel.LEADING);
 		clickName.setWords(words.getString("detailsClickName"));
 		sentence.setName("whatChanged");
+		decisionHeading.setName("decisionHeading");
+		decisionSentence.setName("decisionSentence");
+		decisionAssumes.setName("decisionAssumes");
+		knowTitle.setName("knowTitle");
 		knowTitle.setText(words.getString("knowTitle"));
 		choices.setLayout(new BoxLayout(choices, BoxLayout.Y_AXIS));
 		choices.setOpaque(false);
 		choices.setName("beliefChoices");
 		choices.getAccessibleContext().setAccessibleName(knowTitle.getText());
+		knowHint.setName("knowHint");
 		knowHint.setWords(words.getString("knowHint"));
 		dependsTitle.setText(words.getString("dependsOn"));
-		JButton edit = NodeValueList.link(words.getString("editInModel"));
+		edit = NodeValueList.link(words.getString("editInModel"));
 		edit.setName("editInModel");
 		edit.addActionListener(e -> beliefs.editInModel(node));
+		editBelow = NodeValueList.link(words.getString("editInModel"));
+		editBelow.setName("editInModelBelow");
+		editBelow.addActionListener(e -> beliefs.editInModel(node));
+		editBelow.setHorizontalAlignment(SwingConstants.LEADING);
 		dependsLine.setOpaque(false);
 		dependsLine.add(dependsTitle, BorderLayout.CENTER);
 		dependsLine.add(edit, BorderLayout.EAST);
@@ -119,6 +135,7 @@ final class BeliefDetails extends JPanel {
 		parents.setName("dependsOn");
 		parents.getAccessibleContext().setAccessibleName(dependsTitle.getText());
 		parents.setChooser(beliefs::choose);
+		noParents.setName("dependsNone");
 		noParents.setWords(words.getString("dependsNone"));
 		below.setOpaque(false);
 		numberPart.setOpaque(false);
@@ -131,8 +148,8 @@ final class BeliefDetails extends JPanel {
 		closeLine.setOpaque(false);
 		closeLine.add(closeTitle, BorderLayout.CENTER);
 		closeLine.add(accuracy, BorderLayout.EAST);
-		for (JComponent each : new JComponent[] {size, statesTitle, bars, legend, sentence, clickName, numberPart, knowTitle, choices, knowHint, dependsLine,
-				parents, noParents, closeLine, closeWhy, below}) {
+		for (JComponent each : new JComponent[] {size, statesTitle, bars, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine,
+				parents, noParents, editBelow, closeLine, closeWhy, below}) {
 			each.setAlignmentX(LEFT_ALIGNMENT);
 			JPanel line = new Line(each);
 			add(line);
@@ -219,9 +236,18 @@ final class BeliefDetails extends JPanel {
 		for (JComponent part : new JComponent[] {knowTitle, choices, knowHint}) {
 			show(part, one && !number && known);
 		}
-		if (node instanceof DecisionNode) {
-			show(knowHint, false); // a click on its card doesn't observe it
+		boolean decision = node instanceof DecisionNode;
+		sayDecision(one && decision);
+		knowTitle.setText(words.getString(decision ? "knowTitleDecision" : "knowTitle"));
+		choices.getAccessibleContext().setAccessibleName(knowTitle.getText());
+		knowHint.setWords(words.getString(decision ? "knowHintDecision" : "knowHint"));
+		if (decision && !shown.isObservable(node) || node != null && beliefs.getCanvas().isShape(node)) {
+			show(knowHint, false); // a decision's card can have a row for each result, and a shape has no states to click
 		}
+		dependsTitle.setText(words.getString(decision ? "knownWhenDeciding" : "dependsOn"));
+		show(edit, !decision);
+		show(editBelow, one && decision);
+		parents.getAccessibleContext().setAccessibleName(dependsTitle.getText());
 		show(dependsLine, one);
 		bars.setNode(number || !probable ? null : node);
 		if (number) {
@@ -422,7 +448,8 @@ final class BeliefDetails extends JPanel {
 			all.add(new Choice("knowNothing", words.getString("knowNothing"), null, () -> beliefs.observe(variable, null)));
 			for (int state : shown.getStates(node)) {
 				Observation is = Observation.is(state);
-				all.add(new Choice("knowState" + state, MessageFormat.format(words.getString("knowIs"), node.getStateAt(state)), is,
+				all.add(new Choice("knowState" + state, node instanceof DecisionNode ? node.getStateAt(state)
+						: MessageFormat.format(words.getString("knowIs"), node.getStateAt(state)), is,
 						() -> beliefs.observe(variable, is)));
 			}
 			if (not != null) {
@@ -459,9 +486,21 @@ final class BeliefDetails extends JPanel {
 		}
 	}
 
+	private void sayDecision(boolean decision) {
+		DecisionWords said = decision ? beliefs.getDecisionWords(node) : DecisionWords.NONE;
+		String assumes = decision ? beliefs.getDecisionAssumes(node) : "";
+		decisionHeading.setWords("", said.heading, "");
+		decisionSentence.setMarked(said.sentence);
+		decisionAssumes.setMarked(assumes);
+		show(decisionHeading, !said.heading.isEmpty());
+		show(decisionSentence, !said.sentence.isEmpty());
+		show(decisionAssumes, !assumes.isEmpty());
+	}
+
 	private void showParents() {
 		showRows(node.getParentNodes(), 8);
 		show(parents, !node.getParentNodes().isEmpty());
+		noParents.setWords(words.getString(node instanceof DecisionNode ? "dependsNothing" : "dependsNone"));
 		show(noParents, node.getParentNodes().isEmpty());
 	}
 
@@ -507,9 +546,9 @@ final class BeliefDetails extends JPanel {
 		for (Choice each : all) {
 			each.setFont(PartButton.font(Font.PLAIN, 13));
 		}
-		JComponent[] parts = {statesTitle, bars, legend, sentence, clickName, numberPart, knowTitle, choices, knowHint, dependsLine, parents, noParents, closeLine,
-				closeWhy, below};
-		int[] spaces = {8, 4, 6, 8, 10, 4, 22, 4, 8, 22, 4, 4, 22, 4, 22};
+		JComponent[] parts = {statesTitle, bars, legend, sentence, clickName, numberPart, decisionHeading, decisionSentence, decisionAssumes, knowTitle, choices, knowHint, dependsLine, parents, noParents, editBelow,
+				closeLine, closeWhy, below};
+		int[] spaces = {8, 4, 6, 8, 10, 4, 8, 4, 8, 22, 4, 8, 22, 4, 4, 4, 22, 4, 22};
 		for (int i = 0; i < parts.length; i++) {
 			((Line) parts[i].getParent()).setSpaceAbove(spaces[i]);
 		}

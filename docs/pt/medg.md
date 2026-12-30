@@ -103,8 +103,8 @@ Clique em **Abrir Opções para MEBN** (*Open MEBN Options*, a engrenagem da bar
 padrão só monta redes bayesianas; o SSID generator mantém as decisões e utilidades e monta um diagrama de
 influência.
 
-![Opções para MEBN, aba Algoritmos de SSBN: SSID generator escolhido, ao lado de Algoritmo Padrão e Bayes-Ball Algorithm; abaixo, as opções do SSID, Ligar automaticamente as instâncias de nós de decisão desmarcada](../assets/tutorials/medg-pt/light/03-options.png#only-light)
-![Opções para MEBN, aba Algoritmos de SSBN: SSID generator escolhido, ao lado de Algoritmo Padrão e Bayes-Ball Algorithm; abaixo, as opções do SSID, Ligar automaticamente as instâncias de nós de decisão desmarcada](../assets/tutorials/medg-pt/dark/03-options.png#only-dark)
+![Opções para MEBN, aba Algoritmos de SSBN: SSID generator escolhido, ao lado de Algoritmo Padrão; abaixo, as opções do SSID, Ligar automaticamente as instâncias de nós de decisão desmarcada](../assets/tutorials/medg-pt/light/03-options.png#only-light)
+![Opções para MEBN, aba Algoritmos de SSBN: SSID generator escolhido, ao lado de Algoritmo Padrão; abaixo, as opções do SSID, Ligar automaticamente as instâncias de nós de decisão desmarcada](../assets/tutorials/medg-pt/dark/03-options.png#only-dark)
 
 ## 4. Pergunte sobre a decisão de 2015
 

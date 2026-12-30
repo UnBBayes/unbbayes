@@ -1,0 +1,137 @@
+package unbbayes.gui.table;
+
+import javax.swing.ListSelectionModel;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.util.EventObject;
+
+import javax.swing.AbstractAction;
+import javax.swing.InputMap;
+import javax.swing.JComponent;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+
+/**
+ * The keys of a table of numbers in the new window (#2987, docs/design/core-5.md): Enter goes down, and after the last row to
+ * the top of the next column; Tab and Shift+Tab go from number to number, and out of the table after the last one; F6
+ * leaves it from any cell. After a number was started by typing it, an arrow counts it and goes to the next cell; after a
+ * double-click or F2, the left and right arrows move inside the number. The first column has the names of the states.
+ */
+public final class TableKeys {
+
+	private TableKeys() {
+	}
+
+	/** Puts the keys on a table. */
+	public static void install(JTable table) {
+		// one block: what is copied can be pasted again
+		table.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
+		table.getColumnModel().getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
+		InputMap focused = table.getInputMap(JComponent.WHEN_FOCUSED);
+		InputMap around = table.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+		for (InputMap map : new InputMap[] { focused, around }) {
+			map.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "numberBelow");
+			map.put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0), "numberAfter");
+			map.put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK), "numberBefore");
+			map.put(KeyStroke.getKeyStroke(KeyEvent.VK_F6, 0), "leaveTable");
+		}
+		action(table, "numberBelow", () -> below(table));
+		action(table, "numberAfter", () -> along(table, 1));
+		action(table, "numberBefore", () -> along(table, -1));
+		action(table, "leaveTable", () -> table.transferFocus());
+	}
+
+	private static void action(JTable table, String name, Runnable run) {
+		table.getActionMap().put(name, new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				if (!table.isEditing() || counted(table)) {
+					run.run();
+				}
+			}
+		});
+	}
+
+	/** @return whether what was typed counts; after a refusal the selection stays on that cell, to type again */
+	private static boolean counted(JTable table) {
+		table.putClientProperty(CptTableListener.REFUSED, null);
+		return table.getCellEditor().stopCellEditing() && table.getClientProperty(CptTableListener.REFUSED) == null;
+	}
+
+	private static void below(JTable table) {
+		int row = table.getSelectedRow();
+		int column = table.getSelectedColumn();
+		if (row < 0 || column < 0) {
+			go(table, 0, 1);
+		} else if (row + 1 < table.getRowCount()) {
+			go(table, row + 1, column);
+		} else if (column + 1 < table.getColumnCount()) {
+			go(table, 0, column + 1);
+		}
+	}
+
+	private static void along(JTable table, int step) {
+		if (table.getSelectedRow() < 0 || table.getSelectedColumn() < 0) {
+			go(table, 0, 1); // nothing selected: to the first number
+			return;
+		}
+		int numbers = table.getColumnCount() - 1; // in a row
+		int at = table.getSelectedRow() * numbers + table.getSelectedColumn() - 1 + step;
+		if (at < 0) {
+			table.transferFocusBackward();
+		} else if (at >= table.getRowCount() * numbers) {
+			table.transferFocus();
+		} else {
+			go(table, at / numbers, at % numbers + 1);
+		}
+	}
+
+	private static void go(JTable table, int row, int column) {
+		table.changeSelection(row, column, false, false);
+		table.requestFocusInWindow();
+	}
+
+	/**
+	 * Gives the field of a cell that is being edited its keys. Called each time the field is put into a cell.
+	 *
+	 * @param field  the field
+	 * @param table  the table it is put into
+	 * @param opened what started the editing: a key, a click, or null
+	 */
+	static void editing(JTextField field, JTable table, EventObject opened) {
+		boolean typed = opened instanceof KeyEvent && ((KeyEvent) opened).getKeyCode() != KeyEvent.VK_F2;
+		bind(field, KeyEvent.VK_ENTER, () -> below(table), table);
+		int[] keys = { KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT };
+		int[][] ways = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+		for (int i = 0; i < keys.length; i++) {
+			KeyStroke key = KeyStroke.getKeyStroke(keys[i], 0);
+			if (typed) {
+				int[] way = ways[i];
+				bind(field, keys[i], () -> go(table,
+						Math.max(0, Math.min(table.getRowCount() - 1, table.getSelectedRow() + way[0])),
+						Math.max(1, Math.min(table.getColumnCount() - 1, table.getSelectedColumn() + way[1]))), table);
+			} else {
+				field.getInputMap().remove(key); // back to moving inside the number
+			}
+		}
+	}
+
+	private static void bind(JTextField field, int key, Runnable then, JTable table) {
+		String name = "cell" + key;
+		field.getInputMap().put(KeyStroke.getKeyStroke(key, 0), name);
+		field.getActionMap().put(name, new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				if (table.isEditing() && counted(table)) {
+					then.run();
+				}
+			}
+		});
+	}
+}

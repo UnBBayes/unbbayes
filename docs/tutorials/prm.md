@@ -181,6 +181,14 @@ is B. Make a person's blood type depend on the mother's, then ask for XX's.
     They are made up for this page: the child has the mother's type with 70 %, each other type with 10 %. Real
     inheritance depends on both parents, as in the PRM example above.
 
+    A parent that isn't in the database is unknown. If the attribute depends on itself, as here, and a row has no
+    parent at all, the row takes the first table of step 2 as it is. If the row has a parent through another
+    dependency, or the missing parent is another attribute, the table of the known states is weighted instead: each
+    state of the missing parent counts as much as that parent's "no parent" table says, and equally if it has none.
+    Where several rows are
+    parents through one dependency (a mother's several children, say), the aggregate function combines their columns:
+    **mean**, **min**, **max** or **add**. **subtract** works with one parent only, since the rows have no order.
+
     ![The table of PERSON.BLOODTYPE given the mother's, with 0.7 on the diagonal and 0.1 elsewhere](../assets/tutorials/prm-ru/light/09-ru-table.png#only-light)
     ![The table of PERSON.BLOODTYPE given the mother's, with 0.7 on the diagonal and 0.1 elsewhere](../assets/tutorials/prm-ru/dark/09-ru-table.png#only-dark)
 
