@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -14,6 +15,15 @@ import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 import java.awt.BorderLayout;
 import javax.swing.ListModel;
+import com.formdev.flatlaf.util.UIScale;
+import org.junit.rules.TemporaryFolder;
+import org.junit.Rule;
+import javax.swing.JOptionPane;
+import javax.swing.JFileChooser;
+import java.util.stream.IntStream;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.Files;
+import java.awt.KeyboardFocusManager;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import java.util.ResourceBundle;
@@ -132,6 +142,9 @@ public class NetworkBeliefsTest {
 	private String styleBefore;
 	private LookAndFeel lookBefore;
 	private Preferences scratch;
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
 
 	@Before
 	public void setUp() {
@@ -300,6 +313,12 @@ public class NetworkBeliefsTest {
 		return beliefs().getUpdates().getBeliefs(node(node))[state];
 	}
 
+	private byte[] saved(Graph network) throws Exception {
+		File file = folder.newFile();
+		new NetIO().save(file, network);
+		return Files.readAllBytes(file.toPath());
+	}
+
 	private static Map<String, String> places(ProbabilisticNetwork network) {
 		Map<String, String> places = new TreeMap<String, String>();
 		for (Node node : network.getNodes()) {
@@ -323,6 +342,9 @@ public class NetworkBeliefsTest {
 			}
 			assertNotNull(find(window.getNetWindowCompilation(), "beliefsHeader"));
 			assertFalse("nothing to clear", named(window, "clearEvidence").isEnabled());
+			assertTrue("what to do first", texts(beliefs().getList()).contains(GuiWords.of("evidenceNone")));
+			assertEquals("equally likely: the first of the file", node("S").getStateAt(0) + "  " + window.getPercentText().format(0.5),
+					beliefs().getMostLikelyText(node("S")));
 			named(window, "beliefsToModel").doClick(0);
 			assertFalse(window.isCompiled());
 			assertFalse(beliefs().isOpen());
@@ -998,6 +1020,8 @@ public class NetworkBeliefsTest {
 		seeBeliefs();
 		keepsItsPlaces(oil, "Seismic", 1);
 		keepsItsPlaces(oil, "Test", 0);
+		String decided = saidName("Test", oil.getNode("Test")) + " = \u201c" + ((DecisionNode) oil.getNode("Test")).getStateAt(0) + "\u201d";
+		assertStatus("Decided: " + decided, "Decidido: " + decided);
 		ProbabilisticNetwork car = load("examples/bn/net/car_buyer.net");
 		open(car);
 		seeBeliefs();
@@ -1385,6 +1409,8 @@ public class NetworkBeliefsTest {
 		private boolean unnormalized;
 		private volatile int updates;
 		private volatile RuntimeException refusal;
+		/** Whether what an observed root said goes into the tables of its effects, as absorbing it does. */
+		private boolean absorbsRoots;
 		private static volatile boolean failNextCompile;
 
 		@Override
@@ -1435,7 +1461,25 @@ public class NetworkBeliefsTest {
 			List<INode> gone = observed();
 			super.propagate();
 			JunctionTreeAlgorithm.checkEvidence(this); // before anything goes
+			if (absorbsRoots) {
+				gone.forEach(NetworkBeliefsTest::absorb);
+			}
 			gone.forEach(node -> getNet().removeNode((Node) node));
+		}
+	}
+
+	/** Gives each effect of an observed root with two states the rows of that state for the other one too. */
+	private static void absorb(INode root) {
+		int state = root.getStatesSize() > 0 && ((TreeVariable) root).getEvidence() == 0 ? 0 : 1;
+		for (Node effect : ((Node) root).getChildren()) {
+			PotentialTable table = ((ProbabilisticNode) effect).getProbabilityFunction();
+			int step = 1;
+			for (int i = 0; table.getVariableAt(i) != root; i++) {
+				step *= table.getVariableAt(i).getStatesSize();
+			}
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				table.setValue(cell, table.getValue(cell + (state - cell / step % 2) * step));
+			}
 		}
 	}
 
@@ -1694,8 +1738,10 @@ public class NetworkBeliefsTest {
 		seeBeliefs();
 		switchToChanging(new Changing());
 		click("X", 0);
+		String removed = saidName("X");
 		updateHere();
 		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(word("updateRemovedOne", removed), window.getStatus().getText());
 			window.setSelected(true);
 			WordTool undo = undoTool(frame.getContentPane());
 			((MainToolBar) SwingUtilities.getAncestorOfClass(MainToolBar.class, undo)).refresh();
@@ -1738,6 +1784,72 @@ public class NetworkBeliefsTest {
 			assertEquals(word("moreAtOnceNot"), atOnce.getToolTipText());
 			assertFalse(named(menu, "moreUpdateNow").isEnabled());
 		});
+	}
+
+	/**
+	 * After <i>Update here</i> the file still has the old network: closing asks, <i>Don't save</i> leaves the file, and <i>Save as</i> writes
+	 * what the user saw (#2989).
+	 */
+	@Test
+	public void afterUpdateHereTheFileChangesOnlyWithSaving() throws Throwable {
+		File file = folder.newFile("asia.net");
+		Files.copy(new File(ASIA).toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+		byte[] original = Files.readAllBytes(file.toPath());
+		updateHereWithA(file);
+		SwingUtilities.invokeLater(window::doDefaultCloseAction);
+		await(() -> question(JOptionPane.class) != null);
+		EdtTestSupport.runOnEdt(() -> {
+			JDialog asked = question(JOptionPane.class);
+			assertEquals(word("closeQuestionTitle"), asked.getTitle());
+			((JButton) find(asked.getContentPane(), part -> part instanceof JButton
+					&& word("closeDontSave").equals(((JButton) part).getText()))).doClick(0);
+		});
+		await(() -> window.isClosed());
+		assertArrayEquals(original, Files.readAllBytes(file.toPath()));
+
+		updateHereWithA(file);
+		Map<String, Float> beliefsThen = new TreeMap<String, Float>();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().getNodes().forEach(node -> beliefsThen.put(node.getName(), belief(node.getName(), 0)));
+			window.setSelected(true);
+		});
+		File other = new File(folder.getRoot(), "updated.net");
+		SwingUtilities.invokeLater(() -> frame.saveSelectedWindow(true)); // File > Save as
+		await(() -> question(JFileChooser.class) != null);
+		EdtTestSupport.runOnEdt(() -> {
+			JFileChooser chooser = (JFileChooser) find(question(JFileChooser.class).getContentPane(), part -> part instanceof JFileChooser);
+			chooser.setSelectedFile(other);
+			chooser.approveSelection();
+		});
+		await(() -> other.length() > 0 && !window.hasUnsavedChanges());
+		assertArrayEquals(original, Files.readAllBytes(file.toPath()));
+		open(load(other.getPath()));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(7, beliefsThen.size());
+			assertEquals(beliefsThen.size(), beliefs().getNodes().size());
+			beliefsThen.forEach((name, belief) -> assertEquals(name, belief, belief(name, 0), 1e-5));
+		});
+	}
+
+	private void updateHereWithA(File file) throws Throwable {
+		open(load(file.getPath()));
+		EdtTestSupport.runOnEdt(() -> window.setFile(file));
+		seeBeliefs();
+		Changing algorithm = switchToChanging(new Changing());
+		algorithm.absorbsRoots = true;
+		click("A", 0);
+		updateHere();
+	}
+
+	/** @return the dialog that shows such a part; null if none does */
+	private static JDialog question(Class<? extends Component> holding) {
+		for (Window each : Window.getWindows()) {
+			if (each instanceof JDialog && each.isShowing() && find(((JDialog) each).getContentPane(), holding::isInstance) != null) {
+				return (JDialog) each;
+			}
+		}
+		return null;
 	}
 
 	/** A plug-in that puts the compiled network into a panel of its own keeps it, as LPE does. */
@@ -2319,10 +2431,14 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> beliefs().getUpdates().setAtOnce(false));
 		click("S", 1);
 		boolean[] onEventThread = {true};
+		CountDownLatch ends = new CountDownLatch(1);
 		JunctionTreeAlgorithm wanted = new JunctionTreeAlgorithm() {
 			@Override
 			public void run() {
 				onEventThread[0] = SwingUtilities.isEventDispatchThread();
+				if (!onEventThread[0]) {
+					hold(ends);
+				}
 				super.run();
 			}
 
@@ -2332,9 +2448,14 @@ public class NetworkBeliefsTest {
 			}
 		};
 		EdtTestSupport.runOnEdt(() -> {
+			int cards = lookOf(beliefs().getCanvas());
 			beliefs().setInferenceAlgorithm(wanted);
 			assertTrue("the window takes no input", window.isCompiling());
+			window.showWait(BeliefUpdates.Wait.CANVAS);
+			assertTrue("Beliefs stays in the place of Model", beliefs().isShowing() && !window.getJspGraph().isShowing());
+			assertTrue("faded", lookOf(beliefs().getCanvas()) != cards);
 		});
+		ends.countDown();
 		await(() -> !window.isCompiling());
 		EdtTestSupport.runOnEdt(() -> {
 			assertFalse(onEventThread[0]);
@@ -2642,6 +2763,22 @@ public class NetworkBeliefsTest {
 		assertEquals("0,02", NetworkBeliefs.secondsText(0.02, new Locale("pt")));
 	}
 
+	/** @return the node's name as the status line has it */
+	private String saidName(String node) {
+		return saidName(node, node(node));
+	}
+
+	private static String saidName(String name, Node node) {
+		return NamesPreference.isFull() ? NamesPreference.fullNameOf(node) : name;
+	}
+
+	/** The status line begins with the sentence of the last action, in the language of the run. */
+	private void assertStatus(String english, String portuguese) throws Throwable {
+		runQueued();
+		String status = window.getStatus().getText(), said = isPortuguese() ? portuguese : english;
+		assertTrue(status + " / " + said, status.equals(said) || status.startsWith(said + " \u00b7 "));
+	}
+
 	/** @param calculated whether the calculation and its time follow */
 	private void assertSaid(String what, boolean calculated) throws Throwable {
 		runQueued();
@@ -2693,6 +2830,57 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** <i>Model</i> stays, faded, while a network compiles, and also if it can't be compiled: <i>Beliefs</i> is never empty. */
+	@Test
+	public void modelStaysUntilTheBeliefsAreThere() throws Throwable {
+		open(load(ASIA));
+		CountDownLatch[] ends = {new CountDownLatch(1)};
+		boolean[] fails = {true};
+		List<String> messages = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			JunctionTreeAlgorithm slow = new JunctionTreeAlgorithm() {
+				@Override
+				public void run() {
+					hold(ends[0]);
+					if (fails[0]) {
+						throw new IllegalStateException("not this network");
+					}
+					super.run();
+				}
+			};
+			slow.setNetwork(window.getSingleEntityNetwork());
+			window.getController().setInferenceAlgorithm(slow);
+			window.getController().getSENController().setErrorReporter((title, message) -> messages.add(message));
+		});
+		for (int attempt = 0; attempt < 2; attempt++) {
+			fails[0] = attempt == 0;
+			ends[0] = new CountDownLatch(1);
+			EdtTestSupport.runOnEdt(() -> {
+				int model = lookOf(window.getGraphPane());
+				named(window, "seeBeliefs").doClick(0);
+				window.showWait(BeliefUpdates.Wait.CANVAS); // what comes after 1 second
+				assertTrue("Model stays", window.getJspGraph().isShowing() && !beliefs().isShowing());
+				assertTrue("faded", lookOf(window.getGraphPane()) != model);
+			});
+			ends[0].countDown();
+			await(() -> !window.isCompiling() && !beliefs().getUpdates().isRunning());
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(!fails[0], window.isCompiled());
+				assertEquals(!fails[0], beliefs().isShowing());
+				assertEquals(fails[0], window.getJspGraph().isShowing());
+				assertEquals(Collections.singletonList("not this network"), messages);
+			});
+		}
+	}
+
+	private static void hold(CountDownLatch until) {
+		try {
+			assertTrue(until.await(60, TimeUnit.SECONDS));
+		} catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	/** An update for long looks the same, over the old numbers, also those beside the canvas. */
 	@Test
 	public void aLongUpdateIsSaid() throws Throwable {
@@ -2702,17 +2890,25 @@ public class NetworkBeliefsTest {
 		runQueued();
 		EdtTestSupport.runOnEdt(() -> {
 			String said = window.getStatus().getText();
-			int list = lookOf(beliefs().getList());
+			int list = lookOf(beliefs().getList()), panel = lookOf(beliefs().getPanel()), cards = lookOf(beliefs().getCanvas());
 			beliefs().setClosedToInput(true);
 			beliefs().showWait(BeliefUpdates.Wait.STATUS_LINE);
 			assertEquals(isPortuguese() ? "Atualizando\u2026" : "Updating\u2026", lineOf(beliefs()).getText());
 			assertTrue("the list is faded", lookOf(beliefs().getList()) != list);
 			beliefs().showWait(BeliefUpdates.Wait.CANVAS);
+			assertTrue("and the panel", beliefs().getPanel().isShowing() && lookOf(beliefs().getPanel()) != panel);
+			assertTrue("and the cards", lookOf(beliefs().getCanvas()) != cards);
 			assertEquals(isPortuguese() ? "1 segundo at\u00e9 agora." : "1 second so far.", ((JLabel) findNamed(window, "waitTime")).getText());
 			beliefs().showWait(BeliefUpdates.Wait.NONE);
 			beliefs().setClosedToInput(false);
 			assertEquals("an update that failed says nothing new", said, lineOf(beliefs()).getText());
 			assertEquals(list, lookOf(beliefs().getList()));
+			window.setCompiling(true); // as for an edit while Beliefs is open
+			window.showWait(BeliefUpdates.Wait.CANVAS);
+			assertTrue("Beliefs stays", beliefs().isShowing() && !window.getJspGraph().isShowing());
+			assertTrue("faded in the same way", lookOf(beliefs().getCanvas()) != cards && lookOf(beliefs().getList()) != list
+					&& lookOf(beliefs().getPanel()) != panel);
+			window.setCompiling(false);
 		});
 	}
 
@@ -2836,6 +3032,14 @@ public class NetworkBeliefsTest {
 		assertEquals("nothing new, so no step", 2, observed().size());
 		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
 		assertEquals(Collections.singleton(node("X")), observed().keySet());
+		EdtTestSupport.runOnEdt(() -> {
+			node("S").addFinding(0);
+			node("B").addFinding(0);
+			window.getController().getSENController().propagate();
+		});
+		runQueued();
+		assertEquals(3, observed().size());
+		assertStatus("The evidence was changed", "As evid\u00eancias foram alteradas");
 	}
 
 	/** The numbers are those of <i>Not this state</i>, so the evidence has its name, and stays the weights that the node holds. */
@@ -3268,6 +3472,7 @@ public class NetworkBeliefsTest {
 		String notNo = MessageFormat.format(GuiWords.of("evidenceNot"), "no");
 		click("S", 1, 2, Shortcuts.menuMask());
 		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("gone with the first observation", texts(beliefs().getList()).contains(GuiWords.of("evidenceNone")));
 			String x = nameOf("X"), a = nameOf("A"), s = nameOf("S");
 			assertEquals("in the order of the user", Arrays.asList(x + ", yes", a + ", yes", s + ", " + notNo), evidence());
 			assertEquals("3", text("evidenceCount"));
@@ -3472,6 +3677,7 @@ public class NetworkBeliefsTest {
 			assertTrue(details().contains(GuiWords.of("detailsBefore")));
 			assertTrue(details(), details().contains(MessageFormat.format(GuiWords.of("detailsRaised"), 3, "yes",
 					window.getPercentText().format(0.055), window.getPercentText().format(0.4443))));
+			assertTrue("a line where it was before", hasLineAt(beliefs().getDetails().getBars(), 0.055));
 			all((Container) find(beliefs().getDetails(), "dependsOn"), "nodeValue").get(0).doClick(0);
 			assertSame("what it depends on is one click away", node("S"), beliefs().getCanvas().getSelectedNode());
 			assertTrue(details().contains(GuiWords.of("dependsNone")));
@@ -3485,6 +3691,33 @@ public class NetworkBeliefsTest {
 		});
 		click("T", -1);
 		assertTrue("the next selection opens it", beliefs().getPanel().isShowing());
+		EdtTestSupport.runOnEdt(() -> beliefs().clear());
+		await(() -> !beliefs().getUpdates().isRunning());
+		click("S", 1); // no smoker: cancer gets less likely, and a visit to Asia stays as it was
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(node("L"));
+			assertTrue(details(), details().contains(MessageFormat.format(GuiWords.of("detailsLowered"), 1, "yes",
+					window.getPercentText().format(0.055), window.getPercentText().format(0.01))));
+			beliefs().choose(node("A"));
+			assertTrue(details(), details().contains(MessageFormat.format(GuiWords.of("detailsSame"), 1)));
+		});
+		click("S", 1); // taken back
+		click("D", 0); // moves the visit to Asia by less than 0.1 points
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().choose(node("A"));
+			assertEquals(0.01, belief("A", 0), 0.001);
+			assertNotEquals(0.01, belief("A", 0), 1e-5);
+			assertTrue(details(), details().contains(MessageFormat.format(GuiWords.of("detailsLittle"), 1)));
+		});
+	}
+
+	/** @return whether the first bar has the line at this probability: it stands out above the bar */
+	private static boolean hasLineAt(JComponent bars, double probability) {
+		BufferedImage image = paint(bars);
+		int side = UIScale.scale(5), x = side + (int) Math.round(probability * (bars.getWidth() - 2 * side - UIScale.scale(2)));
+		int top = UIScale.scale(35 - 6 - 7);
+		return IntStream.rangeClosed(top - UIScale.scale(2), top - 1)
+				.allMatch(y -> image.getRGB(x, y) == CanvasPalette.current().text().getRGB());
 	}
 
 	@Test
@@ -3493,6 +3726,24 @@ public class NetworkBeliefsTest {
 		seeBeliefs();
 		click("L", -1);
 		EdtTestSupport.runOnEdt(() -> assertEquals("knowNothing", chosen()));
+		arrowTo("knowNothing", "knowState0");
+		assertTrue("an arrow only moves the focus", observed().isEmpty());
+		EdtTestSupport.runOnEdt(() -> key(choice("knowState0"), KeyEvent.VK_ENTER, 0));
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(Observation.is(0), observed().get(node("L")));
+		arrowTo("knowState0", "knowState1");
+		assertEquals(Observation.is(0), observed().get(node("L")));
+		EdtTestSupport.runOnEdt(() -> { // a button's own keys ask who pressed them
+			AbstractButton second = choice("knowState1");
+			for (boolean released : new boolean[] {false, true}) {
+				Object name = second.getInputMap().get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0, released));
+				second.getActionMap().get(name).actionPerformed(new java.awt.event.ActionEvent(second, 0, null));
+			}
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		assertEquals(Observation.is(1), observed().get(node("L")));
+		EdtTestSupport.runOnEdt(() -> choice("knowNothing").doClick(0));
+		await(() -> !beliefs().getUpdates().isRunning());
 		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowState1").doClick(0));
 		await(() -> !beliefs().getUpdates().isRunning());
 		assertEquals(Collections.singletonMap(node("L"), Observation.is(1)), observed());
@@ -3514,6 +3765,18 @@ public class NetworkBeliefsTest {
 		runQueued();
 		assertFalse(beliefs().isOpen());
 		assertEquals(Collections.singletonList(node("L")), window.getGraphPane().getSelectedGroup());
+	}
+
+	private AbstractButton choice(String name) {
+		return (AbstractButton) find(beliefs().getDetails(), name);
+	}
+
+	/** The down arrow on one choice of the panel. */
+	private void arrowTo(String from, String to) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> choice(from).requestFocusInWindow());
+		await(() -> choice(from).isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> key(choice(from), KeyEvent.VK_DOWN, 0));
+		await(() -> choice(to).isFocusOwner());
 	}
 
 	@Test
@@ -3545,6 +3808,7 @@ public class NetworkBeliefsTest {
 		await(() -> !beliefs().getUpdates().isRunning());
 		assertNotNull(observed().get(node("X")).getLikelihood());
 		assertEquals("knowUncertain", chosen());
+		assertStatus("Uncertain evidence: " + saidName("X"), "Evid\u00eancia incerta: " + saidName("X"));
 		assertEquals("its panel is open, so its row says that it is selected",
 				Collections.singletonList(nameOf("X") + ", " + GuiWords.of("beliefCardUncertain") + ", " + GuiWords.of("nodeSelected")), evidence());
 		assertEquals(0.198, belief("X", 0), 0.001);
@@ -3597,6 +3861,9 @@ public class NetworkBeliefsTest {
 		int second = first == 4 ? 3 : 4, third = first == 5 ? 3 : 5;
 		sayNot(second);
 		assertEquals(Observation.isNoneOf(Arrays.asList(first, second)), observed().get(node("Season")));
+		int low = Math.min(first, second), high = Math.max(first, second);
+		assertStatus("Observed: Season is not \u201cs" + low + "\u201d or \u201cs" + high + "\u201d",
+				"Observado: Season n\u00e3o \u00e9 \u201cs" + low + "\u201d nem \u201cs" + high + "\u201d");
 		List<Integer> two = observed().get(node("Season")).getExcluded();
 		String not = GuiWords.of("evidenceNot");
 		String names = MessageFormat.format(not, "s" + two.get(0)) + ", " + MessageFormat.format(not, "s" + two.get(1));
@@ -3607,6 +3874,8 @@ public class NetworkBeliefsTest {
 		assertEquals(3, observed().get(node("Season")).getExcluded().size());
 		EdtTestSupport.runOnEdt(() -> {
 			beliefs().choose(node("Season"));
+			assertTrue(window.getStatus().getText(), window.getStatus().getText().startsWith(isPortuguese()
+					? "Observado: 3 estados de Season exclu\u00eddos" : "Observed: 3 states of Season ruled out"));
 			assertEquals("knowNot", chosen());
 			AbstractButton choice = (AbstractButton) find(beliefs().getDetails(), "knowNot");
 			assertTrue(choice.getText(), choice.getText().contains(MessageFormat.format(GuiWords.of("evidenceRuledOut"), 3)));
@@ -3650,6 +3919,8 @@ public class NetworkBeliefsTest {
 		click("A", 0, 2, Shortcuts.menuMask());
 		click("A", 1, 2, Shortcuts.menuMask());
 		assertEquals(Observation.isNot(1), observed().get(node("A")));
+		String not = "\u201c" + node("A").getStateAt(1) + "\u201d";
+		assertStatus("Observed: " + saidName("A") + " is not " + not, "Observado: " + saidName("A") + " n\u00e3o \u00e9 " + not);
 	}
 
 	/** A state that the node wasn't in can go, and the others still say the same. */
@@ -3767,6 +4038,41 @@ public class NetworkBeliefsTest {
 			details.doClick(0);
 			assertTrue(columns.isPanelOpen() && !columns.isListOpen());
 			assertTrue(details.isSelected() && !list.isSelected());
+			details.doClick(0);
+			columns.setSize(900, 500);
+			assertFalse(columns.isPanelOpen());
+			clickOnName("T");
+			assertSame(node("T"), beliefs().getCanvas().getSelectedNode());
+			assertFalse("a click on a card leaves the canvas uncovered", columns.isPanelOpen());
+			details.doClick(0);
+			assertTrue(columns.isPanelOpen());
+			assertTrue(texts(beliefs().getPanel()).contains(node("T").getDescription()));
+			clickOnName("S");
+			assertTrue("the open panel follows the selection", columns.isPanelOpen() && texts(beliefs().getPanel()).contains(node("S").getDescription()));
+		});
+	}
+
+	private void clickOnName(String name) {
+		BeliefCanvas canvas = beliefs().getCanvas();
+		Rectangle box = canvas.boxOf(node(name));
+		Point2D place = canvas.toView(new Point2D.Double(box.x + 30, box.y + NodeStyle.HEADER_HEIGHT / 2.0));
+		Point at = new Point((int) place.getX(), (int) place.getY());
+		mouse(canvas, MouseEvent.MOUSE_PRESSED, at, 1, 0, false);
+		mouse(canvas, MouseEvent.MOUSE_RELEASED, at, 1, 0, false);
+	}
+
+	/** Several selected nodes are listed, 20 of them until <i>Show all</i>. */
+	@Test
+	public void manySelectedNodesShowTwentyAndThenAll() throws Throwable {
+		open(star(22, i -> new float[] {.9f, .1f, .2f, .8f}));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().getCanvas().selectAll();
+			assertEquals(20, all(beliefs().getDetails(), "nodeValue").size());
+			AbstractButton more = all(beliefs().getDetails(), "nodeValuesAll").get(0);
+			assertEquals(MessageFormat.format(GuiWords.of("nodeValuesAll"), 23), more.getText());
+			more.doClick(0);
+			assertEquals(23, all(beliefs().getDetails(), "nodeValue").size());
 		});
 	}
 
@@ -3781,6 +4087,28 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> window.getController().setInferenceAlgorithm(withoutCards()));
 		runQueued();
 		assertTrue(javax.swing.SwingUtilities.isDescendingFrom(bounds, window.getNetWindowCompilation().getCenterPanel()));
+	}
+
+	/** A network with ranges shows its bounds in the panel of <i>Beliefs</i>, and they follow what is observed. */
+	@Test
+	public void aNetworkWithRangesShowsItsBounds() throws Throwable {
+		File file = BoundsPanelTest.saveNetwork(folder.getRoot(), true);
+		open((ProbabilisticNetwork) new NetIO().load(file));
+		EdtTestSupport.runOnEdt(() -> window.setFile(file));
+		seeBeliefs();
+		BoundsPanel bounds = window.getNetWindowCompilation().getBoundsPanel();
+		await(() -> bounds.getShown() != null && bounds.getShown().getData().getJSONObject("evidence").isEmpty());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(bounds.isShowing() && SwingUtilities.isDescendingFrom(bounds, beliefs().getPanel()));
+			assertEquals(0.005, bounds.getShown().getData().getJSONArray("lower").getDouble(0), 1e-4);
+			assertEquals(0.02, bounds.getShown().getData().getJSONArray("upper").getDouble(0), 1e-4);
+		});
+		click("Test", 0);
+		await(() -> bounds.getShown().isOk() && bounds.getShown().getData().getJSONObject("evidence").has("Test"));
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(0.0506857483602, bounds.getShown().getData().getJSONArray("lower").getDouble(0), 1e-6);
+			assertEquals(0.3925619834711, bounds.getShown().getData().getJSONArray("upper").getDouble(0), 1e-6);
+		});
 	}
 
 	// ---- moving a card
@@ -3970,11 +4298,17 @@ public class NetworkBeliefsTest {
 		seeBeliefsInALargeWindow();
 		Map<String, Rectangle> before = cards();
 		assertNull("not for one that is one already", shapeEntry("X", "cardBars"));
+		byte[] savedWithBars = saved(window.getSingleEntityNetwork());
 		choose("X", "cardShape");
 		Rectangle card = before.get("X"), shape = cards().get("X");
 		assertTrue(shape.toString(), card.contains(shape) && shape.height < card.height);
 		assertEquals("in its middle", card.getCenterX(), shape.getCenterX(), 1);
 		assertEquals("the others keep their places", before.get("S"), cards().get("S"));
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("it doesn't count as a change", window.hasUnsavedChanges());
+			assertFalse("Undo doesn't list it", window.getGraphPane().getUndoManager().canUndo() || steps().canUndo());
+		});
+		assertArrayEquals("nor is it saved", savedWithBars, saved(window.getSingleEntityNetwork()));
 		click("X", -1); // a click on a shape selects it, and observes nothing
 		assertTrue(observed().isEmpty());
 		EdtTestSupport.runOnEdt(() -> {
@@ -3982,12 +4316,53 @@ public class NetworkBeliefsTest {
 			assertEquals(node("X"), canvas.getSelectedNode());
 			String heard = canvas.getAccessibleContext().getAccessibleDescription();
 			assertTrue(heard, heard.startsWith(node("X").getDescription() + ": ") && heard.contains(node("X").getStateAt(1) + " "));
+			assertTrue("all its numbers: " + heard, heard.endsWith(": " + node("X").getStateAt(0) + " " + window.getPercentText().format(belief("X", 0))
+					+ ", " + node("X").getStateAt(1) + " " + window.getPercentText().format(belief("X", 1))));
 			assertTrue(press(canvas, KeyEvent.VK_DOWN, 0));
 			canvas.spaceTapped();
 			assertEquals("no state has the focus", heard, canvas.getAccessibleContext().getAccessibleDescription());
 		});
 		assertTrue(observed().isEmpty());
 		EdtTestSupport.runOnEdt(() -> assertFalse("no states to click", find(beliefs().getDetails(), "knowHint").isVisible()));
+		EdtTestSupport.runOnEdt(() -> {
+			BeliefCanvas canvas = beliefs().getCanvas();
+			for (int key : new int[] {KeyEvent.VK_F10, KeyEvent.VK_CONTEXT_MENU}) {
+				key(canvas, key, key == KeyEvent.VK_F10 ? InputEvent.SHIFT_DOWN_MASK : 0);
+				JPopupMenu menu = (JPopupMenu) MenuSelectionManager.defaultManager().getSelectedPath()[0];
+				assertNotNull("the menu of the right button", find(menu, "cardBars"));
+				MenuSelectionManager.defaultManager().clearSelectedPath();
+			}
+			boolean reached = false;
+			for (Node from : window.getSingleEntityNetwork().getNodes()) {
+				for (int way : new int[] {KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, KeyEvent.VK_DOWN}) {
+					if (!reached && from != node("X")) {
+						beliefs().choose(from);
+						key(canvas, way, InputEvent.ALT_DOWN_MASK);
+						reached = canvas.getSelectedNode() == node("X");
+					}
+				}
+			}
+			assertTrue("an arrow with Option reaches it", reached);
+			canvas.requestFocusInWindow();
+		});
+		await(() -> beliefs().getCanvas().isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> beliefs().getCanvas().dispatchEvent(new KeyEvent(beliefs().getCanvas(), KeyEvent.KEY_PRESSED,
+				System.currentTimeMillis(), 0, KeyEvent.VK_F6, KeyEvent.CHAR_UNDEFINED)));
+		await(() -> {
+			Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			return owner != null && SwingUtilities.isDescendingFrom(owner, beliefs().getPanel());
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("where it can be observed", find(beliefs().getDetails(), "knowState0").isShowing());
+			node("X").addLikeliHood(new float[] {0.8f, 0.4f});
+			window.evidenceEntered();
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(GuiWords.of("beliefCardUncertain"), beliefs().getShapeText(node("X")));
+			window.getGraphPane().undo();
+		});
+		await(() -> !beliefs().getUpdates().isRunning());
 		choose("X", "cardBars");
 		EdtTestSupport.runOnEdt(() -> assertTrue(find(beliefs().getDetails(), "knowHint").isVisible()));
 		choose("X", "cardShape");
@@ -4051,8 +4426,13 @@ public class NetworkBeliefsTest {
 		open(load(ASIA));
 		seeBeliefsInALargeWindow();
 		Map<String, Rectangle> before = cards();
+		int[] bars = new int[1];
+		EdtTestSupport.runOnEdt(() -> bars[0] = count(paint(beliefs().getCanvas().getPicture()), CanvasPalette.current().mostLikely()));
+		assertTrue("the picture has the bars", bars[0] > 100);
 		EdtTestSupport.runOnEdt(beliefs().getCanvas()::selectAll);
 		choose("X", "cardShape");
+		EdtTestSupport.runOnEdt(() -> assertEquals("a picture, and so paper, shows shapes too", 0,
+				count(paint(beliefs().getCanvas().getPicture()), CanvasPalette.current().mostLikely())));
 		for (String name : before.keySet()) {
 			assertTrue(name, cards().get(name).height < before.get(name).height);
 		}
@@ -4246,6 +4626,9 @@ public class NetworkBeliefsTest {
 			assertEquals(before, places(load(saved.getPath())));
 			assertTrue(saved.delete());
 		});
+		SwingUtilities.invokeLater(window::doDefaultCloseAction); // as its close button
+		await(() -> window.isClosed() || question(JOptionPane.class) != null);
+		assertTrue("closing it asks nothing", window.isClosed());
 	}
 
 	/** The canvas would lose the panel's width, and the cards would slide under the pointer. */

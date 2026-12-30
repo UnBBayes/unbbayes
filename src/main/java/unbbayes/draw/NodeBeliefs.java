@@ -123,7 +123,7 @@ public interface NodeBeliefs {
 	default int getMostLikely(Node node) {
 		int best = -1;
 		for (int state : getStates(node)) {
-			if (best < 0 || getBelief(node, state) > getBelief(node, best)) {
+			if (best < 0 || getBelief(node, state) - getBelief(node, best) > 1e-6) { // not for rounding
 				best = state;
 			}
 		}
