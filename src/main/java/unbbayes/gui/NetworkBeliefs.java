@@ -991,17 +991,27 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		List<Node> several = canvas.getSelectedNodes();
 		if (several.size() > 1) {
 			details.setNodes(several);
+			panel.getSectionBox().show(window.getPanelSection(), null, true);
 			panel.setTitle(null, canvas.getSelectionText());
 			list.setSelectedNode(null);
 			return;
 		}
 		details.setNode(node);
+		panel.getSectionBox().show(window.getPanelSection(), node, false);
 		if (node != null) {
 			panel.setTitle(NodeShape.of(node), shown.getName(node));
 		} else {
 			panel.setTitle(null, window.getSingleEntityNetwork().getName());
 		}
 		list.setSelectedNode(node);
+	}
+
+	/** Asks the window's {@link PanelSection} again, after {@link NetworkWindow#setPanelSection}. */
+	void panelSectionChanged() {
+		panel.getSectionBox().forget();
+		if (open) {
+			showSelected();
+		}
 	}
 
 	// ---- texts

@@ -579,6 +579,33 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	}
 	
+	/** What a plug-in adds to the right panel; null for nothing. */
+	private transient PanelSection panelSection;
+
+	/**
+	 * Adds a titled section to the right panel of this network (#3133), or takes it away. Call it on the interface thread.
+	 * Call it again with the same section when what it shows has changed. Only the new window has that panel; today's
+	 * window keeps the section and shows nothing.
+	 * <p>
+	 * <b>Not yet public API:</b> it may change until Learning 2.0 ships.
+	 *
+	 * @param section the section, which replaces the one before; null for none
+	 */
+	public void setPanelSection(PanelSection section) {
+		panelSection = section;
+		if (pnEditionPane != null && pnEditionPane.getModelColumns() != null) {
+			pnEditionPane.getModelColumns().setSection(section);
+		}
+		if (getBeliefs() != null) {
+			getBeliefs().panelSectionChanged();
+		}
+	}
+
+	/** @return the section that {@link #setPanelSection} added; null if there is none */
+	public PanelSection getPanelSection() {
+		return panelSection;
+	}
+
 	/** @return the cards of <i>Beliefs</i> in Core 5.0 (#2989); null if this window has none */
 	NetworkBeliefs getBeliefs() {
 		return pnCompilationPane == null ? null : pnCompilationPane.getBeliefs();
