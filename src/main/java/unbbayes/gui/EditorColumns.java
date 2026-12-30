@@ -15,6 +15,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.accessibility.AccessibleContext;
@@ -121,6 +123,19 @@ public class EditorColumns extends JPanel {
 				}
 			}
 		});
+	}
+
+	/** @return the parts that F6 goes through, in their order: list, canvas, panel; a closed one doesn't show */
+	List<JComponent> getParts() {
+		List<JComponent> parts = new ArrayList<JComponent>();
+		parts.add(list);
+		if (canvas instanceof ModelTableDock) { // the canvas with its table under it
+			parts.addAll(((ModelTableDock) canvas).getParts());
+		} else if (canvas instanceof JComponent) {
+			parts.add((JComponent) canvas);
+		}
+		parts.add(panel);
+		return parts;
 	}
 
 	/** @return whether the panel shows, beside the canvas or over it */

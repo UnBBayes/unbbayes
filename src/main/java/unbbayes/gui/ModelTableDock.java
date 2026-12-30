@@ -29,6 +29,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
@@ -938,6 +939,12 @@ class ModelTableDock extends JPanel {
 		split.setDividerLocation(height - split.getDividerSize() - wanted);
 		given = wanted;
 		of = height;
+	}
+
+	/** @return the parts that F6 goes through here: the canvas with its tools, and the table while it is open */
+	List<JComponent> getParts() {
+		JComponent above = (JComponent) canvas;
+		return open ? Arrays.asList(above, place) : Arrays.asList(above);
 	}
 
 	/** @return where the table and its title line are, for tests */

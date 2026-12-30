@@ -7,6 +7,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import javax.swing.JButton;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import java.util.List;
+import java.util.ArrayList;
+import java.awt.KeyboardFocusManager;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -19,6 +25,8 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.ResourceBundle;
 
+import javax.swing.JComponent;
+import javax.swing.JPanel;
 import javax.swing.AbstractButton;
 import javax.swing.Icon;
 import javax.swing.JDialog;
@@ -122,6 +130,16 @@ public class MainWindowTabsTest {
 		return null;
 	}
 
+	private static Component named(Container c, String name) {
+		for (Component child : c.getComponents()) {
+			Component found = name.equals(child.getName()) ? child : child instanceof Container ? named((Container) child, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	private static Component titleBar(JInternalFrame window) {
 		return ((BasicInternalFrameUI) window.getUI()).getNorthPane();
 	}
@@ -164,6 +182,156 @@ public class MainWindowTabsTest {
 			}
 		}
 		return null;
+	}
+
+	@Test
+	public void f6GoesThroughTheToolBarTheTabsAndThePartsOfTheWindowInFront() throws Throwable {
+		open("new");
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(1200, 800);
+			frame.setVisible(true);
+		});
+		EdtTestSupport.settle();
+		focus(second.getGraphPane());
+		roundBothWays(second.getGraphPane(), "the table is closed");
+		EdtTestSupport.runOnEdt(() -> {
+			second.getGraphPane().showNode(second.getSingleEntityNetwork().getNode("A"));
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(second.openTable(second.getSingleEntityNetwork().getNode("A"))));
+		EdtTestSupport.settle();
+		JTable[] table = new JTable[1];
+		EdtTestSupport.runOnEdt(() -> {
+			JComponent[] parts = frame.keyParts();
+			assertEquals("tool bar, tabs, list, canvas, table, panel", 6, parts.length);
+			table[0] = (JTable) focusOwner();
+			assertTrue(SwingUtilities.isDescendingFrom(table[0], parts[4]));
+		});
+		roundBothWays(table[0], "from a cell");
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(table[0].editCellAt(0, 1));
+			((JTextField) table[0].getEditorComponent()).setText("0.2");
+			table[0].getEditorComponent().requestFocusInWindow();
+		});
+		EdtTestSupport.settle();
+		press(0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("the number that was typed counts", table[0].isEditing());
+			assertEquals("0.2", String.valueOf(table[0].getValueAt(0, 1)));
+			assertFalse("and the focus went on", SwingUtilities.isDescendingFrom(focusOwner(), table[0]));
+		});
+		focus(table[0]);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(table[0].editCellAt(0, 1));
+			((JTextField) table[0].getEditorComponent()).setText("abc");
+			table[0].getEditorComponent().requestFocusInWindow();
+		});
+		EdtTestSupport.settle();
+		press(0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("0.2", String.valueOf(table[0].getValueAt(0, 1)));
+			assertTrue("a refused value keeps the focus", SwingUtilities.isDescendingFrom(focusOwner(), table[0]));
+		});
+		EdtTestSupport.runOnEdt(() -> ((AbstractButton) named(second, "seeBeliefs")).doClick(0));
+		boolean[] shown = new boolean[1];
+		for (long end = System.currentTimeMillis() + 60000; !shown[0] && System.currentTimeMillis() < end; Thread.sleep(20)) {
+			EdtTestSupport.runOnEdt(() -> shown[0] = !second.isCompiling() && second.getBeliefs().isOpen()
+					&& !second.getBeliefs().getUpdates().isRunning());
+		}
+		assertTrue("Beliefs opened", shown[0]);
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("tool bar, tabs, list, cards, panel", 5, frame.keyParts().length));
+		focus(second.getBeliefs().getCanvas());
+		roundBothWays(second.getBeliefs().getCanvas(), "the cards");
+	}
+
+	private static Component focusOwner() {
+		return KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+	}
+
+	private static void focus(Component c) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> c.requestFocusInWindow());
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertSame(c, focusOwner()));
+	}
+
+	/** Presses F6, with Shift or without, as the keyboard does: to what has the focus. */
+	private static void press(int modifiers) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> focusOwner().dispatchEvent(new KeyEvent(focusOwner(), KeyEvent.KEY_PRESSED,
+				System.currentTimeMillis(), modifiers, KeyEvent.VK_F6, KeyEvent.CHAR_UNDEFINED)));
+		EdtTestSupport.settle();
+	}
+
+	/** From this component, F6 goes through every part that can have the focus and comes back; Shift+F6 goes the other way. */
+	private void roundBothWays(Component start, String when) throws Throwable {
+		for (int modifiers : new int[] {0, InputEvent.SHIFT_DOWN_MASK}) {
+			focus(start);
+			List<Integer> seen = new ArrayList<Integer>();
+			int parts = partOf(start);
+			for (int presses = 0; presses < 10; presses++) {
+				press(modifiers);
+				int[] at = new int[1];
+				EdtTestSupport.runOnEdt(() -> at[0] = partOf(focusOwner()));
+				seen.add(at[0]);
+				if (at[0] == parts) {
+					break;
+				}
+			}
+			int[] count = new int[1];
+			EdtTestSupport.runOnEdt(() -> {
+				for (JComponent part : frame.keyParts()) {
+					count[0] += part.isShowing() && PartKeys.firstControl(part) != null ? 1 : 0;
+				}
+			});
+			List<Integer> expected = new ArrayList<Integer>();
+			JComponent[] all = frame.keyParts();
+			for (int i = 1; expected.size() < count[0]; i++) {
+				int at = Math.floorMod(parts + (modifiers == 0 ? i : -i), all.length);
+				if (all[at].isShowing()) {
+					expected.add(at);
+				}
+			}
+			assertEquals(when + (modifiers == 0 ? ", F6" : ", Shift+F6"), expected, seen);
+		}
+	}
+
+	private int partOf(Component c) {
+		JComponent[] parts = frame.keyParts();
+		for (int i = 0; i < parts.length; i++) {
+			if (SwingUtilities.isDescendingFrom(c, parts[i])) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** As the MEBN editor: keys of its own, with parts that the main window doesn't know, one of them taken out. */
+	@Test
+	public void anEditorsOwnPartsStandBetweenTheToolBarAndTheTabs() throws Throwable {
+		open("new");
+		JButton[] buttons = {new JButton("header"), new JButton("canvas"), new JButton("table"), new JButton("panel")};
+		EdtTestSupport.runOnEdt(() -> {
+			JPanel editor = new JPanel();
+			JComponent[] parts = new JComponent[buttons.length];
+			for (int i = 0; i < parts.length; i++) {
+				parts[i] = new JPanel();
+				parts[i].add(buttons[i]);
+				if (i != 2) { // the closed table
+					editor.add(parts[i]);
+				}
+			}
+			PartKeys.install(editor, parts);
+			JInternalFrame window = new JInternalFrame("editor", true, true);
+			window.add(editor);
+			frame.addWindow(window);
+			window.setVisible(true);
+			frame.setSize(1200, 800);
+			frame.setVisible(true);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertEquals("tool bar, tabs, and the editor's four", 6, frame.keyParts().length));
+		focus(buttons[0]);
+		roundBothWays(buttons[0], "an editor's own parts");
 	}
 
 	@Test

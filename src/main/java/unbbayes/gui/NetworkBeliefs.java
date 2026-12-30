@@ -39,6 +39,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JComponent;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
@@ -199,7 +200,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				updates.update();
 			}
 		}, this::updateCopy);
-		columns = new EditorColumns(list, updateLine.above(scroll), panel, words);
+		JComponent middle = updateLine.above(scroll);
+		middle.putClientProperty(PartKeys.FIRST, canvas);
+		columns = new EditorColumns(list, middle, panel, words);
 		panel.addCloseListener(e -> {
 			canvas.setSelectedNode(null);
 			showSelected();

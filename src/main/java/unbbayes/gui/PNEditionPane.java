@@ -2194,6 +2194,7 @@ public class PNEditionPane extends JPanel {
 		if (canvasPlace == null) {
 			canvasPlace = new JPanel(new BorderLayout());
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
+			canvasPlace.putClientProperty(PartKeys.FIRST, netWindow.getGraphPane());
 			tableDock = new ModelTableDock(canvasPlace, resource);
 			canvasHolder = new JPanel(new BorderLayout());
 			// the line that says why the network didn't compile stands between the tools and the canvas

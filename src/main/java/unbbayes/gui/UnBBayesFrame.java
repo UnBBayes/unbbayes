@@ -438,6 +438,7 @@ public class UnBBayesFrame extends JFrame {
 			startPage = new StartPage(coreExamples(), new StartActions(), resource,
 					unbbayes.util.ResourceController.newInstance().getDefaultLocale());
 			windowTabs.setStart(startPage, resource.getString("startTab"));
+			PartKeys.install(getRootPane(), this::keyParts); // F6 and Shift+F6
 			FileDrop.install(this, this::openFile);
 		} else {
 			desktop.setStartArea(new StartArea(coreExamples(),
@@ -463,6 +464,40 @@ public class UnBBayesFrame extends JFrame {
 		updatePluginMenuVisibility();
 
 		nameToolbarButtons();
+	}
+
+	/** @return what F6 goes through now: tool bar, tabs, and the parts of the window in front or the start page */
+	JComponent[] keyParts() {
+		List<JComponent> parts = new ArrayList<JComponent>();
+		parts.add(mainToolBar);
+		parts.add(windowTabs.getStrip());
+		JInternalFrame front = desktop.getSelectedFrame();
+		PartKeys own = front == null ? null : PartKeys.under(front);
+		if (front == null) {
+			parts.add(startPage);
+		} else if (own != null) { // such as the MEBN editor, whose header and table are parts of their own
+			parts.addAll(Arrays.asList(own.getParts()));
+		} else {
+			EditorColumns columns = showingColumns(front.getContentPane());
+			parts.addAll(columns != null ? columns.getParts() : Collections.singletonList((JComponent) front.getContentPane()));
+		}
+		return parts.toArray(new JComponent[0]);
+	}
+
+	/** @return the columns of the view that shows in this window, or null: a plug-in's window may have none */
+	private static EditorColumns showingColumns(Container in) {
+		for (Component child : in.getComponents()) {
+			if (child.isVisible()) {
+				if (child instanceof EditorColumns) {
+					return (EditorColumns) child;
+				}
+				EditorColumns found = child instanceof Container ? showingColumns((Container) child) : null;
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 
 	/**

@@ -3,38 +3,47 @@ package unbbayes.gui;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.KeyboardFocusManager;
-import java.awt.event.ActionEvent;
+import java.awt.event.HierarchyEvent;
+import java.awt.KeyEventDispatcher;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.util.WeakHashMap;
+import java.util.function.Supplier;
 
-import javax.swing.AbstractAction;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JTable;
-import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
+
+import unbbayes.gui.table.TableKeys;
 
 /**
  * <b>F6</b> and <b>⇧F6</b>, which move the keyboard's focus to the next and the previous part of a window (Core 5.0,
  * #2981): tool bar, list, canvas, panel. A part gets the focus where it had it last, or at its first control. Parts
  * that don't show are skipped, and after the last one comes the first.
  * <p>
- * A {@code JSplitPane} inside a part takes F6 for itself, so take the key out of its input map there.
- * <p>
  * <b>Not yet public API:</b> nothing in Core 4.x uses it, and it may change until MEBN 2.0 ships.
  */
 public final class PartKeys {
 
-	private final JComponent[] parts;
+	/**
+	 * A part with this client property hands the focus to that component on the first visit, instead of its first control:
+	 * the canvas, not the tools above it.
+	 */
+	public static final String FIRST = "PartKeys.first";
+
+	/** On the component that the keys are installed on, the keys: an outer window finds them there. */
+	private static final String INSTALLED = "PartKeys.installed";
+
+	private final Supplier<JComponent[]> current;
 	/** Where the focus was in each part. Weak, so that a part's old content isn't kept. */
 	private final WeakHashMap<Component, Integer> last = new WeakHashMap<Component, Integer>();
 	private int clock;
 
-	private PartKeys(JComponent[] parts) {
-		this.parts = parts;
+	private PartKeys(Supplier<JComponent[]> current) {
+		this.current = current;
 	}
 
 	/**
@@ -45,29 +54,101 @@ public final class PartKeys {
 	 * @return the keys, which nothing has to keep
 	 */
 	public static PartKeys install(JComponent window, JComponent... parts) {
-		PartKeys keys = new PartKeys(parts.clone());
-		keys.on(window, KeyStroke.getKeyStroke(KeyEvent.VK_F6, 0), "nextPart", 1);
-		keys.on(window, KeyStroke.getKeyStroke(KeyEvent.VK_F6, InputEvent.SHIFT_DOWN_MASK), "previousPart", -1);
+		JComponent[] copy = parts.clone();
+		return install(window, () -> copy);
+	}
+
+	/**
+	 * The same for a window whose parts change, such as the main window with its tabs.
+	 *
+	 * @param current gives the parts of the moment, in their order; asked at every press
+	 */
+	public static PartKeys install(JComponent window, Supplier<JComponent[]> current) {
+		PartKeys keys = new PartKeys(current);
+		window.putClientProperty(INSTALLED, keys);
+		keys.listen(window);
 		return keys;
 	}
 
-	private void on(JComponent window, KeyStroke key, String name, final int step) {
-		window.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(key, name);
-		window.getActionMap().put(name, new AbstractAction() {
-			private static final long serialVersionUID = 1L;
+	/**
+	 * @return the keys of an editor inside this component that shows, such as the MEBN editor, or null. A window around
+	 *         it goes through that editor's parts, between its own.
+	 */
+	static PartKeys under(Container in) {
+		for (Component child : in.getComponents()) {
+			if (!child.isVisible()) {
+				continue;
+			}
+			Object keys = child instanceof JComponent ? ((JComponent) child).getClientProperty(INSTALLED) : null;
+			if (keys == null && child instanceof Container) {
+				keys = under((Container) child);
+			}
+			if (keys != null) {
+				return (PartKeys) keys;
+			}
+		}
+		return null;
+	}
 
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				Component next = move(KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner(), step);
-				if (next != null) {
-					next.requestFocusInWindow();
+	/** @return the parts of this moment */
+	JComponent[] getParts() {
+		return current.get();
+	}
+
+	/**
+	 * Takes F6 before the component with the focus and everything around it: a split pane and a table's cell have their own
+	 * uses for the key, which would keep the focus where it is. It listens only while the window can show.
+	 */
+	private void listen(final JComponent window) {
+		final KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+		final KeyEventDispatcher keys = e -> pressed(window, focus.getFocusOwner(), e);
+		window.addHierarchyListener(e -> {
+			if ((e.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0) {
+				focus.removeKeyEventDispatcher(keys); // never twice
+				if (window.isDisplayable()) {
+					focus.addKeyEventDispatcher(keys);
 				}
 			}
 		});
+		if (window.isDisplayable()) {
+			focus.addKeyEventDispatcher(keys);
+		}
+	}
+
+	/**
+	 * @return whether this was F6 or Shift+F6 inside the window, which then does nothing else. A number that is being typed
+	 *         in a table counts first; if the table doesn't take it, the focus stays.
+	 */
+	private boolean pressed(JComponent window, Component from, KeyEvent e) {
+		if (e.getID() != KeyEvent.KEY_PRESSED || e.getKeyCode() != KeyEvent.VK_F6
+				|| (e.getModifiersEx() & ~InputEvent.SHIFT_DOWN_MASK) != 0
+				|| from == null || !SwingUtilities.isDescendingFrom(from, window)) {
+			return false;
+		}
+		for (Container outer = window.getParent(); outer != null; outer = outer.getParent()) {
+			if (outer instanceof JComponent && ((JComponent) outer).getClientProperty(INSTALLED) != null) {
+				return false; // the window around goes through these parts too
+			}
+		}
+		JTable table = (JTable) SwingUtilities.getAncestorOfClass(JTable.class, from);
+		if (table != null && table.isEditing() && !TableKeys.counted(table)) {
+			return true;
+		}
+		Component next = move(table != null ? table : from, e.isShiftDown() ? -1 : 1, window);
+		if (next != null) {
+			next.requestFocusInWindow();
+		}
+		return true;
 	}
 
 	/** @return what gets the focus after this component, one part further; null if no part can have it */
 	Component move(Component from, int step) {
+		return move(from, step, null);
+	}
+
+	/** @param inside if not null, a part that was taken out of this component, such as a closed table, is skipped */
+	private Component move(Component from, int step, Component inside) {
+		JComponent[] parts = current.get();
 		int at = -1;
 		for (int i = 0; i < parts.length; i++) {
 			if (from != null && SwingUtilities.isDescendingFrom(from, parts[i])) {
@@ -79,7 +160,8 @@ public final class PartKeys {
 			at = 0; // from outside, back goes to the last part
 		}
 		for (int i = 1; i <= parts.length; i++) {
-			Component target = targetIn(parts[Math.floorMod(at + step * i, parts.length)]);
+			JComponent part = parts[Math.floorMod(at + step * i, parts.length)];
+			Component target = inside == null || SwingUtilities.isDescendingFrom(part, inside) ? targetIn(part) : null;
 			if (target != null) {
 				return target;
 			}
@@ -99,7 +181,14 @@ public final class PartKeys {
 				latest = c;
 			}
 		}
-		return latest != null ? latest : firstControl(part);
+		if (latest != null) {
+			return latest;
+		}
+		Object first = part.getClientProperty(FIRST);
+		if (first instanceof Component && shows((Component) first) && ((Component) first).isFocusable()) {
+			return (Component) first;
+		}
+		return firstControl(part);
 	}
 
 	/**
