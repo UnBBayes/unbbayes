@@ -32,6 +32,9 @@ import javax.swing.text.JTextComponent;
  * plugin-tries.py runs. It reaches the program by reflection, so it compiles without the program.
  * <p>
  * Its argument is the folder for the step, the report and the pictures. The script's other values come in environment variables.
+ * <p>
+ * On Windows the mouse is real and the pictures are of the screen. On a Mac a button is pressed from inside the program and a
+ * picture is painted by the program's windows, which needs no permission of macOS.
  */
 public final class PluginTries {
 	/** The plug-in that the app doesn't bring. */
@@ -40,6 +43,8 @@ public final class PluginTries {
 	private static final String BROUGHT = "unbbayes.prs.msbn";
 	private static final String NEEDS_IT = "unbbayes.prs.oobn";
 	private static final String OLD = "example.madebefore";
+
+	private static final boolean MAC = System.getProperty("os.name").startsWith("Mac");
 
 	private static File out;
 	private static Window frame;
@@ -82,7 +87,7 @@ public final class PluginTries {
 			e.printStackTrace();
 			try {
 				HandTries.say("texts: " + HandTries.onEdt(PluginTries::texts));
-				HandTries.picture("failed-" + step);
+				picture("failed-" + step);
 			} catch (Exception again) {
 				again.printStackTrace();
 			}
@@ -95,8 +100,17 @@ public final class PluginTries {
 		File last = new File(out, "pid");
 		if (step > 1) {
 			long pid = Long.parseLong(read(last).trim());
-			check(!ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false), "the process of the step before has ended");
-			check(ProcessHandle.current().info().command().orElse("").endsWith("UnBBayes.exe"), "the new process is the app's");
+			// it starts the new process and only then ends itself, so on a fast computer it can still be ending: allow it a moment
+			ProcessHandle before = ProcessHandle.of(pid).orElse(null);
+			if (before != null) {
+				try {
+					before.onExit().get(30, java.util.concurrent.TimeUnit.SECONDS);
+				} catch (java.util.concurrent.TimeoutException e) {
+					check(false, "the process of the step before has ended");
+				}
+			}
+			String app = MAC ? "UnBBayes.app/Contents/MacOS/UnBBayes" : "UnBBayes.exe";
+			check(ProcessHandle.current().info().command().orElse("").endsWith(app), "the new process is the app's");
 		}
 		write(last, String.valueOf(ProcessHandle.current().pid()));
 	}
@@ -114,20 +128,21 @@ public final class PluginTries {
 			verdict("1 no message at the first start", others().isEmpty());
 			open(holder, "INSTALLED");
 			verdict("1 the manager lists what the app brings", shows("Multi-Entity") || shows("MEBN"));
-			HandTries.picture("1-installed-list");
+			picture("1-installed-list");
 			close();
 			open(holder, "MORE");
 			press("Install");
 			awaitButton("Restart UnBBayes");
-			HandTries.picture("2-waits");
+			picture("2-waits");
 			press("Restart UnBBayes");
 			break;
 		case 2: // installed: use it, then offer both updates
 			verdict("2 " + NEW + " is loaded from the user's folder", from(holder, NEW).startsWith(folder.getPath()));
 			close();
-			use("Medical Metaphor");
-			HandTries.picture("2-used");
+			use("2", "Medical Metaphor", NEW + ".");
+			picture("2-used");
 			write(new File(out, "old-version"), versionOf(holder, NEW));
+			write(new File(out, "first-version"), versionOf(holder, NEW));
 			close();
 			list("plugins2.json");
 			open(holder, "INSTALLED");
@@ -135,7 +150,7 @@ public final class PluginTries {
 				press("Update");
 			}
 			awaitButton("Restart UnBBayes");
-			HandTries.picture("3-4-wait");
+			picture("3-4-wait");
 			press("Restart UnBBayes");
 			break;
 		case 3: // updated: then remove, with a file of the user
@@ -144,7 +159,12 @@ public final class PluginTries {
 					.anyMatch(text -> text.contains("Metaphor") && text.contains("Updated from"))));
 			verdict("4 the newer " + BROUGHT + " is the one in use", from(holder, BROUGHT).startsWith(folder.getPath()));
 			verdict("4 " + NEEDS_IT + " is there with it", descriptor(holder, NEEDS_IT) != null && !from(holder, NEEDS_IT).isEmpty());
-			HandTries.picture("3-4-updated");
+			picture("3-4-updated");
+			close();
+			use("4", "OOBN", "unbbayes.gui.oobn.");
+			picture("4-used");
+			close();
+			open(holder, "INSTALLED");
 			File mine = new File(from(holder, NEW), "my-notes.txt");
 			write(mine, "mine");
 			openRow(NEW);
@@ -156,18 +176,29 @@ public final class PluginTries {
 			verdict("5 it isn't loaded", descriptor(holder, NEW) == null);
 			File kept = new File(System.getProperty("user.home"), ".unbbayes/kept");
 			verdict("5 the user's file is kept", find(kept, "my-notes.txt") != null);
-			HandTries.picture("5-removed");
+			picture("5-removed");
 			press("Show the files");
 			Thread.sleep(5000);
-			HandTries.picture("5-shown");
+			picture("5-shown");
 			close();
+			if (MAC) {
+				unpackByHand(folder);
+				restart();
+				break;
+			}
 			list("plugins1.json");
 			open(holder, "MORE");
 			press("Install");
 			awaitButton("Restart UnBBayes");
 			press("Restart UnBBayes");
 			break;
-		case 5: // installed again: update it while another program holds its JAR
+		case 5: // Windows: installed again, update it while another program holds its JAR
+			if (MAC) {
+				verdict("8 a ZIP unpacked by hand, with the quarantine mark, loads", from(holder, NEW).startsWith(folder.getPath()));
+				picture("8-by-hand");
+				madeBefore(folder, major);
+				break;
+			}
 			close();
 			list("plugins2.json");
 			open(holder, "INSTALLED");
@@ -185,9 +216,9 @@ public final class PluginTries {
 			break;
 		case 6: // the change couldn't be made: the old version works; take the cause away
 			verdict("6 the old version works", versionOf(holder, NEW).equals(read(new File(out, "old-version"))));
-			HandTries.picture("6-held");
+			picture("6-held");
 			HandTries.say("texts: " + HandTries.onEdt(PluginTries::texts));
-			verdict("6 the message says why", shows("could not") || shows("couldn't") || shows("in use") || shows("another program"));
+			verdict("6 the message says why", shows("was not updated") && shows("A file was in use"));
 			ProcessHandle.of(Long.parseLong(read(new File(out, "holder")).trim())).ifPresent(ProcessHandle::destroyForcibly);
 			Thread.sleep(3000);
 			close();
@@ -195,27 +226,64 @@ public final class PluginTries {
 			break;
 		case 7: // finished; then a plug-in made for the UnBBayes before
 			verdict("6 the next restart finishes", !versionOf(holder, NEW).equals(read(new File(out, "old-version"))));
-			HandTries.picture("6-finished");
-			if (major < 5) {
-				HandTries.say("SKIP 7: this build is UnBBayes " + major + "; older plug-ins are refused from 5 on");
-				end(true);
-				break;
-			}
-			File old = new File(folder, OLD + "-1.0.0");
-			old.mkdirs();
-			write(new File(old, "plugin.xml"), "<?xml version=\"1.0\" ?>\n<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" "
-					+ "\"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n<plugin id=\"" + OLD + "\" version=\"1.0.0\">\n<requires><import plugin-id=\""
-					+ "unbbayes.util.extension.core\" plugin-version=\"" + (major - 1) + ".0.0\" match=\"greater-or-equal\"/></requires>\n</plugin>\n");
-			close();
-			restart();
+			picture("6-finished");
+			madeBefore(folder, major);
 			break;
 		default:
 			open(holder, "INSTALLED");
 			verdict("7 it is named under Need your attention", shows("Need your attention") && shows(OLD));
 			verdict("7 everything else works", descriptor(holder, NEW) != null && descriptor(holder, NEEDS_IT) != null);
-			HandTries.picture("7-old");
+			picture("7-old");
 			end(true);
 		}
+	}
+
+	/** Case 7: puts a plug-in made for the UnBBayes before in the user's folder and restarts; ends the run on a 4.x build. */
+	private static void madeBefore(File folder, int major) throws Exception {
+		if (major < 5) {
+			HandTries.say("SKIP 7: this build is UnBBayes " + major + "; older plug-ins are refused from 5 on");
+			end(true);
+			return;
+		}
+		// the step that looks for it is the last one, whichever step put it there
+		write(new File(out, "step"), "8");
+		File old = new File(folder, OLD + "-1.0.0");
+		old.mkdirs();
+		write(new File(old, "plugin.xml"), "<?xml version=\"1.0\" ?>\n<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" "
+				+ "\"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n<plugin id=\"" + OLD + "\" version=\"1.0.0\">\n<requires><import plugin-id=\""
+				+ "unbbayes.util.extension.core\" plugin-version=\"" + (major - 1) + ".0.0\" match=\"greater-or-equal\"/></requires>\n</plugin>\n");
+		close();
+		restart();
+	}
+
+	/** Case 8: unpacks the plug-in's ZIP into the user's folder as a person would, and marks each file as downloaded. */
+	private static void unpackByHand(File folder) throws Exception {
+		File zip = find(new File(System.getenv("PLUGIN_TRIES_SERVED"), "v1"), "-" + read(new File(out, "first-version")) + ".zip");
+		for (String[] command : new String[][] { { "ditto", "-x", "-k", zip.getPath(), folder.getPath() },
+				{ "xattr", "-r", "-w", "com.apple.quarantine", "0081;00000000;Safari;", folder.getPath() } }) {
+			check(new ProcessBuilder(command).inheritIO().start().waitFor() == 0, command[0] + " did it");
+		}
+	}
+
+	private static void picture(String name) throws Exception {
+		if (!MAC) {
+			HandTries.picture(name);
+			return;
+		}
+		HandTries.onEdt(() -> {
+			int number = new File(out, ".").list((where, each) -> each.endsWith(".png")).length + 1;
+			for (Window each : Window.getWindows()) {
+				if (each.isShowing() && each.getWidth() > 0) {
+					java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(each.getWidth(), each.getHeight(),
+							java.awt.image.BufferedImage.TYPE_INT_RGB);
+					java.awt.Graphics2D graphics = image.createGraphics();
+					each.printAll(graphics);
+					graphics.dispose();
+					javax.imageio.ImageIO.write(image, "png", new File(out, String.format("%02d-%s.png", number++, name)));
+				}
+			}
+			return null;
+		});
 	}
 
 	private static void verdict(String what, boolean passed) throws Exception {
@@ -455,7 +523,11 @@ public final class PluginTries {
 	private static void press(String text) throws Exception {
 		AbstractButton button = awaitButton(text);
 		HandTries.say("click " + text);
-		HandTries.click(button);
+		if (MAC) {
+			SwingUtilities.invokeLater(button::doClick);
+		} else {
+			HandTries.click(button);
+		}
 		Thread.sleep(2000);
 	}
 
@@ -470,13 +542,20 @@ public final class PluginTries {
 			}
 			return null;
 		});
-		HandTries.click(row);
+		if (MAC) {
+			HandTries.onEdt(() -> {
+				((javax.swing.JComponent) row).getActionMap().get("open").actionPerformed(null);
+				return null;
+			});
+		} else {
+			HandTries.click(row);
+		}
 		Thread.sleep(2000);
-		HandTries.picture("page-of-" + name);
+		picture("page-of-" + name);
 	}
 
-	/** Uses something of the plug-in: its menu item opens its window. */
-	private static void use(String words) throws Exception {
+	/** Uses something of a plug-in: its menu item opens its window, whose class is in the plug-in's package. */
+	private static void use(String number, String words, String itsPackage) throws Exception {
 		JMenuItem item = HandTries.onEdt(() -> {
 			javax.swing.JMenuBar bar = ((JFrame) frame).getJMenuBar();
 			for (int i = 0; i < bar.getMenuCount(); i++) {
@@ -487,15 +566,15 @@ public final class PluginTries {
 			}
 			return null;
 		});
-		verdict("2 its menu item is there", item != null);
+		verdict(number + " the menu item " + words + " is there", item != null);
 		if (item != null) {
 			SwingUtilities.invokeLater(item::doClick); // the menus of the window are drawn by the program; the item is what counts
 			Thread.sleep(5000);
-			// the module's window is a tab of the program's: it must be there and show, or the action has done nothing
-			verdict("2 its window opened", HandTries.onEdt(() -> {
+			// the module's window is a tab or a window inside the program's: it must show, or the action has done nothing
+			verdict(number + " its window opened", HandTries.onEdt(() -> {
 				List<Component> shown = new ArrayList<Component>();
 				collect(frame, shown);
-				return shown.stream().anyMatch(each -> each.isShowing() && each.getClass().getName().startsWith(NEW + "."));
+				return shown.stream().anyMatch(each -> each.isShowing() && each.getClass().getName().startsWith(itsPackage));
 			}));
 		}
 	}
