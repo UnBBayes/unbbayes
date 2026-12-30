@@ -17,6 +17,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.IntPredicate;
+import java.util.stream.Collectors;
 import java.util.ResourceBundle;
 
 import javax.accessibility.AccessibleContext;
@@ -58,6 +60,7 @@ public class NodeBars extends JComponent {
 	/** Room at each side, for the outline that shows the focus. */
 	private static final int SIDE = 5;
 
+	private transient IntPredicate filter;
 	private final transient NodeBeliefs beliefs;
 	private transient PercentText percent;
 	private transient BeliefCanvas.Observer observer;
@@ -181,6 +184,16 @@ public class NodeBars extends JComponent {
 		});
 	}
 
+	/** @param filter which states have a bar; null for all of them */
+	void setFilter(IntPredicate filter) {
+		this.filter = filter;
+		hovered = -1;
+		current = Math.max(0, Math.min(current, states().size() - 1));
+		describe();
+		revalidate();
+		repaint();
+	}
+
 	/** Shows a node, or its new numbers. @param node null for none */
 	public void setNode(Node node) {
 		if (node != this.node) {
@@ -216,7 +229,11 @@ public class NodeBars extends JComponent {
 	}
 
 	private List<Integer> states() {
-		return node == null ? Collections.<Integer>emptyList() : beliefs.getStates(node);
+		if (node == null) {
+			return Collections.<Integer>emptyList();
+		}
+		List<Integer> all = beliefs.getStates(node);
+		return filter == null ? all : all.stream().filter(filter::test).collect(Collectors.toList());
 	}
 
 	private void move(int step) {

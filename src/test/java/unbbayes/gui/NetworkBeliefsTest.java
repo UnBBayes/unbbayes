@@ -64,6 +64,7 @@ import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JTextField;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -2135,6 +2136,73 @@ public class NetworkBeliefsTest {
 			assertFalse(node("E").hasEvidence());
 			assertEquals(before, belief("B", 0), 0);
 		});
+	}
+
+	/** From 10 states on, a field filters the bars and the answers; what is chosen stays, and another node empties it (#3001). */
+	@Test
+	public void manyStatesHaveAFilter() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("many");
+		String[] names = {"Pump", "Valve", "Pipe", "Tank", "Seal", "Motor", "Fan", "Belt", "Gear", "Fuse"};
+		for (String name : new String[] {"Fault", "Few"}) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName(name);
+			int states = name.equals("Fault") ? names.length : 9;
+			for (int i = 0; i < states; i++) {
+				node.appendState(names[i]);
+			}
+			node.getProbabilityFunction().addVariable(node);
+			node.setPosition(name.equals("Fault") ? 100 : 400, 100);
+			network.addNode(node);
+			for (int i = 0; i < states; i++) {
+				node.getProbabilityFunction().setValue(i, 1f / states);
+			}
+		}
+		open(network);
+		seeBeliefs();
+		click("Few", -1);
+		EdtTestSupport.runOnEdt(() -> assertFalse("9 states", stateFilter().getParent().isVisible()));
+		click("Fault", -1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(stateFilter().getParent().isVisible());
+			named(beliefs().getDetails(), "knowState1").doClick(0); // Valve
+		});
+		EdtTestSupport.runOnEdt(() -> stateFilter().setText("p"));
+		Component bars = find(beliefs().getDetails(), "beliefBars");
+		int row = bars.getPreferredSize().height;
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("after an observation it stays", "p", stateFilter().getText());
+			assertTrue(named(beliefs().getDetails(), "knowState0").isVisible()); // Pump
+			assertTrue("what is chosen stays", named(beliefs().getDetails(), "knowState1").isVisible());
+			assertFalse(named(beliefs().getDetails(), "knowState3").isVisible()); // Tank
+			assertTrue(named(beliefs().getDetails(), "knowNothing").isVisible());
+			assertTrue(named(beliefs().getDetails(), "knowUncertain").isVisible());
+			stateFilter().setText("pump");
+			assertEquals("one bar of the two", row / 2, bars.getPreferredSize().height);
+			AbstractButton valve = named(beliefs().getDetails(), "knowState1");
+			stateFilter().setText("pu"); // Pipe and what follows are away: below Valve, which is chosen, comes Uncertain evidence
+			valve.requestFocusInWindow();
+		});
+		await(() -> named(beliefs().getDetails(), "knowState1").isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> named(beliefs().getDetails(), "knowState1").getActionMap().get("choice1").actionPerformed(null));
+		await(() -> named(beliefs().getDetails(), "knowUncertain").isFocusOwner());
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(details().contains(GuiWords.of("detailsBefore")));
+			stateFilter().setText("zzz");
+			assertFalse(bars.getParent().isVisible());
+			assertTrue(find(beliefs().getDetails(), "noState").getParent().isVisible());
+			assertFalse("no line about bars that aren't there", details().contains(GuiWords.of("detailsBefore")));
+		});
+		click("Few", -1);
+		click("Fault", -1);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("", stateFilter().getText());
+			assertTrue(bars.getParent().isVisible());
+			assertTrue(named(beliefs().getDetails(), "knowState3").isVisible());
+		});
+	}
+
+	private JTextField stateFilter() {
+		return (JTextField) find(beliefs().getDetails(), "filterStates");
 	}
 
 	/** A state can show 0 and still be possible: it can be observed (#3001, #2923). */
