@@ -92,5 +92,5 @@ Clique em **Perguntar…**, no alto à direita. Escolha **TemGripe(p)**, escolha
 **A Ana tem gripe com 64,0 %.** Antes de ver a febre eram 10 %. A febre é 16 vezes mais provável com gripe do que sem, por
 isso ela aumenta muito a gripe; mas a gripe é rara de saída, então não é certeza.
 
-Para ir além: crie a paciente `Bia`, não diga nada sobre ela e pergunte. A resposta é 10 %: o que você viu sobre a Ana não diz
+Para ir além: clique em **Modelo**, no alto à esquerda, crie a paciente `Bia`, não diga nada sobre ela e pergunte. A resposta é 10 %: o que você viu sobre a Ana não diz
 nada sobre a Bia.

@@ -90,5 +90,5 @@ Click **Ask…** at the top right. Choose **HasFlu(p)**, choose **Ana** for `p`,
 **Ana has the flu with 64.0 %.** Before you saw the fever it was 10 %. The fever is 16 times more probable with the flu than
 without it, so it raises the flu a lot; but flu is rare to begin with, so it isn't certain.
 
-To try more: add a patient `Bia`, leave the evidence empty, and ask about her. The answer is 10 %: what you saw about Ana
+To try more: click **Model** at the top left, add a patient `Bia`, leave the evidence empty, and ask about her. The answer is 10 %: what you saw about Ana
 says nothing about Bia.
