@@ -37,8 +37,10 @@ import unbbayes.prs.Node;
  * <p>
  * <b>Findings that can't all be true</b> are refused wherever they are in the network, also in a part whose tables are
  * left out: before anything else is computed, the probability of the evidence is checked over every table it depends
- * on (those of the observed nodes and of their ancestors), with the ranged rows at their lowest values, which is the
- * check made on the tables that are kept. A row with a range is judged by its range, not by the numbers it replaces.
+ * on (those of the observed nodes and of their ancestors). A row with a range is judged by its range, not by the numbers
+ * it replaces, and the findings must be possible at every one of the ranged rows' vertices; a row from 0 to 1 is so
+ * accepted if each of its states leaves them possible. If more than {@link #DEFAULT_MAX_VERTEX_COMBINATIONS} different
+ * choices of which entries are 0 would have to be tried, the request is refused without trying them.
  * <p>
  * <b>Refusals</b> ({@link BoundsRefusedException}): an empty range set, a decision or utility node,
  * evidence on the query node, evidence that may have probability 0 under some tables inside the
@@ -344,13 +346,77 @@ public final class PosteriorBounds {
 						ranges.get(r.getNode(), r.getRow()), r.toString()));
 			}
 		}
-		// asked as possible or not: with many findings their probability itself rounds to 0
-		if (!engine.possible(endTables(engine, rowAt, credal, false))) {
+		if (!possibleAtEveryVertex(engine, rowAt, credal)) {
 			throw new BoundsRefusedException(BoundsRefusedException.Reason.EVIDENCE_PROBABILITY_ZERO,
 					credal.isEmpty() ? "the evidence has probability zero: these findings can't all be true in this network"
 							: "the evidence has probability zero under some tables in the ranges: narrow the ranges, "
 									+ "or use point tables for the rows the evidence depends on");
 		}
+	}
+
+	/**
+	 * Whether the evidence is possible whatever vertex each ranged row is at, and so whatever tables inside the ranges.
+	 * Only which entries are above 0 matters, and it is asked as possible or not: with many findings their probability
+	 * itself rounds to 0.
+	 */
+	private static boolean possibleAtEveryVertex(MassEngine engine, List<int[]> rowAt, List<CredalRow> credal) {
+		double[][] tables = new double[engine.nodeCount()][];
+		// enough, and quick: possible with every entry that can be 0 taken as 0
+		for (int i = 0; i < credal.size(); i++) {
+			writeMarks(engine, tables, rowAt.get(i), marks(credal.get(i).entryLow()));
+		}
+		if (engine.possible(tables)) {
+			return true;
+		}
+		// but no table need have all those zeros at once: try each row's vertices
+		List<List<double[]>> choices = new ArrayList<List<double[]>>();
+		long combinations = 1;
+		for (CredalRow row : credal) {
+			List<double[]> choice = new ArrayList<double[]>();
+			for (int v = 0; v < row.vertexCount(); v++) {
+				double[] marks = marks(row.vertex(v));
+				if (choice.stream().noneMatch(other -> java.util.Arrays.equals(other, marks))) {
+					choice.add(marks);
+				}
+			}
+			choices.add(choice);
+			combinations = saturatingMultiply(combinations, choice.size());
+		}
+		if (combinations > DEFAULT_MAX_VERTEX_COMBINATIONS) {
+			return false;
+		}
+		int[] pick = new int[credal.size()];
+		while (true) {
+			for (int i = 0; i < pick.length; i++) {
+				writeMarks(engine, tables, rowAt.get(i), choices.get(i).get(pick[i]));
+			}
+			if (!engine.possible(tables)) {
+				return false;
+			}
+			int i = 0;
+			while (i < pick.length && ++pick[i] == choices.get(i).size()) {
+				pick[i++] = 0;
+			}
+			if (i == pick.length) {
+				return true;
+			}
+		}
+	}
+
+	/** 1 where a ranged row's entry is above 0 and 0 where it isn't; what rounding leaves of 0 counts as 0. */
+	private static double[] marks(double[] row) {
+		double[] marks = new double[row.length];
+		for (int k = 0; k < row.length; k++) {
+			marks[k] = row[k] > 1e-12 ? 1 : 0;
+		}
+		return marks;
+	}
+
+	private static void writeMarks(MassEngine engine, double[][] tables, int[] rowAt, double[] marks) {
+		if (tables[rowAt[0]] == null) {
+			tables[rowAt[0]] = engine.table(rowAt[0]).clone();
+		}
+		writeRow(tables[rowAt[0]], engine.states(rowAt[0]), rowAt[1], marks);
 	}
 
 	/** The ordinary posterior of every state of the query node, from the junction tree on a copy. */

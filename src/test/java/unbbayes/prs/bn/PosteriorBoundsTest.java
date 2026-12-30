@@ -299,6 +299,29 @@ public class PosteriorBoundsTest {
 				.getLower(0), TOL);
 	}
 
+	/** A row that may be anything, in a left-out part, doesn't refuse findings that are possible whatever it is (#4626). */
+	@Test
+	public void anUnknownRowInALeftOutPartIsNotRefused() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("unknown");
+		ProbabilisticNode a = twoStates(net, "A", null, 0.5f, 0.5f);
+		ProbabilisticNode b = twoStates(net, "B", a, 0.8f, 0.2f, 0.4f, 0.6f);
+		ProbabilisticNode c = twoStates(net, "C", b, 0.7f, 0.3f, 0.1f, 0.9f);
+		Map<ProbabilisticNode, Integer> findings = new LinkedHashMap<ProbabilisticNode, Integer>();
+		findings.put(b, 0);
+		BoundsResult result = PosteriorBounds.compute(net, c, findings,
+				RowRanges.builder().firstState(a, 0, 0.0, 1.0).build());
+		assertEquals(0.7, result.getLower(0), TOL);
+		assertEquals(0.7, result.getUpper(0), TOL);
+		// with B always A, the corner where A is the other state makes the finding impossible
+		ProbabilisticNetwork sure = new ProbabilisticNetwork("sure");
+		a = twoStates(sure, "A", null, 0.5f, 0.5f);
+		b = twoStates(sure, "B", a, 1f, 0f, 0f, 1f);
+		c = twoStates(sure, "C", b, 0.7f, 0.3f, 0.1f, 0.9f);
+		findings.clear();
+		findings.put(b, 0);
+		assertRefusedZero(sure, c, findings, RowRanges.builder().firstState(a, 0, 0.0, 1.0).build());
+	}
+
 	/** Many findings that are all possible are not refused, however small their probability together (#4626). */
 	@Test
 	public void manyUnlikelyFindingsInALeftOutPartAreNotRefused() {
