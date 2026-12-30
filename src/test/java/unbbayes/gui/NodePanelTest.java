@@ -331,6 +331,54 @@ public class NodePanelTest {
 		});
 	}
 
+	/** A plug-in's node, which this panel has no fields for, leaves the network's notes alone. */
+	@Test
+	public void theNetworksNotesAreNotOfferedForANodeWithoutFields() throws Throwable {
+		Node plugin = new ProbabilisticNode() {
+			private static final long serialVersionUID = 1L;
+		};
+		plugin.setName("Plugin");
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().getController().getGraph().addNode(plugin);
+			window.getGraphPane().createNode(plugin);
+		});
+		select(plugin);
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertFalse(javax.swing.SwingUtilities.getAncestorOfClass(NotesField.class, notes()).isVisible()));
+	}
+
+	/** A plug-in's node without states has a panel of its own, so nothing says that its numbers come from data. */
+	@Test
+	public void thePanelOfAPluginNodeWithoutStatesIsNotCalledData() throws Throwable {
+		ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+		EdtTestSupport.runOnEdt(() -> {
+			dock.show(new javax.swing.JPanel(), new PluginNode());
+			assertFalse(said(dock.getPlace(), ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("modelTableFromData")));
+		});
+	}
+
+	/** True if a label under {@code in} that shows says {@code text}. */
+	private static boolean said(Container in, String text) {
+		for (Component each : in.getComponents()) {
+			if ((each.isVisible() && each instanceof javax.swing.JLabel && String.valueOf(((javax.swing.JLabel) each).getText()).contains(text)
+					|| each instanceof Container && said((Container) each, text))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A node of a plug-in's own type. */
+	private static final class PluginNode extends ProbabilisticNode implements unbbayes.prs.extension.IPluginNode {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Node getNode() {
+			return this;
+		}
+	}
+
 	@Test
 	public void theNotesOfANodeAndOfTheNetworkAreTakenInOneStepEach() throws Throwable {
 		Node node = net.getNode("A");
