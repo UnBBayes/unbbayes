@@ -181,8 +181,6 @@ class ModelTableDock extends JPanel {
 		split.setName("modelTableHeight");
 		split.getAccessibleContext().setAccessibleName(words.getString("modelTableHeight"));
 		split.setContinuousLayout(true);
-		// a split pane takes F6 for itself; here it goes to the next part of the window (PartKeys)
-		split.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_F6, 0), "none");
 		split.setResizeWeight(1); // a taller window gives its room to the canvas
 		split.setBorder(null);
 
@@ -943,9 +941,10 @@ class ModelTableDock extends JPanel {
 		of = height;
 	}
 
-	/** @return the parts that F6 goes through here: the canvas with its tools, then the table */
+	/** @return the parts that F6 goes through here: the canvas with its tools, and the table while it is open */
 	List<JComponent> getParts() {
-		return Arrays.asList((JComponent) canvas, place);
+		JComponent above = (JComponent) canvas;
+		return open ? Arrays.asList(above, place) : Arrays.asList(above);
 	}
 
 	/** @return where the table and its title line are, for tests */

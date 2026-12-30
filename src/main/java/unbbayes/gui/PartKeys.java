@@ -3,18 +3,17 @@ package unbbayes.gui;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.KeyboardFocusManager;
-import java.awt.event.ActionEvent;
+import java.awt.event.HierarchyEvent;
+import java.awt.KeyEventDispatcher;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 
-import javax.swing.AbstractAction;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JTable;
-import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 
@@ -22,8 +21,6 @@ import javax.swing.ToolTipManager;
  * <b>F6</b> and <b>⇧F6</b>, which move the keyboard's focus to the next and the previous part of a window (Core 5.0,
  * #2981): tool bar, list, canvas, panel. A part gets the focus where it had it last, or at its first control. Parts
  * that don't show are skipped, and after the last one comes the first.
- * <p>
- * A {@code JSplitPane} inside a part takes F6 for itself, so take the key out of its input map there.
  * <p>
  * <b>Not yet public API:</b> nothing in Core 4.x uses it, and it may change until MEBN 2.0 ships.
  */
@@ -63,24 +60,49 @@ public final class PartKeys {
 	 */
 	public static PartKeys install(JComponent window, Supplier<JComponent[]> current) {
 		PartKeys keys = new PartKeys(current);
-		keys.on(window, KeyStroke.getKeyStroke(KeyEvent.VK_F6, 0), "nextPart", 1);
-		keys.on(window, KeyStroke.getKeyStroke(KeyEvent.VK_F6, InputEvent.SHIFT_DOWN_MASK), "previousPart", -1);
+		keys.listen(window);
 		return keys;
 	}
 
-	private void on(JComponent window, KeyStroke key, String name, final int step) {
-		window.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(key, name);
-		window.getActionMap().put(name, new AbstractAction() {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				Component next = move(KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner(), step);
-				if (next != null) {
-					next.requestFocusInWindow();
+	/**
+	 * Takes F6 before the component with the focus and everything around it: a split pane and a table's cell have their own
+	 * uses for the key, which would keep the focus where it is. It listens only while the window can show.
+	 */
+	private void listen(final JComponent window) {
+		final KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+		final KeyEventDispatcher keys = e -> pressed(window, focus.getFocusOwner(), e);
+		window.addHierarchyListener(e -> {
+			if ((e.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0) {
+				focus.removeKeyEventDispatcher(keys); // never twice
+				if (window.isDisplayable()) {
+					focus.addKeyEventDispatcher(keys);
 				}
 			}
 		});
+		if (window.isDisplayable()) {
+			focus.addKeyEventDispatcher(keys);
+		}
+	}
+
+	/**
+	 * @return whether this was F6 or Shift+F6 inside the window, which then does nothing else. A number that is being typed
+	 *         in a table counts first; if the table doesn't take it, the focus stays.
+	 */
+	private boolean pressed(JComponent window, Component from, KeyEvent e) {
+		if (e.getID() != KeyEvent.KEY_PRESSED || e.getKeyCode() != KeyEvent.VK_F6
+				|| (e.getModifiersEx() & ~InputEvent.SHIFT_DOWN_MASK) != 0
+				|| from == null || !SwingUtilities.isDescendingFrom(from, window)) {
+			return false;
+		}
+		JTable table = (JTable) SwingUtilities.getAncestorOfClass(JTable.class, from);
+		if (table != null && table.isEditing() && !table.getCellEditor().stopCellEditing()) {
+			return true;
+		}
+		Component next = move(table != null ? table : from, e.isShiftDown() ? -1 : 1);
+		if (next != null) {
+			next.requestFocusInWindow();
+		}
+		return true;
 	}
 
 	/** @return what gets the focus after this component, one part further; null if no part can have it */

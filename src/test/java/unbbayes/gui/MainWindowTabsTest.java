@@ -7,6 +7,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import java.util.List;
+import java.util.ArrayList;
+import java.awt.KeyboardFocusManager;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -186,17 +191,33 @@ public class MainWindowTabsTest {
 			frame.setVisible(true);
 		});
 		EdtTestSupport.settle();
+		focus(second.getGraphPane());
+		roundBothWays(second.getGraphPane(), "the table is closed");
 		EdtTestSupport.runOnEdt(() -> {
-			PartKeys keys = PartKeys.install(new JPanel(), frame::keyParts);
+			second.getGraphPane().showNode(second.getSingleEntityNetwork().getNode("A"));
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(second.openTable(second.getSingleEntityNetwork().getNode("A"))));
+		EdtTestSupport.settle();
+		JTable[] table = new JTable[1];
+		EdtTestSupport.runOnEdt(() -> {
 			JComponent[] parts = frame.keyParts();
 			assertEquals("tool bar, tabs, list, canvas, table, panel", 6, parts.length);
-			Component at = keys.move(null, 1);
-			for (int part = 0; part < 3; part++) {
-				assertTrue("part " + part, SwingUtilities.isDescendingFrom(at, parts[part]));
-				at = keys.move(at, 1);
-			}
-			assertSame("the canvas itself, not the tools above it", second.getGraphPane(), at);
-			assertNotNull(frame.getRootPane().getActionMap().get("nextPart"));
+			table[0] = (JTable) focusOwner();
+			assertTrue(SwingUtilities.isDescendingFrom(table[0], parts[4]));
+		});
+		roundBothWays(table[0], "from a cell");
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(table[0].editCellAt(0, 1));
+			((JTextField) table[0].getEditorComponent()).setText("0.2");
+			table[0].getEditorComponent().requestFocusInWindow();
+		});
+		EdtTestSupport.settle();
+		press(0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("the number that was typed counts", table[0].isEditing());
+			assertEquals("0.2", String.valueOf(table[0].getValueAt(0, 1)));
+			assertFalse("and the focus went on", SwingUtilities.isDescendingFrom(focusOwner(), table[0]));
 		});
 		EdtTestSupport.runOnEdt(() -> ((AbstractButton) named(second, "seeBeliefs")).doClick(0));
 		boolean[] shown = new boolean[1];
@@ -206,16 +227,66 @@ public class MainWindowTabsTest {
 		}
 		assertTrue("Beliefs opened", shown[0]);
 		EdtTestSupport.settle();
-		EdtTestSupport.runOnEdt(() -> {
-			JComponent[] parts = frame.keyParts();
-			assertEquals("tool bar, tabs, list, cards, panel", 5, parts.length);
-			PartKeys keys = PartKeys.install(new JPanel(), frame::keyParts);
-			Component at = keys.move(null, 1);
-			for (int part = 0; part < 3; part++) {
-				at = keys.move(at, 1);
+		EdtTestSupport.runOnEdt(() -> assertEquals("tool bar, tabs, list, cards, panel", 5, frame.keyParts().length));
+		focus(second.getBeliefs().getCanvas());
+		roundBothWays(second.getBeliefs().getCanvas(), "the cards");
+	}
+
+	private static Component focusOwner() {
+		return KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+	}
+
+	private static void focus(Component c) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> c.requestFocusInWindow());
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertSame(c, focusOwner()));
+	}
+
+	/** Presses F6, with Shift or without, as the keyboard does: to what has the focus. */
+	private static void press(int modifiers) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> focusOwner().dispatchEvent(new KeyEvent(focusOwner(), KeyEvent.KEY_PRESSED,
+				System.currentTimeMillis(), modifiers, KeyEvent.VK_F6, KeyEvent.CHAR_UNDEFINED)));
+		EdtTestSupport.settle();
+	}
+
+	/** From this component, F6 goes through every part that can have the focus and comes back; Shift+F6 goes the other way. */
+	private void roundBothWays(Component start, String when) throws Throwable {
+		for (int modifiers : new int[] {0, InputEvent.SHIFT_DOWN_MASK}) {
+			focus(start);
+			List<Integer> seen = new ArrayList<Integer>();
+			int parts = partOf(start);
+			for (int presses = 0; presses < 10; presses++) {
+				press(modifiers);
+				int[] at = new int[1];
+				EdtTestSupport.runOnEdt(() -> at[0] = partOf(focusOwner()));
+				seen.add(at[0]);
+				if (at[0] == parts) {
+					break;
+				}
 			}
-			assertSame("the cards themselves", second.getBeliefs().getCanvas(), at);
-		});
+			int[] count = new int[1];
+			EdtTestSupport.runOnEdt(() -> {
+				for (JComponent part : frame.keyParts()) {
+					count[0] += part.isShowing() && PartKeys.firstControl(part) != null ? 1 : 0;
+				}
+			});
+			List<Integer> expected = new ArrayList<Integer>();
+			for (int i = 1; i <= count[0]; i++) {
+				int step = modifiers == 0 ? i : -i;
+				expected.add(Math.floorMod(parts + step, frame.keyParts().length));
+			}
+			assertEquals(when + (modifiers == 0 ? ", F6" : ", Shift+F6"), expected, seen);
+		}
+	}
+
+	private int partOf(Component c) {
+		JComponent[] parts = frame.keyParts();
+		for (int i = 0; i < parts.length; i++) {
+			if (SwingUtilities.isDescendingFrom(c, parts[i])) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	@Test

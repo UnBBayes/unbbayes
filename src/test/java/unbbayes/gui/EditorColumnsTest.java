@@ -473,9 +473,8 @@ public class EditorColumnsTest {
 		JPanel list = new JPanel();
 		SidePanel panel = new SidePanel(words);
 		List<JComponent> parts = new EditorColumns(list, dock, panel, words).getParts();
-		assertEquals(4, parts.size());
+		assertEquals("a closed table is no part", 3, parts.size());
 		assertSame(canvasPlace, parts.get(1));
-		assertSame(dock.getPlace(), parts.get(2));
 	}
 
 	/** The canvas of both editors: its keys come only from key listeners. */
