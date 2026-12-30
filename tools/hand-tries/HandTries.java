@@ -94,6 +94,15 @@ public final class HandTries {
 					return null;
 				});
 				press(KeyEvent.VK_ESCAPE);
+				// a dialog left open would fail every step after this one
+				onEdt(() -> {
+					for (Window window : Window.getWindows()) {
+						if (window instanceof java.awt.Dialog && window.isShowing()) {
+							window.dispose();
+						}
+					}
+					return null;
+				});
 			} catch (Throwable again) {
 				again.printStackTrace(report);
 			}

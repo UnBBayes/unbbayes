@@ -22,6 +22,7 @@ export HAND_TRIES_EXAMPLE="$(cygpath -w "$WORK/StarTrek/StarTrek.ubf")"
 EXE=$(find "$WORK/app" -name UnBBayes.exe | head -n 1)
 [ -n "$EXE" ] || { echo "no UnBBayes.exe in the ZIP" >&2; ls "$WORK/app" >&2; exit 1; }
 echo "app: $EXE"
+find "$WORK/app" -path '*unbbayes.prs.mebn.editor*' -name '*.jar' | grep . || { echo "the app has no new editor" >&2; exit 1; }
 
 # the app reads its options from JAVA_TOOL_OPTIONS, as check-launcher.sh does; the paths have no spaces
 JAVA_TOOL_OPTIONS="-javaagent:$(cygpath -m "$WORK/hand-tries.jar")=$(cygpath -m "$WORK/pictures")" \
