@@ -85,6 +85,9 @@ class ModelTableDock extends JPanel {
 	/** Lower than this, in pixels at 100%, a canvas with its tools is of no use beside a table. */
 	private static final int CANVAS_LEAST = 160;
 
+	/** What is left of the canvas with its tools, however far up the line is dragged. */
+	private static final int TOOLS_LEAST = 80;
+
 	private final Component canvas;
 	/** What goes away while the table has all of the place. */
 	private Component[] network;
@@ -257,7 +260,7 @@ class ModelTableDock extends JPanel {
 		head.add(second, BorderLayout.SOUTH);
 		place.add(head, BorderLayout.NORTH);
 		place.setMinimumSize(new Dimension(0, UIScale.scale(90)));
-		canvas.setMinimumSize(new Dimension(0, UIScale.scale(80)));
+		canvas.setMinimumSize(new Dimension(0, UIScale.scale(TOOLS_LEAST)));
 
 		// Esc closes the table from the canvas and from the table; a cell that is edited, and a tool of the canvas, take Esc first
 		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeTable");
@@ -959,7 +962,7 @@ class ModelTableDock extends JPanel {
 		int usable = usableHeight(bar);
 		int between = alone ? divider : split.getDividerSize();
 		// a height that the user dragged counts, as long as the table can be used with it; below that the line stops
-		boolean held = chosen >= usable;
+		boolean held = Math.min(chosen, height - between - UIScale.scale(TOOLS_LEAST)) >= usable; // and the window is high enough for it
 		int wanted = held ? chosen : chosen >= 0 ? usable : Math.min(height / 2, all.height + bar);
 		boolean whole = false;
 		if (!held && usable > height / 2) {
@@ -1020,10 +1023,16 @@ class ModelTableDock extends JPanel {
 			return;
 		}
 		alone = whole;
+		Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		boolean onNetwork = false;
 		for (Component part : network) {
+			onNetwork |= focused != null && SwingUtilities.isDescendingFrom(focused, part);
 			part.setVisible(!whole);
 		}
-		canvas.setMinimumSize(new Dimension(0, whole ? 0 : UIScale.scale(80)));
+		canvas.setMinimumSize(new Dimension(0, whole ? 0 : UIScale.scale(TOOLS_LEAST)));
+		if (whole && onNetwork) {
+			focusFirstNumber(content); // else it goes to a control where Esc doesn't close the table
+		}
 		if (whole) {
 			divider = split.getDividerSize();
 		}
