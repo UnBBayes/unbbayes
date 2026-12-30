@@ -27,7 +27,7 @@ import unbbayes.gui.SvgIcons;
  * The PRM (RU) plug-in's icon in {@code plugin.xml} is an SVG that follows the light and dark
  * themes (#1810): the file is in the folder the plug-in's zip ships as {@code icons/}, it is
  * drawn in {@code currentColor}, the core loads and paints it, and the descriptor asks for a
- * core that draws {@code .svg} plug-in icons (4.38.64 or later).
+ * core that has what the plug-in needs (4.51.1 or later).
  */
 public class PluginSvgIconTest {
 
@@ -91,9 +91,9 @@ public class PluginSvgIconTest {
 		}
 	}
 
-	/** The core floor: 4.38.64 is the first core that draws a plug-in's .svg icon. */
+	/** The core floor: 4.51.1 has {@code JunctionTreeAlgorithm.checkEvidence} (#4824) and draws SVG icons (#1810). */
 	@Test
-	public void importsACoreThatDrawsSvgIcons() throws Exception {
-		assertTrue("plugin.xml must import core 4.38.64 or later", descriptor().contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.38.64\" match=\"greater-or-equal\"/>"));
+	public void importsACoreThatHasWhatThePluginNeeds() throws Exception {
+		assertTrue("plugin.xml must import core 4.51.1 or later", descriptor().contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.51.1\" match=\"greater-or-equal\"/>"));
 	}
 }

@@ -41,6 +41,10 @@ public class PrmRuResources extends ListResourceBundle {
 		{ "noPathTitle", "No path" },
 		{ "error", "Error" },
 		{ "errorPrefix", "Error: " },
+		{ "impossibleObservations", "The observations in the database can't all be true with these probability tables, so there are no numbers." },
+		{ "tooImprobable", "The observations in the database are too improbable to compute with, so there are no numbers." },
+		{ "observedColumns", "Observed columns: {0}" },
+		{ "moreObservations", "and {0} more observations" },
 		{ "subtractManyParents", "Subtract needs one parent: with several, their order, and so the difference, is undefined. Choose another aggregate function." },
 		{ "dbConnectionError", "Error connecting to DB: " },
 	};
