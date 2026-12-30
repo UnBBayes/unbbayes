@@ -136,6 +136,25 @@ class EvidencePanel extends TabPanel {
 		return node;
 	}
 
+	/** Chooses the entities of an observation to add and goes on to the field for its number. */
+	void choose(List<String> entities) {
+		for (int i = 0; i < node.getOrdinaryVariableList().size() && i < choices.size(); i++) { // not the box of the value
+			JComboBox<Entity> choice = choices.get(i);
+			if (i >= entities.size()) {
+				choice.setSelectedIndex(-1); // the node got this argument since the question: the user chooses it
+				continue;
+			}
+			for (int item = 0; item < choice.getItemCount(); item++) {
+				if (choice.getItemAt(item).getName().equalsIgnoreCase(entities.get(i))) {
+					choice.setSelectedIndex(item);
+				}
+			}
+		}
+		if (number != null) {
+			number.getField().requestFocusInWindow();
+		}
+	}
+
 	@Override
 	final void refresh() {
 		List<RandomVariableFinding> known = evidence.of(node);
@@ -302,6 +321,9 @@ class EvidencePanel extends TabPanel {
 		if (!complete) {
 			return null; // what is missing is said already
 		}
+		if (isUnchosen()) {
+			return words.get("chooseEntities");
+		}
 		NumericType type = node.getNumber() == null ? NumericType.REAL : node.getNumber().getType();
 		String reason = numbers.problemOf(typed, type.isWhole());
 		if (reason != null) {
@@ -389,6 +411,7 @@ class EvidencePanel extends TabPanel {
 	/** Gives a choice its entities, and keeps the chosen one if it is still there. */
 	private static void fill(JComboBox<Entity> choice, List<? extends Entity> entities) {
 		Object chosen = choice.getSelectedItem();
+		boolean unchosen = chosen == null && choice.getItemCount() > 0;
 		DefaultComboBoxModel<Entity> model = new DefaultComboBoxModel<Entity>();
 		for (Entity entity : entities) {
 			model.addElement(entity);
@@ -396,7 +419,15 @@ class EvidencePanel extends TabPanel {
 				model.setSelectedItem(entity);
 			}
 		}
+		if (unchosen) {
+			model.setSelectedItem(null); // left so on purpose
+		}
 		choice.setModel(model);
+	}
+
+	/** @return whether an argument is left for the user to choose */
+	private boolean isUnchosen() {
+		return choices.stream().anyMatch(choice -> choice.getSelectedItem() == null);
 	}
 
 	private void addOne() {
@@ -409,6 +440,10 @@ class EvidencePanel extends TabPanel {
 			if (number.isRefused()) {
 				number.getField().requestFocusInWindow();
 			}
+			return;
+		}
+		if (isUnchosen()) {
+			say(words.get("chooseEntities"));
 			return;
 		}
 		say(commands.add(node, chosen(choices.subList(0, choices.size() - 1)), isUncertain() ? uncertain.getEvidence(node)

@@ -8,8 +8,9 @@ guides are the pages [My first plug-in](../wiki/my-first-plug-in.md) and
 
 ## How plug-ins work
 
-UnBBayes uses the [Java Plugin Framework](https://jpf.sourceforge.net/) (JPF), version 1.5. A plug-in is
-a folder with:
+UnBBayes plug-ins use the interfaces and the `plugin.xml` of the
+[Java Plugin Framework](https://jpf.sourceforge.net/) (JPF), version 1.5. UnBBayes 5 loads them with
+[its own loader](#the-plug-in-loader-of-unbbayes-5); UnBBayes 4 used JPF itself. A plug-in is a folder with:
 
 - a **descriptor**, `plugin.xml`: the plug-in's id and version, the plug-ins it requires, its jars and
   resources (`<runtime>`), and the extensions it provides;
@@ -121,13 +122,19 @@ tests.
 
 5. Say which core your plug-in needs, as below.
 
-Known JPF issues are on [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
+Known issues of JPF, which UnBBayes 4 used, are on [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
 
-## What UnBBayes' own loader doesn't accept in `plugin.xml`
+## The plug-in loader of UnBBayes 5
 
-UnBBayes 5 is replacing JPF with its own plug-in loader; `-Dunbbayes.plugin.loader=own` turns it on. A `plugin.xml`
-that uses one of these forms, which JPF accepts, is **not loaded** by it, and the plug-ins that import yours can't be
-used either. At the start, UnBBayes names the plug-in and the reason.
+UnBBayes 5 loads plug-ins with its own loader, in the core
+([`unbbayes.util.extension.loader`](../../src/main/java/unbbayes/util/extension/loader/package-info.java)). It
+implements JPF's interfaces (`org.java.plugin`), so a plug-in calls what it called before, and it looks for classes and
+resources in the order that JPF did. A plug-in needs no new version because of the loader.
+
+### What it refuses in `plugin.xml`
+
+A `plugin.xml` that uses one of these forms, which JPF accepts, is **not loaded**, and the plug-ins that import yours
+can't be used either. At the start, UnBBayes names the plug-in and the reason.
 
 | Refused | Write instead |
 |---|---|
@@ -136,6 +143,38 @@ used either. At the start, UnBBayes names the plug-in and the reason.
 | `<import ... exported="true">` | each plug-in imports by itself what it uses |
 | `<import ... reverse-lookup="true">` | the other plug-in imports yours, or yours declares an extension point |
 | `<export prefix="...">` with anything but `*` | `<export prefix="*"/>`, and a library without `<export>` for what is private |
+
+### What differs from JPF in Java code
+
+- **Some methods of JPF's interfaces that nothing in UnBBayes calls throw `UnsupportedOperationException`:**
+  - `PluginManager`: `shutdown`, `deactivatePlugin`, `disablePlugin`, `enablePlugin`, `isPluginEnabled`,
+    `registerListener`, `unregisterListener`;
+  - `PluginRegistry`: `unregister`, `extractVersion`, `configure`, `registerListener`, `unregisterListener`;
+  - `ExtensionPoint`: `getAvailableExtension`, `isExtensionAvailable`, `getConnectedExtension`,
+    `isExtensionConnected`, `getDescendants`;
+  - `Extension.Parameter`: `getSuperParameter` and every `valueAs...` except `valueAsString`. For the others, read
+    `rawValue()` and convert it yourself;
+  - `ParameterDefinition`: `getSubDefinition`, `getSuperDefinition`;
+  - for the documentation in a `plugin.xml`: `getDocsPath`, and `getDocumentation` on everything but the
+    `PluginDescriptor` (`PluginDescriptor.getDocumentation()` works).
+- **Don't count on JPF's own classes** in `org.java.plugin.standard`: the manager, the registry and the class loaders
+  are UnBBayes' own, so a cast to JPF's fails.
+- **A native library inside a jar** isn't unpacked. Put the file in a `type="resources"` library of the plug-in.
+
+### Go back to JPF, to compare
+
+If a plug-in that works with JPF doesn't work with UnBBayes' loader, start UnBBayes with JPF once and compare, and
+[report it](https://github.com/UnBBayes/unbbayes/issues/new). The Java option is `-Dunbbayes.plugin.loader=jpf`. It is
+there in 5.0.x only. UnBBayes writes `Plug-ins are loaded by JPF` to its log when it is on.
+
+- **The zip download:** `JAVA_OPTS=-Dunbbayes.plugin.loader=jpf ./unbbayes.sh`; on Windows,
+  `set JAVA_OPTS=-Dunbbayes.plugin.loader=jpf` and then `unbbayes.bat`.
+- **The installed desktop app:** add the line `java-options=-Dunbbayes.plugin.loader=jpf` under `[JavaOptions]` in
+  `UnBBayes.app/Contents/app/UnBBayes.cfg` (macOS) or `UnBBayes/lib/app/UnBBayes.cfg` (Linux), and remove it
+  afterwards. This is for support and developers: **on macOS, editing the file breaks the app's signature.** It was tried
+  on local arm64 builds for macOS and Linux, where the edited macOS app still started from a terminal; a downloaded copy
+  that macOS has quarantined was not tried. The installed Windows app isn't covered here: it wasn't tried, so compare
+  with the zip download there.
 
 ## Say which core your plug-in needs
 

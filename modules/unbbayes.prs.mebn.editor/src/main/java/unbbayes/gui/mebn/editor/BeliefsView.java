@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -58,6 +59,7 @@ import unbbayes.prs.mebn.ssbn.FindingsCheck;
 import unbbayes.prs.mebn.ssbn.NewProbabilities;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.util.PercentText;
+import unbbayes.util.Debug;
 
 /**
  * The editor's <i>Beliefs</i> view (#2881): the network that answers a question. The evidence and the nodes are at the left, the network is in the
@@ -75,6 +77,9 @@ class BeliefsView extends JPanel {
 		void askAgain();
 
 		void openMFrag(ResidentNode node);
+
+		/** Opens the form of an observation of the node, with these entities chosen: what a number needs, which is measured. */
+		void addObservation(ResidentNode node, List<String> entities);
 
 		/** The columns have opened or closed. */
 		void columnsChanged();
@@ -143,6 +148,11 @@ class BeliefsView extends JPanel {
 	private final NodeBars bars;
 	/** Holds Core's panel about a number. There is one panel for each answer, because its controller keeps it as long as it lives. */
 	private final JPanel numberPart = new JPanel(new BorderLayout());
+	/** The lines of the log about the probability of the evidence, the oldest first. */
+	private final transient List<String> evidenceLines = new ArrayList<String>();
+	/** How an observation of the chosen number is added. */
+	private final JPanel measured = column();
+	private final JLabel knowTitle = new JLabel();
 	private transient NumberAnswerPanel numberPanel;
 	/** Told when a number that takes longer to calculate is ready, so that the cards and the lists show it too. */
 	private final Runnable numberReady = this::showNumbers;
@@ -161,6 +171,9 @@ class BeliefsView extends JPanel {
 	private final JLabel elsewhereText = new JLabel();
 	private final JButton elsewhereShow;
 	private transient BooleanSupplier showElsewhere;
+	/** in which the numbers of the log are written */
+	private final Locale numberLocale;
+
 	/** While this class sets <i>Show</i> itself. */
 	private boolean quiet;
 
@@ -168,6 +181,7 @@ class BeliefsView extends JPanel {
 		this.words = words;
 		this.host = host;
 		percent = new PercentText(1, locale);
+		numberLocale = locale;
 		missedNumbers = new MissedNumbers(words, percent);
 		files = new AnswerFiles(words, this, host);
 		setLayout(cards);
@@ -316,8 +330,15 @@ class BeliefsView extends JPanel {
 		numberPart.setOpaque(false);
 		close.setName("beliefsClose");
 		value.setName("beliefsValue");
+		value.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(6), 0));
+		knowTitle.setText(words.get("beliefsKnowTitle"));
+		knowTitle.setName("beliefsKnowTitle");
+		JButton addObservation = Look.link("beliefsAddObservation", words.get("beliefsAddObservation"));
+		addObservation.addActionListener(e -> host.addObservation(answer.residentOf(canvas.getSelectedNode()),
+				answer.entitiesOf(canvas.getSelectedNode())));
+		addTo(measured, space(20), knowTitle, space(4), addObservation);
 		close.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(8), 0));
-		addTo(details, name, space(12), value, bars, numberPart, close, missedHere, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
+		addTo(details, name, space(12), value, bars, numberPart, close, missedHere, changed, fromKnowledgeBase, space(10), buttons, measured, space(20), dependsHead, space(4), dependsNone, depends);
 		panel.setName("beliefsPanel");
 		panel.setContent(details);
 		panel.addCloseListener(e -> columns().setPanelOpen(false));
@@ -398,6 +419,8 @@ class BeliefsView extends JPanel {
 		forget();
 		this.answer = answer;
 		this.observations = observations;
+		evidenceLines.clear();
+		sayEvidence();
 		refusedLine.setVisible(false);
 		if (answer.getNumbers() != null) {
 			numberPanel = new NumberAnswerPanel(answer.getNumbers());
@@ -440,6 +463,7 @@ class BeliefsView extends JPanel {
 
 	/** Lets go of the answer, so that it can be freed. */
 	void forget() {
+		evidenceLines.clear();
 		closeMissedList(); // its names belong to this answer
 		if (answer != null && answer.getNumbers() != null) {
 			answer.getNumbers().getAnswer().removeNumberListener(numberReady);
@@ -688,6 +712,8 @@ class BeliefsView extends JPanel {
 			numberPanel.setVisible(number && numberPanel.showNumber(node));
 		}
 		name.setVisible(numberPanel == null || !numberPanel.isVisible()); // Core's panel has the name, with the curve's sign
+		// a number can't be observed in the answer\u0027s network, whose steps were chosen without that value
+		measured.setVisible(number && !observed && !answer.isKnown(node) && answer.residentOf(node) != null);
 		String why = answer.whyClose(node);
 		close.setText(why == null ? "" : why);
 		close.setVisible(why != null);
@@ -803,6 +829,41 @@ class BeliefsView extends JPanel {
 				: words.get(outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "beliefsImpossible" : "beliefsImprobable", observation));
 	}
 
+	/**
+	 * Adds what the user had added to an earlier answer of the same question.
+	 *
+	 * @param states the state of each node, by the node's name
+	 * @return the names that this answer can't take: the node isn't in it, the knowledge base says otherwise, or it can't be true with the rest
+	 */
+	List<String> addAgain(Map<String, String> states) {
+		List<String> left = new ArrayList<String>();
+		for (Map.Entry<String, String> one : states.entrySet()) {
+			Node node = null;
+			for (Node candidate : answer.getNodes()) {
+				if (answer.nameOf(candidate).equals(one.getKey())) {
+					node = candidate;
+				}
+			}
+			int state = -1;
+			for (int i = 0; node != null && i < node.getStatesSize(); i++) {
+				if (node.getStateAt(i).equals(one.getValue())) {
+					state = i;
+				}
+			}
+			try {
+				if (state < 0 || (answer.isKnown(node) ? !one.getValue().equals(answer.observedState(node))
+						: answer.observe(node, state) != FindingsCheck.Outcome.ANSWERED)) {
+					left.add(one.getKey());
+				}
+			} catch (RuntimeException e) { // the answer is as before this one; the others are still tried
+				Debug.println(getClass(), "Could not add " + one.getKey() + " again", e);
+				left.add(one.getKey());
+			}
+		}
+		beliefsChanged(null);
+		return left;
+	}
+
 	/** Says which nodes aren't on the probabilities that the user gave them, or nothing if all are. */
 	private void showMissed() {
 		List<NewProbabilities> found = answer.getMissed();
@@ -859,6 +920,9 @@ class BeliefsView extends JPanel {
 		refused.getAccessibleContext().setAccessibleName(null); // a change of the name is how a screen reader learns of it, also for the same text again
 		refused.getAccessibleContext().setAccessibleName(problem);
 		refusedLine.setVisible(problem != null);
+		if (problem == null) {
+			sayEvidence();
+		}
 		canvas.beliefsChanged();
 		showMissed();
 		showNodeTexts();
@@ -880,10 +944,22 @@ class BeliefsView extends JPanel {
 		files.showText(words.get("showLog"), log(), question());
 	}
 
+	/** The log has the probability of the evidence after the question and after each observation that is added or taken back. */
+	private void sayEvidence() {
+		String line = answer.evidenceLine(words, numberLocale);
+		if (line != null) {
+			evidenceLines.add(line);
+		}
+	}
+
 	/** @return the log of the question; empty if its algorithm wrote none */
 	String log() {
 		String log = answer == null || answer.getSSBN().getLogManager() == null ? null : answer.getSSBN().getLogManager().getLog();
-		return log == null ? "" : log;
+		StringBuilder all = new StringBuilder(log == null ? "" : log);
+		for (String line : evidenceLines) {
+			all.append(all.length() == 0 ? "" : "\n").append(line);
+		}
+		return all.toString();
 	}
 
 	/** Opens the details, also in a narrow window, with the focus on the states. */
@@ -966,6 +1042,7 @@ class BeliefsView extends JPanel {
 		Look.theme(changed, Font.PLAIN, 0, false);
 		Look.theme(fromKnowledgeBase, Font.PLAIN, -1, true);
 		Look.theme(dependsTitle, Font.BOLD, 0, false);
+		Look.theme(knowTitle, Font.BOLD, 0, false);
 		Look.theme(dependsNone, Font.PLAIN, 0, true);
 		Look.theme(elsewhereText, Font.PLAIN, 0, false);
 	}

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -67,7 +68,9 @@ public class HomeworkCopies {
 	private volatile InstantSource clock = InstantSource.system();
 
 	HomeworkCopies(JdbcTemplate jdbc, HomeworkLists lists, NetworkService networks, Limits limits,
-			TransactionTemplate transaction) {
+			TransactionTemplate transaction, @Value("${unbbayes.web.auth.guest-cookie-lifetime:P90D}") Duration guestCookie,
+			@Value("${unbbayes.web.delete.retention:P7D}") Duration retention) {
+		requireAccessFor(guestCookie, retention);
 		this.jdbc = jdbc;
 		this.lists = lists;
 		this.networks = networks;
@@ -75,6 +78,19 @@ public class HomeworkCopies {
 		this.transaction = transaction;
 		for (int i = 0; i < locks.length; i++) {
 			locks[i] = new Object();
+		}
+	}
+
+	/**
+	 * Refuses to start when a copy could outlive the guest's cookie: somebody without an account who comes back only after
+	 * the end would then never open it again (design §3). A copy lasts at most the days a homework may run, one more for
+	 * the end of its last day, the time it is kept after that, and the time it can be restored.
+	 */
+	static void requireAccessFor(Duration guestCookie, Duration retention) {
+		Duration copy = Duration.ofDays(HomeworkLists.MOST_DAYS + 1).plus(KEPT_AFTER_END).plus(retention);
+		if (guestCookie.compareTo(copy) <= 0) {
+			throw new IllegalStateException("With homework on, unbbayes.web.auth.guest-cookie-lifetime (" + guestCookie
+					+ ") must be longer than a homework copy can last, " + copy + ".");
 		}
 	}
 

@@ -23,6 +23,11 @@ describe('Copy link', () => {
     expect(copied).toEqual([`${location.origin}/g/asia@1?copy=1`]);
   });
 
+  it('says nothing of signing in where the server has no sign-in', () => {
+    render(<CopyLinks messages={messages} model="asia@1" version={1} onClose={() => undefined} />);
+    expect(screen.getByRole('dialog').textContent).not.toContain(words.linkGuest);
+  });
+
   it('selects the address when the browser does not allow copying', async () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('no')) } });
     render(<CopyLinks messages={messages} model="asia@1" version={1} onClose={() => undefined} />);

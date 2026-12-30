@@ -144,6 +144,36 @@ final class MassEngine {
 	 * @return one unnormalised mass per state of the query node
 	 */
 	double[] masses(double[][] overrides) {
+		return eliminate(overrides, false);
+	}
+
+	/**
+	 * Whether {@code P(e)} is above 0 at these tables, answered from which of their cells are above 0 and not from the
+	 * numbers: a product of many small probabilities rounds to 0, and this can't (issue #4626).
+	 *
+	 * @param overrides as for {@link #masses}
+	 */
+	boolean possible(double[][] overrides) {
+		double[][] marks = new double[kept.length][];
+		for (int v = 0; v < kept.length; v++) {
+			if (kept[v]) {
+				double[] vals = overrides != null && overrides[v] != null ? overrides[v] : base[v];
+				marks[v] = new double[vals.length];
+				for (int c = 0; c < vals.length; c++) {
+					marks[v][c] = vals[c] > 0 ? 1 : 0;
+				}
+			}
+		}
+		for (double mark : eliminate(marks, true)) {
+			if (mark > 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The elimination; {@code largest} keeps the largest term where a mass would be the sum of the terms. */
+	private double[] eliminate(double[][] overrides, boolean largest) {
 		width = 0;
 		largestFactor = 0;
 		List<Factor> factors = new ArrayList<Factor>();
@@ -165,7 +195,7 @@ final class MassEngine {
 			Factor prod = product(with);
 			width = Math.max(width, prod.vars.length - 1);
 			largestFactor = Math.max(largestFactor, prod.vals.length);
-			without.add(sumOut(prod, v));
+			without.add(sumOut(prod, v, largest));
 			factors = without;
 		}
 		// what is left depends on the query variable only (or on nothing): multiply it out
@@ -293,8 +323,8 @@ final class MassEngine {
 		return new Factor(vars, out);
 	}
 
-	/** Sums a variable out of a factor. */
-	private Factor sumOut(Factor f, int v) {
+	/** Sums a variable out of a factor, or takes the largest of its terms. */
+	private Factor sumOut(Factor f, int v, boolean largest) {
 		int pos = -1;
 		for (int i = 0; i < f.vars.length; i++) {
 			if (f.vars[i] == v) {
@@ -317,7 +347,8 @@ final class MassEngine {
 		for (int cell = 0; cell < f.vals.length; cell++) {
 			int low = cell % inner;
 			int high = cell / (inner * c);
-			out[low + inner * high] += f.vals[cell];
+			int to = low + inner * high;
+			out[to] = largest ? Math.max(out[to], f.vals[cell]) : out[to] + f.vals[cell];
 		}
 		return new Factor(vars, out);
 	}

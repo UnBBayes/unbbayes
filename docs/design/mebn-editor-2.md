@@ -728,7 +728,7 @@ on the right.
 - The cards are Core's belief cards, without the dot for the kind of a node, because here all are of one kind. An observation updates them at once.
 - **The probability of the evidence** isn't in the status line any more. With 18 observations it is a very small number that says little by itself, and the panel says what an observation changed. In *Beliefs*, **More › Show log** has it after each question and after each
   observation that is added or taken back: *The probability of the evidence is 0.042%.* · *A probabilidade das evidências é 0,042%.* When a number was observed there is none, as in the classic window, and the log says why, in Core's words:
-  *There is no probability here, because one exact value of Reading(S1) has none.*
+  *There is no probability here, because one exact value of Reading(S1) has none.* When every observed number is a whole number, the log has no line about the probability.
 - Going back to *Model* keeps the result. When the model or the evidence changes, the status line says *The model has changed
   since this answer.*, with **Ask again**.
 
@@ -988,6 +988,7 @@ part of the pieces under [Delivery](#delivery). A later release gets its own rev
 | **1.24.0** | Bigger questions, by counting ([#2593](https://github.com/UnBBayes/unbbayes/issues/2593), [#3227](https://github.com/UnBBayes/unbbayes/issues/3227)) | No control. The sentence *How it is calculated* |
 | **1.24.0** | Renaming a node changes the tables that use it ([#3253](https://github.com/UnBBayes/unbbayes/issues/3253)) | No control. The status line says how many tables changed |
 | In 2.0 | Deleting a node or changing its arguments keeps what uses it right ([#3384](https://github.com/UnBBayes/unbbayes/issues/3384), [#3406](https://github.com/UnBBayes/unbbayes/issues/3406)) | The question before a deletion lists the input nodes, formulas and tables that use the node, in every MFrag, and the observations that go with it. After a change of arguments, a formula that no longer fits is marked in the tree and in *Check* |
+| 2.1, not 2.0 | Four things this page describes that the 2.0 editor doesn't have ([#4768](https://github.com/UnBBayes/unbbayes/issues/4768)): translating an old script to LPD 2 and showing the old one; *View › Inspector*; *one step earlier* under a MEDG input node; in *Model* view, printing, the log and a count of warnings | Where this page puts them. In 2.0, old scripts work as they are, and the next selection or Enter brings the inspector back |
 | **1.25.0** | The new table language, its report and the translation | [Above](#the-new-table-language) |
 | In 2.0 | A number as a resident node ([#4151](https://github.com/UnBBayes/unbbayes/issues/4151)); the engine has it since 1.26.0 | [Above](#a-number-as-a-resident-node) |
 | Later | A range as an observation ([#4150](https://github.com/UnBBayes/unbbayes/issues/4150)); larger tables of numbers ([#4158](https://github.com/UnBBayes/unbbayes/issues/4158)); fewer steps for several nodes at once ([#4356](https://github.com/UnBBayes/unbbayes/issues/4356)) | [What was measured](#what-was-measured); no control for the second; the button in [When it doesn't fit](#when-it-doesnt-fit) for the third |
@@ -1262,6 +1263,14 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | You can look around. Saving and editing resume when the answer is ready. | Você pode navegar. Salvar e editar voltam quando a resposta estiver pronta. |
 | {0} can't be deleted while the model uses it, in {1}. | Não dá para excluir {0} enquanto o modelo usa esse nome, em {1}. |
 | Delete {0} and what goes with it: {1}? This can't be undone. | Excluir {0} e o que vai junto: {1}? Não dá para desfazer. |
+| Delete {0}? · Delete {0} elements? | Excluir {0}? · Excluir {0} elementos? |
+| You lose: | Você perde: |
+| {0}: its probability table · {0}: its probability table and {1} | {0}: a tabela de probabilidades · {0}: a tabela de probabilidades e {1} |
+| {0}: its distribution · {0}: its distribution and {1} | {0}: a distribuição · {0}: a distribuição e {1} |
+| 1 observation · {0} observations | 1 observação · {0} observações |
+| and {0} more | e mais {0} |
+| These tables use what you delete, and will have a problem until you correct them: {0}. | Estas tabelas usam o que você vai excluir e terão um problema até você corrigi-las: {0}. |
+| This can't be undone. | Não dá para desfazer. |
 | Ordered (such as time steps) · To change this, delete its entities first. | Ordenado (como passos de tempo) · Para mudar isto, exclua antes as entidades dele. |
 | {0} already has the value {1}. Remove it first. · Replace {0}? | {0} já tem o valor {1}. Remova-o antes. · Substituir {0}? |
 | Uncertain evidence… · What do your numbers say? | Evidência incerta… · O que os seus números dizem? |

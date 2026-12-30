@@ -50,6 +50,8 @@ export interface GalleryMessages {
   askSignIn: string;
   onlyLook: string;
   openCopyAsk: string;
+  youHaveCopy: string;
+  browserHasCopy: string;
   /** Copy link: the button of the top bar and its window. */
   copyLink: string;
   copyLinkTitle: string;
@@ -164,6 +166,8 @@ const en: GalleryMessages = {
   askSignIn: 'To keep it longer, sign in.',
   onlyLook: 'Only look',
   openCopyAsk: 'Open a copy…',
+  youHaveCopy: 'You have a copy',
+  browserHasCopy: 'This browser has a copy',
   copyLink: 'Copy link…',
   copyLinkTitle: 'Copy a link to this model',
   linkToLook: 'To look at it',
@@ -279,6 +283,8 @@ const pt: GalleryMessages = {
   askSignIn: 'Para ficar com ela por mais tempo, entre na sua conta.',
   onlyLook: 'Só ver',
   openCopyAsk: 'Abrir uma cópia…',
+  youHaveCopy: 'Você tem uma cópia',
+  browserHasCopy: 'Este navegador tem uma cópia',
   copyLink: 'Copiar link…',
   copyLinkTitle: 'Copiar um link para este modelo',
   linkToLook: 'Para ver o modelo',

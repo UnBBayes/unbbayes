@@ -99,3 +99,18 @@ test('Copy link stands where Share is, with the two addresses', async ({ page })
   await page.keyboard.press('Escape');
   await expect(links).toBeHidden();
 });
+
+test('the start page of a server with the gallery lists its models, each with its page', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Gallery' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/gallery-cards.png' });
+  await page.getByRole('link', { name: 'Asia (chest clinic)', exact: true }).click();
+  await expect(page).toHaveURL(/\/g\/asia@1$/);
+});
+
+test('a card of the start page opens a copy in one click', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open a copy: Base rate (medical test)' }).click();
+  await page.waitForURL(/\?network=/);
+  await expect(page.getByText("with the model's starting evidence")).toBeVisible();
+});

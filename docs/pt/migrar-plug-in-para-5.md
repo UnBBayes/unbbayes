@@ -109,6 +109,19 @@ e inicie o UnBBayes por um terminal.
 - **A mensagem acima o cita?** Veja de novo a importação, no `plugin.xml` *dentro da pasta descompactada*.
 - **Um teste seu pode conferir a importação antiga.** Nosso exemplo hello-world tem um assim.
 
+## O novo carregador de plug-ins
+
+O UnBBayes 5 carrega os plug-ins com um carregador próprio em vez do JPF. Seu plug-in não precisa de uma versão
+nova por causa dele, e o `plugin.xml` e as interfaces de `org.java.plugin` continuam. Confira:
+
+- seu `plugin.xml` não tem fragmento nem importação opcional, exportada ou *reverse-lookup*, e exporta só `*`;
+- seu código não chama nenhum
+  [dos métodos que agora lançam exceção](plugins.md#o-que-muda-do-jpf-no-código-java), como `Parameter.valueAsBoolean()`;
+- seu código não conta com as classes do JPF em `org.java.plugin.standard`.
+
+Se o seu plug-in se comportar de outro modo, [inicie o UnBBayes com o JPF](plugins.md#voltar-ao-jpf-para-comparar)
+(`-Dunbbayes.plugin.loader=jpf`, só na 5.0.x) e compare.
+
 ## O que mudou no núcleo
 
 **A 5.0 retira os caminhos pelos quais o modelo e os algoritmos chegavam à janela, e alguns nomes antigos que tinham
@@ -127,6 +140,7 @@ precise mudar:
 | `EvidenceTree.setLikelihoodEvidenceDialogBuilder` | escolhia a janela para evidências incertas e, com isso, se as pessoas digitam verossimilhanças ou novas probabilidades | quem escolhe é o `takesNewProbabilities()` do algoritmo. O método só troca a janela do tipo que você passa ([#4289](https://github.com/UnBBayes/unbbayes/issues/4289)) | Se você define um `SoftEvidenceDialogBuilder`, sobrescreva `takesNewProbabilities()` e `getNewProbabilities(INode)` no seu algoritmo. Senão, as pessoas têm de digitar verossimilhanças, sem nenhuma mensagem |
 | `PotentialTable.opTab(table, operator)` | com uma variável que falta na sua tabela, usava só os números do primeiro estado dela, sem nenhuma mensagem | lança `IllegalArgumentException` ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Se falta de propósito uma variável na sua tabela, como nas utilidades de um clique, chame `opTab(table, operator, leftOut)` |
 | `ProbabilisticTable.removeVariable(INode)` | não conferia se a variável está na tabela | lança `IllegalArgumentException` se não está ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Se isso pode acontecer no seu plug-in, pergunte antes: `if (table.getVariableIndex((Node) variable) >= 0) table.removeVariable(variable);` |
+| `removeNode`, de um nó com filhos em uma rede compilada | o `propagate()` seguinte dava probabilidades inexatas, sem mensagem | o `propagate()` lança `IllegalStateException`, e o `getJointProbability` uma `RuntimeException` ([#4482](https://github.com/UnBBayes/unbbayes/issues/4482)) | Compile de novo com `run()`. O `setAsPermanentEvidence` não pede uma nova compilação, como antes |
 | `Network.removeNode`, com o nó de outra rede, como uma cópia | deixava os arcos do nó desta rede | retira os arcos também ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Nada, a não ser que você retirasse os arcos depois |
 | `BestPlan`, o melhor plano de um diagrama de influência | com achados que não podem ser todos verdadeiros, dava zeros, e todas as opções eram as melhores | recusa esses achados com uma exceção ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e avise o usuário |
 | `FastLWApproximateEvaluation.evaluate(…)`, *Avaliar rede probabilística* | com achados que não podem ser todos verdadeiros, devolvia um resultado feito de zeros | lança `EvaluationException` ([#3188](https://github.com/UnBBayes/unbbayes/issues/3188)) | Capture a exceção e mostre a mensagem dela |

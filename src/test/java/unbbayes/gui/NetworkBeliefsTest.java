@@ -22,6 +22,8 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Container;
 import java.awt.Graphics2D;
+import unbbayes.draw.NodeBeliefs;
+import unbbayes.draw.ChoiceRows;
 import unbbayes.controller.NetworkController;
 import javax.swing.JTable;
 import java.awt.event.KeyListener;
@@ -571,6 +573,99 @@ public class NetworkBeliefsTest {
 		EdtTestSupport.runOnEdt(() -> assertTrue(heard(after), heard(after).startsWith("After, after the best choice. ")));
 	}
 
+	/** Where the plan runs out of memory, the beliefs stay, and the nodes after the decision say what to do (#2993). */
+	@Test
+	public void aPlanThatFailsKeepsTheBeliefs() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("no plan");
+		Node before = addNode(network, new ProbabilisticNode(), "Before", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		Node second = addNode(network, new DecisionNode(), "Second", 2);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(first, second));
+		network.addEdge(new Edge(after, utility));
+		network.addEdge(new Edge(second, utility));
+		fill(before, .3f, .7f);
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0, 5, 2);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) first, Observation.is(0)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(beliefs().getMostLikelyText(before), beliefs().getMostLikelyText(before).startsWith("s1"));
+			assertEquals("", beliefs().getMostLikelyText(first)); // made, and its number can't be trusted without the plan
+			assertTrue(heard(first), heard(first).contains("Decide Second first"));
+		});
+	}
+
+	/** After an update that failed, the cards go on saying what to do, also when they are drawn again (#2993). */
+	@Test
+	public void afterAFailedUpdateTheCardsStillSayWhatToDo() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("failed");
+		Node first = addNode(network, new DecisionNode(), "First", 2), after = addNode(network, new ProbabilisticNode(), "After", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getController().getSENController().setErrorReporter((title, message) -> { });
+			beliefs().beforePlan = () -> {
+				throw new InternalError("an error that the plan doesn't expect");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+			beliefs().beliefsChanged(); // as after anything that doesn't run an update
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+		});
+	}
+
+	/** Without a plan, the sentences name the decision that is made first, wherever it stands in the file (#2993). */
+	@Test
+	public void withoutAPlanTheCardsNameTheFirstDecision() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("later one first");
+		Node second = addNode(network, new DecisionNode(), "Second", 2), first = addNode(network, new DecisionNode(), "First", 2);
+		Node after = addNode(network, new ProbabilisticNode(), "After", 2), utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, second));
+		network.addEdge(new Edge(second, after));
+		network.addEdge(new Edge(after, utility));
+		fill(after, .5f, .5f, .2f, .8f);
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(after), heard(after).contains("Decide First first"));
+			assertTrue(heard(second), heard(second).contains("Decide First first"));
+		});
+	}
+
 	/** Sets the values of the node's table, which gets the node's parents from the arcs. */
 	private static void fill(Node node, float... values) {
 		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
@@ -591,6 +686,78 @@ public class NetworkBeliefsTest {
 		}
 		network.addNode(node);
 		return node;
+	}
+
+	/** Without a plan, a decision with one of two options ruled out is made, and the ruled-out one isn't shown as chosen. */
+	@Test
+	public void anOptionThatIsRuledOutIsNotTheChosenOne() throws Throwable {
+		Node[] nodes = openWithoutPlan(2);
+		EdtTestSupport.runOnEdt(() -> {
+			java.lang.reflect.Field field = NetworkBeliefs.class.getDeclaredField("shown");
+			field.setAccessible(true);
+			List<ChoiceRows.Row> rows = ((NodeBeliefs) field.get(beliefs())).getChoices(nodes[0]);
+			assertEquals(Arrays.asList("\u2013", null), rows.stream().map(ChoiceRows.Row::getChoice).collect(Collectors.toList()));
+			assertTrue("none is chosen", rows.stream().noneMatch(ChoiceRows.Row::isBest));
+		});
+	}
+
+	/** Ruling out one of three options leaves the decision open: without a plan, what follows it still has no numbers. */
+	@Test
+	public void rulingOutAnOptionDoesNotMakeTheDecision() throws Throwable {
+		Node[] nodes = openWithoutPlan(3);
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(heard(nodes[1]), heard(nodes[1]).contains("Decide First first"));
+			assertFalse(heard(nodes[1]), heard(nodes[1]).contains("%"));
+		});
+	}
+
+	/** First, then After and a utility. The first option of First is ruled out, and the plan fails as Beliefs opens. */
+	private Node[] openWithoutPlan(int options) throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("no plan");
+		Node first = addNode(network, new DecisionNode(), "First", options), after = addNode(network, new ProbabilisticNode(), "After", 2);
+		Node utility = addNode(network, new UtilityNode(), "U", 0);
+		network.addEdge(new Edge(first, after));
+		network.addEdge(new Edge(after, utility));
+		PotentialTable chances = ((ProbabilisticNode) after).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 0.5f);
+		}
+		fill(utility, 10, 0);
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) first, Observation.isNot(0)));
+		EdtTestSupport.runOnEdt(() -> {
+			beliefs().beforePlan = () -> {
+				throw new OutOfMemoryError("as a large diagram can");
+			};
+			beliefs().open(false);
+		});
+		long end = System.currentTimeMillis() + 10000;
+		while (window.isCompiling() && System.currentTimeMillis() < end) {
+			Thread.sleep(20);
+		}
+		return new Node[] { first, after };
+	}
+
+	/** A state that was observed gets a row on its card even when it is unlikely; a state that was ruled out doesn't need one. */
+	@Test
+	public void aStateThatIsRuledOutTakesNoRowOfItsOwn() throws Throwable {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("many states");
+		Node a = addNode(network, new ProbabilisticNode(), "A", 12);
+		PotentialTable chances = ((ProbabilisticNode) a).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 1f / 12);
+		}
+		open(network);
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> beliefs().observe((TreeVariable) a, Observation.isNot(11)));
+		await(() -> !beliefs().getUpdates().isRunning());
+		EdtTestSupport.runOnEdt(() -> {
+			java.lang.reflect.Field field = NetworkBeliefs.class.getDeclaredField("shown");
+			field.setAccessible(true);
+			List<Integer> ranking = ((NodeBeliefs) field.get(beliefs())).getRanking(a, 5);
+			assertTrue("" + ranking, ranking.indexOf(11) >= 5);
+		});
 	}
 
 	/** Decisions have a part of their own in the list, above the nodes, in the order in which they are taken (#2993). */

@@ -311,6 +311,8 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 									|| getJunctionTree() == null
 									|| getJunctionTree().getCliques() == null
 									|| getJunctionTree().getCliques().isEmpty()
+									// the tree was refused: only a compilation from the start is sure to be right (#4482)
+									|| getNet().getParentRemovedSinceCompile() != null
 									// the dynamic compilation only looks at nodes and arcs: it would keep the old
 									// potentials of a node whose table changed, and gets new nodes with parents wrong (issue #578)
 									// with the protection off, the tables aren't compared, but not all changes of arcs can be reused (issue #4470)

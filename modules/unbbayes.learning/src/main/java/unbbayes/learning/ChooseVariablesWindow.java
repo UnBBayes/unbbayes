@@ -45,6 +45,17 @@ public class ChooseVariablesWindow extends JDialog {
 	 *            A NodeList with the variable read on the file
 	 */
 	public ChooseVariablesWindow(ArrayList<Node> variables) {
+		this(variables, (Node) null);
+	}
+
+	/**
+	 * As {@link #ChooseVariablesWindow(ArrayList)}, with one variable that can't be left out: the class variable of TAN and
+	 * BAN (#3432). Its box is ticked and can't be changed.
+	 *
+	 * @param variables the variables read on the file
+	 * @param required  the variable that stays; null if all can be left out
+	 */
+	ChooseVariablesWindow(ArrayList<Node> variables, Node required) {
 		super(LearningWindows.owner(), LearningWindows.title(), true);
 		setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 		Container container = getContentPane();
@@ -57,7 +68,12 @@ public class ChooseVariablesWindow extends JDialog {
 		LearningNode variable;
 		for (int i = 0; i < length; i++) {
 			variable = (LearningNode) variablesVector.get(i);
-			choosePanel.add(new JCheckBox(variable.getName(), true));
+			JCheckBox box = new JCheckBox(variable.getName(), true);
+			if (variable == required) {
+				box.setEnabled(false);
+				box.setToolTipText(LearningWindows.text("classVariableAlwaysUsed"));
+			}
+			choosePanel.add(box);
 		}
 		ok = new JButton(LearningWindows.text("ok"));
 		centerPanel = new JPanel(new GridLayout(1, 2, 10, 10));

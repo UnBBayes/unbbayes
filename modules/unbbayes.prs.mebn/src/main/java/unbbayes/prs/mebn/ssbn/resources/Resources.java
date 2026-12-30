@@ -34,6 +34,7 @@ public class Resources extends ListResourceBundle {
 		{"NoNetworkDefined","No Probabilistic Network was defined. Create it first."},
 		{"DefaultNetworkName","AutomaticallyCreatedNet"},
 		{"IncompatibleNetworks","Parents and childs belong to different networks"},
+		{"TooManyNodes", "The question needs more than {0} nodes, so it was stopped. To allow more, raise \"{1}\" in the options of the window, in the settings of the algorithm."},
 		{"RecursiveLimit","Recursivity limit has been overlapped"}, 
 		{"OrdVariableProblemLimit","For this implementation only one ord. variable search is possible"}, 
 		{"ContextNodeSearchDontFound","Search context node dont found"}, 

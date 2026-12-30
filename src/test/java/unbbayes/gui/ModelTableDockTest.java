@@ -1,5 +1,16 @@
 package unbbayes.gui;
 
+import javax.swing.JToolBar;
+import com.formdev.flatlaf.util.UIScale;
+import unbbayes.gui.table.TableFill;
+import unbbayes.gui.table.CasesPerPage;
+import javax.swing.JTabbedPane;
+import javax.swing.JPanel;
+import javax.swing.JButton;
+import java.util.prefs.Preferences;
+import java.util.Arrays;
+import java.awt.Dimension;
+import java.awt.BorderLayout;
 import java.awt.event.InputEvent;
 import javax.swing.Action;
 import javax.swing.JViewport;
@@ -312,6 +323,71 @@ public class ModelTableDockTest {
 		});
 	}
 
+	/** States named 0 and 1 are not probabilities: a copy of ours that has them leaves them aside among the numbers. */
+	@Test
+	public void namesThatAreNumbersAreNotPastedAsProbabilities() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			((ProbabilisticNode) node("A")).setStateAt("0", 0);
+			((ProbabilisticNode) node("A")).setStateAt("1", 1);
+			tableOf("A").setValue(0, 0.3f);
+			tableOf("A").setValue(1, 0.7f);
+			assertTrue(window.openTable(node("A")));
+		});
+		settle();
+		String[] copied = new String[1];
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.selectAll();
+			copied[0] = copy(table);
+			assertTrue(copied[0], copied[0].startsWith("0\t"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false);
+			paste(table, copied[0]);
+			assertEquals(0.3f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(0.7f, tableOf("D").getValue(1), 1e-6f);
+			assertEquals("the next case stays", 0.8f, tableOf("D").getValue(2), 1e-6f);
+			// a block from elsewhere goes in as it is
+			table.changeSelection(0, 1, false, false);
+			paste(table, "0\t0.4\n1\t0.6\n");
+			assertEquals(0f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(0.4f, tableOf("D").getValue(2), 1e-6f);
+			// the same in pages, where the names are a column of the table
+			window.getController().getSENController().setGUIPotentialTableFactory(new PagedGUIPotentialTableFactoryImpl());
+			window.getController().createTable(node("A"));
+			assertTrue(window.openTable(node("A")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			tableOf("A").setValue(0, 0.2f);
+			tableOf("A").setValue(1, 0.8f);
+			window.getController().createTable(node("A"));
+			assertTrue(window.openTable(node("A")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.selectAll();
+			copied[0] = copy(table);
+			assertTrue(copied[0], copied[0].startsWith("0\t"));
+			window.getController().createTable(node("D"));
+			assertTrue(window.openTable(node("D")));
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JTable table = window.getTable().getTable();
+			table.changeSelection(0, 1, false, false);
+			paste(table, copied[0]);
+			assertEquals(0.2f, tableOf("D").getValue(0), 1e-6f);
+			assertEquals(0.8f, tableOf("D").getValue(1), 1e-6f);
+		});
+	}
+
 	private static void press(JTable table, String key) {
 		table.getActionMap().get(key).actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, key));
 	}
@@ -373,6 +449,243 @@ public class ModelTableDockTest {
 			assertFalse(window.getTable().getTable().editCellAt(1, 1));
 			assertFalse(named(dock(), "modelTableFill").isVisible());
 		});
+	}
+
+	/** The pages of a table stand on its title line and count cases; Enter and Tab go on to the next page (#2039). */
+	@Test
+	public void theTitleLineHasThePagesOfAPagedTable() throws Throwable {
+		Preferences node = Preferences.userRoot().node("unbbayes-test-case-pages");
+		CasesPerPage.useNodeForTests(node);
+		try {
+			CasesPerPage.set(10);
+			open("new", new FlatLightLaf(), wide());
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				window.getController().getSENController()
+						.setGUIPotentialTableFactory(new PagedGUIPotentialTableFactoryImpl());
+				window.getController().createTable(node("Result"));
+				assertTrue(window.openTable(node("Result")));
+			});
+			settle();
+			assertPage("1", "to 10 of 36");
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(11, window.getTable().getTable().getColumnCount());
+				assertTrue("its own first column", window.getTable().getTable().getColumnModel().getColumn(0).getWidth() > 0);
+				assertFalse(((JButton) named(dock().getPlace(), "modelPagePrevious")).isEnabled());
+				((JButton) named(dock().getPlace(), "modelPageNext")).doClick(0);
+			});
+			settle();
+			assertPage("11", "to 20 of 36");
+			EdtTestSupport.runOnEdt(() -> {
+				JTable table = window.getTable().getTable();
+				table.changeSelection(1, table.getColumnCount() - 1, false, false);
+				press(table, "numberBelow");
+			});
+			settle();
+			assertPage("21", "to 30 of 36");
+			EdtTestSupport.runOnEdt(() -> {
+				JTable table = window.getTable().getTable();
+				assertEquals("the first number of the new page", 1, table.getSelectedColumn());
+				assertEquals(0, table.getSelectedRow());
+				table.changeSelection(1, table.getColumnCount() - 1, false, false);
+				press(table, "numberAfter");
+			});
+			settle();
+			assertPage("27", "to 36 of 36"); // the last page is a whole one
+			EdtTestSupport.runOnEdt(() -> dock().getActionMap().get("previousCases").actionPerformed(null));
+			settle();
+			assertPage("17", "to 26 of 36");
+			EdtTestSupport.runOnEdt(() -> type("modelPageFirst", "999"));
+			settle();
+			assertPage("27", "to 36 of 36");
+			EdtTestSupport.runOnEdt(() -> window.getNetWindowEdition().showColumn(34));
+			settle();
+			EdtTestSupport.runOnEdt(() -> assertEquals("case 35 on the last page", 9, window.getTable().getTable().getSelectedColumn()));
+			EdtTestSupport.runOnEdt(() -> {
+				JTextField first = (JTextField) named(dock().getPlace(), "modelPageFirst");
+				String said = first.getText();
+				first.setText("500");
+				first.getActionMap().get("pageNumber").actionPerformed(null);
+				assertEquals("Esc", said, first.getText());
+				first.setText("500");
+				for (FocusListener each : first.getFocusListeners()) {
+					each.focusLost(new FocusEvent(first, FocusEvent.FOCUS_LOST));
+				}
+				assertEquals("left without Enter", said, first.getText());
+			});
+			// only a whole number is taken, and a page has no more cases than it can show
+			EdtTestSupport.runOnEdt(() -> {
+				for (String part : new String[] {"1,5", "1 000", "1e3", "2.5", "12abc"}) {
+					type("modelPagePerPage", part);
+					assertEquals(part, 10, CasesPerPage.get());
+					assertEquals(part, "10", ((JTextField) named(dock().getPlace(), "modelPagePerPage")).getText());
+				}
+				type("modelPagePerPage", "1000000");
+				assertEquals(CasesPerPage.MOST, CasesPerPage.get());
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> {
+				JLabel said = (JLabel) named(dock().getPlace(), "modelTableProblem");
+				assertTrue(said.getText(), said.getText().contains("at most 500 cases"));
+				node.putInt("casesOnAPage", 1_000_000); // kept by an earlier build
+				assertEquals(CasesPerPage.MOST, CasesPerPage.get());
+				type("modelPagePerPage", "10");
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> type("modelPageFirst", "999"));
+			settle();
+			assertPage("27", "to 36 of 36");
+			// each width is set here: the window of a test starts as wide as its screen lets it
+			width(1900);
+			EdtTestSupport.runOnEdt(() -> assertTrue("on the title line", pagesBesideTitle()));
+			width(700);
+			EdtTestSupport.runOnEdt(() -> assertFalse("a line of their own, under the title", pagesBesideTitle()));
+			width(1900);
+			EdtTestSupport.runOnEdt(() -> assertTrue("back on the title line", pagesBesideTitle()));
+			EdtTestSupport.runOnEdt(() -> {
+				typeInCell("abc"); // no number: refused, so the page stays
+				((JButton) named(dock().getPlace(), "modelPagePrevious")).doClick(0);
+			});
+			settle();
+			assertPage("27", "to 36 of 36");
+			EdtTestSupport.runOnEdt(() -> {
+				typeInCell("0.9");
+				((JButton) named(dock().getPlace(), "modelPagePrevious")).doClick(0);
+			});
+			settle();
+			assertPage("17", "to 26 of 36");
+			EdtTestSupport.runOnEdt(() -> assertEquals("what was being typed counts", 0.9f,
+					((ProbabilisticNode) node("Result")).getProbabilityFunction().getValue(26 * 2), 0.0001f));
+			EdtTestSupport.runOnEdt(() -> {
+				typeInCell("0.3"); // on a later page
+				assertTrue(window.getTable().getTable().getCellEditor().stopCellEditing());
+			});
+			settle();
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+			settle();
+			EdtTestSupport.runOnEdt(() -> assertEquals("undone", 0.5f,
+					((ProbabilisticNode) node("Result")).getProbabilityFunction().getValue(16 * 2), 0.0001f));
+			assertPage("17", "to 26 of 36");
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().fillTable(node("Result"), TableFill.SAME));
+			settle();
+			assertPage("17", "to 26 of 36");
+			EdtTestSupport.runOnEdt(() -> type("modelPagePerPage", "36"));
+			settle();
+			assertPage("1", "to 36 of 36");
+			assertEquals("remembered", 36, CasesPerPage.get());
+		} finally {
+			CasesPerPage.useNodeForTests(null);
+			node.removeNode();
+		}
+	}
+
+	private void assertPage(String first, String rest) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(first, ((JTextField) named(dock().getPlace(), "modelPageFirst")).getText());
+			Container pages = (Container) named(dock().getPlace(), "modelTablePages");
+			assertTrue(rest, Arrays.stream(pages.getComponents())
+					.anyMatch(part -> part instanceof JLabel && rest.equals(((JLabel) part).getText())));
+		});
+	}
+
+	private void width(int wide) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setSize(wide, 900);
+			frame.validate();
+		});
+		settle();
+	}
+
+	/** @return whether the pages stand on the title line of the table's area */
+	private boolean pagesBesideTitle() {
+		Component pages = named(dock().getPlace(), "modelTablePages");
+		Component title = named(dock().getPlace(), "modelTableTitle");
+		int apart = SwingUtilities.convertPoint(pages, 0, pages.getHeight() / 2, dock().getPlace()).y
+				- SwingUtilities.convertPoint(title, 0, title.getHeight() / 2, dock().getPlace()).y;
+		return Math.abs(apart) < title.getHeight();
+	}
+
+	/** Types a number in the first cell of the table, without Enter. */
+	private void typeInCell(String text) {
+		JTable table = window.getTable().getTable();
+		table.changeSelection(0, 1, false, false);
+		assertTrue(table.editCellAt(0, 1));
+		((JTextField) table.getEditorComponent()).setText(text);
+	}
+
+	private void type(String field, String text) {
+		JTextField in = (JTextField) named(dock().getPlace(), field);
+		in.setText(text);
+		in.postActionEvent();
+	}
+
+	/** A plug-in's tabs are buttons on the title line; only the first tab's table has totals, and a taller tab gets its height. */
+	@Test
+	public void theTitleLineHasTheTabsOfAPlugin() throws Throwable {
+		open("new", new FlatLightLaf(), asia());
+		settle();
+		JTable own = new JTable(2, 3);
+		JTable other = new JTable(2, 3);
+		JTabbedPane tabs = new JTabbedPane();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.openTable(node("D")));
+			tabs.addTab("Table", new JScrollPane(own));
+			JPanel tall = new JPanel(new BorderLayout());
+			tall.add(new JScrollPane(other));
+			tall.setPreferredSize(new Dimension(300, 260));
+			tabs.addTab("Noisy", tall);
+			tabs.addTab("Frequency", new JPanel(new BorderLayout())); // asks for no height
+			PagedGUIPotentialTableFactoryImpl factory = new PagedGUIPotentialTableFactoryImpl(
+					((ProbabilisticNode) node("D")).getProbabilityFunction());
+			tabs.addTab("Opinions", factory.makeTable().getTopComponent());
+			dock().show(tabs, node("D"));
+		});
+		settle();
+		int[] low = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("the content only", tabs.getSelectedComponent().getPreferredSize(), tabs.getPreferredSize());
+			assertTrue(named(dock().getPlace(), "modelTableFill").isVisible());
+			assertEquals(1, count(dock().getPlace(), ColumnTotals.class));
+			low[0] = dock().getPlace().getHeight();
+			((AbstractButton) named(dock().getPlace(), "modelTableTab1")).doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("no Fill for a plug-in's table", named(dock().getPlace(), "modelTableFill").isVisible());
+			assertEquals(1, count(dock().getPlace(), ColumnTotals.class));
+			assertTrue(dock().getPlace().getHeight() + " after " + low[0], dock().getPlace().getHeight() > low[0]);
+			((AbstractButton) named(dock().getPlace(), "modelTableTab2")).doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("a usable height", tabs.getHeight() >= UIScale.scale(100));
+			((AbstractButton) named(dock().getPlace(), "modelTableTab3")).doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("its own pages, not the title line's", 1, count((Container) tabs.getSelectedComponent(), JToolBar.class));
+			assertTrue(shownBar((Container) tabs.getSelectedComponent()));
+			((AbstractButton) named(dock().getPlace(), "modelTableTab0")).doClick(0);
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue(named(dock().getPlace(), "modelTableFill").isVisible()));
+	}
+
+	private static boolean shownBar(Container in) {
+		for (Component child : in.getComponents()) {
+			if (child instanceof JToolBar ? child.isShowing() : child instanceof Container && shownBar((Container) child)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static int count(Container in, Class<?> type) {
+		int found = type.isInstance(in) ? 1 : 0;
+		for (Component child : in.getComponents()) {
+			found += child instanceof Container ? count((Container) child, type) : type.isInstance(child) ? 1 : 0;
+		}
+		return found;
 	}
 
 	/** Result depends on two nodes with long names and many states, which makes a table of 36 columns. */

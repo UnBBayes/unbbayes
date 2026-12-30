@@ -1,5 +1,7 @@
 package unbbayes.prs.mebn.ssbn;
 
+import unbbayes.util.ResourceController;
+import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -191,6 +193,10 @@ public class BuilderStructureImpl implements IBuilderStructure{
 					e.printStackTrace();
 					throw e; 
 				} 
+				// checked here, after every node, because not every way of adding a parent looks at the limit (#3281)
+				if (numNodesCreatedInLastBuild > maxNumberNodes) {
+					throw new SSBNNodeGeneralException(tooManyNodes(maxNumberNodes));
+				}
 			}
 			
 			//Update list of not finished nodes 
@@ -1382,7 +1388,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			
 			if(numNodesCreatedInLastBuild > maxNumberNodes){
 				//TODO define exception
-				throw new SSBNNodeGeneralException("Max of nodes created: " + numNodesCreatedInLastBuild); 
+				throw new SSBNNodeGeneralException(tooManyNodes(maxNumberNodes)); 
 			}
 			
 			//------- CODE EXECUTED ONLY WHEN THE CHAIN STRATEGY IS ACTIVE ---------
@@ -1516,7 +1522,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		
 		// check limit of nodes
 		if(numNodesCreatedInLastBuild > maxNumberNodes){
-			throw new SSBNNodeGeneralException("Max of nodes created: " + numNodesCreatedInLastBuild); 
+			throw new SSBNNodeGeneralException(tooManyNodes(maxNumberNodes)); 
 		}
 		
 		if (addToMFragInstance) {
@@ -1632,7 +1638,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 
 			if(numNodesCreatedInLastBuild > maxNumberNodes){
 				//TODO define exception
-				throw new SSBNNodeGeneralException("Max of nodes created: " + numNodesCreatedInLastBuild); 
+				throw new SSBNNodeGeneralException(tooManyNodes(maxNumberNodes)); 
 			}
 			if (addToMFragInstance) {
 				newNode = addNodeToMFragInstance(oldNode, newNode);
@@ -1805,6 +1811,18 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	 */
 	protected void setNumNodesCreatedInLastBuild(long numNodesCreatedInLastBuild) {
 		this.numNodesCreatedInLastBuild = numNodesCreatedInLastBuild;
+	}
+
+	/**
+	 * @param limit the most nodes that a question's network may have
+	 * @return what to tell the user whose question needs more: it names the option that raises the limit
+	 */
+	public static String tooManyNodes(long limit) {
+		ResourceController resources = ResourceController.newInstance();
+		return MessageFormat.format(
+				resources.getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName()).getString("TooManyNodes"),
+				String.valueOf(limit),
+				resources.getBundle(unbbayes.gui.mebn.resources.Resources.class.getName()).getString("recursiveLimitBorderTitle"));
 	}
 
 	/**

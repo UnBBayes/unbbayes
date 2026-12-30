@@ -264,6 +264,7 @@ make_image() {
 	opts="$opts --java-options --add-opens=java.base/java.security=ALL-UNNAMED"
 	opts="$opts --java-options --add-opens=java.base/java.net=ALL-UNNAMED"
 	opts="$opts --java-options --add-exports=java.xml/com.sun.org.apache.xml.internal.serialize=ALL-UNNAMED"
+	opts="$opts --java-options --enable-native-access=ALL-UNNAMED" # FlatLaf's native library (#3123)
 	case "$platform" in
 	macos-*) opts="$opts --java-options --add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED" ;;
 	esac

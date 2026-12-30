@@ -48,6 +48,9 @@ describe('Home', () => {
       if (url.startsWith('/api/networks?')) {
         return Promise.resolve(networks());
       }
+      if (url === '/api/gallery') {
+        return Promise.resolve(new Response('', { status: 404 })); // the gallery is off
+      }
       calls.push({ url, init });
       return Promise.resolve(other());
     }) as unknown as typeof fetch;

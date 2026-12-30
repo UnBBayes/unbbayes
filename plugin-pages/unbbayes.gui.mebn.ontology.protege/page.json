@@ -30,6 +30,16 @@
       "pt": "em uma aba da janela de um modelo PR-OWL 2"
     }
   },
+  "goodToKnow": [
+    {
+      "en": "Protégé's OntoGraf tab and import view, which draw the ontology as a graph, are not offered.",
+      "pt": "A aba e a vista de importações OntoGraf do Protégé, que desenham a ontologia como grafo, não são oferecidas."
+    },
+    {
+      "en": "If an old layout shows Couldn't load view plugin, close the panel; it returns the next time you open UnBBayes.",
+      "pt": "Se um layout antigo mostrar Couldn't load view plugin, feche o painel; ele volta quando abrir o UnBBayes de novo."
+    }
+  ],
   "reads": [".ubf", ".owl"],
   "tutorial": {
     "en": "docs/tutorials/prowl2.md#the-protégé-editor",

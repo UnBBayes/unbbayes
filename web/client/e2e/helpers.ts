@@ -141,3 +141,6 @@ export async function connect(page: Page, from: string, to: string) {
     }
   }
 }
+
+/** The start page as on a server with the gallery off, which shows the examples (the test server has it on, #1339). */
+export const galleryOff = (page: Page) => page.route('**/api/gallery', (route) => route.fulfill({ status: 404 }));

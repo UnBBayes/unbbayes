@@ -117,6 +117,8 @@ export interface Messages {
   distributionVariance: string;
   distributionConstant: (parent: string) => string;
   utilityDefault: string;
+  /** The same for somebody who only looks (#3892). */
+  utilityDefaultRead: string;
   utilityHeading: string;
   utilityCellLabel: (row: number) => string;
   utilityMustBeNumber: string;
@@ -230,6 +232,10 @@ export interface Messages {
   cutStep: string;
   pasteStep: string;
   pasteTooLarge: string;
+  /** ⌘C on a student's copy, seen by the teacher of the homework (#3892). */
+  nodesNotCopied: string;
+  /** ⌘P on a student's copy, seen by the teacher of the homework (#3892). */
+  copyNotPrinted: string;
   shortcutCopy: string;
   shortcutCut: string;
   shortcutPaste: string;
@@ -590,6 +596,7 @@ const messages: Record<Locale, Messages> = {
     distributionVariance: 'Variance',
     distributionConstant: (parent: string) => `Multiplier of ${parent}`,
     utilityDefault: 'Every utility is still 0: type the payoff for each combination.',
+    utilityDefaultRead: 'Every utility is still 0.',
     utilityHeading: 'Utility',
     utilityCellLabel: (row: number) => `Utility, row ${row}`,
     utilityMustBeNumber: 'Each utility must be a number (negative values are fine).',
@@ -696,6 +703,8 @@ const messages: Record<Locale, Messages> = {
     cutStep: 'Cut',
     pasteStep: 'Paste',
     pasteTooLarge: 'Too much to paste at once: paste fewer nodes, or open the network as a file.',
+    nodesNotCopied: "Nodes of this copy can't be copied.",
+    copyNotPrinted: "This copy can't be printed.",
     shortcutCopy: 'Copy the selected nodes and the arcs between them',
     shortcutCut: 'Cut the selected nodes',
     shortcutPaste: 'Paste nodes, with their arcs and tables',
@@ -1045,6 +1054,7 @@ const messages: Record<Locale, Messages> = {
     distributionVariance: 'Variância',
     distributionConstant: (parent: string) => `Multiplicador de ${parent}`,
     utilityDefault: 'Todas as utilidades ainda são 0: digite o retorno de cada combinação.',
+    utilityDefaultRead: 'Todas as utilidades ainda são 0.',
     utilityHeading: 'Utilidade',
     utilityCellLabel: (row: number) => `Utilidade, linha ${row}`,
     utilityMustBeNumber: 'Cada utilidade deve ser um número (valores negativos são aceitos).',
@@ -1151,6 +1161,8 @@ const messages: Record<Locale, Messages> = {
     cutStep: 'Recortar',
     pasteStep: 'Colar',
     pasteTooLarge: 'É muito para colar de uma vez: cole menos nós ou abra a rede como arquivo.',
+    nodesNotCopied: 'Os nós desta cópia não podem ser copiados.',
+    copyNotPrinted: 'Esta cópia não pode ser impressa.',
     shortcutCopy: 'Copiar os nós selecionados e os arcos entre eles',
     shortcutCut: 'Recortar os nós selecionados',
     shortcutPaste: 'Colar nós, com seus arcos e tabelas',

@@ -53,6 +53,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"errorTitle","Erro"},
 		{"chooseVariablesLabel","Marque as variáveis a incluir na rede bayesiana"},
 		{"chooseClassVariableLabel","Escolha a variável de classe"},
+		{"classVariableAlwaysUsed","A vari\u00e1vel de classe \u00e9 sempre usada"},
 		{"chooseClassVariableError","Escolha a variável a ser predita."},
 		{"compactFileQuestion","Este é um arquivo compactado (uma coluna conta quantas vezes cada linha ocorre)?"},
 		{"compactChooseLabel","Selecione a coluna com as frequências"},

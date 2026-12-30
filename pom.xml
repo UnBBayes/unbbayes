@@ -271,6 +271,9 @@
 							<!-- the PR-OWL 2 Protégé plug-in embeds Protégé 4.1 on Felix 2.0, which reaches into these
 								packages by reflection; without them it cannot start on Java 9+ (issue #585) -->
 							<Add-Opens>java.base/java.security java.base/java.net</Add-Opens>
+							<!-- FlatLaf loads its native library with System.load: without this, Java 24 and later warn about it and
+								a later one will block it (issue #3123). Older versions ignore the entry. -->
+							<Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
 						</manifestEntries>
 					</archive>
 				</configuration>

@@ -22,7 +22,7 @@ For each module that `modules/pom.xml` builds, the script:
 ### Both plug-in loaders (#2395)
 
 ```sh
-tools/plugin-check/check-plugins.sh --loader both   # also jpf or own; without it, UnBBayes' default loader
+tools/plugin-check/check-plugins.sh --loader both   # also jpf or own; without it, UnBBayes' default loader (its own)
 ```
 
 With `both`, each download is checked once with JPF's loader and once with ours, and the two must agree: the verdict,
@@ -31,7 +31,7 @@ what `getResource` and `getResources` give for resources in more than one place.
 `DIFF plug-in …, class …: loader jpf gives …; loader own gives …` and fails the check, also for a known failure. One more
 download holds every ZIP together. To compare on Java 25 too, run it again with `JAVA_HOME` pointing there.
 
-`--loader together` is the light form that pull requests use, to save CI time: each ZIP is checked with the default
+`--loader together` is the light form that pull requests use, to save CI time: each ZIP is checked with UnBBayes' own
 loader alone, and the two loaders are compared only in the download with every ZIP. The nightly Build runs `both`.
 
 It prints `OK`, `FAIL` with the reasons, or `SKIP` (a ZIP without `plugin.xml`, i.e. a stand-alone program),
@@ -124,11 +124,11 @@ poms" in `modules/README.md`.
 
 ## Extension check (source files)
 
-`unbbayes.tools.ExtensionConnectionCheck` (issue #1249) needs no build either. JPF **silently leaves out** an
+`unbbayes.tools.ExtensionConnectionCheck` (issue #1249) needs no build either. The loader (as JPF did) **leaves out** an
 extension that uses a parameter its extension point does not declare, or that breaks a parameter's multiplicity: the
 panel, menu entry or algorithm is just not offered, and every other test stays green (pull request #645 lost three
 Noisy-MAX tabs that way). The check registers the core's shipped `plugins/unbbayes.core/plugin.xml` with the
-descriptors of one `plugins` folder at a time (the core's, and each module's) in a JPF registry, as UnBBayes does
+descriptors of one `plugins` folder at a time (the core's, and each module's) in the loader's registry, as UnBBayes does
 at start, and reports each extension that is not connected to its point, with the reason (the undeclared parameter,
 or the multiplicity). It runs as `ExtensionConnectionCheckTest` in the core's tests; `extension-baseline.txt` lists
 the known cases (none today) and can only shrink. To run it by hand, with the test classes on the class path:

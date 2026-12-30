@@ -197,6 +197,9 @@ public class CSVLikelihoodEvidenceTesting extends CSVLikelihoodEvidenceParameter
 					"The state " + classVarValue + " was not found in the class variable " + getClassVariable());
 		}
 
+		// each record starts without the findings of the one before, also where it has an empty cell (#4282)
+		algorithm.reset();
+
 		// iterate on other columns
 		// (assuming that the class variable was in the column 0)
 		for (int column = 1; column < record.size(); column++) {

@@ -11,6 +11,8 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.io.InputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -417,6 +419,36 @@ public class OptionsWindowTest {
 			assertSame(options, editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins()));
 			assertTrue(isOn(ID + ".sampler") && isOn(ID + ".base"));
 			click("ok");
+		});
+	}
+
+	/** After <i>Reload plug-ins</i>, the algorithm in use is of another class than the listed one, with the same name (#3281). */
+	@Test
+	public void theAlgorithmOfAPluginThatWasLoadedAgainStaysChosen() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		ClassLoader again = new ClassLoader(getClass().getClassLoader()) {
+			@Override
+			protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+				if (!name.equals(Sampler.class.getName())) {
+					return super.loadClass(name, resolve);
+				}
+				try (InputStream in = getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+					byte[] code = in.readAllBytes();
+					return defineClass(name, code, 0, code.length);
+				} catch (IOException e) {
+					throw new ClassNotFoundException(name, e);
+				}
+			}
+		};
+		ISSBNGenerator reloaded = (ISSBNGenerator) again.loadClass(Sampler.class.getName()).getConstructor().newInstance();
+		assertTrue(reloaded.getClass() != Sampler.class);
+		on(() -> {
+			classic().setSSBNGenerator(reloaded);
+			editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins());
+			assertTrue(isOn(ID + ".sampler"));
+			click("ok");
+			assertEquals(Sampler.class.getName(), used().getSSBNGenerator().getClass().getName());
 		});
 	}
 

@@ -8,6 +8,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +41,9 @@ public class PagedGUIPotentialTableFactoryImpl
 		extends GUIPotentialTableFactoryImpl implements IPagedGUIPotentialTableFactory {
 
 	private int defaultPageSize = 32;
+
+	/** A client property of a page's table in the window of Core 5.0: its {@link PagedGUIPotentialTableImpl}. */
+	public static final String PAGES = "unbbayes.gui.table.pages";
 
 	/**
 	 * Default constructor
@@ -150,6 +154,11 @@ public class PagedGUIPotentialTableFactoryImpl
 			super();
 			this.potentialTable = potentialTable;
 			this.pageSize = pageSize;
+			if (WindowStyle.current() == WindowStyle.NEW && potentialTable != null && potentialTable.variableCount() > 0) {
+				// the new window counts cases, and remembers the user's number (#2039)
+				long cells = (long) CasesPerPage.get() * ((Node) potentialTable.getVariableAt(0)).getStatesSize();
+				this.pageSize = (int) Math.min(cells, potentialTable.tableSize());
+			}
 			try {
 				initComponent();
 			} catch (Exception e) {
@@ -521,6 +530,27 @@ public class PagedGUIPotentialTableFactoryImpl
 			fillWithPagedTableChangeListener(table);
 
 			this.setTable(table);
+			if (whenBuilt != null) {
+				whenBuilt.accept(table);
+			}
+		}
+
+		/** the row above the table with the arrows and the two fields */
+		private transient JToolBar bar;
+
+		/** Takes away the row above the table: whoever asks has the pages somewhere else (#2987). */
+		public void hideBar() {
+			if (bar != null) {
+				bar.setVisible(false);
+			}
+		}
+
+		/** run with the table of each page that is built from now on */
+		private transient Consumer<JTable> whenBuilt;
+
+		/** @param action told each new page's table, which has a model of its own */
+		public void setWhenBuilt(Consumer<JTable> action) {
+			whenBuilt = action;
 		}
 		
 
@@ -659,6 +689,10 @@ public class PagedGUIPotentialTableFactoryImpl
 			toolBar.add(pageSizeTextField);
 			
 			mainPanel.add(toolBar, BorderLayout.NORTH);
+			bar = toolBar;
+			if (WindowStyle.current() == WindowStyle.NEW) {
+				table.putClientProperty(PAGES, this); // the window may put the pages on a title line
+			}
 			
 			topComponent.setViewportView(mainPanel);
 			topComponent.updateUI();

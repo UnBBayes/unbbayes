@@ -275,6 +275,165 @@ public class PosteriorBoundsTest {
 		assertTrue("the random networks should leave some ranged row out", sawDropped > 0);
 	}
 
+	/** Findings that contradict each other are refused also where no table of theirs is needed for the answer (#4626). */
+	@Test
+	public void impossibleFindingsInALeftOutPartAreRefused() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("apart");
+		ProbabilisticNode x = twoStates(net, "X", null, 0.3f, 0.7f);
+		ProbabilisticNode a = twoStates(net, "A", null, 0.5f, 0.5f);
+		ProbabilisticNode b = twoStates(net, "B", a, 1f, 0f, 0f, 1f); // B is always A
+		Map<ProbabilisticNode, Integer> findings = new LinkedHashMap<ProbabilisticNode, Integer>();
+		findings.put(a, 0);
+		findings.put(b, 1);
+		assertRefusedZero(net, x, findings, RowRanges.none());
+
+		// findings that can be true still give the answer, with their part left out
+		findings.put(b, 0);
+		BoundsResult possible = PosteriorBounds.compute(net, x, findings, RowRanges.none());
+		assertEquals(0.3, possible.getLower(0), TOL);
+		assertEquals(0.3, possible.getUpper(0), TOL);
+
+		// impossible only at one corner of a range, in the part that is left out
+		assertRefusedZero(net, x, findings, RowRanges.builder().firstState(b, 0, 0.0, 0.5).build());
+		assertEquals(0.3, PosteriorBounds.compute(net, x, findings, RowRanges.builder().firstState(b, 0, 0.5, 1.0).build())
+				.getLower(0), TOL);
+	}
+
+	/** A row that may be anything, in a left-out part, doesn't refuse findings that are possible whatever it is (#4626). */
+	@Test
+	public void anUnknownRowInALeftOutPartIsNotRefused() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("unknown");
+		ProbabilisticNode a = twoStates(net, "A", null, 0.5f, 0.5f);
+		ProbabilisticNode b = twoStates(net, "B", a, 0.8f, 0.2f, 0.4f, 0.6f);
+		ProbabilisticNode c = twoStates(net, "C", b, 0.7f, 0.3f, 0.1f, 0.9f);
+		Map<ProbabilisticNode, Integer> findings = new LinkedHashMap<ProbabilisticNode, Integer>();
+		findings.put(b, 0);
+		BoundsResult result = PosteriorBounds.compute(net, c, findings,
+				RowRanges.builder().firstState(a, 0, 0.0, 1.0).build());
+		assertEquals(0.7, result.getLower(0), TOL);
+		assertEquals(0.7, result.getUpper(0), TOL);
+		// with B always A, the corner where A is the other state makes the finding impossible
+		ProbabilisticNetwork sure = new ProbabilisticNetwork("sure");
+		a = twoStates(sure, "A", null, 0.5f, 0.5f);
+		b = twoStates(sure, "B", a, 1f, 0f, 0f, 1f);
+		c = twoStates(sure, "C", b, 0.7f, 0.3f, 0.1f, 0.9f);
+		findings.clear();
+		findings.put(b, 0);
+		assertRefusedZero(sure, c, findings, RowRanges.builder().firstState(a, 0, 0.0, 1.0).build());
+	}
+
+	/** Ranged rows that the answer needs don't count against the corners tried for the left-out ones (#4626). */
+	@Test
+	public void keptRangedRowsDoNotRefuseAnUnknownLeftOutRow() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many");
+		ProbabilisticNode a = twoStates(net, "A", null, 0.5f, 0.5f);
+		ProbabilisticNode b = twoStates(net, "B", a, 0.8f, 0.2f, 0.4f, 0.6f);
+		ProbabilisticNode c = twoStates(net, "C", b, 0.7f, 0.3f, 0.1f, 0.9f);
+		RowRanges.Builder ranges = RowRanges.builder().firstState(a, 0, 0.0, 1.0);
+		ProbabilisticNode last = c;
+		for (int i = 0; i < 12; i++) { // a chain under C whose end is the node asked about
+			last = twoStates(net, "D" + i, last, 0.7f, 0.3f, 0.2f, 0.8f);
+			ranges.firstState(last, 0, 0.6, 0.8);
+		}
+		Map<ProbabilisticNode, Integer> findings = new LinkedHashMap<ProbabilisticNode, Integer>();
+		findings.put(b, 0);
+		BoundsResult result = PosteriorBounds.compute(net, last, findings, ranges.build());
+		assertEquals(12, result.getUsedRows().size());
+		assertTrue(result.getLower(0) > 0);
+	}
+
+	/** Many findings that are all possible are not refused, however small their probability together (#4626). */
+	@Test
+	public void manyUnlikelyFindingsInALeftOutPartAreNotRefused() {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("unlikely");
+		ProbabilisticNode q = twoStates(net, "Q", null, 0.3f, 0.7f);
+		Map<ProbabilisticNode, Integer> findings = new LinkedHashMap<ProbabilisticNode, Integer>();
+		for (int i = 0; i < 1100; i++) {
+			findings.put(twoStates(net, "F" + i, null, 0.01f, 0.99f), 0);
+		}
+		assertEquals(0.3, PosteriorBounds.compute(net, q, findings, RowRanges.none()).getLower(0), TOL);
+	}
+
+	/**
+	 * The search of #4275: in random networks with tables of 0 and 1, findings that can't all be true are always refused,
+	 * whatever node is asked about, and findings that can give the same bounds as with every table kept.
+	 */
+	@Test
+	public void impossibleFindingsAreRefusedOnRandomNetworks() {
+		Random rnd = new Random(4626);
+		int impossible = 0;
+		for (long seed = 1; impossible < 300 && seed < 20000; seed++) {
+			ProbabilisticNetwork net = InferenceHuntSupport.randomNet(seed, 3 + (int) (seed % 5), 2, 2, 3);
+			List<ProbabilisticNode> nodes = new ArrayList<ProbabilisticNode>();
+			for (Object n : net.getNodes()) {
+				nodes.add((ProbabilisticNode) n);
+			}
+			for (ProbabilisticNode n : nodes) { // half of the nodes follow their parents without chance
+				if (rnd.nextBoolean()) {
+					int states = n.getStatesSize();
+					for (int row = 0; row < n.getProbabilityFunction().tableSize() / states; row++) {
+						int sure = rnd.nextInt(states);
+						for (int s = 0; s < states; s++) {
+							n.getProbabilityFunction().setValue(row * states + s, s == sure ? 1f : 0f);
+						}
+					}
+				}
+			}
+			ProbabilisticNode query = nodes.get(rnd.nextInt(nodes.size()));
+			Map<ProbabilisticNode, Integer> findings = new LinkedHashMap<ProbabilisticNode, Integer>();
+			for (ProbabilisticNode n : nodes) {
+				if (n != query && rnd.nextBoolean()) {
+					findings.put(n, rnd.nextInt(n.getStatesSize()));
+				}
+			}
+			BoundsResult all = null;
+			try {
+				all = PosteriorBounds.compute(net, query, findings, RowRanges.none(), 4096, false);
+			} catch (BoundsRefusedException e) {
+				assertEquals("seed " + seed, BoundsRefusedException.Reason.EVIDENCE_PROBABILITY_ZERO, e.getReason());
+				impossible++;
+				assertRefusedZero(net, query, findings, RowRanges.none());
+				continue;
+			}
+			BoundsResult some = PosteriorBounds.compute(net, query, findings, RowRanges.none());
+			for (int s = 0; s < query.getStatesSize(); s++) {
+				assertEquals("seed " + seed, all.getLower(s), some.getLower(s), TOL);
+			}
+		}
+		assertEquals("findings that can't all be true, tried", 300, impossible);
+	}
+
+	private static void assertRefusedZero(ProbabilisticNetwork net, ProbabilisticNode query,
+			Map<ProbabilisticNode, Integer> findings, RowRanges ranges) {
+		try {
+			PosteriorBounds.compute(net, query, findings, ranges);
+			fail("findings that can't all be true must be refused: " + findings);
+		} catch (BoundsRefusedException e) {
+			assertEquals(BoundsRefusedException.Reason.EVIDENCE_PROBABILITY_ZERO, e.getReason());
+		}
+	}
+
+	private static ProbabilisticNode twoStates(ProbabilisticNetwork net, String name, ProbabilisticNode parent,
+			float... values) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		node.appendState("y");
+		node.appendState("n");
+		node.getProbabilityFunction().addVariable(node);
+		net.addNode(node);
+		if (parent != null) {
+			try {
+				net.addEdge(new Edge(parent, node));
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		}
+		for (int i = 0; i < values.length; i++) {
+			node.getProbabilityFunction().setValue(i, values[i]);
+		}
+		return node;
+	}
+
 	/** Refusals name their cause. */
 	@Test
 	public void refusals() throws Exception {

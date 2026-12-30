@@ -85,19 +85,21 @@ export interface NodePanelProps {
   onClose?: () => void;
   /** Another panel has its place (#3745). */
   waiting?: boolean;
+  /** Only for looking, as a homework's teacher is: the node is text and plain tables, with nothing to type in (#3892). */
+  lookOnly?: boolean;
 }
 
-export function NodePanel({ store, messages, node: name, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting = false }: NodePanelProps) {
+export function NodePanel({ store, messages, node: name, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting = false, lookOnly = false }: NodePanelProps) {
   const { doc, status, viewOnly, watching } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} watching={watching} onRenamed={onRenamed} onNotice={onNotice} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClose={onClose} waiting={waiting} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} watching={watching} onRenamed={onRenamed} lookOnly={lookOnly} onNotice={onNotice} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClose={onClose} waiting={waiting} />;
 }
 
-function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; watching: boolean; onRenamed?: (n: string) => void; onNotice?: (text: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClose?: () => void; waiting: boolean }) {
+function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenamed, onNotice, onSoftEvidence, onConditional, onClose, waiting, lookOnly }: { lookOnly: boolean; store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; watching: boolean; onRenamed?: (n: string) => void; onNotice?: (text: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClose?: () => void; waiting: boolean }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)} {...waits(waiting)}>
@@ -115,6 +117,9 @@ function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenam
       </header>
       {viewOnly && <p className="panel-view-only">{whyViewOnly(messages, watching)}</p>}
       {/* no edit can be made any more: signed out, no access or deleted (#3075), or none may be made (#1349). What was typed stays, to copy it */}
+      {lookOnly ? (
+        <ReadingSections doc={doc} node={node} messages={messages} />
+      ) : (
       <fieldset className="panel-fields" disabled={closed}>
       <DetailsSection node={node} messages={messages} onSave={(newName, description) => {
         const op = renameOp(node, newName, description);
@@ -133,6 +138,7 @@ function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenam
       )}
       {node.type === 'chance' && <ExplanationSection doc={doc} node={node} messages={messages} onApply={send} />}
       </fieldset>
+      )}
       {node.type === 'continuous' ? (
         <DistributionSection node={node} messages={messages} />
       ) : (
@@ -143,11 +149,11 @@ function Panel({ store, messages, doc, node, closed, viewOnly, watching, onRenam
         ) : !node.table ? (
           <p role="status">{messages.tableLoading}</p>
         ) : node.type === 'utility' ? (
-          <fieldset className="panel-fields" disabled={closed}>
-            <UtilityTableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setUtilityOp(node.name, draft))} />
+          <fieldset className="panel-fields" disabled={closed && !lookOnly}>
+            <UtilityTableSection lookOnly={lookOnly} node={node} table={node.table} messages={messages} onApply={(draft) => send(setUtilityOp(node.name, draft))} />
           </fieldset>
         ) : (
-          <TableSection node={node} table={node.table} messages={messages} closed={closed} viewOnly={viewOnly} onApply={(draft) => send(setCptOp(node.name, draft))} />
+          <TableSection lookOnly={lookOnly} node={node} table={node.table} messages={messages} closed={closed} viewOnly={viewOnly} onApply={(draft) => send(setCptOp(node.name, draft))} />
         )}
       </section>
       )}
@@ -192,7 +198,7 @@ function DistributionSection({ node, messages }: { node: NetworkNode; messages: 
 }
 
 /** The node's finding in words, with the soft evidence dialog and Clear (#906). */
-function EvidenceSection({ finding, node, messages, onSoftEvidence, onConditional, onClear }: { finding: Finding | null; node: NetworkNode; messages: Messages; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClear: () => void }) {
+function EvidenceSection({ lookOnly = false, finding, node, messages, onSoftEvidence, onConditional, onClear }: { lookOnly?: boolean; finding: Finding | null; node: NetworkNode; messages: Messages; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClear: () => void }) {
   const text =
     finding === null
       ? messages.findingNone
@@ -209,19 +215,78 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onConditiona
     <section>
       <h2>{messages.evidenceHeading}</h2>
       <p className="panel-finding">{text}</p>
-      <div className="panel-row">
-        <button type="button" className="ub-button" disabled={!onSoftEvidence} onClick={() => onSoftEvidence?.(node.name)}>
-          <Icon name="gauge" size={14} />
-          {messages.softEvidenceOpen}
-        </button>
-        <button type="button" className="ub-button" disabled={!onConditional} onClick={() => onConditional?.(node.name)}>
-          {messages.conditionalOpen}
-        </button>
-        <button type="button" className="ub-button" disabled={finding === null || !onSoftEvidence} onClick={onClear}>
-          {messages.clearNodeEvidence}
-        </button>
-      </div>
+      {!lookOnly && (
+        <div className="panel-row">
+          <button type="button" className="ub-button" disabled={!onSoftEvidence} onClick={() => onSoftEvidence?.(node.name)}>
+            <Icon name="gauge" size={14} />
+            {messages.softEvidenceOpen}
+          </button>
+          <button type="button" className="ub-button" disabled={!onConditional} onClick={() => onConditional?.(node.name)}>
+            {messages.conditionalOpen}
+          </button>
+          <button type="button" className="ub-button" disabled={finding === null || !onSoftEvidence} onClick={onClear}>
+            {messages.clearNodeEvidence}
+          </button>
+        </div>
+      )}
     </section>
+  );
+}
+
+/**
+ * The node for somebody who only looks, as a homework's teacher does (#3892): its description, folder, states, evidence
+ * and explanation as text. The head has the name and the canvas the colour.
+ */
+function ReadingSections({ doc, node, messages }: { doc: NetworkDoc; node: NetworkNode; messages: Messages }) {
+  const description = descriptionOf(node);
+  const folder = (folderOf(doc.hierarchy, node.name) ?? []).join(' / ');
+  return (
+    <>
+      {((description !== '' && description !== node.name) || folder !== '') && (
+        <section>
+          <dl className="panel-reading">
+            {description !== '' && description !== node.name && (
+              <>
+                <dt>{messages.descriptionLabel}</dt>
+                <dd>{description}</dd>
+              </>
+            )}
+            {folder !== '' && (
+              <>
+                <dt>{messages.folderLabel}</dt>
+                <dd>{folder}</dd>
+              </>
+            )}
+          </dl>
+        </section>
+      )}
+      {node.type !== 'utility' && node.type !== 'continuous' && (
+        <section>
+          <h2>{node.type === 'decision' ? messages.optionsHeading : messages.statesHeading}</h2>
+          <ol className="panel-states">
+            {node.states.map((state) => (
+              <li key={state}>{state}</li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {(node.type === 'chance' || node.type === 'decision') && (
+        <EvidenceSection lookOnly finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onClear={() => {}} />
+      )}
+      {node.explanation && (
+        <section>
+          <h2>{messages.explanationHeading}</h2>
+          <p className="panel-typed">{node.explanation.description}</p>
+          <ul className="explanation-phrases">
+            {node.explanation.phrases.map((phrase) => (
+              <li key={phrase.node} className="panel-typed">
+                {phrase.node} ({messages.evidenceTypeName(phrase.type)}): {phrase.phrase}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -523,7 +588,7 @@ function StatesSection({ doc, node, messages, onApply, onNotice, closed }: { doc
 const features = tableFeatures({});
 const column = createColumnHelper<typeof features, DraftRow>();
 
-function TableSection({ node, table, messages, closed, viewOnly, onApply }: { node: NetworkNode; table: NodeTable; messages: Messages; closed: boolean; viewOnly: boolean; onApply: (draft: DraftRow[]) => void }) {
+function TableSection({ lookOnly, node, table, messages, closed, viewOnly, onApply }: { lookOnly: boolean; node: NetworkNode; table: NodeTable; messages: Messages; closed: boolean; viewOnly: boolean; onApply: (draft: DraftRow[]) => void }) {
   const [draft, setDraft] = useState(() => draftOf(table));
   // a different table from the service (this client's or another's) replaces the draft; keyed
   // by content, so an unrelated op (which hands out new objects) keeps what is being typed
@@ -538,7 +603,7 @@ function TableSection({ node, table, messages, closed, viewOnly, onApply }: { no
           column.display({
             id: `state:${j}`,
             header: state,
-            cell: (c) => (
+            cell: (c) => lookOnly ? c.row.original.cells[j] : (
               <input
                 className="cpt-cell"
                 inputMode="decimal"
@@ -557,7 +622,7 @@ function TableSection({ node, table, messages, closed, viewOnly, onApply }: { no
             return <span className={rowOk(c.row.original) ? 'cpt-sum ok' : 'cpt-sum bad'}>{sum === null ? '–' : sum.toFixed(4)}</span>;
           },
         }),
-        column.display({
+        ...(lookOnly ? [] : [column.display({
           id: 'normalize',
           header: '',
           cell: (c) => (
@@ -565,10 +630,10 @@ function TableSection({ node, table, messages, closed, viewOnly, onApply }: { no
               {messages.normalize}
             </button>
           ),
-        }),
+        })]),
       ]),
     // by content, for the same reason as above
-    [JSON.stringify(node.parents), JSON.stringify(node.states), messages],
+    [JSON.stringify(node.parents), JSON.stringify(node.states), messages, lookOnly],
   );
 
   const grid = useTable<typeof features, DraftRow>({ features, columns, data: draft });
@@ -596,7 +661,8 @@ function TableSection({ node, table, messages, closed, viewOnly, onApply }: { no
         </div>
       </div>
       </fieldset>
-      <fieldset className="panel-fields" disabled={closed}>
+      <fieldset className="panel-fields" disabled={closed && !lookOnly}>
+      {!lookOnly && (
       <div className="panel-row table-tools" role="group" aria-label={messages.tableFunctions}>
         <button type="button" title={messages.uniformHint} onClick={() => setDraft(uniformTable)}>
           {messages.uniform}
@@ -608,9 +674,11 @@ function TableSection({ node, table, messages, closed, viewOnly, onApply }: { no
           {messages.fillZeros}
         </button>
       </div>
-      <div className="cpt-scroll">
+      )}
+      {/* without fields, a wide table scrolls with the keyboard only if its area takes the focus */}
+      <div className="cpt-scroll" {...(lookOnly ? { tabIndex: 0, role: 'region', 'aria-label': messages.tableHeading } : {})}>
         {layout === 'desktop' ? (
-          <DesktopTable node={node} draft={draft} messages={messages} setDraft={setDraft} />
+          <DesktopTable lookOnly={lookOnly} node={node} draft={draft} messages={messages} setDraft={setDraft} />
         ) : (
           <table className="cpt">
             <thead>
@@ -638,6 +706,7 @@ function TableSection({ node, table, messages, closed, viewOnly, onApply }: { no
           </table>
         )}
       </div>
+      {!lookOnly && (
       <div className="panel-row">
         <button type="button" disabled={!allOk || !dirty} onClick={() => onApply(draft)}>
           {messages.applyTable}
@@ -646,6 +715,7 @@ function TableSection({ node, table, messages, closed, viewOnly, onApply }: { no
           {messages.resetTable}
         </button>
       </div>
+      )}
       {!allOk && <p className="panel-problem">{layout === 'desktop' ? messages.columnsMustSumToOne : messages.rowsMustSumToOne}</p>}
       </fieldset>
     </>
@@ -656,7 +726,7 @@ function TableSection({ node, table, messages, closed, viewOnly, onApply }: { no
  * A utility node's table (#908): one row per combination of its parents' states, one utility
  * each, any finite number; no sums and no normalising.
  */
-function UtilityTableSection({ node, table, messages, onApply }: { node: NetworkNode; table: NodeTable; messages: Messages; onApply: (draft: DraftRow[]) => void }) {
+function UtilityTableSection({ lookOnly, node, table, messages, onApply }: { lookOnly: boolean; node: NetworkNode; table: NodeTable; messages: Messages; onApply: (draft: DraftRow[]) => void }) {
   const [draft, setDraft] = useState(() => draftOf(table));
   const tableKey = JSON.stringify(table);
   useEffect(() => setDraft(draftOf(JSON.parse(tableKey) as NodeTable)), [tableKey]);
@@ -664,8 +734,8 @@ function UtilityTableSection({ node, table, messages, onApply }: { node: Network
   const dirty = utilityChanged(draft, table);
   return (
     <>
-      {table.defaultTable && <p className="panel-note">{messages.utilityDefault}</p>}
-      <div className="cpt-scroll">
+      {table.defaultTable && <p className="panel-note">{lookOnly ? messages.utilityDefaultRead : messages.utilityDefault}</p>}
+      <div className="cpt-scroll" {...(lookOnly ? { tabIndex: 0, role: 'region', 'aria-label': messages.utilityTableHeading } : {})}>
         <table className="cpt cpt-utility">
           <thead>
             <tr>
@@ -684,27 +754,31 @@ function UtilityTableSection({ node, table, messages, onApply }: { node: Network
                   <td key={parent}>{row.given[parent]}</td>
                 ))}
                 <td>
-                  <input
-                    className="cpt-cell"
-                    inputMode="decimal"
-                    aria-label={messages.utilityCellLabel(i + 1)}
-                    value={row.cells[0]}
-                    onChange={(e) => setDraft((d) => d.map((r, k) => (k === i ? { ...r, cells: [e.target.value], exact: [null] } : r)))}
-                  />
+                  {lookOnly ? row.cells[0] : (
+                    <input
+                      className="cpt-cell"
+                      inputMode="decimal"
+                      aria-label={messages.utilityCellLabel(i + 1)}
+                      value={row.cells[0]}
+                      onChange={(e) => setDraft((d) => d.map((r, k) => (k === i ? { ...r, cells: [e.target.value], exact: [null] } : r)))}
+                    />
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="panel-row">
-        <button type="button" disabled={!allOk || !dirty} onClick={() => onApply(draft)}>
-          {messages.applyTable}
-        </button>
-        <button type="button" disabled={!dirty} onClick={() => setDraft(draftOf(table))}>
-          {messages.resetTable}
-        </button>
-      </div>
+      {!lookOnly && (
+        <div className="panel-row">
+          <button type="button" disabled={!allOk || !dirty} onClick={() => onApply(draft)}>
+            {messages.applyTable}
+          </button>
+          <button type="button" disabled={!dirty} onClick={() => setDraft(draftOf(table))}>
+            {messages.resetTable}
+          </button>
+        </div>
+      )}
       {!allOk && <p className="panel-problem">{messages.utilityMustBeNumber}</p>}
     </>
   );
@@ -714,7 +788,7 @@ function UtilityTableSection({ node, table, messages, onApply }: { node: Network
  * The table as the desktop shows it: one header row per parent (neighbouring cells with the same
  * states merged), then one row per state with a column per parent combination, then the sums.
  */
-function DesktopTable({ node, draft, messages, setDraft }: { node: NetworkNode; draft: DraftRow[]; messages: Messages; setDraft: (update: (d: DraftRow[]) => DraftRow[]) => void }) {
+function DesktopTable({ lookOnly, node, draft, messages, setDraft }: { lookOnly: boolean; node: NetworkNode; draft: DraftRow[]; messages: Messages; setDraft: (update: (d: DraftRow[]) => DraftRow[]) => void }) {
   const headers = parentHeaders(node.parents, draft);
   return (
     <table className="cpt cpt-desktop">
@@ -742,13 +816,15 @@ function DesktopTable({ node, draft, messages, setDraft }: { node: NetworkNode; 
             <th scope="row">{state}</th>
             {draft.map((row, i) => (
               <td key={i} className={rowOk(row) ? undefined : 'bad'}>
-                <input
-                  className="cpt-cell"
-                  inputMode="decimal"
-                  aria-label={messages.cellGivenLabel(state, node.parents.map((p) => `${p} = ${row.given[p]}`).join(', '))}
-                  value={row.cells[j]}
-                  onChange={(e) => setDraft((d) => setCell(d, i, j, e.target.value))}
-                />
+                {lookOnly ? row.cells[j] : (
+                  <input
+                    className="cpt-cell"
+                    inputMode="decimal"
+                    aria-label={messages.cellGivenLabel(state, node.parents.map((p) => `${p} = ${row.given[p]}`).join(', '))}
+                    value={row.cells[j]}
+                    onChange={(e) => setDraft((d) => setCell(d, i, j, e.target.value))}
+                  />
+                )}
               </td>
             ))}
           </tr>

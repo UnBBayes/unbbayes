@@ -1,5 +1,9 @@
 package unbbayes.gui.mebn.editor;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.text.NumberFormat;
+import unbbayes.prs.bn.SoftEvidenceFit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -77,6 +81,7 @@ final class Answer {
 	private final List<Node> nodes = new ArrayList<Node>();
 	private final Map<Node, String> names = new IdentityHashMap<Node, String>();
 	private final Map<Node, ResidentNode> residents = new IdentityHashMap<Node, ResidentNode>();
+	private final Map<Node, List<String>> arguments = new IdentityHashMap<Node, List<String>>();
 	private final Map<Node, List<Node>> parents = new IdentityHashMap<Node, List<Node>>();
 	/** The observed state, or null for an uncertain observation; in the order of {@link #nodes}. */
 	private final Map<Node, String> known = new LinkedHashMap<Node, String>();
@@ -201,6 +206,7 @@ final class Answer {
 			}
 			entities.replaceAll(entity -> spelled.getOrDefault(entity.toLowerCase(Locale.ROOT), entity));
 			names.put(node, resident.getName() + "(" + String.join(", ", entities) + ")");
+			arguments.put(node, entities);
 			residents.put(node, resident);
 		}
 	}
@@ -389,6 +395,11 @@ final class Answer {
 		return names.get(node);
 	}
 
+	/** @return the names of the entities that the node is about, in the order of its arguments; empty for a condition */
+	List<String> entitiesOf(Node node) {
+		return arguments.containsKey(node) ? Collections.unmodifiableList(arguments.get(node)) : Collections.<String>emptyList();
+	}
+
 	/** @return the node of the model that this one comes from; null for a condition that became a node */
 	ResidentNode residentOf(Node node) {
 		return residents.get(node);
@@ -430,6 +441,15 @@ final class Answer {
 	/** @return the nodes that the user observed here, in the order they were added */
 	List<Node> getAdded() {
 		return new ArrayList<Node>(added.keySet());
+	}
+
+	/** @return the state that the user observed here of each node, by the node's name, in the order they were added */
+	Map<String, String> addedByName() {
+		Map<String, String> states = new LinkedHashMap<String, String>();
+		for (Map.Entry<Node, Integer> one : added.entrySet()) {
+			states.put(nameOf(one.getKey()), one.getKey().getStateAt(one.getValue()));
+		}
+		return states;
 	}
 
 	/** @return the state that was observed, here or in the knowledge base; null for none, and for an uncertain observation */
@@ -537,6 +557,59 @@ final class Answer {
 			added.clear();
 			calculate();
 		}
+	}
+
+	/**
+	 * @param log the natural logarithm of the probability, which says how small one is that is too small for a float
+	 * @return a probability as a percentage with three digits, such as 0.042% or 5.42E-10%
+	 */
+	static String percentText(float probability, double log, Locale locale) {
+		double percent = probability * 100.0;
+		MathContext three = new MathContext(3);
+		if (percent >= 0.001 || percent == 0 && Double.isInfinite(log)) {
+			NumberFormat plain = NumberFormat.getInstance(locale);
+			plain.setMaximumFractionDigits(6); // three digits of 0.001 end at the fifth
+			return plain.format(new BigDecimal(percent).round(three)) + "%";
+		}
+		double log10 = probability < Float.MIN_NORMAL ? log / Math.log(10) + 2 : Math.log10(percent);
+		long exponent = (long) Math.floor(log10);
+		double mantissa = Math.pow(10, log10 - exponent);
+		if (mantissa >= 9.995) { // would be written as 10.00
+			mantissa = 1;
+			exponent++;
+		}
+		return String.format(locale, "%.2fE%d%%", mantissa, exponent);
+	}
+
+	/**
+	 * @return what the log says of the probability of the evidence as it is now: the percentage, or why there is none; null if the algorithm has no
+	 *         such number, the new probabilities only just fit together, or all the observed numbers are whole
+	 */
+	String evidenceLine(Words words, Locale locale) {
+		if (!(ssbn.getAlgorithm() instanceof JunctionTreeAlgorithm)) {
+			return null;
+		}
+		String real = null; // of the observed real numbers, the first by name: the order of the network changes from one question to the next
+		for (Node node : observedNumbers.keySet()) {
+			ResidentNode resident = residentOf(node);
+			if ((resident == null || resident.getNumber() == null || !resident.getNumber().getType().isWhole())
+					&& (real == null || nameOf(node).compareTo(real) < 0)) {
+				real = nameOf(node);
+			}
+		}
+		if (!observedNumbers.isEmpty()) {
+			// Core makes the largest entry of an observed number's table 1, so the engine's number is not the probability. When all of them
+			// are whole there is one, but not from here: the log says nothing
+			return real == null ? null : words.get("logNoEvidenceProbability", real);
+		}
+		JunctionTreeAlgorithm algorithm = (JunctionTreeAlgorithm) ssbn.getAlgorithm();
+		SoftEvidenceFit fit = algorithm.getSoftEvidenceFit();
+		if (fit != null && !fit.isExact()) {
+			return null;
+		}
+		float probability = fit != null ? fit.getProbabilityOfEvidence() : algorithm.getNet().PET();
+		double log = fit != null ? fit.getLogProbabilityOfEvidence() : algorithm.getNet().getJunctionTree().getLogN();
+		return words.get("logEvidence", percentText(probability, log, locale));
 	}
 
 	private FindingsCheck.Outcome calculate() {

@@ -331,6 +331,109 @@ public class NodePanelTest {
 		});
 	}
 
+	/** A plug-in's node, which this panel has no fields for, leaves the network's notes alone. */
+	@Test
+	public void theNetworksNotesAreNotOfferedForANodeWithoutFields() throws Throwable {
+		Node plugin = new ProbabilisticNode() {
+			private static final long serialVersionUID = 1L;
+		};
+		plugin.setName("Plugin");
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().getController().getGraph().addNode(plugin);
+			window.getGraphPane().createNode(plugin);
+		});
+		select(plugin);
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertFalse(javax.swing.SwingUtilities.getAncestorOfClass(NotesField.class, notes()).isVisible()));
+	}
+
+	/** A plug-in's node has the fields of any node, and a button for its own panel in the place of the table's line. */
+	@Test
+	public void aPluginNodeHasItsFields() throws Throwable {
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		NodePanel panel = window.getNetWindowEdition().getModelColumns().getNodeFields();
+		PluginNode plugin = new PluginNode();
+		plugin.setName("Plugin");
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(NodePanel.shows(plugin));
+			panel.show(plugin);
+			assertEquals(words.getString("nodePanelPlugin"), panel.titleOf(plugin));
+			assertTrue(shows(panel, words.getString("nodePanelOpenPanel")));
+			assertFalse("no states, so no States part", shows(panel, words.getString("nodePanelStates")));
+			assertFalse(shows(panel, words.getString("nodePanelEditTable")));
+			plugin.appendState("low");
+			plugin.appendState("high");
+			panel.show(null);
+			panel.show(window.getGraphPane().getController().getGraph().getNodes().get(0));
+			panel.show(plugin);
+			assertFalse(shows(panel, words.getString("nodePanelAppearance")));
+			assertTrue(shows(panel, words.getString("nodePanelStates")));
+			assertFalse("its panel changes them", shows(panel, words.getString("nodePanelEdit")));
+		});
+	}
+
+	/** True if a label or a button under {@code in} says {@code text}, with every part around it showing. */
+	private static boolean shows(Container in, String text) {
+		for (Component each : in.getComponents()) {
+			if (each.isVisible() && (each instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel) each).getText())
+					|| each instanceof javax.swing.AbstractButton && text.equals(((javax.swing.AbstractButton) each).getText())
+					|| each instanceof Container && shows((Container) each, text))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A plug-in's node without states has a panel of its own, so nothing says that its numbers come from data. */
+	@Test
+	public void thePanelOfAPluginNodeWithoutStatesIsNotCalledData() throws Throwable {
+		ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+		EdtTestSupport.runOnEdt(() -> {
+			dock.show(new javax.swing.JPanel(), new PluginNode());
+			assertFalse(said(dock.getPlace(), ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("modelTableFromData")));
+		});
+	}
+
+	/** The table in a plug-in's panel is the plug-in's: nothing of Core's table goes around it, and the sums are still checked. */
+	@Test
+	public void aPluginNodesTableHasNoFillTotalsOrPasteLine() throws Throwable {
+		ModelTableDock dock = window.getNetWindowEdition().getTableDock();
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		PluginNode plugin = new PluginNode();
+		plugin.appendState("low");
+		plugin.appendState("high");
+		plugin.getProbabilityFunction().addVariable(plugin);
+		EdtTestSupport.runOnEdt(() -> {
+			dock.show(new javax.swing.JScrollPane(new javax.swing.JTable(2, 2)), plugin);
+			assertFalse(said(dock.getPlace(), words.getString("modelTablePasteWorks")));
+			assertFalse(said(dock.getPlace(), words.getString("modelTableTotal")));
+			assertFalse(shows(dock.getPlace(), words.getString("modelTableFill")));
+			assertTrue("the sums", said(dock.getPlace(), "adds up to 0"));
+		});
+	}
+
+	/** True if a label under {@code in} that shows says {@code text}. */
+	private static boolean said(Container in, String text) {
+		for (Component each : in.getComponents()) {
+			if ((each.isVisible() && each instanceof javax.swing.JLabel && String.valueOf(((javax.swing.JLabel) each).getText()).contains(text)
+					|| each instanceof Container && said((Container) each, text))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A node of a plug-in's own type. */
+	private static final class PluginNode extends ProbabilisticNode implements unbbayes.prs.extension.IPluginNode {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Node getNode() {
+			return this;
+		}
+	}
+
 	@Test
 	public void theNotesOfANodeAndOfTheNetworkAreTakenInOneStepEach() throws Throwable {
 		Node node = net.getNode("A");
