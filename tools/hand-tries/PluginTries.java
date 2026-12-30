@@ -173,8 +173,10 @@ public final class PluginTries {
 			press("Update");
 			awaitButton("Restart UnBBayes");
 			File jar = find(new File(from(holder, NEW)), ".jar");
-			Process process = new ProcessBuilder(System.getenv("PLUGIN_TRIES_JAVA"), "-cp", System.getenv("PLUGIN_TRIES_JAR"), "PluginTries",
-					jar.getPath()).inheritIO().start();
+			ProcessBuilder holds = new ProcessBuilder(System.getenv("PLUGIN_TRIES_JAVA"), "-cp", System.getenv("PLUGIN_TRIES_JAR"),
+					"PluginTries", jar.getPath()).inheritIO();
+			holds.environment().remove("JAVA_TOOL_OPTIONS"); // else the holder runs this script as well, and takes a step
+			Process process = holds.start();
 			Thread.sleep(3000);
 			check(process.isAlive(), "the JAR is held open");
 			write(new File(out, "holder"), String.valueOf(process.pid()));
