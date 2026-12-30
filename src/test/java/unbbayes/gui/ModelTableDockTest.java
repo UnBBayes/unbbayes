@@ -20,12 +20,14 @@ import java.awt.Font;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
+import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -844,11 +846,17 @@ public class ModelTableDockTest {
 			assertFalse("it adds up already", ((JMenuItem) named(menu, "tableFillAddUp")).isEnabled());
 			assertFalse("no zeros", ((JMenuItem) named(menu, "tableFillShare")).isEnabled());
 			before[0] = tableOf("D").getValue(0);
+			window.getTable().getTable().changeSelection(1, 2, false, false);
 			((JMenuItem) named(menu, "tableFillSame")).doClick(0);
 		});
 		settle();
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals(0.5, tableOf("D").getValue(0), 0);
+			JTable table = window.getTable().getTable(); // drawn again
+			assertEquals(1, table.getSelectedRow());
+			assertEquals(2, table.getSelectedColumn());
+			assertSame("the keyboard is on the table", table,
+					KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
 			window.getGraphPane().undo();
 		});
 		settle();

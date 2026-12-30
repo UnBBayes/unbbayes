@@ -12,6 +12,7 @@ import java.awt.event.HierarchyEvent;
 import java.awt.event.HierarchyListener;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Graphics;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -85,6 +86,8 @@ class ModelTableDock extends JPanel {
 	private final JButton repair = new JButton();
 	/** the menu that changes the whole table, at the end of the title line */
 	private final JButton fill;
+	/** the cells of the table that <i>Fill</i> changes; null when no table of probabilities is here */
+	private JTable filled;
 	private BiConsumer<Node, TableFill> filling = (node, entry) -> {
 	};
 	/** the table of a chance node that is shown, or null */
@@ -247,14 +250,57 @@ class ModelTableDock extends JPanel {
 			String name = words.getString(entry.key());
 			Color grey = CanvasPalette.current().mutedText();
 			Color named = off == null ? null : UIManager.getColor("MenuItem.disabledForeground");
-			JMenuItem item = new JMenuItem("<html>" + (named == null ? name : coloured(named, name)) + "<br>" + coloured(grey, does));
+			JMenuItem item = new Entry("<html>" + (named == null ? name : coloured(named, name)) + "<br>" + coloured(grey, does));
 			item.setName(entry.key());
 			item.getAccessibleContext().setAccessibleName(name + ". " + does);
 			item.setEnabled(off == null);
-			item.addActionListener(e -> filling.accept(node, entry));
+			item.addActionListener(e -> fillAndComeBack(node, entry));
 			menu.add(item);
 		}
 		return menu;
+	}
+
+	/** Does an entry of <i>Fill</i>, and gives the keyboard back to the table, on the cell that was selected. */
+	private void fillAndComeBack(Node node, TableFill entry) {
+		int row = filled == null ? -1 : filled.getSelectedRow();
+		int column = filled == null ? -1 : filled.getSelectedColumn();
+		filling.accept(node, entry);
+		SwingUtilities.invokeLater(() -> { // once the table was drawn again, and the menu gave the focus away
+			if (filled != null) {
+				if (row >= 0 && column >= 0 && row < filled.getRowCount() && column < filled.getColumnCount()) {
+					filled.changeSelection(row, column, false, false);
+				}
+				filled.requestFocusInWindow();
+			}
+		});
+	}
+
+	/**
+	 * An entry of <i>Fill</i>. The look and feel draws all the words of an entry that is off in one faint grey; here the reason
+	 * stays as easy to read as the first line of the menu, so it is painted with the colours that its words give.
+	 */
+	private static final class Entry extends JMenuItem {
+		private static final long serialVersionUID = 1L;
+		private boolean painting;
+
+		Entry(String text) {
+			super(text);
+		}
+
+		@Override
+		public boolean isEnabled() {
+			return painting || super.isEnabled();
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			painting = true;
+			try {
+				super.paintComponent(g);
+			} finally {
+				painting = false;
+			}
+		}
 	}
 
 	private static String coloured(Color color, String text) {
@@ -344,6 +390,7 @@ class ModelTableDock extends JPanel {
 			followNextPage(table);
 			if (numbers != null) {
 				fill.setVisible(true);
+				filled = table;
 				fill.setEnabled(calculated() == null);
 				fill.setToolTipText(calculated());
 				ColumnTotals totals = new ColumnTotals(table, (JScrollPane) in, words.getString("modelTableTotal"));
@@ -401,6 +448,7 @@ class ModelTableDock extends JPanel {
 	/** Takes away the row of totals, and stops listening to the tables that had it. */
 	private void forgetTables() {
 		fill.setVisible(false);
+		filled = null;
 		Component totals = ((BorderLayout) place.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
 		if (totals != null) {
 			place.remove(totals);
