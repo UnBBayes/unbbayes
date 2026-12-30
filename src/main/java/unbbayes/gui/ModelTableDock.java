@@ -116,6 +116,7 @@ class ModelTableDock extends JPanel {
 	private int of = -1;
 	/** What had the focus before the table opened, which gets it back. */
 	private Component before;
+	private transient Runnable whenChecked = () -> { };
 	/** Where the focus goes when the table closes. */
 	private Runnable whenClosed = () -> { };
 
@@ -335,6 +336,7 @@ class ModelTableDock extends JPanel {
 
 	/** Says on the title line what is wrong with the table, and offers the repair if every wrong column can be repaired. */
 	private void check() {
+		whenChecked.run();
 		if (said != null) { // why the last thing that was typed or pasted changed nothing: until the next key
 			problem.setText("! " + said);
 			problem.getAccessibleContext().setAccessibleName(said); // a screen reader gets the sentence without the sign
@@ -367,6 +369,11 @@ class ModelTableDock extends JPanel {
 	}
 
 	private String problemText(List<TableCheck.Column> wrong) {
+		return problemText(words, wrong);
+	}
+
+	/** @return what is wrong with these columns of one table, as the line above the table and the node's panel say it */
+	static String problemText(ResourceBundle words, List<TableCheck.Column> wrong) {
 		TableCheck.Column first = wrong.get(0);
 		if (wrong.size() > 1) {
 			boolean sums = wrong.stream().allMatch(column -> column.getKind().canBeScaled());
@@ -377,6 +384,11 @@ class ModelTableDock extends JPanel {
 		NumberFormat format = NumberFormat.getInstance();
 		format.setMaximumFractionDigits(4);
 		return MessageFormat.format(words.getString(key), first.getIndex() + 1, format.format(first.getSum()));
+	}
+
+	/** @param checked run whenever the numbers of the table were looked at, also after each change of a cell */
+	void setWhenChecked(Runnable checked) {
+		whenChecked = checked;
 	}
 
 	/** Listens to the tables in there, and puts the row of totals under the one that has columns of probabilities. */

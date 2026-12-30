@@ -8,6 +8,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
@@ -64,6 +65,7 @@ final class NodePanel extends JPanel {
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
 	private final JPanel states = column();
 	private final NodeAppearance appearance;
+	private final NodeTableLine table;
 	private final JLabel statesTitle = new JLabel();
 	private final JButton statesEdit = NodeValueList.link("");
 	private final JPanel statesList = column();
@@ -83,6 +85,7 @@ final class NodePanel extends JPanel {
 	NodePanel(GraphPane canvas, ResourceBundle words) {
 		this.canvas = canvas;
 		appearance = new NodeAppearance(canvas, words);
+		table = new NodeTableLine(words);
 		this.words = words;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
@@ -109,12 +112,13 @@ final class NodePanel extends JPanel {
 		states.add(statesList);
 		states.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(states);
-		about.add(left(appearance));
-		about.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(left(dependsTitle));
 		about.add(Box.createVerticalStrut(UIScale.scale(6)));
 		about.add(depends);
 		about.add(arcHint);
+		about.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(left(table));
+		about.add(left(appearance));
 		add(about);
 		networkName.setName("networkName");
 		networkSize.setName("networkSize");
@@ -144,6 +148,16 @@ final class NodePanel extends JPanel {
 	}
 
 	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
+	/** @param opener opens the table of a node, for <i>Edit table</i> */
+	void setTableOpener(Consumer<Node> opener) {
+		table.setOpener(opener);
+	}
+
+	/** Call it when a number of a table was changed: the line about the table says what it is like now. */
+	void tableChanged() {
+		table.show(node);
+	}
+
 	void setSelectedCount(int count) {
 		selected = count;
 	}
@@ -202,6 +216,7 @@ final class NodePanel extends JPanel {
 		}
 		about.setVisible(node != null);
 		appearance.show(node);
+		table.show(node);
 		networkName.setVisible(node == null && selected <= 1);
 		networkSize.setVisible(node == null && selected <= 1);
 		if (node == null) {
