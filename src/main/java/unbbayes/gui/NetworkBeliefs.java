@@ -1501,7 +1501,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 				return DecisionWords.NONE;
 			}
 			Observation made = updates.getCounted().get(node);
-			return DecisionWords.of(choices, made == null ? -1 : made.getState(), words, getPercentText());
+			return DecisionWords.of(choices, made == null || made.isNot() ? -1 : made.getState(), words, getPercentText());
 		}
 
 		String getDecisionAssumes(Node node) {
