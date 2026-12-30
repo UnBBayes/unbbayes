@@ -64,10 +64,25 @@ public class NoOntoGrafTest {
 		assertEquals(other, SavedViewLayouts.withoutOntoGraf(other));
 	}
 
-	/** A layout with a group that had only OntoGraf is forgotten, so that Protégé uses the default one. */
+	/** A group that had only OntoGraf goes, with its share of the space; the other groups stay (two and three). */
 	@Test
-	public void savedLayoutWithOnlyOntoGrafInAGroupIsForgotten() {
-		assertNull(SavedViewLayouts.withoutOntoGraf("<VSNode><CNode>\n" + ONTOGRAF + "</CNode></VSNode>"));
+	public void onlyTheEmptiedGroupGoes() {
+		String imports = String.format(GROUP, "");
+		String alone = "<CNode>\n" + ONTOGRAF + "</CNode>";
+		String two = SavedViewLayouts.withoutOntoGraf("<layout><VSNode splits=\"0.3 0.7\">" + alone + imports + "</VSNode></layout>");
+		assertTrue(two, two.contains("a.Imports"));
+		assertFalse(two, two.contains("ontograf") || two.contains("VSNode"));
+		String other = imports.replace("a.Imports", "b.Other");
+		String three = SavedViewLayouts
+				.withoutOntoGraf("<layout><HSNode splits=\"0.25 0.5 0.25\">" + imports + alone + other + "</HSNode></layout>");
+		assertTrue(three, three.contains("splits=\"0.5 0.5\"") && three.contains("a.Imports") && three.contains("b.Other"));
+		assertFalse(three, three.contains("ontograf"));
+	}
+
+	/** Nothing is left to keep only when OntoGraf was all there was. */
+	@Test
+	public void aLayoutWithNothingButOntoGrafIsForgotten() {
+		assertNull(SavedViewLayouts.withoutOntoGraf("<layout><CNode>\n" + ONTOGRAF + "</CNode></layout>"));
 	}
 
 	private static String read(InputStream in) throws Exception {
