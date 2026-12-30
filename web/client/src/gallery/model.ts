@@ -12,6 +12,9 @@ export interface ModelShown {
   /** Whether it starts with evidence; the message about the copy says so. */
   evidence: boolean;
   about: ModelAbout;
+  /** Reads the beliefs again; only while they could not be loaded. */
+  retryBeliefs?: () => void;
+  retrying?: boolean;
 }
 
 /** Whose model it is and where it comes from, for the panel "About this model" (design §1). */
