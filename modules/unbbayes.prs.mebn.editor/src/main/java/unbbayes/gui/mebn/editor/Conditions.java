@@ -224,7 +224,7 @@ final class Conditions {
 		NodeFormulaTree before = node.getFormulaTree();
 		node.setFormulaTree(tree(checked.term, node));
 		if (before != null) {
-			forget(before);
+			before.forget();
 		}
 	}
 
@@ -259,20 +259,6 @@ final class Conditions {
 				commands.getModel().getObjectEntityContainer().getListEntityInstances());
 		found.sort((one, other) -> Entities.BY_NAME.compare(one.getName(), other.getName()));
 		return found;
-	}
-
-	/** A resident node and the variables know each formula that names them, also one that is gone. */
-	private static void forget(NodeFormulaTree formula) {
-		if (formula.getNodeVariable() instanceof ResidentNodePointer) {
-			ResidentNodePointer pointer = (ResidentNodePointer) formula.getNodeVariable();
-			for (int i = 0; i < pointer.getNumberArguments(); i++) {
-				if (pointer.getArgument(i) != null) {
-					pointer.removeOrdinaryVariable(i);
-				}
-			}
-			pointer.delete();
-		}
-		formula.getChildren().forEach(Conditions::forget);
 	}
 
 	private static NodeFormulaTree tree(Term term, ContextNode owner) {
