@@ -264,10 +264,12 @@ public class ProbabilisticNetwork
 	}
 
 	/**
-	 * Takes out a node whose removal the caller knows to be exact for this tree, so that the tree stays usable.
+	 * Takes out a node without making the junction tree refuse to propagate, for
+	 * {@link JunctionTreeAlgorithm#setAsPermanentEvidence(java.util.Map, boolean)}. That is exact with certain evidence.
+	 * With other evidence, or none, it may not be, and the method goes on as it did before #4482.
 	 * It goes through {@link #removeNode(Node)}, which subclasses may override.
 	 */
-	void removeNodeExactly(Node node) {
+	void removeNodeKeepingTree(Node node) {
 		IJunctionTree tree = treeThatLostAParent;
 		String name = nameOfTheLostParent;
 		removeNode(node);

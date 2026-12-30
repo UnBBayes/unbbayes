@@ -12,7 +12,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -3509,34 +3508,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 	}
 
-	/**
-	 * Whether the node is in more than one table of the model: then taking it out of each table by itself is not exact.
-	 * Cliques of uncertain evidence don't count. Nor does a clique whose nodes are all in another one, such as the one
-	 * left when a child of the node is absorbed: after a propagation it says nothing that the other one doesn't.
-	 */
-	private boolean isInSeveralCliques(Node node) {
-		List<List<Node>> tables = new ArrayList<List<Node>>();
-		for (Clique clique : getNet().getJunctionTree().getCliquesContainingAllNodes(Collections.singletonList((INode) node), Integer.MAX_VALUE)) {
-			List<Node> members = clique.getNodesList();
-			boolean adds = true;
-			for (Node member : members) {
-				adds &= !getNet().isEvidenceNode(member);
-			}
-			for (Iterator<List<Node>> iterator = tables.iterator(); adds && iterator.hasNext();) {
-				List<Node> table = iterator.next();
-				if (table.containsAll(members)) {
-					adds = false;
-				} else if (members.containsAll(table)) {
-					iterator.remove();
-				}
-			}
-			if (adds) {
-				tables.add(members);
-			}
-		}
-		return tables.size() > 1;
-	}
-
 	/** Removing a node with children changes the tables of the children, which the tree doesn't know (#4482). */
 	private void refuseTreeWithoutAParent() {
 		if (getNet() == null) {
@@ -4870,11 +4841,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				+ ", is likely to be specifying a negative finding, but could not infer from it which state to set to 0%.");
 	}
 
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * A node with uncertain evidence, or none, that is in more than one clique of the model stays in the network even
-	 * if {@code isToDeleteNode} is true (#4482). A clique whose nodes are all in another one doesn't count.
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * unbbayes.util.extension.bn.inference.IPermanentEvidenceInferenceAlgorithm
+	 * #setAsPermanentEvidence(java.util.Map, boolean)
 	 */
 	public void setAsPermanentEvidence(Map<INode, List<Float>> evidences,
 			boolean isToDeleteNode) {
@@ -5056,13 +5028,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// delete resolved nodes
 		if (isToDeleteNode) {
-			// taking a node out of several cliques is exact only if it is certain: with uncertain or no evidence it stays
-			for (Iterator<INode> iterator = entriesToBeDeleted.keySet().iterator(); iterator.hasNext();) {
-				INode given = iterator.next();
-				if (!hardEvidenceEntry.containsKey(given) && isInSeveralCliques(getNet().getNode(given.getName()))) {
-					iterator.remove();
-				}
-			}
 			// only delete nodes which are not negative hard evidence
 			for (INode given : entriesToBeDeleted.keySet()) {
 				// the evidence can name the nodes of another network, but what leaves is the node of this one
@@ -5137,7 +5102,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					}
 				}
 				// this will supposedly delete the nodes from cliques as well
-				getNet().removeNodeExactly((Node) node);
+				getNet().removeNodeKeepingTree((Node) node);
 			}
 			/*
 			 * Special treatment if the node to remove makes the clique to
@@ -5183,8 +5148,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		if (getNet().getJunctionTree() instanceof JunctionTree) {
 			((JunctionTree) getNet().getJunctionTree()).compiledTablesReplaced();
 		}
-		// reset() takes the numbers again from these copies, not from the ones the compilation saved (#4482)
-		getNet().keepProbabilitiesWithoutFindings();
 
 		// reset evidences from nodes that were handled already
 		for (TreeVariable node : nodesToResetEvidenceAtTheEnd) {
