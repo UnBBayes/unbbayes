@@ -9,6 +9,7 @@ import static org.junit.Assert.fail;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.swing.JRadioButton;
@@ -26,7 +27,6 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 public class OpenAsTest {
 
 	private final File file = new File("sales.net");
-
 	/** A reader that may be sure of the content, and may fail to read. */
 	private static final class Reader extends NetIO {
 		final String name;
@@ -82,10 +82,6 @@ public class OpenAsTest {
 		OpenAs.Read read = OpenAs.read(file, question(), (text, readers) -> readers.get(1));
 		assertSame(two, read.io);
 		assertSame(two.read, read.graph);
-	}
-
-	@Test
-	public void cancelReadsNothing() throws Exception {
 		assertNull(OpenAs.read(file, question(), (text, readers) -> null));
 	}
 
@@ -127,27 +123,16 @@ public class OpenAsTest {
 		}
 	}
 
-	/** A long message gets the height of all its lines before the dialog takes its size. */
-	@Test
-	public void aLongMessageWraps() {
-		List<BaseIO> readers = new ArrayList<BaseIO>();
-		readers.add(new NetIO());
-		int one = OpenAs.panel("short", readers, new ArrayList<JRadioButton>()).getPreferredSize().height;
-		StringBuilder text = new StringBuilder();
-		for (int i = 0; i < 40; i++) {
-			text.append("words ");
-		}
-		assertTrue(OpenAs.panel(text.toString(), readers, new ArrayList<JRadioButton>()).getPreferredSize().height > one);
-	}
-
-	/** The core's reader has a plain name; the first button is selected; a name is never read as HTML. */
+	/** The core's reader has a plain name; the first button is selected; a name is never read as HTML; a long text wraps. */
 	@Test
 	public void theButtonsHaveThePlainNames() {
 		List<BaseIO> readers = new ArrayList<BaseIO>();
 		readers.add(new NetIO());
 		readers.add(new Reader("<html>x"));
 		List<JRadioButton> buttons = new ArrayList<JRadioButton>();
-		OpenAs.panel("text", readers, buttons);
+		int one = OpenAs.panel("short", readers, buttons).getPreferredSize().height;
+		String text = String.join(" ", Collections.nCopies(40, "words"));
+		assertTrue(OpenAs.panel(text, readers, new ArrayList<JRadioButton>()).getPreferredSize().height > one);
 		assertEquals(OpenAs.text("openAsNet"), buttons.get(0).getText());
 		assertTrue(buttons.get(0).isSelected());
 		assertEquals(Boolean.TRUE, buttons.get(1).getClientProperty("html.disable"));

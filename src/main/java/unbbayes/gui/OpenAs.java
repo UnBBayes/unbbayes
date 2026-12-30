@@ -10,16 +10,14 @@ import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JTextArea;
 import javax.swing.UIManager;
-import javax.swing.event.AncestorEvent;
-import javax.swing.event.AncestorListener;
 
 import unbbayes.io.BaseIO;
 import unbbayes.io.DneIO;
@@ -53,8 +51,7 @@ public final class OpenAs {
 		BaseIO ask(String text, List<BaseIO> readers);
 	}
 
-	private OpenAs() {
-	}
+	private OpenAs() { }
 
 	/**
 	 * @param parent the component the dialog is shown over
@@ -91,7 +88,7 @@ public final class OpenAs {
 		}
 	}
 
-	/** @return the reason without a trailing period, because the sentence around it has one */
+	/** @return the reason without its period: the sentence around it has one */
 	private static String reasonOf(Throwable reason) {
 		String message = reason.getMessage() == null ? reason.getClass().getSimpleName() : reason.getMessage().trim();
 		return message.endsWith(".") ? message.substring(0, message.length() - 1) : message;
@@ -99,16 +96,9 @@ public final class OpenAs {
 
 	/** @return a plain name for the core's readers; a plug-in's reader says its own with {@link BaseIO#getName()} */
 	public static String displayName(BaseIO io) {
-		if (io.getClass() == NetIO.class) {
-			return text("openAsNet");
-		}
-		if (io.getClass() == DneIO.class) {
-			return text("openAsDne");
-		}
-		if (io.getClass() == XMLBIFIO.class) {
-			return text("openAsXmlBif");
-		}
-		return io.getName();
+		String key = io.getClass() == NetIO.class ? "openAsNet" : io.getClass() == DneIO.class ? "openAsDne"
+				: io.getClass() == XMLBIFIO.class ? "openAsXmlBif" : null;
+		return key == null ? io.getName() : text(key);
 	}
 
 	/** @return the text of the key in the current language */
@@ -139,7 +129,6 @@ public final class OpenAs {
 			group.add(button);
 			buttons.add(button);
 			choices.add(button);
-			choices.add(Box.createVerticalStrut(2));
 		}
 		JPanel panel = new JPanel(new BorderLayout());
 		panel.add(words, BorderLayout.NORTH);
@@ -150,24 +139,17 @@ public final class OpenAs {
 	private static BaseIO ask(Component parent, String text, List<BaseIO> readers) {
 		List<JRadioButton> buttons = new ArrayList<JRadioButton>();
 		JPanel panel = panel(text, readers, buttons);
-		buttons.get(0).addAncestorListener(new AncestorListener() {
-			@Override
-			public void ancestorAdded(AncestorEvent event) {
-				event.getComponent().requestFocusInWindow();
-			}
-
-			@Override
-			public void ancestorRemoved(AncestorEvent event) {
-			}
-
-			@Override
-			public void ancestorMoved(AncestorEvent event) {
-			}
-		});
 		Object[] options = { text("openAsOpen"), text("openAsCancel") };
-		int answer = JOptionPane.showOptionDialog(parent, panel, text("openAsTitle"), JOptionPane.OK_CANCEL_OPTION,
-				JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
-		if (answer != 0) {
+		JOptionPane pane = new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null, options, options[0]) {
+			@Override
+			public void selectInitialValue() {
+				buttons.get(0).requestFocusInWindow(); // the selected choice, not a button, has the keyboard
+			}
+		};
+		JDialog dialog = pane.createDialog(parent, text("openAsTitle"));
+		dialog.setVisible(true);
+		dialog.dispose();
+		if (pane.getValue() != options[0]) {
 			return null;
 		}
 		for (int i = 0; i < buttons.size(); i++) {
