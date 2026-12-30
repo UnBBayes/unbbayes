@@ -27,13 +27,16 @@ if [ ! -f "$LIBRARIES" ] || [ "$ROOT/pom.xml" -nt "$LIBRARIES" ]; then
   (cd "$ROOT" && ${MVN:-mvn} -q dependency:build-classpath -Dmdep.outputFile="$LIBRARIES" >/dev/null)
 fi
 
-# MEBN's own libraries (its pom.xml) UnBMiner's layout library and SBN's two, from the local Maven repository: the root's list
+# MEBN's own libraries (its pom.xml) UnBMiner's layout library, SBN's two and PRM (RU)'s database ones, from the local Maven repository: the root's list
 # doesn't have them
 MEBN=""
 for each in guess/powerloom/1.0 guess/stella/1.0 guess/iri/2.4 guess/jena/2.4 guess/protege/3.2 guess/protege-owl/3.2 \
     com/ibm/icu/icu4j/3.8 xerces/xercesImpl/2.8.1 com/fifesoft/rsyntaxtextarea/2.6.1 com/fifesoft/autocomplete/2.6.1 com/fifesoft/rstaui/2.6.0 \
     com/miglayout/miglayout-swing/5.3 com/miglayout/miglayout-core/5.3 \
-    net/objecthunter/exp4j/0.4.8 org/apache/commons/commons-math3/3.6.1; do
+    net/objecthunter/exp4j/0.4.8 org/apache/commons/commons-math3/3.6.1 \
+    org/apache/ddlutils/ddlutils/1.0 org/apache/derby/derby/10.14.2.0 commons-collections/commons-collections/3.1 \
+    commons-beanutils/commons-beanutils/1.7.0 commons-betwixt/commons-betwixt/0.8 commons-dbcp/commons-dbcp/1.2.1 commons-pool/commons-pool/1.2 \
+    commons-lang/commons-lang/2.1 commons-logging/commons-logging/1.0.4 commons-digester/commons-digester/1.7 com/mysql/mysql-connector-j/26.10.0; do
   name=${each%/*}
   MEBN="$MEBN:${MAVEN_REPOSITORY:-$HOME/.m2/repository}/$each/${name##*/}-${each##*/}.jar"
 done
@@ -59,6 +62,10 @@ if [ -z "$JARS" ]; then
   done
   for each in prs/medg/MultiEntityDecisionNode prs/medg/MultiEntityUtilityNode prs/medg/ssid/SSIDGeneratorBuilder; do
     SOURCES="$SOURCES modules/unbbayes.prs.medg/src/main/java/unbbayes/$each.java"
+  done
+  # PRM (RU): what reads the database and compiles; its windows need a library that isn't here
+  for each in controller model util view/resources; do
+    SOURCES="$SOURCES modules/unbbayes.prs.prm.ru/src/main/java/unbbayes/prm/$each"
   done
   cd "$ROOT"
   # shellcheck disable=SC2086 # the names of the modules have no spaces

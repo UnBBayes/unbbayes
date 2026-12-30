@@ -19,7 +19,7 @@ final class Methods {
 				new MebnMethod(MebnMethod.Way.DEFAULT), new MebnMethod(MebnMethod.Way.NOISY_MAX), new MebnMethod(MebnMethod.Way.GIBBS),
 				new MebnMethod(MebnMethod.Way.MSBN), new MedgMethod(),
 				new MinerMethod(),
-				new SbnMethod(), new PrmMethod(),
+				new SbnMethod(), new PrmMethod(), new PrmRuMethod(false), new PrmRuMethod(true),
 				new VirtualEvidenceMethod(),
 				new LearningMethod(LearningMethod.Way.FITTER, false, false),
 				new LearningMethod(LearningMethod.Way.FITTER, false, true),
