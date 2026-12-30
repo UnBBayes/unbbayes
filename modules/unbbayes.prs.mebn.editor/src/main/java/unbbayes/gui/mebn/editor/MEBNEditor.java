@@ -1903,9 +1903,10 @@ public class MEBNEditor extends JPanel {
 				dock.getTable().getScript().forgetHistory(); // it has the old name
 			}
 			dock.refresh(); // at once: until it reads the new script, the old one would look typed
-			String message = TablesLeft.message(before, node, tables.getLeft(),
+			// after Undo or Redo the model's tables are given back as they were, but not what is typed in an open one
+			String message = TablesLeft.message(before, node, tell ? tables.getLeft() : Collections.<ResidentNode>emptyList(),
 					open == null ? Collections.<ResidentNode>emptyList() : open.getLeft());
-			if (tell && message != null) {
+			if (message != null) {
 				SwingUtilities.invokeLater(() -> warn.accept(message)); // the name's field is still closing
 			}
 		}
@@ -1914,7 +1915,7 @@ public class MEBNEditor extends JPanel {
 
 	/** Gives back a name that the element had, with the tables and the text as they were written then. */
 	private void renameAgain(Object element, String name, Map<ResidentNode, String> tables, String text) {
-		Renamed renamed = renameTo(element, name, false); // the tables are given back as they were
+		Renamed renamed = renameTo(element, name, false);
 		if (renamed.problem != null) {
 			throw new IllegalStateException(renamed.problem); // the name was the element's, so nothing else can have it
 		}

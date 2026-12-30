@@ -50,6 +50,7 @@ public class ChangeStepTest {
 
 	private MultiEntityBayesianNetwork model;
 	private MEBNEditor editor;
+	private final List<String> told = new ArrayList<>();
 
 	private interface Step {
 		void run() throws Exception;
@@ -83,6 +84,7 @@ public class ChangeStepTest {
 		on(() -> {
 			editor = new MEBNEditor(model, null, Locale.ENGLISH);
 			editor.setSize(1280, 780);
+			editor.setWarn(told::add); // a dialog would stay open for the tests that come after
 		});
 	}
 
@@ -296,6 +298,33 @@ public class ChangeStepTest {
 			}
 		}
 		return offers;
+	}
+
+	/** What is typed in a table and can't be read yet keeps a name, after <i>Undo</i> as after a rename by hand. */
+	@Test
+	public void undoOfARenameSaysWhichTypedTextKeepsTheName() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		List<ResidentNode> residents = editor.getController().residents();
+		ResidentNode user = null, used = null;
+		for (ResidentNode one : residents) {
+			for (ResidentNode other : residents) {
+				if (one != other && one.getTableFunction() != null && one.getTableFunction().contains(other.getName())) {
+					user = one;
+					used = other;
+				}
+			}
+		}
+		ResidentNode table = user, renamed = used;
+		on(() -> rename(renamed, "Renamed"));
+		on(() -> {
+			editor.openTable(table);
+			javax.swing.text.Document text = editor.getDock().getTable().getScript().getDocument();
+			text.insertString(text.getLength(), "\nif any x have (Renamed = ", null);
+		});
+		told.clear();
+		on(() -> editor.getCanvas().undo());
+		assertEquals(told.toString(), 1, told.size());
+		assertTrue(told.get(0), told.get(0).contains(table.getName()));
 	}
 
 	@Test
