@@ -109,4 +109,34 @@ public class SharedEntityNameTest extends NumberTestModel {
 			assertNamesBoth(e);
 		}
 	}
+
+	/** A line for the type above does not make the two types below it one. */
+	@Test
+	public void theTypeAboveTwoTypesDoesNotHideThem() throws Exception {
+		ObjectEntity person = type("Person");
+		for (String name : new String[] { "Student", "Teacher" }) {
+			mebn.getObjectEntityContainer().createObjectEntity(name, person);
+		}
+		try {
+			new ModelController(mebn).loadFindings(knowledgeBase("(STUDENT_LABEL N1)", "(PERSON_LABEL N1)", "(TEACHER_LABEL N1)"));
+			fail();
+		} catch (UBIOException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("Student") && e.getMessage().contains("Teacher"));
+		}
+		assertTrue(mebn.getObjectEntityContainer().getListEntityInstances().isEmpty());
+	}
+
+	/** A finding gives its entities a type too: here N1 is used as a town and as a region. */
+	@Test
+	public void twoTypesGivenByAFindingAreRefused() throws Exception {
+		for (String[] lines : new String[][] { { "(TOWN_LABEL N1)", "(RICH N1)" }, { "(LUCKY N1)", "(RICH N1)" } }) {
+			try {
+				new ModelController(mebn).loadFindings(knowledgeBase(lines));
+				fail(lines[0]);
+			} catch (UBIOException e) {
+				assertNamesBoth(e);
+			}
+		}
+		assertTrue(mebn.getObjectEntityContainer().getListEntityInstances().isEmpty());
+	}
 }

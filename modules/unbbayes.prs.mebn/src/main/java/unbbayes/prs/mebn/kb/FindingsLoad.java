@@ -339,16 +339,27 @@ public final class FindingsLoad {
 	 * @throws SharedNameException with a message that names the entity and both types
 	 */
 	public static void refuseSharedNames(MultiEntityBayesianNetwork model, FindingsFile source) throws UBIOException {
+		refuseSharedNames(model, source, false);
+	}
+
+	/**
+	 * @param toldLater whether a line that uses a declared entity as another type is left out and reported afterwards, so it is no reason
+	 *                  to refuse the file
+	 */
+	private static void refuseSharedNames(MultiEntityBayesianNetwork model, FindingsFile source, boolean toldLater)
+			throws UBIOException {
 		ObjectEntityContainer entities = model.getObjectEntityContainer();
 		Map<String, ObjectEntity> labels = new HashMap<String, ObjectEntity>(); // a type, by its label as the file writes it
-		Map<String, ObjectEntity> typeOf = new HashMap<String, ObjectEntity>(); // a type of an entity, by the entity's name
+		Map<String, List<ObjectEntity>> declared = new HashMap<String, List<ObjectEntity>>(); // by the entity's name
 		for (ObjectEntity type : entities.getListEntity()) {
 			labels.put(key(type.getType().getName()), type);
 			for (ObjectEntityInstance instance : type.getInstanceList()) {
-				typeOf.put(key(instance.getName()), type);
+				declared.computeIfAbsent(key(instance.getName()), k -> new ArrayList<ObjectEntity>(1)).add(type);
 			}
 		}
+		Map<String, ResidentNode> nodes = new HashMap<String, ResidentNode>();
 		for (ResidentNode node : model.getDomainResidentNodes()) {
+			nodes.put(key(node.getName()), node);
 			labels.remove(key(node.getName()));
 		}
 		for (Statement statement : source.getStatements()) {
@@ -357,19 +368,47 @@ public final class FindingsLoad {
 				continue;
 			}
 			ObjectEntity type = labels.get(key(statement.getName()));
-			String entity = statement.getArguments().get(0);
-			if (type == null) {
+			if (type != null) {
+				addType(entities, declared, statement.getArguments().get(0), type);
+			}
+		}
+		// a finding gives its entities a type too, with or without a line that declares them
+		Map<String, List<ObjectEntity>> used = toldLater ? new HashMap<String, List<ObjectEntity>>() : declared;
+		for (Statement statement : source.getStatements()) {
+			ResidentNode node = statement.getName() == null || statement.isVariable() ? null : nodes.get(key(statement.getName()));
+			if (node == null) {
 				continue;
 			}
-			ObjectEntity other = typeOf.put(key(entity), type);
+			Statement line = withNodesWords(statement, node);
+			for (int i = 0; i < line.getArguments().size() && i < node.getArgumentList().size(); i++) {
+				String entity = line.getArguments().get(i);
+				ObjectEntity type = typeOfArgument(entities, node, i);
+				if (type != null && !(toldLater && declared.containsKey(key(entity)))) {
+					addType(entities, used, entity, type);
+				}
+			}
+			String value = line.getValue();
+			ObjectEntity type = typeOfValue(node);
+			if (type != null && value != null && !"ABSURD".equalsIgnoreCase(value)
+					&& !(toldLater && declared.containsKey(key(value)))) {
+				addType(entities, used, value, type);
+			}
+		}
+	}
+
+	/** Adds a type of a name, and refuses one that is neither above nor below every other. */
+	private static void addType(ObjectEntityContainer entities, Map<String, List<ObjectEntity>> types, String entity, ObjectEntity type)
+			throws SharedNameException {
+		List<ObjectEntity> known = types.computeIfAbsent(key(entity), k -> new ArrayList<ObjectEntity>(1));
+		for (ObjectEntity other : known) {
 			// an entity of a type is of the types above it too
-			if (other != null && !entities.getDescendantsAndSelf(other).contains(type)
-					&& !entities.getDescendantsAndSelf(type).contains(other)) {
+			if (!entities.getDescendantsAndSelf(other).contains(type) && !entities.getDescendantsAndSelf(type).contains(other)) {
 				throw new SharedNameException(MessageFormat.format(ResourceController.newInstance()
 						.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName()).getString("sharedEntityName"), entity,
 						other.getName(), type.getName()));
 			}
 		}
+		known.add(type);
 	}
 
 	/**
@@ -388,7 +427,7 @@ public final class FindingsLoad {
 		FindingsFile source = file == null ? null : base.readFindings(file);
 		load.source = source;
 		if (source != null) {
-			refuseSharedNames(model, source); // here too: a knowledge base may not know the model
+			refuseSharedNames(model, source, true); // here too: a knowledge base may not know the model
 			load.check(source);
 		}
 		load.before = new Content(model);
@@ -653,8 +692,12 @@ public final class FindingsLoad {
 	}
 
 	private ObjectEntity typeOfArgument(ResidentNode node, int index) {
+		return typeOfArgument(model.getObjectEntityContainer(), node, index);
+	}
+
+	private static ObjectEntity typeOfArgument(ObjectEntityContainer entities, ResidentNode node, int index) {
 		OrdinaryVariable variable = node.getOrdinaryVariableByIndex(index);
-		return variable == null ? null : model.getObjectEntityContainer().getObjectEntityByType(variable.getValueType());
+		return variable == null ? null : entities.getObjectEntityByType(variable.getValueType());
 	}
 
 	/** @return the type whose entities are the node's values; null if it has states */
