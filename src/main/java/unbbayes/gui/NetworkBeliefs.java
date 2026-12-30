@@ -337,7 +337,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 	/** @return whether the algorithm looks for an explanation: 100% then marks states */
 	static boolean isExplanation(IInferenceAlgorithm algorithm) {
-		return algorithm instanceof JunctionTreeAlgorithm && !((JunctionTreeAlgorithm) algorithm).isAlgorithmWithNormalization();
+		return algorithm instanceof JunctionTreeAlgorithm && !((JunctionTreeAlgorithm) algorithm).isAlgorithmWithNormalization()
+				&& !algorithm.propagationChangesNetwork(); // absorption is built on the explanation algorithm, and gives probabilities
 	}
 
 	/** @return whether a plug-in has put the view of the compiled network into a panel of its own, as LPE does with its tabs */

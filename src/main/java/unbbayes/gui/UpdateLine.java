@@ -110,6 +110,17 @@ final class UpdateLine extends JPanel {
 		setVisible(false);
 	}
 
+	/** The line has its own gap before the first of them: a second one would cost the text room. */
+	private void firstWithoutGap(java.awt.Component first) {
+		GridBagLayout layout = (GridBagLayout) middle.getLayout();
+		for (java.awt.Component part : middle.getComponents()) {
+			GridBagConstraints beside = layout.getConstraints(part);
+			beside.insets = new Insets(0, part == first ? 0 : UIScale.scale(12), 0, 0);
+			layout.setConstraints(part, beside);
+		}
+		middle.revalidate();
+	}
+
 	/**
 	 * @param what  in bold, what is the case now
 	 * @param then  what an update does, or an empty text
@@ -122,6 +133,7 @@ final class UpdateLine extends JPanel {
 		getAccessibleContext().setAccessibleName(what + rest);
 		button.setText(name);
 		keys.setVisible(byKey);
+		firstWithoutGap(byKey ? keys : button);
 		copy.setVisible(false);
 		middle.setComponentZOrder(keys, 0);
 		button.putClientProperty("FlatLaf.style", byKey ? ModelHeader.MAIN_CHOICE : null); // the other one changes the network for good
@@ -139,6 +151,7 @@ final class UpdateLine extends JPanel {
 		copy.putClientProperty("FlatLaf.style", not == null ? ModelHeader.MAIN_CHOICE : null);
 		keys.setVisible(not == null);
 		middle.setComponentZOrder(button, 0); // Update here, which can't be undone, isn't where the blue button usually is
+		firstWithoutGap(button);
 	}
 
 	/** Remembers that the keyboard is on the button, before something else takes it. */

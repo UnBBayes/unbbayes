@@ -11,6 +11,7 @@ import javax.swing.SwingUtilities;
 import org.junit.Assume;
 import org.junit.Test;
 
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
@@ -52,18 +53,48 @@ public class CopyUsesOptionPanelTest {
 		}
 	}
 
+	/** One built on the junction tree, which only its panel sets up, as the absorption of a plug-in. */
+	public static class SetUpAlgorithm extends JunctionTreeAlgorithm {
+	}
+
+	public static class SetUpPanel extends InferenceAlgorithmOptionPanel {
+		private final IInferenceAlgorithm algorithm = new SetUpAlgorithm();
+
+		@Override
+		public IInferenceAlgorithm getInferenceAlgorithm() {
+			return algorithm;
+		}
+
+		@Override
+		public void commitChanges() {
+		}
+
+		@Override
+		public void revertChanges() {
+		}
+	}
+
 	@Test
 	public void theCopyGetsTheAlgorithmOfItsPanel() throws Throwable {
+		assertCopyTakesFromPanel(stub(), StubPanel.class);
+	}
+
+	@Test
+	public void alsoOneBuiltOnTheJunctionTree() throws Throwable {
+		assertCopyTakesFromPanel(new SetUpAlgorithm(), SetUpPanel.class);
+	}
+
+	private void assertCopyTakesFromPanel(IInferenceAlgorithm used, Class<? extends InferenceAlgorithmOptionPanel> panel) throws Throwable {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
 		SwingUtilities.invokeAndWait(() -> {
 			NetworkWindow original = new NetworkWindow(new ProbabilisticNetwork("original"));
 			NetworkWindow copy = new NetworkWindow(new ProbabilisticNetwork("copy"));
 			try {
-				original.getController().setInferenceAlgorithm(stub());
-				copy.getOptions().add(StubPanel.class, true);
+				original.getController().setInferenceAlgorithm(used);
+				copy.getOptions().add(panel, true);
 				original.getController().getSENController().copyEvidenceTo(copy.getController().getSENController());
-				assertSame(copy.getOfferedAlgorithm(stub().getClass()),
+				assertSame(copy.getOfferedAlgorithm(used.getClass()),
 						copy.getController().getSENController().getInferenceAlgorithm());
 			} catch (Throwable e) {
 				failure.set(e);
