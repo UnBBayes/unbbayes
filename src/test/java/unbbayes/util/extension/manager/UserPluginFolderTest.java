@@ -14,17 +14,46 @@ import java.nio.file.Files;
 import java.util.Collections;
 import java.util.List;
 
+import org.java.plugin.PluginManager;
 import org.java.plugin.registry.PluginDescriptor;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+import org.junit.runners.Parameterized.Parameter;
+import org.junit.runners.Parameterized.Parameters;
+
+import unbbayes.util.extension.loader.TinyPlugins;
 
 /**
  * #1782: the app image is read-only, so plug-ins load from the app's own plug-in folder and from a per-user folder
  * (<code>~/.unbbayes/plugins</code>), which is created on first start.
  * #3421: of several copies of a plug-in, the newest one that can be used loads, whichever folder it is in.
  */
+@RunWith(Parameterized.class)
 public class UserPluginFolderTest {
+
+	/** Each test runs with JPF's loader and with ours (#2395). */
+	@Parameters(name = "{0}")
+	public static Object[] loaders() {
+		return new Object[] { "jpf", "own" };
+	}
+
+	@Parameter
+	public String pluginLoader;
+
+	@Before
+	public void chooseTheLoader() {
+		TinyPlugins.use(pluginLoader);
+	}
+
+	@After
+	public void leaveTheLoader() {
+		TinyPlugins.reset();
+	}
 
 	private static final String CORE = "unbbayes.util.extension.core";
 
@@ -356,4 +385,36 @@ public class UserPluginFolderTest {
 		assertEquals("1.0.0 both-own", loaded(h, "test.both"));
 		assertTrue("the start takes the lock of the folder", new File(own, ".arriving").isDirectory());
 	}
+	/** A plug-in with one class, made for the given major version of UnBBayes. */
+	private static void helper(File plugins, String version, int madeFor, String answer) throws IOException {
+		File dir = new File(plugins, "test.helper-" + answer);
+		TinyPlugins.manifest(dir, "test.helper", version, "<requires><import plugin-id=\"" + CORE + "\" plugin-version=\""
+				+ madeFor + ".0.0\" match=\"compatible\"/></requires><runtime><library id=\"code\" type=\"code\""
+				+ " path=\"classes/\"><export prefix=\"*\"/></library></runtime>");
+		TinyPlugins.compile(new File(dir, "classes"), "helper.Helper", answer);
+	}
+
+	/** #4730: the copy made for UnBBayes 4 never takes the place of the one for 5, whatever its number or folder. */
+	@Test
+	public void theCopyMadeForThisUnBBayesLoadsWithItsOwnClasses() throws Exception {
+		for (String oldVersion : new String[] { "1.0.0", "2.0.0" }) {
+			for (boolean oldInTheApp : new boolean[] { true, false }) {
+				File app = tmp.newFolder();
+				File user = tmp.newFolder();
+				TinyPlugins.manifest(new File(app, "core"), CORE, "5.0.0", "");
+				helper(oldInTheApp ? app : user, oldVersion, 4, "for4");
+				helper(oldInTheApp ? user : app, "1.0.0", 5, "for5");
+				UnBBayesPluginContextHolder h = holder(app, user);
+				publish(h);
+				String what = oldVersion + (oldInTheApp ? " old in the app" : " old in the user's folder");
+				assertEquals(what, "1.0.0 test.helper-for5", loaded(h, "test.helper"));
+				PluginManager manager = h.getPluginManager();
+				manager.activatePlugin("test.helper");
+				Class<?> found = manager.getPluginClassLoader(manager.getRegistry().getPluginDescriptor("test.helper"))
+						.loadClass("helper.Helper");
+				assertEquals(what, "for5", found.getMethod("where").invoke(null));
+			}
+		}
+	}
+
 }

@@ -15,13 +15,41 @@ import java.util.List;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+import org.junit.runners.Parameterized.Parameter;
+import org.junit.runners.Parameterized.Parameters;
+
+import unbbayes.util.extension.loader.TinyPlugins;
 
 /**
  * #2367: a plug-in whose prerequisite is not installed used to be dropped without a message (MEBN Gibbs did not
  * appear in MEBN Options when the Monte Carlo sampling plug-in was missing). {@link UnBBayesPluginContextHolder#findPluginProblems()}
  * now names it.
  */
+@RunWith(Parameterized.class)
 public class PluginProblemsTest {
+
+	/** Each test runs with JPF's loader and with ours (#2395). */
+	@Parameters(name = "{0}")
+	public static Object[] loaders() {
+		return new Object[] { "jpf", "own" };
+	}
+
+	@Parameter
+	public String pluginLoader;
+
+	@Before
+	public void chooseTheLoader() {
+		TinyPlugins.use(pluginLoader);
+	}
+
+	@After
+	public void leaveTheLoader() {
+		TinyPlugins.reset();
+	}
 
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
