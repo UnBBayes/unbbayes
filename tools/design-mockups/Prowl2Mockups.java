@@ -64,6 +64,7 @@ public final class Prowl2Mockups {
 			s.put("27-triplestore-individuals", Prowl2Mockups::triplestoreIndividuals);
 			s.put("28-beside-protege", Prowl2Mockups::besideProtege);
 			s.put("29-no-individuals", Prowl2Mockups::noIndividuals);
+			s.put("30-classes-below", Prowl2Mockups::classTree);
 		});
 	}
 
@@ -665,7 +666,7 @@ public final class Prowl2Mockups {
 		return editor(d, 0, MebnEditor2Mockups.side(0, DesignKit.all(c)), canvas, ins, t("Opened as PR-OWL 2. Its ontology has no facts. It stores no positions either, so the MFrags were arranged.", "Aberto como PR-OWL 2. A ontologia não tem fatos. Também não guarda posições, então as MFrags foram organizadas."));
 	}
 
-	// ---- 23 to 29: the tab Ontology ----
+	// ---- 23 to 30: the tab Ontology ----
 
 	/** The tabs with Ontology. Pictures 1 to 22 were accepted before there was one. */
 	static String[] ontologyTabs(boolean protege) {
@@ -698,6 +699,15 @@ public final class Prowl2Mockups {
 			g.fill(c);
 		}
 		g.draw(c);
+	}
+
+	/** A class that the model doesn't use, with one below it that the model uses: a dot in the ring. */
+	static Icon below(Icon ring, double x) {
+		return DesignKit.icon(ring.getIconWidth(), 14, g -> {
+			ring.paintIcon(null, g, 0, 0);
+			g.setColor(DesignKit.p.accent());
+			g.fill(new Ellipse2D.Double(x + 3, 5, 4, 4));
+		});
 	}
 
 	static Icon small(boolean used) {
@@ -740,22 +750,32 @@ public final class Prowl2Mockups {
 	}
 
 	static JComponent ontologySide(String typed, String hint, JComponent... tree) {
+		return ontologySide(typed, hint, false, tree);
+	}
+
+	/** @param deep whether the ontology has classes below others: then there is a third sign */
+	static JComponent ontologySide(String typed, String hint, boolean deep, JComponent... tree) {
 		JTextField find = DesignKit.search(hint);
 		if (typed != null) {
 			find.setText(typed);
 		}
 		JPanel side = DesignKit.panel(new BorderLayout());
 		side.add(DesignKit.pad(DesignKit.column(DesignKit.section(typed == null ? t("Classes", "Classes") : t("Found", "Encontrados")), g(8), find, g(8), DesignKit.all(new ArrayList<>(List.of(tree)))), 14, 12, 12, 12), BorderLayout.NORTH);
-		side.add(DesignKit.pad(DesignKit.column(icon(DesignKit.caption(t("The model uses it", "O modelo usa")), small(true)), g(4), icon(DesignKit.caption(t("The model doesn't use it", "O modelo não usa")), small(false)), g(10),
-				CoreMockups.box(t("Show PR-OWL's own", "Mostrar o que é do PR-OWL"), false)), 0, 14, 14, 12), BorderLayout.SOUTH);
+		side.add(DesignKit.pad(DesignKit.column(icon(DesignKit.caption(t("The model uses it", "O modelo usa")), small(true)), g(4), icon(DesignKit.caption(t("The model doesn't use it", "O modelo não usa")), small(false)), g(deep ? 4 : 0),
+				deep ? icon(DesignKit.caption(t("The model uses a class below it", "O modelo usa uma classe abaixo dela")), below(small(false), 1)) : g(0), g(10),
+				CoreMockups.box(t("<html>Show PR-OWL's own<br>classes and properties</html>", "<html>Mostrar as classes e<br>propriedades do PR-OWL</html>"), false)), 0, 14, 14, 12), BorderLayout.SOUTH);
 		return side;
+	}
+
+	static JComponent count() {
+		return DesignKit.wrapped(t("The numbers count the individuals, with those of the classes below.", "Os números contam os indivíduos, com os das classes abaixo."), PX, 12f, DesignKit.p.mutedText());
 	}
 
 	static JComponent carClasses(String sel) {
 		String all = t("The whole ontology", "A ontologia inteira"), none = t("Without a class", "Sem classe");
 		return ontologySide(null, DesignKit.item(-4, whole(), all, null, sel == null), g(4), DesignKit.item(-8, classIcon(true, null), "Object", "2", "Object".equals(sel)), DesignKit.item(-8, classIcon(true, null), "Region", "2", "Region".equals(sel)),
 				DesignKit.item(-8, classIcon(true, null), "Report", "4", "Report".equals(sel)), DesignKit.item(-8, classIcon(true, null), "TimeStep", "3", "TimeStep".equals(sel)), g(4), DesignKit.item(-4, individual(), none, "12", false), g(6),
-				DesignKit.wrapped(t("The numbers count the individuals.", "Os números contam os indivíduos."), PX, 12f, DesignKit.p.mutedText()));
+				count());
 	}
 
 	static JComponent ontologyTab(String file, boolean protege, JComponent side, JComponent mid, JComponent ins, String status, String right) {
@@ -796,7 +816,8 @@ public final class Prowl2Mockups {
 	}
 
 	static JComponent brackets() {
-		return DesignKit.caption(t("In brackets: the ontology doesn't say it, but its facts show it.", "Entre parênteses: a ontologia não diz, mas os fatos mostram."));
+		return DesignKit.column(left(DesignKit.caption(t("In parentheses: the ontology doesn't say it, but its facts show it.", "Entre parênteses: a ontologia não diz, mas os fatos mostram."))), g(4),
+				DesignKit.row(16, icon(DesignKit.caption(t("Links two things", "Liga duas coisas")), property()), icon(DesignKit.caption(t("Has a value", "Tem um valor")), property(true)), DesignKit.push()));
 	}
 
 	static Object[][] carProperties() {
@@ -888,7 +909,42 @@ public final class Prowl2Mockups {
 				DesignKit.strong(t("In the model", "No modelo")), g(4), quiet(t("Not used itself. The model uses Features, a class above it:", "Ela mesma não é usada. O modelo usa Features, uma classe acima dela:")), g(5), left(DesignKit.link("FeatureIdentity(feat)")), g(3), left(DesignKit.link("hasFeature(config, feat)")), g(3), left(DesignKit.link("hasSuggestion(config, suggestion)")), g(16),
 				DesignKit.strong(t("Comes from", "Vem de")), g(4), say("unbbayesFeatureModel.owl"), g(3), left(DesignKit.link(t("Show in Imports", "Mostrar em Importações"))), g(16),
 				DesignKit.strong(t("Not shown here", "O que não aparece aqui")), g(4), quiet(t("The ontology has 2 more rules about this class. Protégé shows them.", "A ontologia tem mais 2 regras sobre esta classe. O Protégé as mostra.")));
-		return ontologyTab(file, false, ontologySide("learning", c.toArray(new JComponent[0])), mid, ins, t("11 found in this ontology and the ones it imports.", "11 encontrados nesta ontologia e nas que ela importa."), null);
+		return ontologyTab(file, false, ontologySide("learning", "", true, c.toArray(new JComponent[0])), mid, ins, t("11 found in this ontology and the ones it imports.", "11 encontrados nesta ontologia e nas que ela importa."), null);
+	}
+
+	/** A long name, cut in the middle when it is wider than this. */
+	static String cut(String s, int width) {
+		FontMetrics m = new JLabel().getFontMetrics(DesignKit.font(Font.PLAIN, DesignKit.BODY));
+		String x = s;
+		for (int n = s.length() - 1; m.stringWidth(x) > width; n--) {
+			x = s.substring(0, n / 2) + "…" + s.substring(s.length() - (n - 1) / 2);
+		}
+		return x;
+	}
+
+	static JComponent classTree() {
+		JComponent side = ontologySide(null, t("Find a class, property or individual", "Buscar um nome na ontologia"), true, DesignKit.item(-4, whole(), t("The whole ontology", "A ontologia inteira"), null, false), g(4),
+				DesignKit.item(-8, below(classIcon(false, true), 14), "FeatureModel", "17", false), DesignKit.item(8, classIcon(true, true), "Configuration", "2", true), DesignKit.item(24, classIcon(false, null), "UnBBayesDefaultRelease", "1", false),
+				DesignKit.item(8, classIcon(false, false), "FeatureRules", "0", false), DesignKit.item(8, classIcon(true, false), "Features", "15", false), DesignKit.item(-8, classIcon(false, null), "Main", "0", false), DesignKit.item(-8, classIcon(false, false), "TransitionModel", "0", false), g(6), count());
+		String out = t("Not in the model", "Fora do modelo");
+		List<Object[]> rows = new ArrayList<>();
+		for (String s : new String[] { "edu.gmu.seor.prognos.unbbayesplugin.cps", "unbbayes.core", "unbbayes.datamining", "unbbayes.gui.mebn.ontology.protege", "unbbayes.gui.mebn.ontology.protege.2", "unbbayes.io.DneIO", "unbbayes.io.NetIO", "unbbayes.io.XMLBIFIO", "unbbayes.learning" }) {
+			rows.add(new Object[] { cut("has_" + s, 150), "(Configuration)", cut(s, 138), "1", dim(out), null });
+		}
+		rows.add(new Object[] { "queryDriver", "Configuration", t("true or false", "true ou false"), "0", dim(out), true });
+		JComponent table = MebnLearningMockups.table(new int[] { 210, 170 }, 30, -1, new Object[] { t("Individual", "Indivíduo"), t("Class", "Classe"), t("Its facts", "Seus fatos") },
+				new Object[] { icon(DesignKit.body("Configuration1"), individual()), "Configuration", "has_unbbayes.core unbbayes.core_sample · has_un…" },
+				new Object[] { icon(DesignKit.body(cut("UnBBayesDefaultReleaseSample", 176)), individual()), "UnBBayesDefaultRelease", dim(t("None", "Nenhum")) });
+		JComponent mid = DesignKit.column(title("Configuration", t("2 individuals. 11 nodes of the model are about it.", "2 indivíduos. 11 nós do modelo falam dela.")), g(16), left(DesignKit.section(t("Its properties", "Suas propriedades"))), g(8), propertyTable(-1, true, rows.toArray(new Object[0][])), g(8), left(brackets()), g(4),
+				DesignKit.row(6, DesignKit.caption(t("3 properties of this ontology don't say what they link.", "3 propriedades desta ontologia não dizem o que ligam.")), DesignKit.text(t("Show them", "Mostrar"), Font.PLAIN, DesignKit.CAPTION, DesignKit.p.accent()), DesignKit.push()), g(20),
+				left(DesignKit.section(t("Its individuals, with those of the class below", "Seus indivíduos, com os da classe abaixo"))), g(8), table);
+		List<JComponent> p = new ArrayList<>(List.of(quiet("Put your configuration here to check its consistency"), g(14), DesignKit.strong(t("Class above it", "Classe acima dela")), g(4), left(DesignKit.link("FeatureModel")), g(12), DesignKit.strong(t("Class below it", "Classe abaixo dela")), g(4),
+				left(DesignKit.link("UnBBayesDefaultRelease")), g(12), DesignKit.strong(t("In the model", "No modelo")), g(4), quiet(t("An argument of", "É argumento de")), g(4)));
+		for (String s : new String[] { "ammountOfData", "dataFormat", "hasDataSet", "hasFeature", "hasSubdomain", "hasSuggestion", "isFamiliarWithBN", "modelMustBeOWL2", "modelShouldBeCompatibleToHugin", "MustBeExportableToDatabase", "usesJapanese" }) {
+			p.addAll(List.of(left(DesignKit.link(cut(s + (s.equals("hasFeature") ? "(config, feat)" : s.equals("hasSuggestion") ? "(config, suggestion)" : "(config)"), 226) + " ")), g(3)));
+		}
+		p.addAll(List.of(g(9), DesignKit.strong(t("Comes from", "Vem de")), g(4), say("unbbayesFeatureModel.owl"), g(3), left(DesignKit.link(t("Show in Imports", "Mostrar em Importações")))));
+		return ontologyTab("FeatureRecommendation10.ubf", false, side, mid, panel(small(true), "Configuration", p.toArray(new JComponent[0])), t("75 classes, 33 properties, 17 individuals.", "75 classes, 33 propriedades, 17 indivíduos."), null);
 	}
 
 	static JComponent triplestoreIndividuals() {
@@ -926,7 +982,7 @@ public final class Prowl2Mockups {
 		for (String s : new String[] { "Buyer", "Lot", "Market", "Organisation", "Period", "Person", "Procedure", "Tender" }) {
 			c.add(DesignKit.item(-8, classIcon(true, null), s, "0", s.equals("Lot")));
 		}
-		c.addAll(List.of(g(6), DesignKit.wrapped(t("The numbers count the individuals.", "Os números contam os indivíduos."), PX, 12f, DesignKit.p.mutedText())));
+		c.addAll(List.of(g(6), count()));
 		JComponent mid = DesignKit.column(title("Lot", t("No individuals. 8 nodes of the model are about it.", "Nenhum indivíduo. 8 nós do modelo falam dela.")), g(16), left(DesignKit.section(t("Its properties", "Suas propriedades"))), g(8),
 				nothing(t("This ontology has no properties of its own yet. The model's nodes work without them, but then its facts can't come from an ontology.", "Esta ontologia ainda não tem propriedades próprias. Os nós do modelo funcionam sem elas, mas então os fatos não podem vir de uma ontologia.")), g(20),
 				left(DesignKit.section(t("Its individuals", "Seus indivíduos"))), g(8), nothing(t("This ontology has no individuals. Facts can also come from an evidence file: they are in Evidence, in the tab MTheory.", "Esta ontologia não tem indivíduos. Os fatos também podem vir de um arquivo de evidências: eles ficam em Evidências, na aba MTheory.")));

@@ -219,9 +219,9 @@ model kept in an ontology. The other pictures of this page don't show it yet. **
 ![The tab Ontology: the class tree on the left, a table of 16 properties with what each one links, and on the right what the ontology has and what the model uses](../assets/design/prowl2/dark/23-ontology.png#only-dark)
 
 **Picture 23.** The first view. The table answers *what could be mapped?*: each property, what it links **from** and **to**, how many facts it has, and the node that uses it. *Show* leaves only those *not in the model*. When the ontology doesn't say what a property
-links but its facts show it, the class is in brackets.
+links but its facts show it, the class is in parentheses.
 
-On the left, a filled sign means that the model uses the class, and the number counts its individuals. **Without a class** has the individuals that facts name but no class has. *Show PR-OWL's own* adds the part that describes the model itself.
+On the left, a filled sign means that the model uses the class, and the number counts its individuals. **Without a class** has the individuals that facts name but no class has. *Show PR-OWL's own classes and properties* adds the part that describes the model itself; its tooltip says so. Classes with others below them are in picture 30.
 
 ![The class Report with its 5 properties and 4 individuals; the panel shows the facts of Rpt1, and the 2 others that name it](../assets/design/prowl2/light/24-individual.png#only-light)
 ![The class Report with its 5 properties and 4 individuals; the panel shows the facts of Rpt1, and the 2 others that name it](../assets/design/prowl2/dark/24-individual.png#only-dark)
@@ -240,7 +240,7 @@ On the left, a filled sign means that the model uses the class, and the number c
 
 - The tab reads the ontology when it is first opened, not when the file opens. A branch of the tree is filled when it is opened, and the numbers appear when they are ready. The rest of the window works meanwhile.
 - A list has the first 200 individuals, then **Show 200 more**. *Find* shows the first 50 of each kind, and says how many there are.
-- A long name is cut in the middle, because names in one ontology often begin alike. Its tooltip has the whole name and its address (IRI).
+- A long name of a class, property or individual is cut in the middle, because names in one ontology often begin alike. In the column *In the model*, a node is cut at the end (picture 27): its name comes first, and the arguments can wait. The tooltip has the whole name, and its address (IRI) when it has one.
 
 ![The class Enterprise with 3 individuals read from the triplestore, and the facts of one of them](../assets/design/prowl2/light/27-triplestore-individuals.png#only-light)
 ![The class Enterprise with 3 individuals read from the triplestore, and the facts of one of them](../assets/design/prowl2/dark/27-triplestore-individuals.png#only-dark)
@@ -257,6 +257,21 @@ On the left, a filled sign means that the model uses the class, and the number c
 ![The class Lot has no properties and no individuals; a note says that facts can come from an evidence file](../assets/design/prowl2/dark/29-no-individuals.png#only-dark)
 
 **Picture 29. An ontology without properties or individuals.** Two notes say what that means for the model, and where its facts can come from.
+
+![The class tree with a branch opened: FeatureModel, below it Configuration, and below that UnBBayesDefaultRelease; Configuration shows the individuals of both](../assets/design/prowl2/light/30-classes-below.png#only-light)
+![The class tree with a branch opened: FeatureModel, below it Configuration, and below that UnBBayesDefaultRelease; Configuration shows the individuals of both](../assets/design/prowl2/dark/30-classes-below.png#only-dark)
+
+**Picture 30. Classes below others.** The same ontology as in picture 26, with a branch opened. An individual of a class is also one of every class above it, and the tab follows that:
+
+| Question | Answer |
+|---|---|
+| **What does the number count?** | The class's individuals and those of all classes below it, each one once. So a closed branch doesn't hide any: *FeatureModel* has 17, and none of them is its own |
+| **Which individuals are listed?** | The same ones. When some come from below, the title says so and a column names each one's class |
+| **Which properties are listed?** | Those that name the class, or a class above it, in *From* or *To*. What only facts show (in parentheses) counts for that class alone. Those of the classes below aren't in the table; a line under it counts them: *{0} more are about classes below it.* **Show them** adds them |
+| **And a class with two above it?** | It is in the tree under both, and selecting one marks both. Its panel names both, and a number never counts its individuals twice. No example here has one |
+| **Which sign does a class have?** | Filled: a node uses this very class. **A ring with a dot:** the model doesn't use it, but uses one below it, so a closed branch shows that there is something in it. Hollow: neither. A class whose use is only *above* it stays hollow, and its panel says which one the model uses (picture 26) |
+
+The sign with the dot, and its line, are there only when the ontology has classes below others.
 
 **What is written, not what follows.** The tab shows what the ontology says. A question also uses what the reasoner finds, so an answer can use a fact that isn't here. The panel of picture 23 says that the tab shows only what is written. Showing both would need a reasoner's run at each opening, and that can be slow in a large ontology.
 
@@ -297,7 +312,7 @@ The longer words fit at 1280 pixels. All 29 pictures were painted in Portuguese,
 | **Connecting, updating** | The button says *Connecting…* · *Conectando…* or *Updating…* · *Atualizando…* and is grey; the rest of the window works |
 | **Disabled** | While a question is being answered, what changes the model is grey, as in the MEBN editor. A tooltip says *Wait for the answer, or stop it.* · *Espere a resposta ou interrompa.* |
 | **Ontology: reading** | The tree's first rows, then *Reading the ontology…* · *Lendo a ontologia…*. From a triplestore: *Reading from the triplestore…* · *Lendo do triplestore…* in the place of the individuals, with **Stop** · **Parar** |
-| **Ontology: empty** | No class of its own: *This ontology has no classes of its own yet.* · *Esta ontologia ainda não tem classes próprias.* A class without properties or individuals: *No property is about this class.* · *Nenhuma propriedade fala desta classe.* and *This class has no individuals.* · *Esta classe não tem indivíduos.* The whole ontology without them: picture 29 |
+| **Ontology: empty** | No class of its own: *This ontology has no classes of its own yet.* · *Esta ontologia ainda não tem classes próprias.* A class without properties or individuals: *No property is about this class.* · *Nenhuma propriedade fala desta classe.* and *This class has no individuals.* · *Esta classe não tem indivíduos.* When the whole ontology has none, every class says that instead, as in picture 29, because it is the reason. Properties and individuals are looked at apart |
 | **Ontology: nothing found** | *Nothing here has "{0}" in its name.* · *Nada aqui tem "{0}" no nome.* with **Clear** · **Limpar** |
 | **First use and return** | No tour. *What was read* is there at each opening, because the file may have changed. *Ontology* opens on the whole ontology, and keeps what was selected until the file is closed |
 
@@ -326,8 +341,8 @@ Each is a sentence in the place where it happened, with **Details** for the prog
 - **Ontology changes nothing,** so it has no *Undo*, and it works while a question is being answered. It follows changes made elsewhere: a new node, a removed import, a class changed in Protégé.
 - **Without a mouse.** In *Ontology*, the arrow keys go through the tree and open its branches, *Enter* on a row moves to the panel, *Alt ←* goes back, and *Esc* in *Find* clears it and brings the tree back. The other keys stay the editor's. *Make a node from a property…* does what the drag does. In *Imports*, the arrow keys go from card to card along the arrows, and *Enter* moves to the panel. *Shift F10* opens a card's menu.
 - **Order of the focus.** *Properties to nodes*: filter, list, its buttons, *Show*, table, panel. *Imports*: the two buttons, cards, panel. *Ontology*: *Find*, tree, the box under it, *Show*, tables, panel. *Ask*: a problem comes before the fields, and its link is the next stop.
-- **Screen readers.** A card's name is *{name}, {where from}, imported by {name}*. A row reads the node, its property and its arguments, and *to look at* when there is a warning. In *Ontology*, a class reads its name, its number of individuals and whether the model uses it; a row of properties reads its five columns, with *not said by the ontology* for a class in brackets. The notes of pictures 8, 13, 20 and 21 are read when they appear, and so is the number found.
-- **Not by colour alone.** *Not said* has a sign and words. *Connected* is a word. A class that the model uses has a filled sign, one that it doesn't has a hollow one, and the panel says it in words. A kind of property has its own shape.
+- **Screen readers.** A card's name is *{name}, {where from}, imported by {name}*. A row reads the node, its property and its arguments, and *to look at* when there is a warning. In *Ontology*, a class reads its name, how deep it is in the tree, whether it is open, its number of individuals, and whether the model uses it or one below it; a row of properties reads its five columns, with *not said by the ontology* for a class in parentheses, and whether it links two things or has a value. The notes of pictures 8, 13, 20 and 21 are read when they appear, and so is the number found.
+- **Not by colour alone.** *Not said* has a sign and words. *Connected* is a word. A class that the model uses has a filled sign, one that it doesn't has a hollow one, one with a used class below has a dot in the ring, and the panel says it in words. A kind of property has its own shape, with its words under the table.
 - **Contrast.** The colours are Core's (`CanvasPalette`), in both themes; text has at least 4.5 to 1.
 - **Small windows.** Below 1000 pixels the panel, also that of *Ontology*, is closed and **Details** opens it over the table or the drawing, as in the MEBN editor. The drawing scrolls; its cards don't shrink.
 
@@ -451,9 +466,9 @@ Not among the 72: today only Protégé's tab shows these, and there they stay to
 
 | In Protégé's tab today | In **Ontology** |
 |---|---|
-| The tree of classes, with the number of individuals | The tree on the left (23) |
+| The tree of classes, with the number of individuals | The tree on the left (23, and with classes below others 30) |
 | The tree of properties; a property's domain and range, its inverse, the one above it | The table *What each property links* (23), and the panel of a property (25) |
-| The individuals of a class | Under the class (24) |
+| The individuals of a class | Under the class (24), with those of the classes below it (30) |
 | An individual's types and facts, also negative ones | The panel (24). A negative fact has *not* · *não* before its value |
 | Who names this one (*Usage*) | *Others that name it* (24), for individuals; the nodes, for classes and properties (25, 28) |
 | Which ontology a name comes from | *Comes from* (26) |
@@ -498,6 +513,10 @@ New, and not in a picture:
 | Ontology · Show in the ontology | Ontologia · Mostrar na ontologia |
 | ‹ {0} (its tooltip: Back to {0}) | ‹ {0} (Voltar para {0}) |
 | Property above it (only when there is one) | Propriedade acima dela |
+| PR-OWL is the language that the model is written in. Its own classes and properties are in every model, so they are hidden here. (tooltip of the box) | PR-OWL é a linguagem em que o modelo é escrito. As classes e propriedades dela estão em todos os modelos, por isso ficam escondidas aqui. |
+| {0} more are about classes below it. · Show them | Mais {0} falam de classes abaixo dela. · Mostrar |
+| Its individuals, with those of the classes below · Classes below it (two or more) | Seus indivíduos, com os das classes abaixo · Classes abaixo dela |
+| The model uses a class below it: {0} individuals (read aloud) | O modelo usa uma classe abaixo dela: {0} indivíduos |
 | Show 200 more · The first 50 of {0} | Mostrar mais 200 · Os primeiros 50 de {0} |
 | not {0} | não {0} |
 | The model uses it: {0} individuals (read aloud) · The model doesn't use it: {0} individuals (read aloud) | O modelo usa: {0} indivíduos · O modelo não usa: {0} indivíduos |
@@ -506,7 +525,7 @@ New, and not in a picture:
 With one, the texts with a number say *1 individual* · *1 indivíduo*, *1 property* · *1 propriedade*, *1 node of the model is about it* · *1 nó do modelo fala dela*.
 
 The numbers in the pictures come from the plug-ins' own examples: *VehicleIdentification* (96.8 %, with PR-OWL 2 1.1.1), *FeatureRecommendation10*, *ProcurementRedFlags*, and *FraudInPublicProcurement* (70.1 %, with PR-OWL 2 RL 1.0.11, from the example's files in memory).
-The classes, properties, individuals and facts of pictures 23 to 29 were read from the same files.
+The classes, properties, individuals and facts of pictures 23 to 30 were read from the same files.
 The case that nothing answers at the address is an illustration.
 
 ## For whoever builds it
@@ -526,7 +545,7 @@ The case that nothing answers at the address is an illustration.
 - **Item 8:** the words of the menu come from `KnowledgeBaseSection`, which only the triplestore implements. PR-OWL 2 needs its own, for *this ontology* and for the separate file's name.
 - **Item 14:** the tab goes into the shared package, and both plug-ins register it. *PR-OWL 2 RL* is built on the Protégé plug-in, so its models get the tab from there. `OntologyTab` is already the name of the tabs' base class, so this one needs another.
   `ModelOntology` has the properties, their nodes and arguments, and the imports. It needs new methods, for reading only: classes and what is above and below them, what a property links, the individuals of a class, and the facts of an individual, both ways.
-  A class in brackets is the one class of all the individuals in that place of the property's facts; with more than one it is *(several)*. *Without a class* takes only individuals that a fact of the ontology's own properties names, because PR-OWL's own leftovers have no class either.
+  A class in parentheses is the one class of all the individuals in that place of the property's facts; with more than one it is *(several)*, and the property is listed for each of them. *Without a class* takes only individuals that a fact of the ontology's own properties names, because PR-OWL's own leftovers have no class either.
   For a triplestore, `executeSelectQuery` can ask for one class with a limit.
 - **Item 12:** the engine already stops with the condition and its MFrag (`ConditionNotAnsweredException`). The panel needs them, not a new check.
 - **Item 3** comes with Core's part, [#2223](https://github.com/UnBBayes/unbbayes/issues/2223) and [#3183](https://github.com/UnBBayes/unbbayes/issues/3183), which is in 5.0. Each of the three plug-ins says what it recognises and its plain name.
@@ -561,7 +580,7 @@ The case that nothing answers at the address is an illustration.
 | A drawing of classes and links | Easy to like with 4 classes | Unreadable with 75, as in the example with imports |
 | More columns in *Properties to nodes* | One tab less | No place for classes and individuals; mixes looking with changing |
 
-**D9. It shows what is written, not what a reasoner finds.** It doesn't wait for a reasoner, and doesn't change with the one that is chosen. The price is said on the screen.
+**D9. It shows what is written, not what a reasoner finds.** It doesn't wait for a reasoner, and doesn't change with the one that is chosen. The price is said on the screen. The one thing it follows by itself is the tree: *this class is below that one* is written, and without it a number would hide the individuals of a closed branch.
 
 ## Risks and open questions
 
@@ -586,7 +605,7 @@ The order is by what helps most. A to D and F are for Core 5.0. A to D don't wai
 | **C. A triplestore's problems** | 12 the condition named, with its link; *Connect first* with its link | Both cases are shown in *Ask*, and the link lands on the condition or on *Address* |
 | **D. Open as, save as** | 3 asked by content, with plain names (with #2223) · 9 *Save as…* · 10 arranging | A file that only one plug-in recognises opens without a question. Pictures 2, 12 and 17 match, in both themes and both languages |
 | **E. May come after 5.0** | 7 imports as a drawing · 11 Protégé's tab | Until then *Imports* is the list that #2217 built, and *Reasoner › Synchronize Reasoner* stays in Protégé's menu |
-| **F. The ontology** | **14, new:** the tab *Ontology*. The individuals read from a triplestore may come later | In *VehicleIdentification*, with the keyboard only, a person finds the two properties that aren't in the model, and what is known about *Rpt1*. The numbers are those of pictures 23 to 25. *FeatureRecommendation10* finds *learning* as in picture 26. The tab is there with each plug-in alone and with both. The saved files are the same, byte for byte, after a visit to the tab. Pictures 23 to 29 match, in both themes and both languages |
+| **F. The ontology** | **14, new:** the tab *Ontology*. The individuals read from a triplestore may come later | In *VehicleIdentification*, with the keyboard only, a person finds the two properties that aren't in the model, and what is known about *Rpt1*. The numbers are those of pictures 23 to 25. *FeatureRecommendation10* finds *learning* as in picture 26, and its tree has the numbers of picture 30. The tab is there with each plug-in alone and with both. The saved files are the same, byte for byte, after a visit to the tab. Pictures 23 to 30 match, in both themes and both languages |
 
 **Items 13 and 14 are new in this page**, and items 2, 8 and 9 grew: the reading warnings, one way to save, and the links in a refused save. **In every phase**, the texts come in English and in Portuguese ([#602](https://github.com/UnBBayes/unbbayes/issues/602)), and the options page is read in the dark theme too
 ([#3476](https://github.com/UnBBayes/unbbayes/issues/3476), closed by phase A).
