@@ -530,8 +530,9 @@ public class UShape extends JComponent implements ActionListener,
 			}
 			return; // only the cursor: in the new window a selected node stays selected when the tool changes (#2985)
 		}
-		if (STATE_SELECTED.equals(s) != isSelectedState() && getCanvas() != null && getCanvas().isSelectedArcsShown()) {
-			getCanvas().repaint(); // the node's arcs change with it
+		if (STATE_SELECTED.equals(s) != isSelectedState() && getCanvas() != null
+				&& (getCanvas().isSelectedArcsShown() || getCanvas().hasArcLabels())) {
+			getCanvas().repaint(); // the node's arcs, or the box of an arc's text, change with it
 		}
 		m_state = s;
 

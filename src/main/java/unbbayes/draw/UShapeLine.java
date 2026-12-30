@@ -14,6 +14,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -49,6 +50,9 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 	protected GeneralPath parallelogram;
 
+	/** Where {@link ArcLabels} painted this arc's text, in the coordinates of the network; null while it has none. */
+	Rectangle2D labelBox;
+
 	private boolean isDisplayLabel = false;
 
 	private Font lineLabelFont = m_pFont;
@@ -78,6 +82,12 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 	public void finalize() {
 		shapeSource.removeFriend(this);
 		shapeTarget.removeFriend(this);
+	}
+
+	/** @return the point at {@code place} of the way from the arc's start to its end, in the coordinates of the network */
+	Point2D pointAt(double place) {
+		return new Point2D.Double(getX() + pSource.x + (pTarget.x - pSource.x) * place,
+				getY() + pSource.y + (pTarget.y - pSource.y) * place);
 	}
 
 	public UShapeLine(UCanvas c, int x, int y, int w, int h) {
@@ -298,6 +308,17 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			return super.contains(x, y);
 		}
 		Point2D model = UCanvas.toModelLocal(this, x, y);
+		// an arc's text is part of it, also where another arc runs under the box
+		double boxX = getX() + (model == null ? x : model.getX()), boxY = getY() + (model == null ? y : model.getY());
+		if (labelBox != null && labelBox.contains(boxX, boxY)) {
+			return true;
+		}
+		for (Component other : getCanvas().getComponents()) {
+			if (other != this && other instanceof UShapeLine && other.isVisible() && ((UShapeLine) other).labelBox != null
+					&& ((UShapeLine) other).labelBox.contains(boxX, boxY)) {
+				return false;
+			}
+		}
 		double canvasX = getGlobalX() + (model == null ? x : model.getX());
 		double canvasY = getGlobalY() + (model == null ? y : model.getY());
 		double distance = distanceTo(canvasX, canvasY);
