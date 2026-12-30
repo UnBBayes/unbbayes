@@ -23,6 +23,7 @@ jobs:
           scope: desktop
 
       - name: Build the core, the plug-ins and the Windows app
+        id: install
         shell: bash
         env:
           MVN: mvn
@@ -41,3 +42,9 @@ jobs:
         with:
           name: pictures
           path: target/hand-tries/*/pictures
+
+      - if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: desktop
+          complete: ${{ steps.install.outcome == 'success' }}
