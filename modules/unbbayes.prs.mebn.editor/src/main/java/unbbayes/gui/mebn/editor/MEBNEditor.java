@@ -3200,6 +3200,9 @@ public class MEBNEditor extends JPanel {
 		if (columns != null) { // null while JPanel's constructor calls this
 			applyTheme();
 		}
+		if (queryPanel != null && queryPanel.getParent() == null) { // Ask is closed, and no change of the theme reaches it (#4819)
+			SwingUtilities.updateComponentTreeUI(queryPanel);
+		}
 	}
 
 	private void applyTheme() {

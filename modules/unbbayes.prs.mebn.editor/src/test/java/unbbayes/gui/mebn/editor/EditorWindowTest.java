@@ -7,6 +7,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import com.formdev.flatlaf.FlatDarkLaf;
+import unbbayes.draw.CanvasPalette;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.FocusTraversalPolicy;
@@ -527,4 +530,92 @@ public class EditorWindowTest {
 			}
 		}
 	}
+	/** Every tab and view, a node's inspector, Ask and an MFrag; with a list, notes the texts of the light theme on each. */
+	private void visit(List<Color> light, java.util.Set<String> found) throws Exception {
+		List<Runnable> steps = new ArrayList<>();
+		steps.add(() -> editor.getModelTree().getCommands().open(resident("HarmPotential")));
+		on(() -> {
+			for (javax.swing.JTabbedPane tabs : all(editor, javax.swing.JTabbedPane.class)) {
+				for (int i = 0; i < tabs.getTabCount(); i++) {
+					int index = i;
+					steps.add(() -> tabs.setSelectedIndex(index));
+				}
+			}
+			return null;
+		});
+		steps.add(() -> button("ask").doClick());
+		steps.add(() -> editor.getInspector().getActionMap().get("close").actionPerformed(null));
+		steps.add(() -> editor.getModelTree().getCommands().open(editor.getModel().getDomainMFragList().get(0)));
+		for (Runnable step : steps) {
+			on(() -> {
+				step.run();
+				main.validate();
+				return null;
+			});
+			if (light != null) {
+				on(() -> {
+					stale(editor, light, "", found);
+					return null;
+				});
+			}
+		}
+	}
+
+	private static <T> List<T> all(Container parent, Class<T> type) {
+		List<T> found = new ArrayList<>();
+		for (Component child : parent.getComponents()) {
+			if (type.isInstance(child)) {
+				found.add(type.cast(child));
+			}
+			if (child instanceof Container) {
+				found.addAll(all((Container) child, type));
+			}
+		}
+		return found;
+	}
+
+	/** Adds the texts under a component that still have a colour of the light theme. */
+	private static void stale(Component at, List<Color> light, String path, java.util.Set<String> found) {
+		String here = path + "/" + (at.getName() != null ? at.getName() : at.getClass().getSimpleName());
+		if (light.contains(at.getForeground())) {
+			String text = at instanceof javax.swing.JLabel ? ((javax.swing.JLabel) at).getText()
+					: at instanceof javax.swing.text.JTextComponent ? ((javax.swing.text.JTextComponent) at).getText()
+					: at instanceof AbstractButton ? ((AbstractButton) at).getText() : null;
+			if (text != null && !text.isEmpty()) {
+				found.add(here + " \"" + text + "\"");
+			}
+		}
+		if (at instanceof Container) {
+			for (Component child : ((Container) at).getComponents()) {
+				stale(child, light, here, found);
+			}
+		}
+	}
+
+	/** After a change of the theme no text of the editor, the hidden legend's included, keeps a colour of the old one (#4819). */
+	@Test
+	public void noTextKeepsTheColourOfTheOldTheme() throws Exception {
+		List<Color> light = on(() -> Arrays.asList(CanvasPalette.current().text(), CanvasPalette.current().mutedText()));
+		visit(null, null); // what was opened once and put away is checked too
+		on(() -> {
+			find(editor, "canvasLegend").setVisible(false);
+			UIManager.setLookAndFeel(new FlatDarkLaf());
+			SwingUtilities.updateComponentTreeUI(window);
+			return null;
+		});
+		java.util.Set<String> found = new java.util.TreeSet<>();
+		on(() -> {
+			stale(editor, light, "", found);
+			return null;
+		});
+		visit(light, found);
+		assertEquals("[]", found.toString());
+		on(() -> {
+			for (Component entry : ((Container) find(editor, "canvasLegend")).getComponents()) {
+				assertEquals(CanvasPalette.current().mutedText(), entry.getForeground());
+			}
+			return null;
+		});
+	}
+
 }

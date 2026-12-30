@@ -264,7 +264,11 @@ class QueryPanel extends JPanel {
 
 	/** Makes the question about this node. */
 	void setNode(ResidentNode node) {
-		if (running || node == this.node) {
+		if (running) {
+			return;
+		}
+		showInList(node);
+		if (node == this.node) {
 			return;
 		}
 		this.node = node;
@@ -283,10 +287,22 @@ class QueryPanel extends JPanel {
 			String type = String.valueOf(node.getOrdinaryVariableList().get(i).getValueType());
 			chosen.put(type + " " + seen.merge(type, 1, Integer::sum), names.get(i));
 		}
+		showInList(node);
 		this.node = node;
 		forgetFailure();
 		showRow();
 		fillForm();
+	}
+
+	/** Empties a filter that would keep the node the question is now about out of the list (#4819). */
+	private void showInList(ResidentNode asked) {
+		if (asked != null && !matches(asked, filter.getText())) {
+			filter.setText("");
+		}
+	}
+
+	private boolean matches(ResidentNode one, String typed) {
+		return Part.label(one, words).toLowerCase(Locale.ROOT).contains(typed.trim().toLowerCase(Locale.ROOT));
 	}
 
 	/** @return the node the question is about; null for none */
@@ -295,11 +311,10 @@ class QueryPanel extends JPanel {
 	}
 
 	private void fillTree() {
-		String wanted = filter.getText().trim().toLowerCase(Locale.ROOT);
 		DefaultMutableTreeNode root = new DefaultMutableTreeNode();
 		List<ResidentNode> nodes = evidence.nodes();
 		for (ResidentNode one : nodes) {
-			if (Part.label(one, words).toLowerCase(Locale.ROOT).contains(wanted)) {
+			if (matches(one, filter.getText())) {
 				root.add(new DefaultMutableTreeNode(one));
 			}
 		}
