@@ -147,7 +147,6 @@ final class NodePanel extends JPanel {
 		return NodeShape.of(shown);
 	}
 
-	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
 	/** @param opener opens the table of a node, for <i>Edit table</i> */
 	void setTableOpener(Consumer<Node> opener) {
 		table.setOpener(opener);
@@ -158,6 +157,7 @@ final class NodePanel extends JPanel {
 		table.show(node);
 	}
 
+	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
 	void setSelectedCount(int count) {
 		selected = count;
 	}
