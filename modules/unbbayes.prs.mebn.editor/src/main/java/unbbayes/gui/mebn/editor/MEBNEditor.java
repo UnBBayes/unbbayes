@@ -3931,7 +3931,7 @@ public class MEBNEditor extends JPanel {
 			Map<Node, Spot> after = spots();
 			MFrag mfrag = MEBNEditor.this.controller.getCurrentMFrag();
 			if (moved) {
-				getUndoManager().addEdit(new Placing(mfrag, before, after, name, false));
+				addStep(new Placing(mfrag, before, after, name, false));
 			} else if (!same(before, after)) {
 				place(before); // not move(): the view stays where the user has it
 			}
@@ -3969,7 +3969,7 @@ public class MEBNEditor extends JPanel {
 				return;
 			}
 			MFrag mfrag = MEBNEditor.this.controller.getCurrentMFrag();
-			getUndoManager().addEdit(new Placing(mfrag, before, after, words.get("arrange"), true));
+			addStep(new Placing(mfrag, before, after, words.get("arrange"), true));
 			move(mfrag, after);
 			sayArranged();
 		}
@@ -4032,8 +4032,13 @@ public class MEBNEditor extends JPanel {
 		/** What the status line said with the last offer to undo the change of a node. */
 		private String stepSaid;
 
+		/** Adds a step. An offer in the status line goes: its <i>Undo</i> would take back this step, not what it names. */
 		void addStep(UndoableEdit step) {
 			getUndoManager().addEdit(step);
+			forgetOffer();
+			if (status.getText().equals(stepSaid)) {
+				status.setText(stepSaid); // without the offer
+			}
 		}
 
 		void offerUndo(String said) {
