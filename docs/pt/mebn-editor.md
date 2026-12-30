@@ -12,7 +12,7 @@ Monte um modelo com dois nós, diga o que você viu e faça uma pergunta. Não �
 
     **Se um modelo se abrir no editor clássico** (sem **Modelo** e **Mapa** no alto à esquerda), clique em **Abrir Opções
     para MEBN** na barra de ferramentas dele, abra a aba **Diversos**, desmarque **Abrir os modelos no editor clássico** e
-    clique em **OK**. Depois crie o modelo de novo: a opção vale para os modelos que você abrir ou criar daí em diante.
+    clique em **Confirmar**. Depois crie o modelo de novo: a opção vale para os modelos que você abrir ou criar daí em diante.
 
 !!! success "Verificado por um teste"
     Em cada build em que há uma tela, [`MebnEditorTutorialTest`](../../modules/unbbayes.prs.mebn.editor/src/test/java/unbbayes/gui/mebn/editor/MebnEditorTutorialTest.java)
@@ -129,7 +129,7 @@ Com mais MFrags o desenho mostra como um modelo é feito. Este é o exemplo Star
 
 Até aqui você disse à mão o que viu. Os exemplos também vêm com *evidências*, conjuntos salvos do que foi observado.
 
-1. Escolha **Arquivo > Abrir exemplo…** e clique em **Star Trek**.
+1. Escolha **Arquivo > Abrir exemplo…**, clique em **Star Trek** e depois em **Abrir**.
 2. Abaixo do desenho, a linha diz *Este exemplo vem com evidências.* Clique ali em **Mostrar**, ou em **Base: vazia**, no
    alto à direita.
 3. Em **Evidências deste exemplo**, clique em **Uma nave, distância desconhecida**: a nave ST4 e uma nave amiga estão na

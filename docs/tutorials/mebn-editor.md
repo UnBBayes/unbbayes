@@ -10,7 +10,7 @@ Build a model with two nodes, say what you saw, and ask a question. No earlier k
     MEBN 1.x, follow [the MEBN quick start](../get-started/mebn-quick-start.md).
 
     **If a model opens in the classic editor** (no **Model** and **Map** at the top left), click **Open MEBN Options** on its
-    tool bar, open the **Miscellaneous** tab, turn off **Open models in the classic editor** and click **OK**. Then make the
+    tool bar, open the **Miscellaneous** tab, turn off **Open models in the classic editor** and click **Confirm**. Then make the
     model again: the switch counts for models that you open or create from then on.
 
 !!! success "Checked by a test"
@@ -124,7 +124,7 @@ With more MFrags the drawing shows how a model is made. This is the StarTrek exa
 
 So far you said what you saw by hand. The examples also come with *evidence*, saved sets of what was seen.
 
-1. Choose **File > Open example…** and click **Star Trek**.
+1. Choose **File > Open example…**, click **Star Trek** and then **Open**.
 2. Under the drawing the line says *This example comes with evidence.* Click **Show** there, or **Knowledge base: empty**
    at the top right.
 3. Under **Evidence for this example**, click **One starship, distance unknown**: the starship ST4 and a friendly ship are
