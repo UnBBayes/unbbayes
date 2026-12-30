@@ -3,6 +3,7 @@ package unbbayes.prs.bn.inference.extension.edge;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -879,6 +880,10 @@ public class BayesFactorEdgeStrengthTest {
 
 		// the map should contain the 2 evidence nodes
 		assertEquals("Map = " + influences, 2, influences.size());
+		// the keys are the network's own nodes, not those of the backup with the same names (issue #37)
+		for (INode key : influences.keySet()) {
+			assertSame(((ProbabilisticNetwork) algorithm.getNetwork()).getNode(key.getName()), key);
+		}
 
 		// Influence of N0 to main node should be positive
 		assertNotNull("Map = " + influences, influences.get(n0));
@@ -1057,6 +1062,10 @@ public class BayesFactorEdgeStrengthTest {
 		algorithm.propagate();
 		Map<INode, Boolean> influences = algorithm.getGlobalQualitativeInfluenceDirection();
 		assertEquals("Map = " + influences, 2, influences.size());
+		// the keys are the network's own nodes, not those of the backup with the same names (issue #37)
+		for (INode key : influences.keySet()) {
+			assertSame(((ProbabilisticNetwork) algorithm.getNetwork()).getNode(key.getName()), key);
+		}
 
 		// restore the arcs and clear the strengths: the influence is unknown now. Asking for it must not fail
 		// (it used to throw a NullPointerException) nor add arcs back to the restored network.
@@ -1072,6 +1081,10 @@ public class BayesFactorEdgeStrengthTest {
 		algorithm.propagate();
 		influences = algorithm.getGlobalQualitativeInfluenceDirection();
 		assertEquals("Map = " + influences, 2, influences.size());
+		// the keys are the network's own nodes, not those of the backup with the same names (issue #37)
+		for (INode key : influences.keySet()) {
+			assertSame(((ProbabilisticNetwork) algorithm.getNetwork()).getNode(key.getName()), key);
+		}
 	}
 
 }
