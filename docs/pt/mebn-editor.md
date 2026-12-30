@@ -135,8 +135,8 @@ Até aqui você disse à mão o que viu. Os exemplos também vêm com *evidênci
 3. Em **Evidências deste exemplo**, clique em **Uma nave, distância desconhecida**: a nave ST4 e uma nave amiga estão na
    sua zona.
 
-![O menu da base de conhecimento com os conjuntos de evidências do exemplo Star Trek](../assets/tutorials/mebn-editor/light-pt/8-evidence-list.png#only-light)
-![O menu da base de conhecimento com os conjuntos de evidências do exemplo Star Trek](../assets/tutorials/mebn-editor/dark-pt/8-evidence-list.png#only-dark)
+    ![O menu da base de conhecimento com os conjuntos de evidências do exemplo Star Trek](../assets/tutorials/mebn-editor/light-pt/8-evidence-list.png#only-light)
+    ![O menu da base de conhecimento com os conjuntos de evidências do exemplo Star Trek](../assets/tutorials/mebn-editor/dark-pt/8-evidence-list.png#only-dark)
 
 4. Clique em **Perguntar…**, escolha **HarmPotential(st, t)**, escolha **ST4** para `st` e **T1** para `t`, e clique em
    **Perguntar**.
