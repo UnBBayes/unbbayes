@@ -187,7 +187,8 @@ O máximo é 1000 passos. No editor, digite `1000`, sem ponto nem vírgula.
 ## Quando uma pergunta para
 
 Uma tabela pode ficar grande demais. O MEBN então para antes de calcular, e a mensagem diz o tamanho da tabela e o que ajuda. Ele nunca
-diminui os passos sem avisar. Só contam os números que **ninguém observou**
+diminui os passos sem avisar. Ele só indica um número de passos quando espera que esse número também caiba na memória, por isso às
+vezes não indica nenhum: observar alguns dos números continua ajudando. Só contam os números que **ninguém observou**
 ([#4158](https://github.com/UnBBayes/unbbayes/issues/4158) trata da última linha):
 
 | O quê | Quanto cabe | O que ajuda |
