@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 describe('the gallery on the start page', () => {
   it('shows the smallest first, each with its page, size and licence', () => {
-    render(<GalleryCards messages={messages} fetcher={noCopies} models={[listed('sachs', 'Sachs'), listed('new-one', 'New one'), listed('asia', 'Asia')]} />);
+    render(<GalleryCards messages={messages} fetcher={noCopies} open={() => undefined} models={[listed('sachs', 'Sachs'), listed('new-one', 'New one'), listed('asia', 'Asia')]} />);
     const links = screen.getAllByRole('link');
     expect(links.map((a) => a.textContent)).toEqual(['Asia', 'Sachs', 'New one']);
     expect(links[0].getAttribute('href')).toBe('/g/asia@1');
@@ -28,7 +28,7 @@ describe('the gallery on the start page', () => {
   });
 
   it('has the size of our own models that the catalogue lacks', () => {
-    render(<GalleryCards messages={messages} fetcher={noCopies} models={[listed('base-rate', 'Base rate'), listed('oil', 'Oil')]} />);
+    render(<GalleryCards messages={messages} fetcher={noCopies} open={() => undefined} models={[listed('base-rate', 'Base rate'), listed('oil', 'Oil')]} />);
     expect(screen.getAllByRole('listitem').map((li) => li.querySelector('a')!.textContent! + li.querySelector('p')!.textContent)).toEqual([
       `Base rate${messages.nodeCount(2)} · ${messages.gallery.licenceText.own}`,
       `Oil${messages.nodeCount(6)} · ${messages.gallery.licenceText.own}`,
@@ -63,7 +63,7 @@ describe('the gallery on the start page', () => {
       }
       return Response.json(url.endsWith('from=*') ? copies : copies.filter((c) => url.includes(c.from.split('@')[0])));
     }) as typeof fetch;
-    render(<GalleryCards messages={messages} models={[listed('oil', 'Oil'), listed('asia', 'Asia')]} fetcher={fetcher} go={(to) => went.push(to)} />);
+    render(<GalleryCards messages={messages} open={() => undefined} models={[listed('oil', 'Oil'), listed('asia', 'Asia')]} fetcher={fetcher} go={(to) => went.push(to)} />);
     fireEvent.click(await screen.findByRole('button', { name: `${messages.gallery.openCopyAsk}: Oil` }));
     expect(went).toEqual(['/g/oil@1?copy=1']);
     expect(screen.getByText(messages.gallery.youHaveCopy)).toBeTruthy();
@@ -77,8 +77,19 @@ describe('the gallery on the start page', () => {
 
     cleanup();
     copies = [];
-    render(<GalleryCards messages={messages} models={[listed('asia', 'Asia')]} fetcher={fetcher} />);
+    render(<GalleryCards messages={messages} open={() => undefined} models={[listed('asia', 'Asia')]} fetcher={fetcher} />);
     fireEvent.click(screen.getByRole('button', { name: `${messages.gallery.openModelCopy}: Asia` }));
     await waitFor(() => expect(opened).toEqual([[messages.gallery.copyWithEvidence, 'new']]));
+
+    // an untouched copy there is: opened as it is, with no note and no new one
+    cleanup();
+    copies = [{ id: 'kept', from: 'asia@1', lastChange: '2027-01-14T10:05:00Z', untouched: true }];
+    const reopened: string[] = [];
+    posted.length = 0;
+    render(<GalleryCards messages={messages} models={[listed('asia', 'Asia')]} fetcher={fetcher} open={(id) => reopened.push(id)} />);
+    fireEvent.click(screen.getByRole('button', { name: `${messages.gallery.openModelCopy}: Asia` }));
+    await waitFor(() => expect(reopened).toEqual(['kept']));
+    expect(posted).toEqual([]);
+    expect(opened).toHaveLength(1);
   });
 });

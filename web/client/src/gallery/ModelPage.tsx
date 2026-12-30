@@ -128,10 +128,11 @@ function Shown({ messages, model, fetcher, open }: { messages: Messages; model: 
     setCopying(true);
     try {
       if (reuse && own?.untouched) {
-        // changed since the page asked, in another tab or on another device: that copy is opened as it is, because the
-        // server reuses only an untouched one and would make a new, blank copy
+        // asked again: changed since the page asked, in another tab or on another device, it is opened as it is, because
+        // the server reuses only an untouched one and would make a new, blank copy
         const now = await ownCopy(model.ref, fetcher);
-        if (now && !now.untouched) {
+        // an untouched one too: it isn't a new copy, so it opens with no note (design §5)
+        if (now) {
           open(now.id);
           return;
         }

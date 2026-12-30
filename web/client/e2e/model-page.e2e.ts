@@ -112,5 +112,5 @@ test('a card of the start page opens a copy in one click', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open a copy: Base rate (medical test)' }).click();
   await page.waitForURL(/\?network=/);
-  await expect(page.getByText("The model hasn't changed.")).toBeVisible();
+  await expect(page.getByText("with the model's starting evidence")).toBeVisible();
 });

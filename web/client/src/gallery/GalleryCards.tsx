@@ -64,13 +64,15 @@ export interface GalleryCardsProps {
   messages: Messages;
   models: ListedModel[];
   fetcher?: typeof fetch;
+  /** Opens a network. */
+  open: (networkId: string) => void;
   /** Loads a page of this site; tests replace it. */
   go?: (address: string) => void;
 }
 
 const goTo = (address: string) => location.assign(address);
 
-export function GalleryCards({ messages, models, fetcher = fetch, go = goTo }: GalleryCardsProps) {
+export function GalleryCards({ messages, models, fetcher = fetch, open, go = goTo }: GalleryCardsProps) {
   const words = messages.gallery;
   const { state, account, notify, refused, goWith } = useAccount();
   const guest = state === 'on' && !account?.signedIn;
@@ -101,6 +103,11 @@ export function GalleryCards({ messages, models, fetcher = fetch, go = goTo }: G
       const now = await ownCopy(ref, fetcher);
       if (now && !now.untouched) {
         go(`${START_PAGE}g/${ref}?copy=1`);
+        return;
+      }
+      if (now) {
+        // the untouched copy there is: opened with no note, as it isn't a new one (design §5)
+        open(now.id);
         return;
       }
       const [copy, evidence] = await Promise.all([copyModel(ref, fetcher), startsWithEvidence(ref, fetcher)]);
