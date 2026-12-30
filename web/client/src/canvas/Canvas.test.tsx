@@ -159,6 +159,40 @@ describe('Canvas', () => {
     expect(screen.getByText("This copy can't be printed.")).toBeTruthy();
   });
 
+  it("shows a homework's teacher a node as text and plain tables, with nothing to type in (#3892)", () => {
+    render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+    const rows = (given: Record<string, string>[], values: number[][]) => ({ rows: given.map((g, i) => ({ given: g, probabilities: values[i]! })), defaultTable: false });
+    act(() => {
+      socket.push({
+        type: 'state', ...garden, evidence: {}, edges: [{ from: 'Rain', to: 'Pay' }],
+        nodes: [
+          { name: 'Rain', type: 'chance', description: 'Rain today', states: ['yes', 'no'], parents: [], children: ['Pay'], x: 100, y: 80, table: rows([{}], [[0.2, 0.8]]) },
+          { name: 'Pay', type: 'utility', states: [], parents: ['Rain'], children: [], x: 100, y: 240, table: rows([{ Rain: 'yes' }, { Rain: 'no' }], [[-7], [15]]) },
+        ],
+      });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, teacher: true, shared: { role: 'viewer', member: false } });
+    });
+
+    const fields = (panel: HTMLElement) => panel.querySelectorAll('input, textarea, select');
+    fireEvent.click(screen.getByTestId('node-Rain'));
+    let panel = screen.getByRole('complementary', { name: /Rain/ });
+    expect(fields(panel)).toHaveLength(0);
+    expect(within(panel).getByText('Rain today')).toBeTruthy();
+    expect(within(panel).getByText('0.2')).toBeTruthy();
+    expect(within(panel).queryByRole('button', { name: /uniform|normalize|zeros|apply|reset|save|move|default/i })).toBeNull();
+    expect(within(panel).getByRole('region', { name: 'Probability table' }).getAttribute('tabindex')).toBe('0');
+    // how the table is laid out is this browser's own choice, and stays
+    fireEvent.click(within(panel).getByRole('button', { name: /states as columns/i }));
+    expect(fields(panel)).toHaveLength(0);
+    expect(within(panel).getByText('0.8')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('node-Pay'));
+    panel = screen.getByRole('complementary', { name: /Pay/ });
+    expect(fields(panel)).toHaveLength(0);
+    expect(within(panel).getByText('-7')).toBeTruthy();
+    expect(within(panel).queryByRole('button', { name: /apply|reset/i })).toBeNull();
+  });
+
   it.each([
     ['en', 4401, "You've been signed out. Sign in again to keep editing.", 'Sign in', 'Set Rain\'s table'],
     ['pt', 4401, 'Sua sessão terminou. Entre de novo para continuar editando.', 'Entrar', 'Definir a tabela de Rain'],

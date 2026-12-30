@@ -117,6 +117,8 @@ export interface Messages {
   distributionVariance: string;
   distributionConstant: (parent: string) => string;
   utilityDefault: string;
+  /** The same for somebody who only looks (#3892). */
+  utilityDefaultRead: string;
   utilityHeading: string;
   utilityCellLabel: (row: number) => string;
   utilityMustBeNumber: string;
@@ -594,6 +596,7 @@ const messages: Record<Locale, Messages> = {
     distributionVariance: 'Variance',
     distributionConstant: (parent: string) => `Multiplier of ${parent}`,
     utilityDefault: 'Every utility is still 0: type the payoff for each combination.',
+    utilityDefaultRead: 'Every utility is still 0.',
     utilityHeading: 'Utility',
     utilityCellLabel: (row: number) => `Utility, row ${row}`,
     utilityMustBeNumber: 'Each utility must be a number (negative values are fine).',
@@ -1051,6 +1054,7 @@ const messages: Record<Locale, Messages> = {
     distributionVariance: 'Variância',
     distributionConstant: (parent: string) => `Multiplicador de ${parent}`,
     utilityDefault: 'Todas as utilidades ainda são 0: digite o retorno de cada combinação.',
+    utilityDefaultRead: 'Todas as utilidades ainda são 0.',
     utilityHeading: 'Utilidade',
     utilityCellLabel: (row: number) => `Utilidade, linha ${row}`,
     utilityMustBeNumber: 'Cada utilidade deve ser um número (valores negativos são aceitos).',
