@@ -1,7 +1,10 @@
 package unbbayes.prs.bn.inference.extension;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -11,6 +14,8 @@ import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IncrementalJunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -28,15 +33,33 @@ public class SameNameAssetTest {
 		ProbabilisticNode b = node("B");
 		net.addNode(a);
 		net.addNode(b);
+		net.addNode(node("C"));
 		net.addEdge(new Edge(a, b));
 		fill(a.getProbabilityFunction());
 		fill(b.getProbabilityFunction());
+		fill(((ProbabilisticNode) net.getNode("C")).getProbabilityFunction());
 		IncrementalJunctionTreeAlgorithm probabilities = new IncrementalJunctionTreeAlgorithm(net);
 		probabilities.run(); // the asset network takes its cliques from the compiled tree
 		algorithm = (AssetAwareInferenceAlgorithm) AssetAwareInferenceAlgorithm.getInstance(probabilities);
 		algorithm.setToUseQValues(false);
 		algorithm.setDefaultInitialAssetTableValue(algorithm.getqToAssetConverter().getScoreFromQValues(100));
 		algorithm.setToPropagateForGlobalConsistency(true);
+	}
+
+	/** Arcs given as the Markov Engine does, with the probability network's nodes, leave only asset nodes in the asset cliques. */
+	@Test
+	public void theCliquesOfAssetsHoldOnlyAssetNodes() throws Exception {
+		List<INode> parents = Arrays.<INode>asList(net.getNode("A"), net.getNode("B"));
+		algorithm.getAssetPropagationDelegator().addEdgesToNet(
+				Collections.<INode, List<INode>>singletonMap(net.getNode("C"), parents), false, new ArrayList<Edge>());
+		int held = 0;
+		for (Clique clique : algorithm.getAssetNetwork().getJunctionTree().getCliques()) {
+			for (Node node : clique.getNodesList()) {
+				assertSame(node.getName() + " in " + clique, algorithm.getAssetNetwork().getNode(node.getName()), node);
+				held++;
+			}
+		}
+		assertTrue("no clique to check", held >= 3);
 	}
 
 	/** A variable kept as permanent evidence twice, by two node objects, is kept once. */

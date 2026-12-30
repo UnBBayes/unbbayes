@@ -3139,12 +3139,6 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 				continue;
 			}
 			
-			// the caller may give the node of the probability network: the cliques hold the asset network's one (issue #37)
-			Node assetChild = assetNet.getNode(child.getName());
-			if (assetChild != null) {
-				child = assetChild;
-			}
-			
 			// needs to remove duplicates and make sure to use asset nodes instead of prob nodes
 			List<INode> assetParents = new ArrayList<INode>(parents.size());
 			for (INode parent : parents) {
@@ -3191,6 +3185,13 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 	 */
 	protected void addNodesToCliqueWhenAllParentsInSameClique(INode child, List<INode> parents, List<Clique> parentCliques, ProbabilisticNetwork net) {
 		child = net.getNode(child.getName());	// make sure child node is from the network provided in the argument.
+		// the parents too: the Markov Engine gives the probability network's nodes, and the cliques must hold this network's (issue #37)
+		List<INode> ownParents = new ArrayList<INode>(parents.size());
+		for (INode parent : parents) {
+			Node own = net.getNode(parent.getName());
+			ownParents.add(own == null ? parent : own);
+		}
+		parents = ownParents;
 		super.addNodesToCliqueWhenAllParentsInSameClique(child, parents, parentCliques, net);
 	}
 	
