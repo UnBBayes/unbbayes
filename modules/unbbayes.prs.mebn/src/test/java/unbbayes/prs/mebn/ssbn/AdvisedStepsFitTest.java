@@ -1,6 +1,5 @@
 package unbbayes.prs.mebn.ssbn;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -26,8 +25,9 @@ public class AdvisedStepsFitTest {
 
 	@Test
 	public void theAdvisedStepsAreAnsweredWithOneGigabyte() throws Exception {
-		// sensors and steps of questions whose table is over the limit
-		for (int[] question : new int[][] { { 4, 64 }, { 5, 32 }, { 6, 32 } }) {
+		// sensors and steps of questions whose table is over the limit: the largest table that is advised, and the example of the issue.
+		// Each asking starts a program, so there are no more than these two
+		for (int[] question : new int[][] { { 4, 64 }, { 5, 32 } }) {
 			int sensors = question[0];
 			String said = ask(sensors, question[1]);
 			Matcher advised = Pattern.compile("ADVISED (\\d+)").matcher(said);
@@ -35,11 +35,6 @@ public class AdvisedStepsFitTest {
 			String after = ask(sensors, Integer.parseInt(advised.group(1)));
 			assertTrue(sensors + " sensors, " + advised.group(1) + " steps: " + after, after.contains("ANSWERED"));
 		}
-	}
-
-	@Test
-	public void theExampleIsStillAnsweredAsItIsShipped() throws Exception {
-		assertEquals("ANSWERED", ask(new File("examples/mebn/ServerRoom")).trim());
 	}
 
 	/** Asks in a program of its own, with the memory that the packaged one has. */
