@@ -17,6 +17,7 @@ public class ReadingWarningsResources_pt extends ListResourceBundle {
 			{ReadingWarnings.STATE_LOST, "O estado {0} do nó {1} não pôde ser lido. {1} foi aberto sem ele, e por isso a tabela pode não corresponder aos estados. Não salve o modelo por cima do arquivo original."},
 			{"noteHeading", "Faltando no arquivo"},
 			{"noteDetails", "Detalhes"},
+			{"knowledgeBaseThisOntology", "Base: esta ontologia"},
 			{"noteOrder", "Pôr em ordem"},
 			{"note.TypeWithoutParent", "{0} foi lido sem o tipo acima dele."},
 			{"note.TypesReadWithoutTheirLinks", "{0} foram lidos como tipos separados. Não salve o modelo por cima do arquivo original."},

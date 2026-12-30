@@ -178,6 +178,17 @@ public class ModelFormatsTest {
 		assertEquals(IRI.create(LINK), property(model(again)));
 	}
 
+	/** Its knowledge base reads them, and opening changes nothing in the model that closing would ask about (#4794). */
+	@Test
+	public void aModelWhoseOntologyHasFactsOpensWithTheKnowledgeBaseThatReadsThem() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		on(() -> {
+			assertEquals("PROWL2KnowledgeBase", editorIn(window).getController().getModelController()
+					.getKnowledgeBaseInUse().getClass().getSimpleName());
+			assertFalse(window.hasUnsavedChanges());
+		});
+	}
+
 	/**
 	 * A link to the ontology is no step of <i>Undo</i>: taking back a later step of the same node leaves it, and the file has
 	 * what the screen shows (#4794).

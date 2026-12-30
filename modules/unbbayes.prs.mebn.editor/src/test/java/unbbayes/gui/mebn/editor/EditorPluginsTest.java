@@ -217,6 +217,19 @@ public class EditorPluginsTest {
 		}
 	}
 
+	/** Makes one that can't take the model. */
+	public static class NotFilling extends Section {
+		@Override
+		public KnowledgeBase getKnowledgeBaseFor(MultiEntityBayesianNetwork model) {
+			return new PowerLoomKB(9) {
+				@Override
+				public void clearKnowledgeBase() {
+					throw new IllegalStateException("for the test");
+				}
+			};
+		}
+	}
+
 	/** A node type that isn't ready for the new editor. */
 	public static class OldNode extends ResidentNode implements unbbayes.prs.mebn.extension.IMEBNPluginNode {
 		public OldNode() {
@@ -935,6 +948,16 @@ public class EditorPluginsTest {
 		on(() -> assertEquals("<html>Test: connected", ((AbstractButton) find("knowledgeBase")).getText()));
 	}
 
+	/** Made, and then it fails to take the model: MEBN's own again, and the note. */
+	@Test
+	public void aKnowledgeBaseThatCantBeFilledLeavesMebnsOwnAndSaysSo() throws Exception {
+		plugin(ID, extension("EditorKnowledgeBaseSection", "kb", code(NotFilling.class)));
+		open(null);
+		on(() -> editor.useKnowledgeBaseOfModel());
+		on(() -> assertNull(editor.getController().getModelController().getKnowledgeBaseInUse()));
+		on(() -> assertEquals("The model opened with MEBN's own knowledge base.", said()));
+	}
+
 	/** No false note: the first plug-in's failure is made good by the second's knowledge base. */
 	@Test
 	public void aLaterPluginsKnowledgeBaseTakesTheNoteBack() throws Exception {
@@ -959,7 +982,7 @@ public class EditorPluginsTest {
 		on(() -> {
 			JComponent text = (JComponent) all(editor, "noteText0").get(0);
 			assertTrue(text.getAccessibleContext().getAccessibleName()
-					.startsWith("The model opened with MEBN's own knowledge base."));
+					.startsWith("MEBN's own knowledge base."));
 		});
 	}
 

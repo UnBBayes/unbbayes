@@ -499,7 +499,7 @@ public class MEBNEditor extends JPanel {
 			}
 		}
 		if (failed) { // and no other plug-in gave one
-			openingNotes.add(new ModelNote(words.get("baseNotUsed"), words.get("baseNotUsedWhy")));
+			openingNotes.add(new ModelNote(words.get("baseNotUsedHeading"), words.get("baseNotUsedWhy")));
 			status.setText(words.get("baseNotUsed"));
 		}
 	}

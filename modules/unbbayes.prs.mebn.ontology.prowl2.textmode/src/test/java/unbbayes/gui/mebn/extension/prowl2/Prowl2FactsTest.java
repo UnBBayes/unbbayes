@@ -1,0 +1,90 @@
+package unbbayes.gui.mebn.extension.prowl2;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.util.Collections;
+
+import org.junit.Test;
+
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.io.mebn.prowl2.UbfIO2Simple;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+
+public class Prowl2FactsTest {
+
+	private static MultiEntityBayesianNetwork open(String name) throws Exception {
+		return (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance()
+				.load(new File(Prowl2FactsTest.class.getResource(name.startsWith("Vehicle") ? "/" + name + "/" + name + ".ubf" : "/" + name + ".ubf").toURI()));
+	}
+
+	@Test
+	public void aModelWithFactsOpensWithTheKnowledgeBaseThatReadsThem() throws Exception {
+		MultiEntityBayesianNetwork model = open("VehicleIdentification");
+		Prowl2Facts facts = new Prowl2Facts();
+		KnowledgeBase knowledgeBase = facts.getKnowledgeBaseFor(model);
+		assertNotNull(knowledgeBase);
+		assertTrue(facts.isFor(knowledgeBase));
+		assertTrue("asking adds no findings", model.getDomainMFragList().stream()
+				.flatMap(mfrag -> mfrag.getResidentNodeList().stream())
+				.allMatch(node -> node.getRandomVariableFindingList().isEmpty()));
+	}
+
+	/** It keeps MEBN's own, so the evidence files beside it can still be loaded. */
+	@Test
+	public void aModelWithoutFactsKeepsMebnsOwn() throws Exception {
+		assertNotNull(Prowl2Ontology.of(open("DefaultDistributionTest")));
+		assertNull(new Prowl2Facts().getKnowledgeBaseFor(open("DefaultDistributionTest")));
+	}
+
+	@Test
+	public void aModelThatIsInNoOntologyIsNotThisPlugins() throws Exception {
+		MultiEntityBayesianNetwork model = new UbfIO().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf"));
+		assertNull(new Prowl2Facts().getKnowledgeBaseFor(model));
+	}
+
+	/** The question of picture 9, with the knowledge base set on opening and with the one chosen in the options. */
+	@Test
+	public void theAnswerIsTheSameAsWithTheKnowledgeBaseChosenInTheOptions() throws Exception {
+		MultiEntityBayesianNetwork chosen = open("VehicleIdentification");
+		String expected = answer(chosen, new PROWL2KnowledgeBaseBuilder().buildKB(chosen, null));
+
+		MultiEntityBayesianNetwork opened = open("VehicleIdentification");
+		KnowledgeBase knowledgeBase = new Prowl2Facts().getKnowledgeBaseFor(opened);
+		assertEquals(expected, answer(opened, knowledgeBase));
+		assertEquals("a second question", expected, answer(opened, knowledgeBase));
+
+		ResidentNode mti = opened.getDomainResidentNode("MTI");
+		RandomVariableFinding finding = mti.getRandomVariableFindingList().get(0);
+		mti.removeRandomVariableFinding(finding);
+		answer(opened, knowledgeBase);
+		mti.addRandomVariableFinding(finding);
+		assertEquals("after evidence was taken back and added again", expected, answer(opened, knowledgeBase));
+	}
+
+	/** The marginal of ObjectType(Obj1), with the nodes it was found with. */
+	private static String answer(MultiEntityBayesianNetwork model, KnowledgeBase knowledgeBase) throws Exception {
+		MEBNQueryService service = new MEBNQueryService();
+		service.setPolymorphismEnabled(true);
+		ProbabilisticNetwork net = service.executeQuery(model, knowledgeBase, new LaskeySSBNGenerator(new LaskeyAlgorithmParameters()),
+				Collections.singletonList(service.createQuery(model, "ObjectType", "Obj1"))).getProbabilisticNetwork();
+		ProbabilisticNode query = (ProbabilisticNode) net.getNode("ObjectType__Obj1");
+		StringBuilder line = new StringBuilder(net.getNodes().size() + " nodes:");
+		for (int i = 0; i < query.getStatesSize(); i++) {
+			line.append(String.format(" %s=%.4f", query.getStateAt(i), query.getMarginalAt(i)));
+		}
+		return line.toString();
+	}
+}

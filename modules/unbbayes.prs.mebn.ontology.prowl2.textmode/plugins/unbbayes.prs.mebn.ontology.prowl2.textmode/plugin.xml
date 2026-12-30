@@ -336,4 +336,8 @@
 	<extension plugin-id="unbbayes.prs.mebn" point-id="EditorModelNotes" id="ReadingNotes">
 		<parameter id="class" value="unbbayes.io.mebn.prowl2.owlapi.ReadingNotes" />
 	</extension>
+	<!-- A model whose ontology has facts opens with the knowledge base that reads them (#4794). -->
+	<extension plugin-id="unbbayes.prs.mebn" point-id="EditorKnowledgeBaseSection" id="Prowl2Facts">
+		<parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.Prowl2Facts" />
+	</extension>
 </plugin>

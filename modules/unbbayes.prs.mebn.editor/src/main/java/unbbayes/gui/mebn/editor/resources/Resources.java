@@ -492,6 +492,7 @@ public class Resources extends ListResourceBundle {
 			{"baseDefault", "PowerLoom"},
 			{"baseDefaultLine", "The default one. It comes with MEBN and needs no settings."},
 			{"baseNotUsed", "The model opened with MEBN's own knowledge base."},
+			{"baseNotUsedHeading", "MEBN's own knowledge base"},
 			{"baseNotUsedWhy", "The knowledge base that reads this model's facts couldn't be used, so answers may differ. The error output says why."},
 			{"baseFailed", "{0} couldn't take this model, so the knowledge base stays the same. The error output says why."},
 			{"algorithmQuestion", "How should questions be answered?"},

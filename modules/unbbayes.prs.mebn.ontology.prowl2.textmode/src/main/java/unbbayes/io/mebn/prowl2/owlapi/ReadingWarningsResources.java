@@ -17,6 +17,7 @@ public class ReadingWarningsResources extends ListResourceBundle {
 			{ReadingWarnings.STATE_LOST, "The state {0} of the node {1} could not be read. {1} is open without it, so its table may not fit its states. Don''t save the model over the original file."},
 			{"noteHeading", "Missing in the file"},
 			{"noteDetails", "Details"},
+			{"knowledgeBaseThisOntology", "Knowledge base: this ontology"},
 			{"noteOrder", "Put them in order"},
 			{"note.TypeWithoutParent", "{0} was read without the type above it."},
 			{"note.TypesReadWithoutTheirLinks", "{0} were read as separate types. Don''t save the model over the original file."},
