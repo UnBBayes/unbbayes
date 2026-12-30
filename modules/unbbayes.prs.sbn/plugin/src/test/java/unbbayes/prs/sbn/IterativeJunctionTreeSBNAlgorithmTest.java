@@ -127,6 +127,106 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 	}
 
 	/**
+	 * With many cases the answers after a propagation with nothing entered are the shares of the counts (#4662). The
+	 * small variance was taken for a finding (100 % for 10 %), and for three states the noise of each variance moved
+	 * the shares.
+	 */
+	@Test
+	final void propagateWithManyCasesShowsTheSharesOfTheCounts() throws Exception {
+		int[][] counts = { { 1000, 9000 }, { 10000, 90000 }, { 100, 99900 }, { 99900, 100 },
+				{ 100000, 200000, 700000 } };
+		for (int[] table : counts) {
+			assertShares(table, propagate(table, -1), 0.005f, 0.01f);
+		}
+		// fewer cases, where the opinion is estimated: the noise of each state's variance used to move the shares
+		assertShares(new int[] { 100, 200, 700 }, propagate(new int[] { 100, 200, 700 }, -1), 0.006f, 0.01f);
+		// with few cases there is uncertainty, and each belief stays below the share
+		float[] few = propagate(new int[] { 10, 90 }, -1);
+		assertEquals(0.1f, few[0], 0.02f);
+		assertEquals(0.02f, few[2], 0.01f);
+	}
+
+	/**
+	 * The child of an uncertain parent doesn't follow a Dirichlet distribution exactly. Its belief plus its part of the
+	 * uncertainty is still the mean of the samples (#4662).
+	 */
+	@Test
+	final void propagateShowsTheMeansForTheChildOfAnUncertainParent() throws Exception {
+		File file = File.createTempFile("child", ".net");
+		file.deleteOnExit();
+		java.nio.file.Files.writeString(file.toPath(), "net { node_size = (0 0); name = \"N\"; tree = \"(P,C)\"; "
+				+ "UnBBayes_Count_Tables = \"P,C\"; }\n"
+				+ "node P { label = \"P\"; position = (10 10); states = (\"a\" \"b\"); }\n"
+				+ "node C { label = \"C\"; position = (10 90); states = (\"x\" \"y\" \"z\"); }\n"
+				+ "potential (P) { data = (20.0 30.0 ); }\n"
+				+ "potential (C | P) { data = ((30.0 10.0 10.0 ) (10.0 10.0 30.0 )); }\n");
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(file);
+		IterativeJunctionTreeSBNAlgorithm algorithm = compile(net);
+		algorithm.propagate();
+		TreeVariable child = (TreeVariable) net.getNode("C");
+		double[] expected = { 0.4 * 0.6 + 0.6 * 0.2, 0.2, 0.4 * 0.2 + 0.6 * 0.6 };
+		float uncertainty = child.getMarginalAt(3);
+		for (int state = 0; state < 3; state++) {
+			assertEquals(expected[state], child.getMarginalAt(state) + uncertainty / 3, 0.025, "state " + state);
+		}
+	}
+
+	/** A finding still gives 100 % without uncertainty, for two states and for three. */
+	@Test
+	final void propagateWithAFindingShowsItAsCertain() throws Exception {
+		for (int[] table : new int[][] { { 1000, 9000 }, { 100000, 200000, 700000 } }) {
+			for (int finding = 0; finding < table.length; finding++) {
+				float[] shown = propagate(table, finding);
+				for (int state = 0; state < shown.length; state++) {
+					assertEquals(state == finding ? 1f : 0f, shown[state], 1e-5f, table.length + " states");
+				}
+			}
+		}
+	}
+
+	private static void assertShares(int[] counts, float[] shown, float margin, float uncertainty) {
+		double total = 0;
+		for (int count : counts) {
+			total += count;
+		}
+		for (int state = 0; state < counts.length; state++) {
+			assertEquals(counts[state] / total, shown[state], margin, java.util.Arrays.toString(counts) + " " + state);
+		}
+		assertEquals(0f, shown[counts.length], uncertainty, java.util.Arrays.toString(counts) + " uncertainty");
+	}
+
+	/**
+	 * @param counts  cases of each state of the only node
+	 * @param finding state to enter, or -1 for none
+	 * @return the belief of each state and the uncertainty, after a compile and a propagation
+	 */
+	private static float[] propagate(int[] counts, int finding) throws Exception {
+		StringBuilder states = new StringBuilder();
+		StringBuilder data = new StringBuilder();
+		for (int state = 0; state < counts.length; state++) {
+			states.append(" \"s").append(state).append('"');
+			data.append(' ').append(counts[state]).append(".0");
+		}
+		File file = File.createTempFile("counts", ".net");
+		file.deleteOnExit();
+		java.nio.file.Files.writeString(file.toPath(), "net { node_size = (0 0); name = \"N\"; tree = \"(N)\"; "
+				+ "UnBBayes_Count_Tables = \"N\"; }\n" + "node N { label = \"N\"; position = (10 10); states = (" + states
+				+ "); }\n" + "potential (N) { data = (" + data + " ); }\n");
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(file);
+		IterativeJunctionTreeSBNAlgorithm algorithm = compile(net);
+		TreeVariable node = (TreeVariable) net.getNode("N");
+		if (finding >= 0) {
+			node.addFinding(finding);
+		}
+		algorithm.propagate();
+		float[] shown = new float[counts.length + 1];
+		for (int state = 0; state <= counts.length; state++) {
+			shown[state] = node.getMarginalAt(state);
+		}
+		return shown;
+	}
+
+	/**
 	 * Nodes without counts have nothing to be uncertain about: Compile shows their tables, also for a node with one
 	 * state, which used to stop it (#562).
 	 */
