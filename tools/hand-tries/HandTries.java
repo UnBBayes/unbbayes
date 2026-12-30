@@ -272,7 +272,11 @@ public final class HandTries {
 			check(zoom.get() > before, "zoom in zooms in");
 			click(waitFor("zoom out", () -> named("zoomOut")));
 			double back = zoom.get();
-			move(middle(canvas));
+			move(onEdt(() -> { // the middle of what is in sight: the canvas itself runs off a small screen
+				java.awt.Rectangle seen = ((JComponent) canvas).getVisibleRect();
+				Point at = canvas.getLocationOnScreen();
+				return new Point(at.x + (int) seen.getCenterX(), at.y + (int) seen.getCenterY());
+			}));
 			robot.keyPress(KeyEvent.VK_CONTROL);
 			robot.mouseWheel(-1);
 			robot.keyRelease(KeyEvent.VK_CONTROL);
@@ -731,8 +735,16 @@ public final class HandTries {
 	 */
 	private static Point[] centres(Object first, Object second) throws Exception {
 		Component canvas = named("mfragCanvas");
+		boolean tooFar = onEdt(() -> {
+			java.awt.Rectangle both = toView(canvas, bounds(canvas, first).union(bounds(canvas, second)));
+			java.awt.Rectangle seen = ((JComponent) canvas).getVisibleRect();
+			return both.width > seen.width || both.height > seen.height;
+		});
+		if (tooFar) {
+			click(waitFor("Fit", () -> named("zoomFit")));
+		}
 		onEdt(() -> {
-			((JComponent) canvas).scrollRectToVisible(bounds(canvas, first).union(bounds(canvas, second)));
+			((JComponent) canvas).scrollRectToVisible(toView(canvas, bounds(canvas, first).union(bounds(canvas, second))));
 			return null;
 		});
 		settle();
@@ -762,7 +774,7 @@ public final class HandTries {
 			Object shape = call(canvas, "getNodeUShape", node);
 			check(shape != null, call(node, "getName") + " is drawn");
 			java.awt.Rectangle bounds = ((Component) shape).getBounds();
-			((JComponent) canvas).scrollRectToVisible(bounds);
+			((JComponent) canvas).scrollRectToVisible(toView(canvas, bounds));
 			return screen(canvas, toView(canvas, bounds));
 		});
 	}
@@ -780,6 +792,16 @@ public final class HandTries {
 
 	/** A spot of the canvas in sight with no node near it. */
 	private static Point emptySpot(Object mfrag) throws Exception {
+		Point spot = freeSpot(mfrag);
+		if (spot == null) { // a small canvas is full of nodes: Fit, as a user would, shows room around them
+			click(waitFor("Fit", () -> named("zoomFit")));
+			spot = freeSpot(mfrag);
+		}
+		check(spot != null, "the canvas has an empty spot");
+		return spot;
+	}
+
+	private static Point freeSpot(Object mfrag) throws Exception {
 		JComponent canvas = (JComponent) named("mfragCanvas");
 		return onEdt(() -> {
 			java.awt.Rectangle seen = canvas.getVisibleRect();
@@ -801,7 +823,7 @@ public final class HandTries {
 					}
 				}
 			}
-			throw new AssertionError("no empty spot on the canvas");
+			return null;
 		});
 	}
 
