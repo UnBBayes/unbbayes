@@ -105,7 +105,6 @@ public class HeadlessMebnTest {
 	// Speed(Obj1, T1) with a Wheeled image, over (Fast, Medium, Slow, Stationary, VeryFast)
 	static final double[] OBJ1_SPEED_T1_WHEELED_IMAGE = { 6.70276455e-04, 0.0183390198, 0.979326691, 1.60610396e-03, 5.79093262e-05 };
 
-	/** The file's own facts alone (terrain and MTI reports): two independent objects, six nodes each. */
 	/** #4424: {@code #} and {@code ?} inside a name are signs of the name. The network cut a name at #, and ? was taken for a wildcard. */
 	@Test
 	public void aNameWithAHashOrAQuestionMarkIsAskedAbout() throws Exception {
@@ -122,6 +121,7 @@ public class HeadlessMebnTest {
 		}
 	}
 
+	/** The file's own facts alone (terrain and MTI reports): two independent objects, six nodes each. */
 	@Test
 	public void vehicleIdentificationWithoutFindings() throws Exception {
 		Result r = ask(vehicles, none(), new Question("ObjectType", "Obj1"), new Question("ObjectType", "Obj2"));

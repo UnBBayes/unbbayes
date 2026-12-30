@@ -16,9 +16,11 @@ import java.util.Arrays;
 
 import org.junit.Test;
 
+import unbbayes.prs.Edge;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
  * Node names that are not identifiers in .net files (issue #101).
@@ -161,6 +163,38 @@ public class NetNodeNameRoundTripTest {
 		assertEquals("A of x", net.getNode("A(x)").getDescription());
 		assertEquals(8, table(net, "B(x,y)").tableSize());
 		assertEquals(4, table(net, "U(x,y)").tableSize());
+
+		assertSameDiagram(net, saveAndLoadNet(net));
+	}
+
+	/**
+	 * A node of a question's network is named after its entities, which may have any sign in their names, such as the {@code #} of
+	 * {@code ObjectType__a#7}: what is saved opens with the same names (#4424).
+	 */
+	@Test
+	public void testNamesWithOtherSignsOpenAgain() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("signs");
+		String[] signs = { "a#7", "#7", "a#", "a?b", "Who?", "a;b", "a|b", "a'b", "a&b", "a/b" };
+		ProbabilisticNode last = null;
+		for (String sign : signs) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName("OT__" + sign);
+			node.appendState("yes");
+			node.appendState("no");
+			node.setPosition(10 + net.getNodeCount() * 100, 20);
+			node.getProbabilityFunction().addVariable(node);
+			net.addNode(node);
+			if (last != null) {
+				net.addEdge(new Edge(last, node));
+			}
+			last = node;
+		}
+		for (unbbayes.prs.Node node : net.getNodes()) {
+			PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+			for (int i = 0; i < table.tableSize(); i++) {
+				table.setValue(i, 0.5f);
+			}
+		}
 
 		assertSameDiagram(net, saveAndLoadNet(net));
 	}
