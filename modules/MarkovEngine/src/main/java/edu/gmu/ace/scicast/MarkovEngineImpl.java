@@ -48,6 +48,7 @@ import unbbayes.io.StringPrintStreamBuilder;
 import unbbayes.io.StringReaderBuilder;
 import unbbayes.io.ValueTreeNetIO;
 import unbbayes.io.exception.LoadException;
+import unbbayes.prs.SameName;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -8142,7 +8143,9 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 //				}
 			} else if (this.getVirtualArcs() != null) {
 				// TODO do not add duplicate arcs
-				if (!this.getVirtualArcs().contains(createdEdge)) {
+				// by name: an arc kept from before the net was rebuilt joins other node objects
+				Edge added = createdEdge;
+				if (this.getVirtualArcs().stream().noneMatch(arc -> SameName.sameEdge(arc, added))) {
 					this.getVirtualArcs().add(createdEdge);
 				}
 //				// add arcs to the list of edges to be tagged as virtual (which will be used only when net structure changes - and cpts are used to store BN temporary)
@@ -12252,7 +12255,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		Map<INode, List<INode>> ret = new HashMap<INode, List<INode>>();
 		if (arcs != null) {
 			for (Edge edge : arcs) {
-				List<INode> parentList = ret.get(edge.getDestinationNode());
+				// by name: arcs kept from before and after a rebuild of the net end at different node objects
+				List<INode> parentList = ret.get(SameName.find(ret.keySet(), edge.getDestinationNode()));
 				if (parentList == null) {
 					// make sure the value of the mapping (which is a list) is initialized
 					parentList = new ArrayList<INode>();
