@@ -651,9 +651,6 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 						}
 					}
 					
-					// update reference from child to newNode
-					child.getParents().set(child.getParents().indexOf(oldNode), newNode);
-					
 				}
 				
 				// copy table content (i.e. numbers in cells)

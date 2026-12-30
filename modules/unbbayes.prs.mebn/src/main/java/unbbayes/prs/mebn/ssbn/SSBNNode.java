@@ -1259,7 +1259,8 @@ public class SSBNNode implements INode {
 			
 			if (this.probabilisticNode != null) {
 				updateProbabilisticNodeName(); 
-				if (!this.getProbabilisticNetwork().getNodes().contains(this.probabilisticNode)) {
+				// by name: the network takes one node of each name, and may already hold another object for this one
+				if (this.getProbabilisticNetwork().getNode(this.probabilisticNode.getName()) == null) {
 					this.getProbabilisticNetwork().addNode(this.probabilisticNode);
 				}
 			}
