@@ -55,7 +55,8 @@ public class FindingsNamesTest {
 	/** Each row is one model. The ordinary names are there to show that they stay as they are. */
 	private static final String[][] NAMES = {{"ST5", "9", "1abc"}, {"9", "_9", "09", "9.0", "-9"}, {"ST 5", "ST", "5"}, {"st 5", "St5"},
 			{"a|b", "a(b", "a)b", "a\"b", "a\\b", "a;b", "a/b", "a'b", "a,b", "a#b"}, {"S\u00e3o Paulo", "S\u00e3o"},
-			{"\u0141\u00f3d\u017a", "\u6771\u4eac x", "\u6771", "~U0141~", "\ud83d\ude00"}};
+			{"\u0141\u00f3d\u017a", "\u6771\u4eac x", "\u6771", "~U0141~", "\ud83d\ude00"},
+			{"a#7", "#7", "a#", "a?", "Who?", "a?b"}};
 
 	@Rule
 	public final TemporaryFolder folder = new TemporaryFolder();
@@ -165,13 +166,7 @@ public class FindingsNamesTest {
 			ModelController controller = control(empty);
 			FindingsLoad load = controller.readFindings(file);
 			controller.loadFindings(load, null);
-			List<String> cut = new ArrayList<String>(); // a question can't reach them, and the load says so
-			for (String name : names) {
-				if (name.contains("#")) {
-					cut.add(name + ": loaded, but a question that reaches it fails; give it another name");
-				}
-			}
-			assertEquals(Arrays.toString(names), cut.toString(), load.getProblems().toString());
+			assertEquals(Arrays.toString(names), "[]", load.getProblems().toString());
 			assertEquals(places(mebn), places(empty));
 			assertEquals(observations(mebn), observations(empty));
 
@@ -245,7 +240,7 @@ public class FindingsNamesTest {
 	@Test
 	public void aQuestionAboutALoadedNameHasTheSameAnswer() throws Exception {
 		double[] expected = harmOf("ST4", SITUATION);
-		for (String name : new String[] {"9", "1abc", "ST5x", "ST 4", "S\u00e3o Paulo"}) {
+		for (String name : new String[] {"9", "1abc", "ST5x", "ST 4", "S\u00e3o Paulo", "a#7", "#7", "a?", "Who?"}) {
 			String text = text(SITUATION).replaceAll("\\bST4\\b", PowerLoomNames.symbol(name).replace("\\", "\\\\"));
 			MultiEntityBayesianNetwork mebn = UbfIO.getInstance().loadMebn(MODEL);
 			ModelController controller = control(mebn);
@@ -262,10 +257,10 @@ public class FindingsNamesTest {
 		return answer.getMarginals();
 	}
 
-	/** PowerLoom takes true and false for its own, and the generator cuts a name at #: they load, and were quiet until a question failed (#4424). */
+	/** PowerLoom takes true and false for its own: they load, and were quiet until a question failed (#4424). */
 	@Test
 	public void namesThatAQuestionCantReachAreNamedAsTheyLoad() throws Exception {
-		File file = file("(ASSERT (PLACE_LABEL TRUE))", "(ASSERT (PLACE_LABEL |a#7|))", "(ASSERT (PLACE_LABEL P1))", "(ASSERT (PLACE_LABEL type))",
+		File file = file("(ASSERT (PLACE_LABEL TRUE))", "(ASSERT (PLACE_LABEL |a#7|))", "(ASSERT (PLACE_LABEL |a:#7|))", "(ASSERT (PLACE_LABEL P1))", "(ASSERT (PLACE_LABEL type))",
 				"(ASSERT (= (SIZE |a#7|) BIG))", "(ASSERT (= (SIZE TRUE) BIG))");
 		List<Problem> problems = control(model()).readFindings(file).getProblems();
 		List<String> unaskable = new ArrayList<String>();
@@ -275,16 +270,16 @@ public class FindingsNamesTest {
 				unaskable.add(problem.getDetails().get(0));
 			}
 		}
-		assertEquals(Arrays.asList("TRUE", "a#7"), unaskable);
+		assertEquals("# is a sign of a name like any other", Arrays.asList("TRUE", "a:#7"), unaskable);
 
 		// the classic window loads in one step, which said nothing about any name
 		ModelController classic = control(model());
 		assertTrue(classic.loadFindings(file));
 		String said = classic.describeUnusableNames();
 		assertTrue(said, said.contains("TRUE: loaded, but a question that reaches it fails"));
-		assertTrue(said, said.contains("a#7: loaded, but a question that reaches it fails"));
 		assertTrue(said, said.contains("type: the knowledge base can't store this name"));
 		assertFalse(said, said.contains("P1"));
+		assertTrue(said, said.contains("a:#7: loaded, but a question that reaches it fails"));
 		assertEquals(3, said.split("\n").length);
 	}
 
@@ -351,8 +346,8 @@ public class FindingsNamesTest {
 			controller.renameEntityInstance(mebn.getObjectEntityContainer().getEntityInstanceByName("St5"), "St6");
 			assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("St6"));
 			try {
-				controller.createEntityInstance(place, "a#7");
-				fail("added a#7");
+				controller.createEntityInstance(place, "True");
+				fail("added True");
 			} catch (ReservedWordException expected) {
 				// refused
 			}
@@ -367,7 +362,7 @@ public class FindingsNamesTest {
 		MultiEntityBayesianNetwork mebn = model("P1");
 		ModelController controller = control(mebn);
 		ObjectEntity place = mebn.getObjectEntityContainer().getListEntity().get(0);
-		for (String name : new String[] {"true", "False", "#7", "type", "UNKNOWN", "class", "Class", "STELLA", "stella"}) {
+		for (String name : new String[] {"true", "False", "a:#7", "type", "UNKNOWN", "class", "Class", "STELLA", "stella"}) {
 			try {
 				controller.createEntityInstance(place, name);
 				fail("added " + name);
@@ -382,6 +377,7 @@ public class FindingsNamesTest {
 			}
 		}
 		controller.createEntityInstance(place, "St 5");
-		assertEquals(new TreeSet<String>(Arrays.asList("P1", "St 5")), places(mebn));
+		controller.createEntityInstance(place, "#7");
+		assertEquals(new TreeSet<String>(Arrays.asList("P1", "St 5", "#7")), places(mebn));
 	}
 }

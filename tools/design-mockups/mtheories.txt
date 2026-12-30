@@ -1,0 +1,484 @@
+#MODEL StarTrek
+F|DangerToOthers_MFrag
+N|r|DangerToOthers(s, t)|320|293|171|60|DangerToOthers|false · true
+N|i|DistFromOwn(st,t)|328|185|152|60|IX18|Starship_MFrag
+N|c|IsOwnStarship(s)|248|123|144|60|CX1|
+N|c|( ¬ ( s = st ) )|421|117|130|60|CX4|
+N|v|isA(s,Starship)|146|59|165|60|s|
+N|v|isA(st,Starship)|319|58|169|60|st|
+N|v|isA(t,TimeStep)|491|59|171|60|t|
+E|1|0
+F|DangerToSelf_MFrag
+N|r|DangerToSelf(s, t)|295|256|153|60|DangerToSelf|Hi · Low · Medium · Un
+N|i|HarmPotential(st,t)|373|157|157|60|IX7|Starship_MFrag
+N|i|OperatorSpecies(st)|213|157|163|60|IX8|Starship_MFrag
+N|c|( ¬ ( s = st ) )|367|97|130|60|CX8|
+N|c|IsOwnStarship(s)|231|96|144|60|CX7|
+N|v|isA(t,TimeStep)|456|34|171|60|t|
+N|v|isA(s,Starship)|128|34|165|60|s|
+N|v|isA(st,Starship)|290|34|169|60|st|
+E|1|0
+E|2|0
+F|StarshipExistence_MFrag
+N|r|ItExists(st)|239|276|108|60|ItExists|false · true
+N|i|ZoneFShips(z)|162|167|129|60|IX2|Zone_MFrag
+N|i|ZoneEShips(z)|292|168|130|60|IX3|Zone_MFrag
+N|c|( StarshipZone(st) = z )|200|104|183|60|CX2|
+N|v|isA(z,Zone)|202|57|148|60|z|
+N|v|isA(st,Starship)|202|11|169|60|st|
+E|1|0
+E|2|0
+F|SRData_MFrag
+N|r|Subject(sr)|301|101|111|60|Subject|Starship
+N|v|isA(sr,SensorReport)|262|36|201|60|sr|
+F|StarshipData_MFrag
+N|r|StarshipZone(st)|139|109|142|60|StarshipZone|Zone
+N|r|IsOwnStarship(st)|313|107|148|60|IsOwnStarship|false · true
+N|c|ItExists(st)|160|31|108|60|CX3|
+N|v|isA(st,Starship)|279|31|169|60|st|
+F|Zone_MFrag
+N|r|ZoneEShips(z)|357|385|130|60|ZoneEShips|C0 · C1 · C2 · C3 + 1 more
+N|r|ZoneMD(z, t)|199|297|124|60|ZoneMD|High · Low · Medium
+N|r|ZoneNature(z)|356|296|132|60|ZoneNature|BlackHoleBoundary · DeepSpace · PlanetarySystem
+N|r|ZoneFShips(z)|201|387|129|60|ZoneFShips|C0 · C1 · C2 · C3 + 1 more
+N|i|CloakMode(st)|194|204|132|60|IX5|Starship_MFrag
+N|i|ZoneMD(z,tPrev)|333|207|145|60|IX6|Zone_MFrag
+N|c|( StarshipZone(st) = z )|319|99|183|60|CX6|
+N|v|isA(tPrev,TimeStep)|220|49|196|60|tPrev|
+N|v|isA(z,Zone)|168|98|148|60|z|
+N|v|isA(t,TimeStep)|330|145|171|60|t|
+N|v|isA(st,Starship)|161|146|169|60|st|
+E|2|0
+E|2|3
+E|4|1
+E|5|1
+E|2|1
+E|1|1
+F|Starship_MFrag
+N|r|OperatorSpecies(st)|499|464|163|60|OperatorSpecies|Absurd · Cardassian · Friend · Klingon + 2 more
+N|r|HarmPotential(st, t)|215|603|161|60|HarmPotential|false · true
+N|r|CloakMode(st)|515|599|132|60|CloakMode|false · true
+N|r|StarshipClass(st)|354|538|144|60|StarshipClass|Absurd · Cruiser · Explorer · Freighter + 2 more
+N|r|DistFromOwn(st, t)|216|470|156|60|DistFromOwn|Absurd · OutOfRange · Phaser1Range · Phaser2Range + 2 more
+N|i|ZoneFShips(z)|447|352|129|60|IX12|Zone_MFrag
+N|i|DistFromOwn(st,tPrev)|205|351|177|60|IX9|Starship_MFrag
+N|i|ZoneEShips(z)|591|348|130|60|IX11|Zone_MFrag
+N|c|ItExists(st)|473|184|108|60|CX9|
+N|c|( ¬ IsOwnStarship(st) )|473|232|178|60|CX10|
+N|c|( StarshipZone(st) = z )|472|279|183|60|CX11|
+N|v|isA(tPrev,TimeStep)|266|282|196|60|tPrev|
+N|v|isA(st,Starship)|267|188|169|60|st|
+N|v|isA(z,Zone)|267|143|148|60|z|
+N|v|isA(t,TimeStep)|266|234|171|60|t|
+E|3|2
+E|0|2
+E|5|0
+E|7|0
+E|0|3
+E|6|4
+E|4|1
+E|3|1
+F|SensorReport_MFrag
+N|r|SRDistance(sr, t)|422|284|144|60|SRDistance|Nothing · OutOfRange · Phaser1Range · Phaser2Range + 2 more
+N|r|SRClass(sr, t)|132|283|125|60|SRClass|Cruiser · Explorer · Freighter · Frigate + 2 more
+N|i|CloakMode(st)|218|209|132|60|IX15|Starship_MFrag
+N|i|DistFromOwn(st,t)|417|151|152|60|IX16|Starship_MFrag
+N|i|ItExists(st)|346|209|108|60|IX14|StarshipExistence_MFrag
+N|i|StarshipClass(st)|121|154|144|60|IX13|Starship_MFrag
+N|c|( Subject(sr) = st )|257|89|155|60|CX14|
+N|c|( ¬ IsOwnStarship(st) )|338|31|178|60|CX13|
+N|v|isA(sr,SensorReport)|115|29|201|60|sr|
+N|v|isA(t,TimeStep)|407|92|171|60|t|
+N|v|isA(st,Starship)|98|89|169|60|st|
+E|5|1
+E|4|1
+E|2|1
+E|3|0
+E|2|0
+E|4|0
+#MODEL ServerRoom
+F|Location_MFrag
+N|r|Location(s)|250|180|150|60|Location|Room
+N|v|isA(s,Sensor)|90|60|125|60|s|
+F|Room_MFrag
+N|r|Temperature(r)|250|280|150|60|Temperature|
+N|r|Cooling(r)|250|140|150|60|Cooling|broken · works
+N|v|isA(r,Room)|90|60|125|60|r|
+E|1|0
+F|Reading_MFrag
+N|r|Reading(s)|250|290|150|60|Reading|
+N|i|Temperature(r)|250|170|150|60|I_Temperature_r_Reading_MFrag|Room_MFrag
+N|c|( r = Location(s) )|420|60|170|60|CX0_Reading_MFrag|
+N|v|isA(r,Room)|230|60|125|60|r|
+N|v|isA(s,Sensor)|90|60|125|60|s|
+E|1|0
+F|Alarm_MFrag
+N|r|Alarm(r)|250|290|150|60|Alarm|false · true
+N|i|Reading(s)|250|170|150|60|I_Reading_s_Alarm_MFrag|Reading_MFrag
+N|c|( r = Location(s) )|420|60|170|60|CX0_Alarm_MFrag|
+N|v|isA(s,Sensor)|230|60|125|60|s|
+N|v|isA(r,Room)|90|60|125|60|r|
+E|1|0
+#MODEL VehicleIdentification
+F|Reference_MFrag
+N|r|Location(obj)|111|172|124|60|Location|Region
+N|r|ReportedRegion(rpt)|275|170|160|60|ReportedRegion|Region
+N|r|ReportedObject(rpt)|170|247|167|60|ReportedObject|Object
+N|v|isA(obj,Object)|88|21|170|60|obj|
+N|v|isA(rpt,Report)|293|27|169|60|rpt|
+F|Speed_MFrag
+N|r|MTI(rpt, t)|259|453|108|60|MTI|Fast · Medium · NoReport · Slow
+N|r|Speed(obj, t)|250|325|125|60|Speed|Fast · Medium · Slow · Stationary + 1 more
+N|i|Speed(obj,tPrev)|65|325|146|60|IX7|Speed_MFrag
+N|i|TerrainType(rgn)|153|231|148|62|IX4|TerrainType_MFrag
+N|i|ObjectType(obj)|320|235|144|60|IX5|Object_MFrag
+N|c|( rgn = Location(obj) )|73|154|177|60|CX6|
+N|c|( obj = ReportedObject(rpt) )|251|154|220|60|CX5|
+N|v|isA(rgn,Region)|215|23|171|60|rgn|
+N|v|isA(t,TimeStep)|115|91|171|60|t|
+N|v|isA(tPrev,TimeStep)|316|92|196|60|tPrev|
+N|v|isA(rpt,Report)|408|23|169|60|rpt|
+N|v|isA(obj,Object)|43|21|170|60|obj|
+E|3|1
+E|2|1
+E|4|1
+E|1|0
+F|ImageTypeReport_MFrag
+N|r|ImageTypeReport(rpt)|216|340|178|60|ImageTypeReport|NonVehicle · Tracked · Wheeled
+N|i|ObjectType(obj)|130|232|144|60|IX2|Object_MFrag
+N|i|Weather(rgn)|337|232|124|60|IX3|Region_MFrag
+N|c|( obj = ReportedObject(rpt) )|302|133|220|60|CX4|
+N|c|( rgn = Location(obj) )|89|131|177|60|CX3|
+N|v|isA(rpt,Report)|392|34|178|60|rpt|
+N|v|isA(rgn,Region)|205|34|180|60|rgn|
+N|v|isA(obj,Object)|22|34|180|60|obj|
+E|1|0
+E|2|0
+F|Object_MFrag
+N|r|ObjectType(obj)|195|303|144|60|ObjectType|NonVehicle · Tracked · Wheeled
+N|i|TerrainType(rgn)|192|188|148|60|IX1|TerrainType_MFrag
+N|c|( rgn = Location(obj) )|164|107|177|60|CX2|
+N|v|isA(obj,Object)|53|36|180|60|obj|
+N|v|isA(rgn,Region)|275|37|180|60|rgn|
+E|1|0
+F|TerrainType_MFrag
+N|r|GISReport(rpt)|200|311|132|60|GISReport|OffRoad · Road · VeryRough
+N|r|TerrainType(rgn)|193|195|148|60|TerrainType|OffRoad · Road · VeryRough
+N|c|( rgn = ReportedRegion(rpt) )|163|122|213|60|CX1|
+N|v|isA(rgn,Region)|77|50|171|60|rgn|
+N|v|isA(rpt,Report)|268|49|178|60|rpt|
+E|1|0
+F|Region_MFrag
+N|r|Weather(rgn)|150|148|132|81|Weather|Clear · Cloudy
+N|v|isA(rgn,Region)|126|51|177|81|rgn|
+#MODEL VehicleIdentification_extended
+F|Weather_MFrag
+N|r|Weather(rgn, t)|94|291|147|60|Weather|Clear · Cloudy
+N|i|Weather(rgn,tPrev)|177|187|170|60|IX9|Weather_MFrag
+N|v|isA(tPrev,TimeStep)|275|106|208|60|tPrev|
+N|v|isA(t,TimeStep)|275|43|181|60|t|
+N|v|isA(rgn,Region)|61|56|182|60|rgn|
+E|1|0
+F|GISReport_MFrag
+N|r|TerrainType(rgn)|191|195|154|60|TerrainType|OffRoad · Road · VeryRough
+N|r|GISReport(rpt)|200|312|140|60|GISReport|OffRoad · Road · VeryRough
+N|c|( rgn = ReportedRegion(rpt) )|80|122|236|60|CX1|
+N|v|isA(obj,Object)|78|0|177|60|obj|
+N|v|isA(rgn,Region)|77|50|182|60|rgn|
+N|v|isA(rpt,Report)|268|49|178|60|rpt|
+E|0|1
+F|Object_MFrag
+N|r|ObjectType(obj)|50|154|148|60|ObjectType|NonVehicle · Tracked · Wheeled
+N|i|TerrainType(rgn)|245|155|126|60|IX19|GISReport_MFrag
+N|c|( rgn = Location(obj,t) )|39|78|173|60|CX18|
+N|v|isA(rgn,Region)|228|19|170|60|rgn|
+N|v|isA(obj,Object)|37|19|177|60|obj|
+N|v|isA(t,TimeStep)|231|75|168|60|t|
+E|1|0
+F|ImageTypeReport_MFrag
+N|r|ObjectSizeReport(rpt, t)|272|360|197|60|ObjectSizeReport|Large · Small
+N|r|WheelDetectionReport(rpt, t)|6|361|232|60|WheelDetectionReport|false · true
+N|r|ImageTypeReport(rpt)|269|482|200|60|ImageTypeReport|NonVehicle · Tracked · Wheeled
+N|r|ViewAngle(rpt)|557|216|154|60|ViewAngle|Above · Side
+N|r|ProtrusionReport(rpt, t)|535|361|198|60|ProtrusionReport|false · true
+N|i|ObjectType(obj)|47|215|148|60|IX2|Object_MFrag
+N|i|Weather(rgn,t)|297|212|143|60|IX3|Weather_MFrag
+N|c|( obj = ReportedObject(rpt) )|234|132|231|60|CX4|
+N|c|( rgn = Location(obj,t) )|43|127|198|60|CX7|
+N|v|isA(t,TimeStep)|241|64|181|60|t|
+N|v|isA(rpt,Report)|233|16|178|60|rpt|
+N|v|isA(rgn,Region)|40|66|182|60|rgn|
+N|v|isA(obj,Object)|43|17|177|60|obj|
+E|5|0
+E|6|0
+E|3|4
+E|6|4
+E|5|4
+E|0|2
+E|4|2
+E|1|2
+E|6|1
+E|5|1
+F|Speed_MFrag
+N|r|MTI(rpt, t)|300|432|111|60|MTI|Fast · Medium · NoReport · Slow
+N|r|Speed(obj, t)|290|335|132|60|Speed|Fast · Medium · Slow · Stationary + 1 more
+N|i|Speed(obj,tPrev)|10|235|155|60|IX7|Speed_MFrag
+N|i|TerrainType(rgn)|373|235|154|60|IX4|GISReport_MFrag
+N|i|ObjectType(obj)|196|235|148|60|IX5|Object_MFrag
+N|c|( rgn = Location(obj,t) )|33|148|198|60|CX6|
+N|c|( obj = ReportedObject(rpt) )|251|154|231|60|CX5|
+N|v|isA(rgn,Region)|215|23|182|60|rgn|
+N|v|isA(t,TimeStep)|115|91|181|60|t|
+N|v|isA(tPrev,TimeStep)|316|92|208|60|tPrev|
+N|v|isA(rpt,Report)|408|23|178|60|rpt|
+N|v|isA(obj,Object)|43|21|177|60|obj|
+E|3|1
+E|2|1
+E|4|1
+E|1|0
+F|Reference_MFrag
+N|r|ReportedObject(rpt)|20|225|176|60|ReportedObject|Object
+N|r|Location(obj, t)|215|140|145|60|Location|Region
+N|r|ReportedRegion(rpt)|19|140|179|60|ReportedRegion|Region
+N|v|isA(rpt,Report)|198|6|178|60|rpt|
+N|v|isA(obj,Object)|20|6|177|60|obj|
+N|v|isA(t,TimeStep)|18|67|181|60|t|
+#MODEL LahoreBombing
+F|AttackPlanMFrag
+N|r|SuppliesWpnMtrl(agt, pln)|374|422|199|60|SuppliesWpnMtrl|false · true
+N|r|PoliticalImportance(tgt)|38|172|175|60|PoliticalImportance|High · Low
+N|r|IsAgentOf(agt, pln)|306|330|157|60|IsAgentOf|false · true
+N|r|IsActivePlan(pln)|241|227|143|60|IsActivePlan|false · true
+N|r|IsTarget(tgt, pln)|78|348|137|60|IsTarget|false · true
+N|i|IsExpectedAt(v,tgt)|339|158|158|60|IX15|AgentLocationMFrag
+N|i|SNRival(v,agt)|498|158|146|60|IX4|SocialNetworkMFrag
+N|i|IsWeaponSupplier(agt)|534|228|177|60|IX1|SocialNetworkMFrag
+N|c|( ¬ ( agt = v ) )|469|72|130|60|CX14|
+N|v|isA(agt,PrsnOfIntrst)|160|3|177|60|agt|
+N|v|isA(pln,AttackPlan)|209|75|182|60|pln|
+N|v|isA(v,PrsnOfIntrst)|352|6|167|60|v|
+N|v|isA(tgt,Venue)|543|3|174|60|tgt|
+E|7|2
+E|5|2
+E|6|2
+E|3|2
+E|3|4
+E|1|4
+E|2|0
+E|7|0
+F|LocationReportMFrag
+N|r|HUMINTLocationReport(agt, loc)|392|277|233|60|HUMINTLocationReport|false · true
+N|r|MissingCarReport(agt, loc)|192|279|201|60|MissingCarReport|false · true
+N|i|AgentAt(agt,loc)|234|102|141|60|IX7|AgentLocationMFrag
+N|i|IsExpectedAt(agt,loc)|415|97|171|60|IX16|AgentLocationMFrag
+N|v|isA(loc,Venue)|233|18|165|60|loc|
+N|v|isA(agt,PrsnOfIntrst)|397|18|198|60|agt|
+E|3|0
+E|2|0
+E|3|1
+E|2|1
+F|SocialNetworkMFrag
+N|r|SNRival(agt1, agt2)|491|202|155|60|SNRival|false · true
+N|r|SNRelated(agt1, agt2)|328|287|177|60|SNRelated|false · true
+N|r|IsWeaponSupplier(agt1)|581|289|190|60|IsWeaponSupplier|false · true
+N|i|IsAgentOf(agt1,pln)|248|148|161|60|IX2|AttackPlanMFrag
+N|i|IsAgentOf(agt2,pln)|419|138|158|60|IX3|AttackPlanMFrag
+N|c|( ¬ ( agt1 = agt2 ) )|437|72|181|60|CX11|
+N|v|isA(pln,AttackPlan)|227|71|181|60|pln|
+N|v|isA(agt2,PrsnOfIntrst)|424|15|203|60|agt2|
+N|v|isA(agt1,PrsnOfIntrst)|225|19|188|60|agt1|
+E|4|1
+E|0|1
+E|3|1
+F|LocationConstraintMFrag
+N|r|LocationConstraint(loc1, loc2, agt)|294|309|245|60|LocationConstraint|impossible · possible
+N|i|AgentAt(agt,loc2)|428|173|149|60|IX18|AgentLocationMFrag
+N|i|AgentAt(agt,loc1)|207|177|149|60|IX17|AgentLocationMFrag
+N|c|( ¬ ( loc1 = loc2 ) )|211|84|162|60|CX4|
+N|v|isA(agt,PrsnOfIntrst)|407|10|198|60|agt|
+N|v|isA(loc1,Venue)|213|11|173|60|loc1|
+N|v|isA(loc2,Venue)|403|81|173|60|loc2|
+E|1|0
+E|2|0
+F|AgentLocationMFrag
+N|r|ResidesAt(agt, vn)|195|133|154|60|ResidesAt|false · true
+N|r|AgentAt(agt, vn)|338|300|142|60|AgentAt|false · true
+N|r|IsExpectedAt(agt, vn)|186|220|172|60|IsExpectedAt|false · true
+N|i|IsTarget(vn,pln)|339|132|140|60|IX9|AttackPlanMFrag
+N|i|IsMeetingVenue(vn,pln)|510|236|183|60|IX14|MeetingVenueMFrag
+N|i|IsAgentOf(agt,pln)|488|162|153|60|IX10|AttackPlanMFrag
+N|v|isA(pln,AttackPlan)|335|2|191|60|pln|
+N|v|isA(agt,PrsnOfIntrst)|220|57|198|60|agt|
+N|v|isA(vn,Venue)|464|57|162|60|vn|
+E|3|1
+E|5|1
+E|2|1
+E|4|1
+E|0|2
+F|MeetingVenueMFrag
+N|r|IsMeetingVenue(vn, pln)|281|226|187|60|IsMeetingVenue|false · true
+N|i|ResidesAt(agt,vn)|406|127|150|60|IX13|AgentLocationMFrag
+N|i|IsAgentOf(agt,pln)|222|127|153|60|IX5|AttackPlanMFrag
+N|v|isA(pln,AttackPlan)|212|7|191|60|pln|
+N|v|isA(agt,PrsnOfIntrst)|282|69|198|60|agt|
+N|v|isA(vn,Venue)|415|9|162|60|vn|
+E|2|0
+E|1|0
+F|ForensicReportMFrag
+N|r|ExplosiveResidueReport(agt)|281|263|224|60|ExplosiveResidueReport|false · true
+N|i|PlantsExplosives(agt,vn)|298|155|189|60|IX12|PlanExecutionMFrag
+N|v|isA(agt,PrsnOfIntrst)|201|55|231|60|agt|
+N|v|isA(vn,Venue)|459|63|162|60|vn|
+E|1|0
+F|PlanExecutionMFrag
+N|r|Executes(agt, pln)|323|237|153|60|Executes|false · true
+N|r|PlantsExplosives(agt, vn)|304|326|191|60|PlantsExplosives|false · true
+N|i|IsTarget(vn,pln)|142|161|140|60|IX21|AttackPlanMFrag
+N|i|IsAgentOf(agt,pln)|323|151|153|60|IX11|AttackPlanMFrag
+N|v|isA(agt,PrsnOfIntrst)|204|72|198|60|agt|
+N|v|isA(vn,Venue)|335|7|154|60|vn|
+N|v|isA(pln,AttackPlan)|417|70|187|60|pln|
+E|2|1
+E|0|1
+E|2|0
+E|3|0
+#MODEL UAVCriticalMaterialTransportation
+F|ReferenceMFrag
+N|r|isUAVServesRegion(v, r)|77|237|163|60|isUAVServesRegion|false · true
+N|r|isHospitalInRegion(h, r)|68|166|171|60|isHospitalInRegion|false · true
+N|v|isA(v,UAV)|92|83|105|60|v|
+N|v|isA(r,Region)|27|21|118|60|r|
+N|v|isA(h,Hospital)|150|24|125|60|h|
+F|UAVMFrag
+N|r|UAVStatus(v)|48|122|120|60|UAVStatus|A_Inoperative · B_Acceptable · C_Operational
+N|v|isA(v,UAV)|22|25|105|60|v|
+F|TransportFrag
+N|r|GoalAchievement(h)|126|341|156|60|GoalAchievement|A_None · B_Medium · C_High
+N|i|UAVStatus(v)|146|210|120|60|IX1|UAVMFrag
+N|c|isHospitalInRegion(h,r)|42|113|168|60|CX1|
+N|c|isUAVServesRegion(v,r)|216|118|176|60|CX2|
+N|v|isA(r,Region)|159|38|118|60|r|
+N|v|isA(h,Hospital)|39|35|125|60|h|
+N|v|isA(v,UAV)|279|40|105|60|v|
+E|1|0
+#MODEL HeparII_01
+F|Fatigue_MFrag
+N|r|Fatigue(p)|357|212|92|60|Fatigue|false · true
+N|i|ToxicHepatitis(p)|313|107|180|60|IX8|ToxicHepatitis_MFrag
+N|v|isA(p,Patient)|325|30|155|60|p|
+E|1|0
+F|HaemorrhagieDiathesis_MFrag
+N|r|HaemorrhagieDiathesis(p)|278|223|207|60|HaemorrhagieDiathesis|false · true
+N|i|INR(p)|442|115|100|60|IX13|INR_MFrag
+N|i|PlateletCount(p)|205|113|126|60|IX12|PlateletCount_MFrag
+N|v|isA(p,Patient)|319|40|144|60|p|
+E|2|0
+E|1|0
+F|FunctionalHyperbilirubinemia_MFrag
+N|r|FunctionalHyperbilirubinemia(p)|291|237|219|60|FunctionalHyperbilirubinemia|false · true
+N|i|Sex(p)|260|116|100|60|IX2|Sex_MFrag
+N|i|Age(p)|432|106|100|60|IX3|Age_MFrag
+N|v|isA(p,Patient)|315|31|143|60|p|
+E|2|0
+E|1|0
+F|ToxicHepatitis_MFrag
+N|r|HistoryAlcAbuse(p)|200|119|155|60|HistoryAlcAbuse|false · true
+N|r|HepatoxicMeds(p)|430|115|137|60|HepatoxicMeds|false · true
+N|r|ToxicHepatitis(p)|334|234|135|60|ToxicHepatitis|false · true
+N|v|isA(p,Patient)|306|26|168|60|p|
+E|0|2
+E|1|2
+F|PlateletCount_MFrag
+N|r|PlateletCount(p)|330|188|134|60|PlateletCount|a149_100 · a299_150 · a597_300 · a99_0
+N|i|PBC(p)|347|107|100|60|IX11|PBC_MFrag
+N|v|isA(p,Patient)|317|30|166|60|p|
+E|1|0
+F|ImpairedConsciousness_MFrag
+N|r|ImpairedConsciousness(p)|294|203|204|60|ImpairedConsciousness|false · true
+N|i|HepaticEncephalopathy(p)|298|102|197|60|IX24|HepaticEncephalopathy_MFrag
+N|v|isA(p,Patient)|320|27|145|60|p|
+E|1|0
+F|PBC_MFrag
+N|r|PBC(p)|336|185|100|60|PBC|false · true
+N|i|Sex(p)|267|97|100|60|IX4|Sex_MFrag
+N|i|Age(p)|413|97|103|60|IX5|Age_MFrag
+N|v|isA(p,Patient)|327|23|143|60|p|
+E|1|0
+E|2|0
+F|Sex_MFrag
+N|r|Sex(p)|347|106|100|60|Sex|false · true
+N|v|isA(p,Patient)|319|29|157|60|p|
+F|IncreasedLiverDensity_MFrag
+N|r|IncreasedLiverDensity(p)|289|183|183|60|IncreasedLiverDensity|false · true
+N|i|HepaticEncephalopathy(p)|277|89|206|60|IX23|HepaticEncephalopathy_MFrag
+N|v|isA(p,Patient)|310|19|142|60|p|
+E|1|0
+F|AST_MFrag
+N|r|AST(p)|342|176|100|60|AST|a149_40 · a399_150 · a39_0 · a700_400
+N|i|ToxicHepatitis(p)|313|97|157|60|IX7|ToxicHepatitis_MFrag
+N|v|isA(p,Patient)|302|24|184|60|p|
+E|1|0
+F|Yellowingoftheskin_MFrag
+N|r|Yellowingoftheskin(p)|319|201|160|60|Yellowingoftheskin|false · true
+N|i|TotalBilirubin(p)|338|96|123|60|IX26|TotalBilirubin_MFrag
+N|v|isA(p,Patient)|310|19|165|60|p|
+E|1|0
+F|TotalBilirubin_MFrag
+N|r|TotalBilirubin(p)|319|207|162|60|TotalBilirubin|a10 · a197 · a62 · a8820
+N|i|PBC(p)|483|84|100|60|IX15|PBC_MFrag
+N|i|FunctionalHyperbilirubinemia(p)|176|92|218|60|IX14|FunctionalHyperbilirubinemia_MFrag
+N|v|isA(p,Patient)|317|17|156|60|p|
+E|1|0
+E|2|0
+F|EnlargedSpleen_MFrag
+N|r|EnlargedSpleen(p)|303|180|168|60|EnlargedSpleen|false · true
+N|i|ToxicHepatitis(p)|308|98|156|60|IX9|ToxicHepatitis_MFrag
+N|v|isA(p,Patient)|311|23|161|60|p|
+E|1|0
+F|MusculoSkeletalPain_MFrag
+N|r|MusculoSkeletalPain(p)|309|205|167|60|MusculoSkeletalPain|false · true
+N|i|JointsSwelling(p)|389|102|165|60|IX21|JointsSwelling_MFrag
+N|i|PBC(p)|256|106|100|60|IX20|PBC_MFrag
+N|v|isA(p,Patient)|314|23|161|60|p|
+E|1|0
+E|2|0
+F|HepaticEncephalopathy_MFrag
+N|r|HepaticEncephalopathy(p)|279|189|200|60|HepaticEncephalopathy|false · true
+N|i|PBC(p)|328|94|100|60|IX22|PBC_MFrag
+N|v|isA(p,Patient)|292|23|178|60|p|
+E|1|0
+F|JointsSwelling_MFrag
+N|r|JointsSwelling(p)|316|171|153|60|JointsSwelling|false · true
+N|i|PBC(p)|342|85|100|60|IX18|PBC_MFrag
+N|v|isA(p,Patient)|313|16|163|60|p|
+E|1|0
+F|ALT_MFrag
+N|r|ALT(p)|345|172|100|60|ALT|a199_100 · a34_0 · a850_200 · a99_35
+N|i|ToxicHepatitis(p)|318|84|153|60|IX10|ToxicHepatitis_MFrag
+N|v|isA(p,Patient)|325|22|149|60|p|
+E|1|0
+F|Age_MFrag
+N|r|Age(p)|345|94|100|60|Age|age0_30 · age31_50 · age51_65 · age65_100
+N|v|isA(p,Patient)|322|24|150|60|p|
+F|BloodUrea_MFrag
+N|r|BloodUrea(p)|328|206|133|60|BloodUrea|a165_50 · a39_0_ · a49_40
+N|i|HepaticEncephalopathy(p)|299|95|186|60|IX25|HepaticEncephalopathy_MFrag
+N|v|isA(p,Patient)|302|23|182|60|p|
+E|1|0
+F|Itching_MFrag
+N|r|Itching(p)|354|180|100|60|Itching|false · true
+N|i|TotalBilirubin(p)|323|97|161|60|IX16|TotalBilirubin_MFrag
+N|v|isA(p,Patient)|322|28|156|60|p|
+E|1|0
+F|Jaundice_MFrag
+N|r|Jaundice(p)|340|169|100|60|Jaundice|false · true
+N|i|TotalBilirubin(p)|316|90|151|60|IX17|TotalBilirubin_MFrag
+N|v|isA(p,Patient)|318|15|151|60|p|
+E|1|0
+F|INR_MFrag
+N|r|INR(p)|352|194|100|60|INR|a109_70 · a200_110 · a69_0
+N|i|ToxicHepatitis(p)|467|85|139|60|IX1|ToxicHepatitis_MFrag
+N|i|FunctionalHyperbilirubinemia(p)|160|87|246|60|IX28|FunctionalHyperbilirubinemia_MFrag
+N|v|isA(p,Patient)|320|9|166|60|p|
+E|1|0
+E|2|0
