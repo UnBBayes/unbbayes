@@ -3,6 +3,7 @@ package unbbayes.gui.mebn.editor;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -305,6 +306,11 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	/** @return where the node is drawn on the canvas, without the margin around it */
 	Rectangle getBody() {
 		return new Rectangle(getX() + GAP, getY() + GAP, getWidth() - 2 * GAP, getHeight() - 2 * GAP);
+	}
+
+	/** Gives the body this size at least; it stays where its corner is. */
+	void atLeast(Dimension body) {
+		setSize(Math.max(getWidth(), body.width + 2 * GAP), Math.max(getHeight(), body.height + 2 * GAP));
 	}
 
 	/** The canvas shows the node here, so that it covers no other. The model isn't told. */

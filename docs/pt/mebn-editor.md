@@ -105,8 +105,8 @@ os seus nós e arcos, como os artigos desenham uma MTheory. Este modelo tem um.
 
 - **Mostrar** esconde as variáveis e os estados. **Organizar** dispõe os quadros na largura, para uma tela, ou na altura, para
   uma página.
-- Arraste um quadro pelo nome para movê-lo, ou selecione-o e aperte Alt (⌥ no Mac) com uma seta. Os lugares ainda não são
-  salvos.
+- Arraste um quadro pelo nome para movê-lo, ou selecione-o e aperte Alt (⌥ no Mac) com uma seta. *Salvar* guarda os lugares
+  em um arquivo `.ubf`, e **Desfazer** volta atrás.
 - Clique duas vezes em um nó para abri-lo em **Modelo**.
 
 Com mais MFrags o desenho mostra como um modelo é feito. Este é o exemplo StarTrek, que tem oito, e depois o menu

@@ -444,6 +444,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"mapMeaningLinks", "Uma tracejada: eles est\u00e3o nas condi\u00e7\u00f5es dela."},
 			{"mapKind", "Desenho"},
 			{"mapCards", "Cart\u00f5es"},
+			{"moveFrame", "Mover quadro"},
+			{"framesArranged", "Quadros organizados."},
 			{"mapFull", "MTheory completa"},
 			{"fullInputsOne", "1 n\u00f3 de entrada"},
 			{"fullInputsMany", "{0} n\u00f3s de entrada"},

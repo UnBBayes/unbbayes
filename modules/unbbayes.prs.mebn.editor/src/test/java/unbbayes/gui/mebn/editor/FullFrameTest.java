@@ -4,12 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.Test;
 
@@ -17,6 +19,7 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.util.ResourceController;
 
 /** One MFrag of the full MTheory (#4745). */
 public class FullFrameTest {
@@ -91,6 +94,34 @@ public class FullFrameTest {
 		List<?> variables = mfrag.getOrdinaryVariableList();
 		assertTrue(variables.size() > 1);
 		assertEquals("the variables are one row", frame.bodyOf((Node) variables.get(0)).y, frame.bodyOf((Node) variables.get(1)).y);
+	}
+
+	/** A frame takes the same room in both languages, on an English system and on a Portuguese one. */
+	@Test
+	public void aFrameIsAsLargeInEnglishAsInPortuguese() throws Exception {
+		Locale before = Locale.getDefault();
+		try {
+			List<Dimension> first = new ArrayList<Dimension>();
+			for (Locale system : new Locale[] {Locale.US, new Locale("pt", "BR")}) {
+				Locale.setDefault(system);
+				ResourceController.newInstance().setDefaultLocale(system);
+				MultiEntityBayesianNetwork starTrek = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+				List<Dimension> sizes = new ArrayList<Dimension>();
+				for (MFrag mfrag : starTrek.getDomainMFragList()) {
+					Dimension english = new FullFrame(mfrag, new Words(Locale.ENGLISH), true, true).getSize();
+					assertEquals(mfrag.getName(), english,
+							new FullFrame(mfrag, new Words(new Locale("pt", "BR")), true, true).getSize());
+					sizes.add(english);
+				}
+				if (first.isEmpty()) {
+					first = sizes;
+				}
+				assertEquals("on " + system, first, sizes);
+			}
+		} finally {
+			Locale.setDefault(before);
+			ResourceController.newInstance().setDefaultLocale(before);
+		}
 	}
 
 }

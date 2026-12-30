@@ -444,6 +444,8 @@ public class Resources extends ListResourceBundle {
 			{"mapMeaningLinks", "A dashed one: they are in its conditions."},
 			{"mapKind", "Drawing"},
 			{"mapCards", "Cards"},
+			{"moveFrame", "Move frame"},
+			{"framesArranged", "Frames arranged."},
 			{"mapFull", "Full MTheory"},
 			{"fullInputsOne", "1 input"},
 			{"fullInputsMany", "{0} inputs"},
