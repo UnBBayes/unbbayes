@@ -41,6 +41,9 @@ final class MainToolBar extends WordToolBar {
 	/** The menu of now: it is made again when the plug-ins are loaded again. */
 	private final transient Supplier<EditMenu> edit;
 	private final transient BooleanSupplier hasWindow;
+	/** Why the selected window can't be saved, or null. */
+	private transient Supplier<String> saveOff = () -> null;
+	private boolean saveOffShown;
 	private final WordTool newTool, openTool, saveTool, undo, redo;
 	private final JPanel plugIns;
 	/** The line after the plug-ins' buttons. */
@@ -153,6 +156,11 @@ final class MainToolBar extends WordToolBar {
 		addTool(tool);
 	}
 
+	/** @param reason why the selected window can't be saved, or null when it can; see {@code UnBBayesModule.SAVE_OFF} */
+	void setSaveOff(Supplier<String> reason) {
+		saveOff = reason;
+	}
+
 	/** Call it when plug-ins were loaded: the line after their buttons shows only if there are any. */
 	void plugInsChanged() {
 		boolean any = false;
@@ -170,7 +178,12 @@ final class MainToolBar extends WordToolBar {
 
 	/** Switches <i>Save</i>, <i>Undo</i> and <i>Redo</i> on or off, and names the steps. */
 	void refresh() {
-		saveTool.setEnabled(hasWindow.getAsBoolean());
+		String off = saveOff.get();
+		saveTool.setEnabled(hasWindow.getAsBoolean() && off == null);
+		if (off != null || saveOffShown) {
+			saveTool.setToolTipText(off);
+			saveOffShown = off != null;
+		}
 		refresh(undo, EditMenu.Command.UNDO);
 		refresh(redo, EditMenu.Command.REDO);
 	}

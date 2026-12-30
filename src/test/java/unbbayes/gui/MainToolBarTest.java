@@ -25,6 +25,7 @@ import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JInternalFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
@@ -186,6 +187,28 @@ public class MainToolBarTest {
 			assertTrue(tool("barNew").isWordShown());
 			assertNull("today's bars aren't in the window", SwingUtilities.getWindowAncestor(frame.getJtbFile()));
 			assertFalse("one bar, so nothing to show or hide", namesIn(menu("viewMenu")).contains(words.getString("tbMenu")));
+		});
+	}
+
+	@Test
+	public void saveIsOffWhileAPageWithNothingToSaveShows() throws Throwable {
+		open("new", new FlatLightLaf());
+		EdtTestSupport.runOnEdt(() -> {
+			NetworkWindow network = addAsia();
+			JInternalFrame page = new JInternalFrame("Page", true, true, true, true);
+			page.putClientProperty(unbbayes.util.extension.UnBBayesModule.SAVE_OFF, "Open the network first, then save it.");
+			page.setSize(200, 100);
+			page.setVisible(true);
+			frame.addWindow(page);
+			page.setSelected(true);
+			bar().refresh();
+			assertFalse(tool("saveItem").isEnabled());
+			assertEquals("Open the network first, then save it.", tool("saveItem").getToolTipText());
+			network.setSelected(true);
+			bar().refresh();
+			assertTrue(tool("saveItem").isEnabled());
+			assertNull(tool("saveItem").getToolTipText());
+			page.dispose();
 		});
 	}
 

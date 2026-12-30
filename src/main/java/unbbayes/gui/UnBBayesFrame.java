@@ -584,6 +584,13 @@ public class UnBBayesFrame extends JFrame {
 		return desktop.getSelectedFrame();
 	}
 
+	/** @return why the selected window can't be saved (see {@link UnBBayesModule#SAVE_OFF}), or null */
+	private String saveOffReason() {
+		JInternalFrame selected = getSelectedWindow();
+		Object reason = selected == null ? null : selected.getClientProperty(UnBBayesModule.SAVE_OFF);
+		return reason instanceof String ? (String) reason : null;
+	}
+
 	/**
 	 * Adds a new window.
 	 * 
@@ -784,14 +791,18 @@ public class UnBBayesFrame extends JFrame {
 
 		alSave = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				saveSelectedWindow(false);
+				if (saveOffReason() == null) {
+					saveSelectedWindow(false);
+				}
 			}
 		};
 
 		// Create an action listener for saving as.
 		alSaveAs = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				saveSelectedWindow(true);
+				if (saveOffReason() == null) {
+					saveSelectedWindow(true);
+				}
 			}
 		};
 
@@ -1684,8 +1695,9 @@ public class UnBBayesFrame extends JFrame {
 		// Like Edit: off only while the menu is open, because an entry that is off takes its shortcut with it
 		fileMenu.addMenuListener(new MenuListener() {
 			public void menuSelected(MenuEvent e) {
-				save.setEnabled(hasModelInFront());
-				saveAs.setEnabled(hasModelInFront());
+				boolean canSave = hasModelInFront() && saveOffReason() == null;
+				save.setEnabled(canSave);
+				saveAs.setEnabled(canSave);
 				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
 				picture.setEnabled(print.isEnabled());
 				recent.removeAll();
@@ -3015,6 +3027,7 @@ public class UnBBayesFrame extends JFrame {
 		mainToolBar.onNew(alNewBN);
 		mainToolBar.onOpen(alOpen);
 		mainToolBar.onSave(alSave);
+		mainToolBar.setSaveOff(this::saveOffReason);
 		mainToolBar.addThemes(alMetal, alMotif, alHomeSystem);
 		mainToolBar.addGuide(alHelp);
 		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
