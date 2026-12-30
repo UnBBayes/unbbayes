@@ -59,7 +59,8 @@ def zipped(name, files):
 def release(name, data, served, address):
     """The entry of one version in the list; its ZIP is put where the server has it."""
     version = version_of(data)
-    file = f"{name}-{version}.zip"
+    file = f"v1/{name}-{version}.zip"  # the program takes a file only under a folder, as a release's tag
+    (served / file).parent.mkdir(exist_ok=True)
     (served / file).write_bytes(data)
     about = plugin_list.read_zip(name, version, data, "4.0.0")
     return {"version": version, **about, "file": address + file, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
