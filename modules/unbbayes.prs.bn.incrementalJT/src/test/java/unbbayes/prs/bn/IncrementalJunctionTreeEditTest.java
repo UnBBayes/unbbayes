@@ -88,17 +88,18 @@ public class IncrementalJunctionTreeEditTest {
 	}
 
 	/**
-	 * A removed node leaves the reused tree. The algorithm learns which one from the previous network, whose node is another object
-	 * with the same name (issue #37).
+	 * A node removed from a network that keeps its cliques is taken out of the reused tree by the algorithm, which learns which one
+	 * from the previous network, whose node is another object with the same name (issue #37).
 	 */
 	@Test
 	public void aRemovedNodeLeavesTheTree() throws Exception {
 		CountingIncrementalJunctionTree algorithm = compileEditAndCompare(new Edit() {
 			public void apply(ProbabilisticNetwork net) {
-				net.removeNode(net.getNode("X"));	// the X-ray, a leaf
+				net.removeNode(net.getNode("X"), false);	// the X-ray, a leaf
 			}
 		});
-		for (Clique clique : algorithm.getNet().getJunctionTree().getCliques()) {
+		assertEquals("the tree was reused", 1, algorithm.dynamicCompilations);
+		for (Clique clique : algorithm.getJunctionTree().getCliques()) {
 			for (Node node : clique.getNodesList()) {
 				assertFalse("the removed node is still in " + clique, "X".equals(node.getName()));
 			}

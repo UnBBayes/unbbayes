@@ -1485,11 +1485,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 			for (Edge oldEdge : oldNet.getEdges()) {
 				// the old network is another object with its own nodes, so the arc is looked for by the names of its nodes
 				if (!hasArcBetweenSameNames(newNet, oldEdge)) {
-					// do not consider arcs to/from nodes that were already deleted from junction tree, because they cannot be handled by this algorithm anyway;
-					if ( ( allDeletedNodes.contains(oldEdge.getOriginNode()) && !nodesToDelete.contains(oldEdge.getOriginNode()) )
-							|| ( allDeletedNodes.contains(oldEdge.getDestinationNode()) && !nodesToDelete.contains(oldEdge.getDestinationNode()) )) {
-						// the node was already deleted from junction tree if it is in the set of deleted nodes, but it is not marked for deletion now
-						continue; // this case usually happens when multiple objects accesses the junction tree and makes modifications;
+					// an arc of a removed node goes with the node: the new network has no node to make it with (issue #37)
+					if (allDeletedNodes.contains(oldEdge.getOriginNode()) || allDeletedNodes.contains(oldEdge.getDestinationNode())) {
+						continue;
 					}
 					
 					// the edges specified here must use node instances in new net, so search newNet for names of nodes in oldEdge and create a new edge
