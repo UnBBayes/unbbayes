@@ -115,15 +115,21 @@ java -Duser.language=en -jar unbbayes.jar   # English
 
 ## 4. Adicione um plug-in
 
+!!! note "Observação"
+    O UnBBayes 5.0 ainda não saiu. Com o UnBBayes 4, adicione um plug-in [à mão](#à-mão).
+
 Um plug-in acrescenta um tipo de modelo, uma forma de calcular ou uma ferramenta. O UnBBayes 5 instala, atualiza e
 remove plug-ins numa janela só: **Plugins > Gerenciar plug-ins…**. Ela precisa da internet.
 
 ### Instale um
 
-1. Abra **Plugins > Gerenciar plug-ins…** e escolha **Mais plug-ins**. Para achar um, digite no campo de busca.
-2. Clique em **Instalar** ao lado do nome. Se a linha diz que também instala ou atualiza outros, eles vêm junto.
+1. Abra **Plugins > Gerenciar plug-ins…** e escolha **Mais plug-ins**. Para achar um, digite em **Buscar plug-ins…**.
+2. Clique em **Instalar** ao lado do nome. Se a linha diz *Instala também* ou *Atualiza também*, esses vêm
+   junto. A lista avisa quando os plug-ins são experimentais: eles ainda podem mudar.
 3. Clique em **Reiniciar o UnBBayes** quando quiser. O plug-in aparece depois de reiniciar, e até lá **Desfazer**
    volta atrás. O UnBBayes pergunta sobre o trabalho não salvo antes de fechar.
+
+As figuras são exemplos: a sua lista e as versões serão outras.
 
 ![O gerenciador de plug-ins em Mais plug-ins: cada plug-in por tema, com uma frase e um botão Instalar](../assets/plugin-manager/light/more-pt.png#only-light)
 ![O gerenciador de plug-ins em Mais plug-ins: cada plug-in por tema, com uma frase e um botão Instalar](../assets/plugin-manager/dark/more-pt.png#only-dark)
@@ -137,7 +143,8 @@ tutorial e o que há de novo.
 ### Atualize ou remova um
 
 **Instalados** mostra o que você tem. Quando há versões novas, a caixa no alto tem **Atualizar todos**, e cada linha
-tem **Atualizar**. Seus modelos não mudam. **Remover** fica na página do plug-in. Um plug-in que não está em uso
+tem **Atualizar**. Seus modelos não mudam. **Remover** fica na página de um plug-in que você instalou; os que vêm
+com o UnBBayes ficam. Um plug-in que não está em uso
 aparece no alto, em *Precisam de atenção*, com o motivo.
 
 ![O gerenciador de plug-ins em Instalados: uma caixa com Atualizar todos, os plug-ins que precisam de atenção e depois cada plug-in por tema](../assets/plugin-manager/light/installed-pt.png#only-light)

@@ -123,9 +123,11 @@ window: **Plugins > Manage plug-ins…**. It needs the internet.
 ### Install one
 
 1. Open **Plugins > Manage plug-ins…** and choose **More plug-ins**. To find one, type in **Search plug-ins…**.
-2. Click **Install** beside its name. If the row says *Also installs* or *Also updates*, those come with it.
+2. Click **Install** beside its name. The list says when plug-ins are experimental: they can still change. If the row says *Also installs* or *Also updates*, those come with it.
 3. Click **Restart UnBBayes** when you are ready. The plug-in appears after the restart, and until then **Undo** takes
    the click back. UnBBayes asks about unsaved work before it closes.
+
+The pictures are examples: your list and versions will be others.
 
 ![The plug-in manager at More plug-ins: each plug-in by theme, with one sentence and an Install button](../assets/plugin-manager/light/more.png#only-light)
 ![The plug-in manager at More plug-ins: each plug-in by theme, with one sentence and an Install button](../assets/plugin-manager/dark/more.png#only-dark)
@@ -139,7 +141,8 @@ what is new.
 ### Update or remove one
 
 **Installed** lists what you have. When there are newer versions, the box at the top has **Update all**, and each row
-has **Update**. Your models don't change. **Remove** is on the plug-in's page. A plug-in that isn't in use is under
+has **Update**. Your models don't change. **Remove** is on the page of a plug-in that you installed; one
+that comes with UnBBayes stays. A plug-in that isn't in use is under
 *Need your attention*, with the reason.
 
 ![The plug-in manager at Installed: a box with Update all, the plug-ins that need your attention, then each plug-in by theme](../assets/plugin-manager/light/installed.png#only-light)
