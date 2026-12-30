@@ -4,6 +4,8 @@ name: Windows tries
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ci/2967-windows-new-window]  # while the script is being repaired; removed before the pull request
 
 permissions:
   contents: read

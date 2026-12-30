@@ -95,7 +95,7 @@ public final class HandTries {
 	}
 
 	private static void step(String name, Step step) {
-		if (ADDED ? !OF_THE_SHORT_RUN.contains(name) : "save-what-was-drawn".equals(name)) {
+		if (ADDED && !OF_THE_SHORT_RUN.contains(name)) {
 			return;
 		}
 		try {
@@ -182,6 +182,7 @@ public final class HandTries {
 					ADDED ? "from the user's own plug-ins folder" : "from the app's own plug-ins");
 		});
 
+		String[] drawn = new String[2]; // the names at the two ends of the arc that is drawn
 		step("draw-node-and-arc", () -> {
 			Object mfrag = mfrag();
 			int nodes = nodes(mfrag).size();
@@ -194,8 +195,12 @@ public final class HandTries {
 			say("made " + call(made, "getName") + ", arc from " + call(from, "getName"));
 			press(KeyEvent.VK_ESCAPE);
 			click(waitFor("the arc tool", () -> named("toolArc")));
-			drag(centre(from), centre(made));
+			Point[] ends = centres(from, made);
+			drag(ends[0], ends[1]);
 			waitFor("one arc more", () -> edges(mfrag()).size() == edges + 1 ? Boolean.TRUE : null);
+			drawn[0] = (String) call(from, "getName");
+			drawn[1] = (String) call(made, "getName");
+			check(hasArc(mfrag(), drawn[0], drawn[1]), "the arc goes from " + drawn[0] + " to " + drawn[1]);
 			press(KeyEvent.VK_ESCAPE);
 		});
 
@@ -217,6 +222,13 @@ public final class HandTries {
 			check(mfrag != null, shown + " is read again");
 			check(nodes(mfrag).size() == count, "it has " + count + " nodes: " + nodes(mfrag).size());
 			check(edges(mfrag).size() == arcs, "it has " + arcs + " arcs: " + edges(mfrag).size());
+			check(hasArc(mfrag, drawn[0], drawn[1]), "the arc still goes from " + drawn[0] + " to " + drawn[1]);
+			// a model opened again may show another MFrag first: what follows goes on in this one
+			Object again = mfrag;
+			Component editor = named("mebnEditor");
+			onEdt(() -> call(editor, "showMFrag", again));
+			settle();
+			maximize();
 		});
 
 		step("cut-and-paste", () -> {
@@ -386,6 +398,7 @@ public final class HandTries {
 			click(waitFor("More", () -> named("more")));
 			click(waitFor("Options", () -> named("options")));
 			click(waitFor("Miscellaneous", () -> named("tabMiscellaneous")));
+			picture("mebn-options");
 			click(waitFor("the classic editor's box", () -> named("optionClassicEditor")));
 			Component ok = waitFor("OK", () -> named("ok"));
 			if (onEdt(() -> ok.getLocationOnScreen().y + ok.getHeight() > java.awt.Toolkit.getDefaultToolkit().getScreenSize().height)) {
@@ -419,6 +432,8 @@ public final class HandTries {
 			press(KeyEvent.VK_ENTER);
 			waitFor("the picture " + chosen[0], () -> chosen[0].length() > 0 ? Boolean.TRUE : null);
 			say("picture saved: " + chosen[0] + ", " + chosen[0].length() + " bytes");
+			java.nio.file.Files.copy(chosen[0].toPath(), new File(pictures, "saved-as-picture.png").toPath(),
+					java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		});
 
 		step("open-the-example-again", () -> {
@@ -712,6 +727,45 @@ public final class HandTries {
 
 	private static List<?> edges(Object mfrag) {
 		return new ArrayList<Object>((List<?>) call(mfrag, "getEdges"));
+	}
+
+	private static boolean hasArc(Object mfrag, String from, String to) {
+		for (Object arc : edges(mfrag)) {
+			if (from.equals(call(call(arc, "getOriginNode"), "getName")) && to.equals(call(call(arc, "getDestinationNode"), "getName"))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Where on the screen two nodes are drawn, both at once: the canvas is scrolled to hold the two before either point is
+	 * worked out, since a scroll between them would leave the first one old.
+	 */
+	private static Point[] centres(Object first, Object second) throws Exception {
+		Component canvas = named("mfragCanvas");
+		onEdt(() -> {
+			((JComponent) canvas).scrollRectToVisible(bounds(canvas, first).union(bounds(canvas, second)));
+			return null;
+		});
+		settle();
+		return onEdt(() -> {
+			Point[] points = new Point[2];
+			Object[] both = { first, second };
+			for (int i = 0; i < 2; i++) {
+				java.awt.Rectangle view = toView(canvas, bounds(canvas, both[i]));
+				check(((JComponent) canvas).getVisibleRect().contains(view.getCenterX(), view.getCenterY()),
+						call(both[i], "getName") + " is in view with the other end");
+				points[i] = screen(canvas, view);
+			}
+			return points;
+		});
+	}
+
+	private static java.awt.Rectangle bounds(Component canvas, Object node) {
+		Object shape = call(canvas, "getNodeUShape", node);
+		check(shape != null, call(node, "getName") + " is drawn");
+		return ((Component) shape).getBounds();
 	}
 
 	/** Where on the screen a node of the model is drawn. */
