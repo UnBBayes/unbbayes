@@ -55,6 +55,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.TableCheck;
 import unbbayes.prs.bn.TablesRefusedException;
@@ -500,6 +501,21 @@ public class SENController {
 				((ContinuousNode) child).getCnNormalDistribution().refreshParents();
 			}
 		}
+		screen.setTable(makeTable(node), node);
+	}
+
+	/**
+	 * Moves a state or option of a node to another place; its numbers go with it (#2986).
+	 *
+	 * @param from its place now, from 0
+	 * @param to the place it gets, from 0
+	 * @throws IllegalStateException if {@link StateOrder#canMove} says no
+	 */
+	public void moveState(Node node, int from, int to) {
+		if (!StateOrder.canMove(node)) {
+			throw new IllegalStateException("the states of " + node.getName() + " keep their order");
+		}
+		StateOrder.apply(singleEntityNetwork, (TreeVariable) node, StateOrder.moving(node.getStatesSize(), from, to));
 		screen.setTable(makeTable(node), node);
 	}
 
