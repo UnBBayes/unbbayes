@@ -1,5 +1,7 @@
 package unbbayes.gui;
 
+import unbbayes.prs.bn.ProbabilisticNode;
+import java.util.Collections;
 import static org.junit.Assert.assertNotNull;
 import java.util.ResourceBundle;
 import java.text.MessageFormat;
@@ -205,6 +207,130 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> assertFalse("the last state stays", find(columns().getNodePanel(), "removeState0").isEnabled()));
 	}
 
+	@Test
+	public void aStateIsMovedByItsDotsOrWithAltAndAnArrowOneStepEach() throws Throwable {
+		Node node = net.getNodes().get(0);
+		select(node);
+		press("editStates");
+		float first = ((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction().getValue(0);
+		String keys = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("nodePanelMoveState");
+		EdtTestSupport.runOnEdt(() -> assertEquals("a screen reader hears of the keys", keys,
+				field("state0").getAccessibleContext().getAccessibleDescription()));
+		type("state0", "no");
+		EdtTestSupport.runOnEdt(() -> {
+			String said = field("state0").getAccessibleContext().getAccessibleDescription();
+			assertTrue(said, said.endsWith(" " + keys) && said.length() > keys.length() + 1);
+		});
+		type("state0", "yes");
+		drag("moveState0", "state1");
+		assertEquals("no", node.getStateAt(0));
+		assertEquals("yes", node.getStateAt(1));
+		assertEquals("the number went with its state", first,
+				((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction().getValue(1), 0);
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("no", field("state0").getText());
+			assertEquals("yes", field("state1").getText());
+			field("state1").getActionMap().get("move-1").actionPerformed(null);
+		});
+		settle();
+		assertEquals("yes", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("no", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals("yes", node.getStateAt(0));
+		EdtTestSupport.runOnEdt(() -> assertEquals("yes", field("state0").getText()));
+	}
+
+	/** Drags the handle to the height of another part of the panel, with the events a mouse sends. */
+	private void drag(String handle, String onto) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			java.awt.Component from = find(columns().getNodePanel(), handle);
+			java.awt.Component to = find(columns().getNodePanel(), onto);
+			java.awt.Point at = javax.swing.SwingUtilities.convertPoint(to, 1, to.getHeight() / 2, from);
+			for (int id : new int[] { java.awt.event.MouseEvent.MOUSE_DRAGGED, java.awt.event.MouseEvent.MOUSE_RELEASED }) {
+				from.dispatchEvent(new java.awt.event.MouseEvent(from, id, System.currentTimeMillis(),
+						java.awt.event.InputEvent.BUTTON1_DOWN_MASK, at.x, at.y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+			}
+		});
+		settle();
+	}
+
+	@Test
+	public void aMoveRenamesNothingInFormulasAndOneUndoTakesItBack() throws Throwable {
+		ProbabilisticNode cause = (ProbabilisticNode) net.getNode("E");
+		ProbabilisticNode result = (ProbabilisticNode) net.getNode("X");
+		unbbayes.prs.bn.numeric.NumericPart part = unbbayes.prs.bn.numeric.NumericPart.discrete(
+				unbbayes.prs.bn.numeric.NumericParser.discrete("case { E = yes -> yes; else -> no }",
+						java.util.Arrays.asList("yes", "no"), unbbayes.prs.bn.numeric.ParentTypes.of(Collections.emptyMap(),
+								Collections.singletonMap("E", java.util.Arrays.asList("yes", "no")))));
+		EdtTestSupport.runOnEdt(() -> unbbayes.prs.bn.numeric.NumericEdit.change(net,
+				Collections.singletonMap(result, part), "Formula", null));
+		String formula = result.getNumericPart().getDistribution().toString();
+		for (ProbabilisticNode moved : new ProbabilisticNode[] { cause, result }) {
+			select(moved);
+			press("editStates");
+			drag("moveState0", "state1");
+			assertEquals("no", moved.getStateAt(0));
+			assertEquals(formula, result.getNumericPart().getDistribution().toString());
+			assertFollowsTheFormula(result);
+			EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+			settle();
+			assertEquals("yes", moved.getStateAt(0));
+			assertEquals(formula, result.getNumericPart().getDistribution().toString());
+			assertFollowsTheFormula(result);
+		}
+	}
+
+	/** The node is yes exactly when its parent is, however their states are ordered. */
+	private static void assertFollowsTheFormula(ProbabilisticNode result) {
+		unbbayes.prs.bn.PotentialTable table = result.getProbabilityFunction();
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			int[] place = table.getMultidimensionalCoord(cell);
+			boolean same = result.getStateAt(place[0]).equals(table.getVariableAt(1).getStateAt(place[1]));
+			assertEquals(same ? 1f : 0f, table.getValue(cell), 0);
+		}
+	}
+
+	@Test
+	public void theStatesKeepTheirOrderWhereAContinuousNodeDependsOnThem() throws Throwable {
+		Node node = net.getNode("A");
+		EdtTestSupport.runOnEdt(() -> {
+			unbbayes.prs.hybridbn.ContinuousNode child = new unbbayes.prs.hybridbn.ContinuousNode();
+			child.setName("height");
+			net.addNode(child);
+			net.addEdge(new unbbayes.prs.Edge(node, child));
+		});
+		select(node);
+		press("editStates");
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(find(columns().getNodePanel(), "moveState0"));
+			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("nodePanelStateFixed"),
+					((javax.swing.JTextArea) find(columns().getNodePanel(), "statesOrder")).getText());
+		});
+	}
+
+	@Test
+	public void theStatesKeepTheirOrderWhereAFormulaGivesTheProbabilitiesByPlace() throws Throwable {
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("X");
+		unbbayes.prs.bn.numeric.NumericPart part = unbbayes.prs.bn.numeric.NumericPart.discrete(
+				unbbayes.prs.bn.numeric.NumericParser.discrete("case { E = yes -> categorical([0.7, 0.3]); else -> no }",
+						java.util.Arrays.asList("yes", "no"), unbbayes.prs.bn.numeric.ParentTypes.of(Collections.emptyMap(),
+								Collections.singletonMap("E", java.util.Arrays.asList("yes", "no")))));
+		EdtTestSupport.runOnEdt(() -> unbbayes.prs.bn.numeric.NumericEdit.change(net, Collections.singletonMap(node, part),
+				"Formula", null));
+		select(node);
+		press("editStates");
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(find(columns().getNodePanel(), "moveState0"));
+			assertEquals(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName())
+					.getString("nodePanelStateFixedFormula"),
+					((javax.swing.JTextArea) find(columns().getNodePanel(), "statesOrder")).getText());
+		});
+	}
+
 	/** A click that makes a field refuse its text only shows why. The next click does its work. */
 	@Test
 	public void theClickThatRefusesANameDoesNothingElse() throws Throwable {
@@ -397,6 +523,10 @@ public class NodePanelTest {
 		assertEquals(MessageFormat.format(words.getString("nodePanelSizeAddsUp"), 2,
 				MessageFormat.format(words.getString("nodePanelCases"), 4)), label("tableSize").getText());
 		assertFalse(label("tableProblem").isVisible());
+		select(net.getNode("A")); // no parents: one column
+		assertEquals(MessageFormat.format(words.getString("nodePanelSizeAddsUpOne"), 2, words.getString("nodePanelOneCase")),
+				label("tableSize").getText());
+		select(node);
 
 		press("editTable");
 		javax.swing.JTable[] table = new javax.swing.JTable[1];

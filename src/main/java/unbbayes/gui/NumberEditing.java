@@ -160,6 +160,11 @@ class NumberEditing {
 		return graph instanceof Network ? (Network) graph : null;
 	}
 
+	/** @return whether lines of the node's formula are waiting to be finished */
+	boolean hasUnfinishedLines(Node node) {
+		return drafts.containsKey(node);
+	}
+
 	/** @return whether the panel shows the distribution of this node; if not, its table is shown */
 	boolean isEditable(Node candidate) {
 		if (!isFor(candidate)) {
