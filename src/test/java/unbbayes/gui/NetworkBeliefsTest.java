@@ -3188,6 +3188,41 @@ public class NetworkBeliefsTest {
 		assertTrue(window.getStatus().getText(), window.getStatus().getText().endsWith(": X"));
 	}
 
+	/** Both can happen as Beliefs opens. Neither message takes the place of the other. */
+	@Test
+	public void aDroppedObservationIsSaidAlsoWithARefusedOne() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("A", 0);
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> {
+			window.changeToPNEditionPane();
+			window.getGraphPane().selectNode(node("X"));
+			window.getGraphPane().deleteSelection();
+			PotentialTable chances = ((ProbabilisticNode) node("A")).getProbabilityFunction();
+			chances.setValue(0, 0f);
+			chances.setValue(1, 1f);
+		});
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(window.getStatus().getText(), window.getStatus().getText().endsWith(": X"));
+			Container line = (Container) find(beliefs(), "beliefsRefusal");
+			assertTrue(line.isVisible());
+			assertTrue(((javax.swing.text.JTextComponent) find(line, "beliefsRefusalText")).getText().contains("Visit to Asia?"));
+		});
+	}
+
+	/** Such as one whose update needs too large a table. */
+	@Test
+	public void anUnusableObservationHasTheLineToo() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		click("X", 0);
+		EdtTestSupport.runOnEdt(() -> beliefs().unusable((TreeVariable) node("X"), observed().get(node("X")),
+				new TableTooLargeException(1L << 40)));
+		EdtTestSupport.runOnEdt(() -> assertTrue(((Container) find(beliefs(), "beliefsRefusal")).isVisible()));
+	}
+
 	@Test
 	public void undoGoesToWhereTheStepWasMade() throws Throwable {
 		open(load(ASIA));

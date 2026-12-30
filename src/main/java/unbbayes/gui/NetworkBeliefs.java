@@ -453,6 +453,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 			observeOnly(there);
 		}
 		updates.update(); // what was observed before Beliefs opened counts, also if the next observations wait
+		sayLeftOut(); // now, so that what is said below stays in the status line
 		Map<String, KeptObservation> dropped = steps.takeDropped();
 		if (!dropped.isEmpty()) {
 			say(MessageFormat.format(words.getString("observationsDropped"), String.join(", ", dropped.keySet())));
@@ -1182,7 +1183,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	public void unusable(TreeVariable node, Observation observation, RuntimeException why) {
 		refusedNow = true;
 		tellThePanel(node, observation, why);
-		leaveOut(node, observation, BeliefUpdates.getReason(node, observation, why), false, false);
+		leaveOut(node, observation, BeliefUpdates.getReason(node, observation, why), false);
 	}
 
 	/** An observation that was left out. */
@@ -1199,10 +1200,12 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	/** Collects what is left out of one update, so that all of it is said at once. */
-	private void leaveOut(TreeVariable node, Observation observation, String alone, boolean impossible, boolean inLine) {
+	private void leaveOut(TreeVariable node, Observation observation, String alone, boolean impossible) {
 		if (leftOut.isEmpty()) {
 			SwingUtilities.invokeLater(this::sayLeftOut); // the others of this update come now, before that
 		}
+		// a number that was just typed has the sentence beside its field
+		boolean inLine = observation.getNumber() == null || !numbers.asking;
 		leftOut.add(new LeftOut(nameOfLeftOut(node, observation), alone, impossible, inLine));
 	}
 
@@ -1221,6 +1224,9 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	}
 
 	private void sayLeftOut() {
+		if (leftOut.isEmpty()) {
+			return;
+		}
 		List<LeftOut> all = new ArrayList<>(leftOut);
 		leftOut.clear();
 		if (all.size() == 1) {
@@ -1258,8 +1264,7 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 		tellThePanel(node, observation, why);
 		String sentence = MessageFormat.format(words.getString(why.isTooImprobable() ? "refusedTooUnlikely" : "refusedImpossible"),
 				nameOfLeftOut(node, observation));
-		// a number that was typed has the sentence beside its field
-		leaveOut(node, observation, sentence, !why.isTooImprobable(), observation.getNumber() == null);
+		leaveOut(node, observation, sentence, !why.isTooImprobable());
 	}
 
 	@Override
