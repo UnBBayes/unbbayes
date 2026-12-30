@@ -30,4 +30,30 @@ public interface KnowledgeBaseSection {
 	default boolean canLoadAndSave(KnowledgeBase knowledgeBase) {
 		return true;
 	}
+
+	/**
+	 * @param usual the editor's own words for the command, in the user's language
+	 * @return the name of the menu's item that loads evidence, such as without "&#8230;" where it reads no file
+	 */
+	default String getLoadName(KnowledgeBase knowledgeBase, String usual) {
+		return usual;
+	}
+
+	/** @return the tooltip of the item that loads evidence; null for none */
+	default String getLoadTooltip(KnowledgeBase knowledgeBase) {
+		return null;
+	}
+
+	/**
+	 * @param usual the editor's own words for the command, in the user's language
+	 * @return the name of the menu's item that saves evidence, such as one that says that the model is saved with it
+	 */
+	default String getSaveName(KnowledgeBase knowledgeBase, String usual) {
+		return usual;
+	}
+
+	/** @return the tooltip of the item that saves evidence; null for none */
+	default String getSaveTooltip(KnowledgeBase knowledgeBase) {
+		return null;
+	}
 }
