@@ -82,16 +82,22 @@ final class MTheoryMockups {
 
 	/** The full view of a model. @param variables whether they are nodes, or a line under the MFrag's name  @param states whether residents show them  @param tall for a page, else wide, for a screen or a slide */
 	static List<Frame> full(String model, boolean variables, boolean states, boolean tall) {
+		return part(model, variables, states, tall, java.util.Set.of());
+	}
+
+	/** The full view after some MFrags were hidden and <i>Arrange</i> placed the others again. @param shown the MFrags that show; empty for all */
+	static List<Frame> part(String model, boolean variables, boolean states, boolean tall, java.util.Set<String> shown) {
 		MebnEditor2Mockups.widest = true;
 		try {
-			return arranged(model, variables, states, tall);
+			return arranged(model, variables, states, tall, shown);
 		} finally {
 			MebnEditor2Mockups.widest = false;
 		}
 	}
 
-	private static List<Frame> arranged(String model, boolean variables, boolean states, boolean tall) {
+	private static List<Frame> arranged(String model, boolean variables, boolean states, boolean tall, java.util.Set<String> shown) {
 		List<Frame> all = raw(model);
+		all.removeIf(f -> !shown.isEmpty() && !shown.contains(f.name));
 		for (Frame f : all) {
 			Map<String, String> types = new LinkedHashMap<>();
 			List<MebnEditor2Mockups.N> kept = new ArrayList<>();

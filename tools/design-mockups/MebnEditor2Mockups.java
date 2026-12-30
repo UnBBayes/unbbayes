@@ -41,6 +41,11 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.contrast();
 				return;
 			}
+			if ("parts".equals(only)) { // StarTrek as two pictures for a paper
+				MTheoryMockups.save(MTheoryMockups.part("StarTrek", true, true, true, SHIPS), new File(a[0], "part-1.png"), new File(a[0], "part-1.pdf"));
+				MTheoryMockups.save(MTheoryMockups.part("StarTrek", true, true, true, REPORTS), new File(a[0], "part-2.png"), new File(a[0], "part-2.pdf"));
+				return;
+			}
 			if ("papers".equals(only)) { // the pictures that Save as picture… makes of the full view
 				for (String m : new String[] { "StarTrek", "ServerRoom", "VehicleIdentification", "VehicleIdentification_extended", "LahoreBombing", "UAVCriticalMaterialTransportation", "HeparII_01" }) {
 					for (int i = 0; i < 8; i++) {
@@ -76,6 +81,7 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("34-full-mtheory", () -> full(true));
 			s.put("35-full-small", () -> full(false));
 			s.put("38-full-show", () -> full(true, true));
+			s.put("39-full-part", () -> full(true, false, SHIPS));
 			s.put("10-options", MebnEditor2Mockups::options);
 			s.put("11-new", () -> fresh(false));
 			s.put("33-new-narrow", () -> fresh(true));
@@ -1208,13 +1214,23 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 		return editor(star(), 1, side, centre, null, t("8 MFrags, 17 resident nodes. Double-click an MFrag to open it.", "8 MFrags, 17 nós residentes. Clique duas vezes em uma MFrag para abri-la."));
 	}
 
+	/** StarTrek in two pictures: the ships and their zones, then what the sensors report and who is in danger. */
+	static final java.util.Set<String> SHIPS = java.util.Set.of("Starship_MFrag", "Zone_MFrag", "StarshipExistence_MFrag", "StarshipData_MFrag"),
+			REPORTS = java.util.Set.of("SensorReport_MFrag", "SRData_MFrag", "DangerToSelf_MFrag", "DangerToOthers_MFrag");
+
 	/** The <i>Map</i> with the full MTheory. @param all with the variables and the states; without them the Show menu is open */
 	static JComponent full(boolean all) {
 		return full(all, !all);
 	}
 
 	static JComponent full(boolean all, boolean open) {
-		java.util.List<MTheoryMockups.Frame> frames = MTheoryMockups.full("StarTrek", all, all, !all);
+		return full(all, open, java.util.Set.of());
+	}
+
+	/** @param shown the MFrags that show after <i>Only the selected MFrags</i>; empty for all */
+	static JComponent full(boolean all, boolean open, java.util.Set<String> shown) {
+		boolean part = !shown.isEmpty();
+		java.util.List<MTheoryMockups.Frame> frames = MTheoryMockups.part("StarTrek", all, all, !all || part, shown);
 		JComponent c = new JComponent() {
 			@Override
 			protected void paintComponent(Graphics g0) {
@@ -1225,7 +1241,7 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 				Graphics2D h = (Graphics2D) g.create();
 				h.translate((getWidth() - size.getWidth() * k) / 2, 20);
 				h.scale(k, k);
-				MTheoryMockups.draw(h, frames, "Starship_MFrag");
+				MTheoryMockups.draw(h, frames, part ? null : "Starship_MFrag");
 				h.dispose();
 				zoom(g, getWidth() - 20, getHeight() - 16);
 				g.dispose();
@@ -1239,16 +1255,16 @@ JButton list = DesignKit.button(t("List", "Lista")), details = DesignKit.button(
 		centre.add(tools, BorderLayout.NORTH);
 		centre.add(c);
 		JComponent side = side(0, DesignKit.column(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false), fold("DangerToOthers_MFrag", false, false),
-				fold("DangerToSelf_MFrag", false, false), fold("StarshipExistence_MFrag", false, false), fold("SRData_MFrag", false, false), fold("StarshipData_MFrag", false, false), fold("Zone_MFrag", false, false), fold("Starship_MFrag", false, true), fold("SensorReport_MFrag", false, false)));
+				fold("DangerToSelf_MFrag", false, false), fold("StarshipExistence_MFrag", false, false), fold("SRData_MFrag", false, false), fold("StarshipData_MFrag", false, false), fold("Zone_MFrag", false, false), fold("Starship_MFrag", false, !part), fold("SensorReport_MFrag", false, false)));
 		String size = String.format(DesignKit.t("en", "pt").equals("pt") ? Locale.forLanguageTag("pt") : Locale.ENGLISH, "%.1f", MTheoryMockups.letters(frames));
-		JComponent x = editor(star(), 1, side, centre, null, t("8 MFrags, 17 resident nodes. On a printed page, the names are " + size + " points high. From 6 on, they are easy to read." + (all ? " Show and Arrange can make them larger." : ""), "8 MFrags, 17 nós residentes. Em uma página impressa, os nomes têm " + size + " pontos. A partir de 6, são fáceis de ler." + (all ? " Mostrar e Organizar podem aumentá-los." : "")));
+		JComponent x = editor(star(), 1, side, centre, null, t((part ? "4 of 8 MFrags." : "8 MFrags, 17 resident nodes.") + " On a printed page, the names are " + size + " points high. From 6 on, they are easy to read." + (part ? "" : " Show and Arrange can make them larger."), (part ? "4 de 8 MFrags." : "8 MFrags, 17 nós residentes.") + " Em uma página impressa, os nomes têm " + size + " pontos. A partir de 6, são fáceis de ler." + (!part ? " Mostrar e Organizar podem aumentá-los." : "")));
 		if (!open) {
 			return x;
 		}
 		DesignKit.Rounded menu = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 8);
 		menu.setLayout(new BorderLayout());
 		menu.add(DesignKit.column(ticked(t("Variables", "Variáveis"), t("As nodes, or in a line under the name", "Como nós ou em uma linha sob o nome"), all, true), ticked(t("States", "Estados"), t("Of the resident nodes", "Dos nós residentes"), all, false), line(),
-				evidence(t("Show all MFrags", "Mostrar todas as MFrags"), null, false, false)));
+				evidence(t("Only the selected MFrags", "Só as MFrags selecionadas"), null, false, false), evidence(t("Show all MFrags", "Mostrar todas as MFrags"), null, false, false)));
 		DesignKit.pad(menu, 6, 4, 6, 4);
 		return over(x, menu, t("en", "pt").equals("pt") ? 870 : 924, 112, 262, menu.getPreferredSize().height, false);
 	}
