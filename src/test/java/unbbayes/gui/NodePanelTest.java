@@ -242,8 +242,30 @@ public class NodePanelTest {
 				((javax.swing.text.JTextComponent) find(columns().getNodePanel(), "stateNames")).getText()));
 	}
 
+	/** The six colours and Another colour, each one step of Undo; the first gives the node its kind's colour back. */
+	@Test
+	public void theColourIsChosenUnderAppearanceEachChoiceOneStep() throws Throwable {
+		Node node = net.getNodes().get(0);
+		int kind = node.getColor().getRGB();
+		select(node);
+		press("editAppearance");
+		press("colour1");
+		assertEquals(0xffdcebff, node.getColor().getRGB());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(kind, node.getColor().getRGB());
+		press("colour2");
+		press("colour0");
+		assertEquals(kind, node.getColor().getRGB());
+		EdtTestSupport.runOnEdt(() -> ((NodeAppearance) find(columns().getNodePanel(), "appearance")).chooser = (about, now) -> java.awt.Color.PINK);
+		press("anotherColour");
+		assertEquals(java.awt.Color.PINK.getRGB(), node.getColor().getRGB());
+		EdtTestSupport.runOnEdt(() -> assertFalse("another colour is none of the six",
+				((javax.swing.AbstractButton) find(columns().getNodePanel(), "colour1")).isSelected()));
+	}
+
 	private void press(String button) throws Throwable {
-		EdtTestSupport.runOnEdt(() -> ((javax.swing.JButton) find(columns().getNodePanel(), button)).doClick(0));
+		EdtTestSupport.runOnEdt(() -> ((javax.swing.AbstractButton) find(columns().getNodePanel(), button)).doClick(0));
 		settle();
 	}
 

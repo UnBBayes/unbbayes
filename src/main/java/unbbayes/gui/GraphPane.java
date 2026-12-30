@@ -109,6 +109,7 @@ import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.gui.undo.NodeBoundsEdit;
 import unbbayes.prs.undo.ArcTurnEdit;
+import unbbayes.prs.undo.NodeColorEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -2959,6 +2960,24 @@ public class GraphPane extends UCanvas {
 			states.add(node.getStateAt(i));
 		}
 		return states;
+	}
+
+	/**
+	 * Gives a node a colour of its own, as one step of <i>Undo</i> (#2986). Nothing else about the node changes.
+	 *
+	 * @param rgb as {@link Node#getColorRGB()}
+	 */
+	void recolourNode(Node node, int rgb) {
+		Integer before = node.getColorRGB();
+		node.setColorRGB(rgb);
+		NodeColorEdit edit = NodeColorEdit.between(node, before,
+				unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.actions.resources.ActionResources.class.getName())
+						.getString("nodeColorEdit"),
+				this::update);
+		if (edit != null) {
+			undoManager.addEdit(edit);
+			update();
+		}
 	}
 
 	/**

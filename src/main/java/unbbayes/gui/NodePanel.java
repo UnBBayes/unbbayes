@@ -63,6 +63,7 @@ final class NodePanel extends JPanel {
 	private final JLabel networkSize = new JLabel();
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
 	private final JPanel states = column();
+	private final NodeAppearance appearance;
 	private final JLabel statesTitle = new JLabel();
 	private final JButton statesEdit = NodeValueList.link("");
 	private final JPanel statesList = column();
@@ -77,6 +78,7 @@ final class NodePanel extends JPanel {
 
 	NodePanel(GraphPane canvas, ResourceBundle words) {
 		this.canvas = canvas;
+		appearance = new NodeAppearance(canvas, words);
 		this.words = words;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
@@ -103,6 +105,8 @@ final class NodePanel extends JPanel {
 		states.add(statesList);
 		states.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(states);
+		about.add(left(appearance));
+		about.add(Box.createVerticalStrut(UIScale.scale(18)));
 		about.add(left(dependsTitle));
 		about.add(Box.createVerticalStrut(UIScale.scale(6)));
 		about.add(depends);
@@ -165,6 +169,7 @@ final class NodePanel extends JPanel {
 			statesList.removeAll();
 		}
 		about.setVisible(node != null);
+		appearance.show(node);
 		networkName.setVisible(node == null);
 		networkSize.setVisible(node == null);
 		if (node == null) {
