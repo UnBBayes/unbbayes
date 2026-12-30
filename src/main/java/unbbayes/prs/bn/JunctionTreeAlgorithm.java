@@ -5725,6 +5725,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					// class when we copy its content.
 					this.setJunctionTree(
 							getJunctionTreeBuilder().buildJunctionTree(this));
+					keepRemovedParentOf(originalNet);
 				} catch (Exception e) {
 					throw new RuntimeException(e);
 				}

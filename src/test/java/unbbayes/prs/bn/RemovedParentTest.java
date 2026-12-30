@@ -60,6 +60,23 @@ public class RemovedParentTest {
 	}
 
 	@Test
+	public void aCopyOfTheNetworkRefusesToo() throws Exception {
+		ProbabilisticNetwork net = InferenceHuntSupport.randomNet(4482, 7, 2, 3, 3);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		Node parent = parent(net, null);
+		net.removeNode(parent);
+		ProbabilisticNetwork copy = algorithm.cloneProbabilisticNetwork(net);
+		((ProbabilisticNode) copy.getNodes().get(0)).addFinding(0);
+		try {
+			new JunctionTreeAlgorithm(copy).propagate();
+			fail("the copy propagated without " + parent.getName());
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(parent.getName()));
+		}
+	}
+
+	@Test
 	public void certainEvidenceTakesTheNodeOut() throws Exception {
 		check(Evidence.CERTAIN, 1);
 	}

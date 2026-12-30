@@ -243,6 +243,20 @@ public class ProbabilisticNetwork
 		return treeThatLostAParent != null && treeThatLostAParent == getJunctionTree() ? nameOfTheLostParent : null;
 	}
 
+	/**
+	 * For a copy of a network that takes its junction tree too: the copy refuses to propagate if the original does (#4482).
+	 * Call it after the tree of the copy is set.
+	 *
+	 * @param original : the network this one was copied from
+	 */
+	public void keepRemovedParentOf(ProbabilisticNetwork original) {
+		String removed = original.getParentRemovedSinceCompile();
+		if (removed != null) {
+			treeThatLostAParent = getJunctionTree();
+			nameOfTheLostParent = removed;
+		}
+	}
+
 	/** A compilation was made. It can keep the same tree object, so {@link #getParentRemovedSinceCompile()} can't tell. */
 	void forgetRemovedParent() {
 		treeThatLostAParent = null;
