@@ -30,6 +30,8 @@ final class StepRail extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 	static final int RAIL_WIDTH = 196; // not WIDTH: in a button that is ImageObserver.WIDTH, 1
+	/** As wide as the numbers alone, in a narrow window (#3317). */
+	static final int NARROW_WIDTH = 60;
 	private static final int STEP_HEIGHT = 58;
 
 	/** Opens a step. */
@@ -41,6 +43,7 @@ final class StepRail extends JPanel {
 	private final ResourceBundle words;
 	private final List<StepButton> buttons = new ArrayList<StepButton>();
 	private Step current;
+	private boolean narrow;
 
 	StepRail(RunModel run, ResourceBundle words, final Opener opener) {
 		this.run = run;
@@ -59,6 +62,18 @@ final class StepRail extends JPanel {
 			buttons.add(b);
 			add(b);
 		}
+	}
+
+	/** In a narrow window the steps show only their numbers, with their names as tooltips; a screen reader hears the same. */
+	void setNarrow(boolean wanted) {
+		if (narrow == wanted) {
+			return;
+		}
+		narrow = wanted;
+		for (StepButton b : buttons) {
+			b.resize();
+		}
+		invalidate();
 	}
 
 	/** Shows where each step is now, and which one is open. */
@@ -86,10 +101,26 @@ final class StepRail extends JPanel {
 			setBorderPainted(false);
 			setFocusPainted(false);
 			setAlignmentX(0);
-			Dimension d = new Dimension(RAIL_WIDTH - 1, STEP_HEIGHT);
+			resize();
+			javax.swing.ToolTipManager.sharedInstance().registerComponent(this);
+		}
+
+		private void resize() {
+			Dimension d = new Dimension((narrow ? NARROW_WIDTH : RAIL_WIDTH) - 1, STEP_HEIGHT);
 			setPreferredSize(d);
 			setMinimumSize(d);
 			setMaximumSize(d);
+			invalidate();
+		}
+
+		private String line() {
+			String said = run.saidOf(step);
+			return said == null ? words.getString(step.lineKey()) : said;
+		}
+
+		@Override
+		public String getToolTipText(java.awt.event.MouseEvent e) {
+			return narrow ? "<html>" + Ui.escaped(words.getString(step.titleKey())) + "<br>" + Ui.escaped(line()) + "</html>" : null;
 		}
 
 		@Override
@@ -111,13 +142,14 @@ final class StepRail extends JPanel {
 				g.fillRect(29, 41, 2, STEP_HEIGHT - 41);
 			}
 			mark(g, p, state, open);
-			g.setFont(Ui.font(open ? Font.BOLD : Font.PLAIN, 13.5f));
-			g.setColor(state.isOpen() ? p.text() : p.mutedText());
-			g.drawString(words.getString(step.titleKey()), 52, 26);
-			g.setFont(Ui.font(Font.PLAIN, 11f));
-			g.setColor(p.mutedText());
-			String line = run.saidOf(step);
-			g.drawString(line == null ? words.getString(step.lineKey()) : line, 52, 42);
+			if (!narrow) {
+				g.setFont(Ui.font(open ? Font.BOLD : Font.PLAIN, 13.5f));
+				g.setColor(state.isOpen() ? p.text() : p.mutedText());
+				g.drawString(words.getString(step.titleKey()), 52, 26);
+				g.setFont(Ui.font(Font.PLAIN, 11f));
+				g.setColor(p.mutedText());
+				g.drawString(line(), 52, 42);
+			}
 			if (isFocusOwner()) {
 				g.setColor(p.accent());
 				g.setStroke(Ui.line(2f));
