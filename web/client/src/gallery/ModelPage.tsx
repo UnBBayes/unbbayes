@@ -8,6 +8,7 @@ import { ServiceError, copyModel, editorUrl, explainServiceError } from '../api'
 import { Canvas } from '../canvas/Canvas';
 import type { Messages } from '../i18n';
 import { NetworkStore } from '../protocol/store';
+import { ModelQuestion } from './ModelQuestion';
 import { loadModel, ownCopy, type Model, type OwnCopy } from './model';
 import { staticSocket } from './staticSocket';
 
@@ -146,5 +147,17 @@ function Shown({ messages, model, fetcher, open }: { messages: Messages; model: 
   };
   // everything that says why it can't be used says it of a model, not of a shared network
   const forModel = useMemo(() => ({ ...messages, account: { ...messages.account, viewOnlyWhy: messages.gallery.modelWhy } }), [messages]);
-  return <Canvas store={store} messages={forModel} model={{ version: model.version, openCopy: () => void openCopy(), newCopy: () => void openCopy(false), own, copying, evidence, about: model.about, retrying, retryBeliefs: noBeliefs ? () => void retryBeliefs() : undefined }} />;
+  // a link that ends in ?copy=1 opens the page with the question; closing it drops that from the address
+  const [asking, setAsking] = useState(() => new URLSearchParams(location.search).get('copy') === '1');
+  const closeQuestion = () => {
+    setAsking(false);
+    history.replaceState(history.state, '', location.pathname);
+  };
+  const shown = { version: model.version, openCopy: () => void openCopy(), newCopy: () => void openCopy(false), own, copying, evidence, about: model.about, retrying, retryBeliefs: noBeliefs ? () => void retryBeliefs() : undefined, ask: () => setAsking(true) };
+  return (
+    <>
+      {asking && <ModelQuestion messages={messages} name={model.doc.name ?? ''} model={shown} onClose={closeQuestion} />}
+      <Canvas store={store} messages={forModel} model={shown} />
+    </>
+  );
 }

@@ -18,6 +18,8 @@ export interface ModelShown {
   about: ModelAbout;
   /** Reads the beliefs again; only while they could not be loaded. */
   retryBeliefs?: () => void;
+  /** Asks "Open a copy?". */
+  ask: () => void;
   retrying?: boolean;
 }
 
