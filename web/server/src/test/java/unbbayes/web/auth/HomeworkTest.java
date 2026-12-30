@@ -500,6 +500,25 @@ class HomeworkTest {
 	}
 
 	@Test
+	void theTeacherMayAnalyseACopyAsItIsNowAndNothingElse() throws Exception {
+		TestBrowser teacher = signedIn("Olga Professora");
+		String link = linkOf(teacher, network(teacher));
+		TestBrowser student = guest();
+		String copy = copy(student, link, "Nina");
+		addNode(copy, "Work");
+		String actions = "/api/v1/networks/" + copy + "/actions/";
+
+		HttpResponse<String> asked = teacher.script("POST", actions + "query", "{}");
+		assertEquals(200, asked.statusCode(), asked.body());
+		assertEquals(200, teacher.send("GET", actions + "query?args=%7B%7D", null).statusCode());
+		assertEquals("404 unknown_network", code(teacher.script("POST", actions + "query?version=0", "{}")),
+				"past states are not for looking");
+		assertEquals("404 unknown_network", code(teacher.script("POST", actions + "add_node",
+				node("Hers").getJSONObject("args").toString())));
+		assertEquals("404 unknown_network", code(signedIn("Paulo Outro").script("POST", actions + "query", "{}")));
+	}
+
+	@Test
 	void theTeacherSeesACopyAsItIsNowAndCanDoNothingElseWithIt() throws Exception {
 		TestBrowser teacher = signedIn("Ana");
 		String link = linkOf(teacher, network(teacher));

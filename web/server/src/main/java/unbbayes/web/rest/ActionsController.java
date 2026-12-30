@@ -231,7 +231,7 @@ public class ActionsController {
 		if (version != null && version < 0) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "version must be 0 or more", null).action(action);
 		}
-		requireVersion(http, id, version); // before the ETag and the memo, which would tell what is not for this caller
+		requireLook(http, id, version); // before the ETag and the memo, which would tell what is not for this caller
 		if (networks.isDeleted(id)) {
 			throw ApiException.of(NetworkService.DELETED_NETWORK, "network " + id + " was deleted",
 					"Restore it with POST /api/v1/networks/" + id + "/restore.");
@@ -340,7 +340,7 @@ public class ActionsController {
 			checkBatch(args);
 		}
 		if (found.isReadOnly()) {
-			requireVersion(http, id, version);
+			requireLook(http, id, version);
 		} else {
 			require(http, id, Authorizer.needOf(action, args));
 		}
@@ -388,10 +388,13 @@ public class ActionsController {
 		}
 	}
 
-	/** Refuses a caller who may not read this version of the network (#3885); null for the current one. */
-	private void requireVersion(HttpServletRequest http, String id, Long version) {
+	/**
+	 * Refuses a caller who may not run an analysis, which changes nothing, on this version of the network (#3885); null
+	 * for the current one, which a homework's teacher may analyse on a student's copy too (#3892).
+	 */
+	private void requireLook(HttpServletRequest http, String id, Long version) {
 		try {
-			authorizer.requireVersion(caller(http), id, version, http.getHeader(NetworkController.OWNER_TOKEN));
+			authorizer.requireLook(caller(http), id, version, http.getHeader(NetworkController.OWNER_TOKEN));
 		} catch (RuntimeException e) {
 			throw NetworkController.translate(e);
 		}
