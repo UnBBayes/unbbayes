@@ -700,7 +700,13 @@ public class UShape extends JComponent implements ActionListener,
 
 	/** True while the mouse is over this shape (it then draws with the legacy hover red). */
 	protected boolean isHovered() {
-		return CanvasPalette.LEGACY_HOVER.equals(drawColor);
+		// a picture for a file or the printer shows no mark of the mouse
+		return CanvasPalette.LEGACY_HOVER.equals(drawColor) && !isPaintingFile();
+	}
+
+	/** @return whether the shape is painted for a picture, see {@link UCanvas#isPaintingFile()} */
+	protected boolean isPaintingFile() {
+		return getCanvas() != null && getCanvas().isPaintingFile();
 	}
 
 	/** True if this shape is selected ({@link #STATE_SELECTED}). */
@@ -710,7 +716,7 @@ public class UShape extends JComponent implements ActionListener,
 
 	/** @return whether to draw the marks of the selection now: a picture to save or print doesn't have them */
 	protected boolean isShownSelected() {
-		return getUseSelection() && isSelectedState() && !(getCanvas() != null && getCanvas().isPaintingFile());
+		return getUseSelection() && isSelectedState() && !isPaintingFile();
 	}
 
 	/**
