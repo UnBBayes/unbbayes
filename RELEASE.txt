@@ -62,6 +62,7 @@ Number	Request ID	Summary
 54	2223		**New:** *File > Save as* shows a *Format* list when the formats that can save a model say what each keeps: choose one, and the file gets its ending. A format can add one box of its own. *Save* then keeps the file's format, without asking.
 55	3135		A tab whose page finishes its work while another tab is in front now has a dot, and the status line says that it is ready.
 56	2223		**New:** A save that is refused offers *Save as…*, with the format that would keep what was refused already chosen.
+57	2995		UnBBayes now opens the new window. For the classic one, start it with the Java option `-Dunbbayes.window=classic`: `JAVA_OPTS="-Dunbbayes.window=classic" ./unbbayes.sh`, or on Windows `set JAVA_OPTS=-Dunbbayes.window=classic` and then `unbbayes.bat`.
 
 BUG LIST
 Number	Request ID	Summary
