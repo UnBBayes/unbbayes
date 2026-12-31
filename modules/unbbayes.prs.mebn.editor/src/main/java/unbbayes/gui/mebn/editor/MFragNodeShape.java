@@ -231,7 +231,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 		CanvasPalette palette = CanvasPalette.current();
 		Shape outline = outline();
-		boolean selected = isSelectedState();
+		boolean selected = isShownSelected();
 		if (selected) {
 			NodeStyle.paintHalo(g, outline, palette);
 		}

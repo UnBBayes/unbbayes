@@ -974,6 +974,14 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		return paintingAtActualSize || isGridSuppressed() || isPaintingForPrint();
 	}
 
+	/**
+	 * @return whether the canvas paints a picture for a file or for the printer's pages, in which the nodes show no marks of the
+	 *         selection. Unlike {@link #isPaintingPicture()}, not for {@code printAll}, which paints what is on the screen.
+	 */
+	protected boolean isPaintingFile() {
+		return paintingAtActualSize || isGridSuppressed();
+	}
+
 	/** Which arcs are drawn dashed, see {@link #setDashedArcs(Predicate)}. */
 	private Predicate<Edge> dashedArcs;
 

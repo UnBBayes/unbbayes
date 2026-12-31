@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.awt.Graphics2D;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -1560,6 +1561,49 @@ public class BeliefsViewTest {
 			assertTrue(((JTextArea) all(dialogs.get(1), "answerText").get(0)).getText().length() > 100);
 			return null;
 		});
+	}
+
+	/** A picture is for other people: it shows no selection, and the view keeps the one it had (#3868). */
+	@Test
+	public void savedPicturesShowNoSelection() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			BeliefCanvas beliefsCanvas = beliefs().getCanvas();
+			Node shown = beliefsCanvas.getSelectedNode(); // the node asked about
+			editor.getHeader().views.setSelectedIndex(2);
+			beliefsCanvas.setSelectedNode(null);
+			layOut(editor);
+			BufferedImage plain = image(AnswerFiles.pictureOf(beliefsCanvas, 0));
+			beliefsCanvas.setSelectedNode(shown);
+			assertSameImage(plain, image(AnswerFiles.pictureOf(beliefsCanvas, 0)));
+			assertEquals(shown, beliefsCanvas.getSelectedNode());
+
+			editor.getHeader().views.setSelectedIndex(0);
+			layOut(editor);
+			UShape shape = Arrays.stream(editor.getCanvas().getComponents()).filter(each -> each instanceof UShape && ((UShape) each).getNode() != null)
+					.map(each -> (UShape) each).findFirst().get();
+			shape.setState(UShape.STATE_NONE, null);
+			plain = image(AnswerFiles.pictureOf(editor.getCanvas(), 0));
+			shape.setState(UShape.STATE_SELECTED, null);
+			assertSameImage(plain, image(AnswerFiles.pictureOf(editor.getCanvas(), 0)));
+			assertEquals(UShape.STATE_SELECTED, shape.getState());
+			return null;
+		});
+	}
+
+	private static BufferedImage image(JComponent picture) {
+		BufferedImage image = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		picture.paint(g);
+		g.dispose();
+		return image;
+	}
+
+	private static void assertSameImage(BufferedImage expected, BufferedImage actual) {
+		assertEquals(expected.getWidth(), actual.getWidth());
+		assertEquals(expected.getHeight(), actual.getHeight());
+		int width = expected.getWidth(), height = expected.getHeight();
+		assertArrayEquals(expected.getRGB(0, 0, width, height, null, 0, width), actual.getRGB(0, 0, width, height, null, 0, width));
 	}
 
 	/** <i>Save as picture…</i> is one command of the menu, and saves what shows: the canvas, the map or the answer. */
