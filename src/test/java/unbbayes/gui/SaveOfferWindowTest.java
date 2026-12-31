@@ -27,6 +27,18 @@ import javax.swing.Timer;
 
 import org.junit.After;
 import org.junit.Assume;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import java.awt.event.ActionEvent;
+import java.util.Collections;
+import java.util.function.Predicate;
+import javax.swing.JList;
+import javax.swing.JTable;
+import javax.swing.plaf.basic.BasicFileChooserUI;
+import javax.swing.LookAndFeel;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
+import com.formdev.flatlaf.FlatLightLaf;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -208,6 +220,92 @@ public class SaveOfferWindowTest {
 		assertEquals("The ontology is replaced", dialogs.get(dialogs.size() - 1));
 	}
 
+	/** A click on a folder and opening it keep the typed name, and Save writes into that folder (#5133). */
+	@Test
+	public void openingAFolderKeepsTheNameInTheBox() throws Exception {
+		File inside = folder.newFolder("inside");
+		// UnBBayes's own look: the file window of the system's look is another one
+		LookAndFeel before = UIManager.getLookAndFeel();
+		SwingUtilities.invokeAndWait(FlatLightLaf::setup);
+		final String[] box = new String[1];
+		answers.add((Predicate<SaveFileChooser>) chooser -> {
+			if (!folder.getRoot().equals(chooser.getCurrentDirectory())) {
+				chooser.setCurrentDirectory(folder.getRoot()); // the window starts in the folder used last
+			}
+			if (!shows(chooser, inside)) {
+				return false; // the list of files fills in the background; the test's time limit ends the wait
+			}
+			chooser.setTypedName("other.net");
+			click(chooser, inside);
+			chooser.setCurrentDirectory(inside); // what the second click does
+			box[0] = chooser.getTypedName();
+			SwingUtilities.invokeLater(() -> ((BasicFileChooserUI) chooser.getUI()).getApproveSelectionAction()
+					.actionPerformed(new ActionEvent(chooser, ActionEvent.ACTION_PERFORMED, "save")));
+			return true;
+		});
+
+		try {
+			assertEquals("saved", null, save(true));
+		} finally {
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					UIManager.setLookAndFeel(before);
+				} catch (UnsupportedLookAndFeelException e) {
+					throw new AssertionError(e);
+				}
+			});
+		}
+
+		assertEquals("other.net", box[0]);
+		assertEquals(Arrays.asList("window: plain"), dialogs);
+		assertEquals("plain", text(new File(inside, "other.net")));
+	}
+
+	/** A format that writes into a folder, as the MSBN plug-in's does, can still be given one. */
+	@Test
+	public void aFolderCanBeChosenOnlyForAFormatThatWritesIntoIt() {
+		File target = folder.getRoot();
+		assertFalse(UnBBayesFrame.writesIntoFolder(window, null, target));
+		assertTrue(UnBBayesFrame.writesIntoFolder(window, new Plain() {
+			@Override
+			public List<File> getFilesWritten(File output, Graph graph) {
+				return Collections.singletonList(new File(output, "section.net"));
+			}
+		}, target));
+	}
+
+	/** The files stand in a list, or in a table in the view with details. */
+	private static boolean shows(Container chooser, File file) {
+		JList<?> list = find(chooser, JList.class);
+		if (list != null) {
+			for (int i = 0; i < list.getModel().getSize(); i++) {
+				if (file.equals(list.getModel().getElementAt(i))) {
+					return true;
+				}
+			}
+		}
+		return row(find(chooser, JTable.class), file) >= 0;
+	}
+
+	/** Selects the file, as one click on it does. */
+	private static void click(Container chooser, File file) {
+		JTable table = find(chooser, JTable.class);
+		if (row(table, file) >= 0) {
+			table.changeSelection(row(table, file), 0, false, false);
+		} else {
+			find(chooser, JList.class).setSelectedValue(file, true);
+		}
+	}
+
+	private static int row(JTable table, File file) {
+		for (int i = 0; table != null && i < table.getRowCount(); i++) {
+			if (file.equals(table.getValueAt(i, 0))) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
 	private static String text(File file) throws IOException {
 		return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
 	}
@@ -226,7 +324,19 @@ public class SaveOfferWindowTest {
 		tell.setAccessible(true);
 		final String[] problem = new String[1];
 		final List<Window> answered = new ArrayList<Window>();
-		final Timer user = new Timer(100, event -> answer(answered));
+		final long limit = System.currentTimeMillis() + 30000;
+		final Timer user = new Timer(100, event -> {
+			if (System.currentTimeMillis() < limit) {
+				answer(answered);
+				return;
+			}
+			for (Window dialog : Window.getWindows()) {
+				if (dialog instanceof JDialog && dialog.isShowing()) {
+					dialogs.add("still open after the time limit: " + ((JDialog) dialog).getTitle());
+					dialog.dispose(); // fails the test instead of waiting forever (#5130)
+				}
+			}
+		});
 		SwingUtilities.invokeAndWait(() -> {
 			user.start();
 			try {
@@ -243,6 +353,7 @@ public class SaveOfferWindowTest {
 		return problem[0];
 	}
 
+	@SuppressWarnings("unchecked")
 	private void answer(List<Window> answered) {
 		for (Window dialog : Window.getWindows()) {
 			if (!(dialog instanceof JDialog) || !dialog.isShowing() || answered.contains(dialog)) {
@@ -257,6 +368,15 @@ public class SaveOfferWindowTest {
 				continue;
 			}
 			Object next = answers.removeFirst();
+			if (chooser != null && next instanceof Predicate) {
+				if (((Predicate<SaveFileChooser>) next).test((SaveFileChooser) chooser)) {
+					dialogs.add("window: " + chosen(chooser));
+				} else {
+					answered.remove(dialog);
+					answers.addFirst(next);
+				}
+				continue;
+			}
 			if (chooser != null && next instanceof String) {
 				button(chooser, (String) next).doClick(0);
 				next = answers.removeFirst();
