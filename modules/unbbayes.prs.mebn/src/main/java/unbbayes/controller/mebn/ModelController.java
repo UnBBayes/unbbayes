@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -97,6 +98,7 @@ public class ModelController {
 	private static final int MOST_LINES = 10;
 	private final Set<String> leftOut = new LinkedHashSet<String>();
 	private final List<String> unusableNames = new ArrayList<String>();
+	private final List<String> notRead = new ArrayList<String>();
 	/** Words the file format or the knowledge base keeps for itself. */
 	private final List<String> reservedWords = new MEBNFactoryImpl().getReservedWords();
 	private KnowledgeBase knowledgeBase;
@@ -229,8 +231,8 @@ public class ModelController {
 	 * The entities that the file names become part of the model. They are in that file, so a model without unsaved changes
 	 * still has none after it (#3068).
 	 * <p>
-	 * If the model has another value for the same entities, that one stays. {@link #getLeftOut()} says so, also of two values in the file (#3873). It can't
-	 * say what else the file has that wasn't loaded: use {@link #readFindings(File)}, which tells (#3388).
+	 * If the model has another value for the same entities, that one stays. {@link #getLeftOut()} says so, also of two values in the file (#3873). {@link #getNotRead()}
+	 * says which other lines of the file aren't in the model (#4948).
 	 *
 	 * @param file the file, or null for a knowledge base that isn't in a file
 	 * @return true if the findings of every node were read
@@ -239,10 +241,21 @@ public class ModelController {
 		boolean changed = model.hasUnsavedChanges();
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			leftOut.clear();
+			notRead.clear();
+			FindingsLoad reading = readingOf(file); // before the load: it resets the knowledge base
 			resetKnowledgeBase();
 
 			long initialTime = System.currentTimeMillis();
-			getKnowledgeBase().loadModule(file, true);
+			try {
+				getKnowledgeBase().loadModule(file, true);
+			} catch (RuntimeException e) {
+				if (reading == null) {
+					throw e;
+				}
+				Debug.println(getClass(), "The file is loaded without the lines that can't be read", e);
+				resetKnowledgeBase();
+				reading.loadWhatCanBeRead(getKnowledgeBase());
+			}
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (without time to load on GUI)");
 
@@ -270,6 +283,9 @@ public class ModelController {
 					unusableNames.add(say(problem.getReason() == FindingsLoad.Reason.CANT_BE_ASKED ? "nameCantBeAsked" : "nameNotLoaded", name));
 				}
 			}
+			if (reading != null) {
+				reportNotRead(reading.getProblems(), read);
+			}
 			RemovedObservations.of(model).forget(read); // once nothing can fail
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (with time to load on GUI)");
@@ -279,6 +295,65 @@ public class ModelController {
 				model.markSaved();
 			}
 		}
+	}
+
+	/**
+	 * @return the file as {@link #readFindings(File)} reads it, to tell what {@link #loadFindings(File)} can't; null if it can't be read
+	 *         that way. A file that stops making sense is noted in {@link #notRead}; it is loaded all the same, as always
+	 */
+	private FindingsLoad readingOf(File file) {
+		if (file == null) {
+			return null;
+		}
+		try {
+			return FindingsLoad.read(model, getKnowledgeBase(), file);
+		} catch (FindingsFile.UnreadableException e) {
+			notRead.add(say("findingsStopMakingSense", e.getLine()));
+		} catch (UBIOException | RuntimeException e) {
+			Debug.println(getClass(), "Can't tell which lines of the file can't be read", e);
+		}
+		return null;
+	}
+
+	/** Notes the observations of the file that the model doesn't have; other messages say the ones with two values and the names. */
+	private void reportNotRead(List<FindingsLoad.Problem> problems, List<RandomVariableFinding> read) {
+		Set<String> loaded = new HashSet<String>();
+		for (RandomVariableFinding finding : read) {
+			List<String> arguments = new ArrayList<String>();
+			for (ObjectEntityInstance argument : finding.getArguments()) {
+				arguments.add(argument.getName());
+			}
+			loaded.add(new FindingsFile.Statement(0, finding.getNode().getName(), arguments, finding.getState().getName()).toString()
+					.toLowerCase(Locale.ROOT));
+		}
+		for (FindingsLoad.Problem problem : problems) {
+			boolean aName = !problem.getDetails().isEmpty() && problem.getDetails().get(0).equals(problem.getObservation());
+			if (problem.isLeftOut() && !aName && problem.getReason() != FindingsLoad.Reason.TWO_VALUES
+					&& problem.getReason() != FindingsLoad.Reason.VARIABLE && !loaded.contains(problem.getObservation().toLowerCase(Locale.ROOT))) {
+				notRead.add(say("findingsLineNotLoaded", String.valueOf(problem.getLines().get(0)), problem.getObservation()));
+			}
+		}
+	}
+
+	/**
+	 * @return sentences for the user about the lines of the file of the last {@link #loadFindings(File)} that aren't in the model (#4948);
+	 *         empty if all are
+	 */
+	public List<String> getNotRead() {
+		return Collections.unmodifiableList(new ArrayList<String>(notRead));
+	}
+
+	/** @return what {@link #getNotRead()} says, for a message: at most ten lines, and how many more there are; empty if nothing */
+	public String describeNotRead() {
+		return atMostTen(notRead);
+	}
+
+	private static String atMostTen(List<String> all) {
+		List<String> lines = new ArrayList<String>(all.subList(0, Math.min(MOST_LINES, all.size())));
+		if (all.size() > MOST_LINES) {
+			lines.add(say("findingsLeftOutMore", all.size() - MOST_LINES));
+		}
+		return String.join("\n", lines);
 	}
 
 	/**

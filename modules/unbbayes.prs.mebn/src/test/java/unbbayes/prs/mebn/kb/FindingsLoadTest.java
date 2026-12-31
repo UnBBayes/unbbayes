@@ -25,6 +25,7 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
@@ -275,6 +276,38 @@ public class FindingsLoadTest {
 			return e.getLine();
 		}
 		throw new AssertionError("it was read");
+	}
+
+	/** The classic editor's load says which lines it left out, and loads the rest (#4948). */
+	@Test
+	public void theOldLoadSaysWhichLinesItCouldNotRead() throws Exception {
+		assertTrue(controller.loadFindings(situation(folder)));
+		assertEquals("a file without faults gives no message", Collections.emptyList(), controller.getNotRead());
+
+		assertTrue(controller.loadFindings(file("(ASSERT (STARSHIP_LABEL ST5))", "(ASSERT (STARSHIPCLASS ST5))",
+				"(ASSERT (= (STARSHIPCLASS ST5) NOSUCHCLASS))", "(ASSERT (NOSUCHNODE ST5))", "(ASSERT (ISOWNSTARSHIP ST5))")));
+		assertTrue("what could be read is loaded", of(model, "IsOwnStarship").contains("ST5=true"));
+		assertEquals(controller.describeNotRead(), 3, controller.getNotRead().size());
+		assertTrue(controller.describeNotRead(), controller.getNotRead().get(0).contains("2"));
+		assertTrue(controller.describeNotRead(), controller.getNotRead().get(2).contains("NOSUCHNODE"));
+
+		assertTrue(controller.loadFindings(situation(folder)));
+		assertEquals("the next load starts again", Collections.emptyList(), controller.getNotRead());
+	}
+
+	/** A name that the knowledge base keeps for itself loses its observations: the old load says so (#3285, #4948). */
+	@Test
+	public void theOldLoadSaysThatAnEntityCalledNotWasNotRead() throws Exception {
+		ObjectEntity type = model.getObjectEntityContainer().getObjectEntityByName("Starship");
+		model.getObjectEntityContainer().addEntityInstance(type.addInstance("not"));
+		model.getNamesUsed().add("not");
+		assertTrue(controller.loadFindings(file("(ASSERT (ISOWNSTARSHIP not))", "(ASSERT (STARSHIP_LABEL ST5))",
+				"(ASSERT (ISOWNSTARSHIP ST5))")));
+		// the line after it is lost too, so both are named
+		assertTrue(of(model, "IsOwnStarship").toString(), of(model, "IsOwnStarship").isEmpty());
+		assertEquals(controller.describeNotRead(), 2, controller.getNotRead().size());
+		assertTrue(controller.describeNotRead(), controller.getNotRead().get(0).contains("IsOwnStarship(not)"));
+		assertTrue(controller.describeNotRead(), controller.getNotRead().get(1).contains("IsOwnStarship(ST5)"));
 	}
 
 	@Test

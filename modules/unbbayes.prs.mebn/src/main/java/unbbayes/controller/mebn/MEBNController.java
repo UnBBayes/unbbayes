@@ -1804,6 +1804,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		if (!modelController.describeUnusableNames().isEmpty()) {
 			problems.append(problems.length() == 0 ? "" : "\n").append(modelController.describeUnusableNames());
 		}
+		if (!modelController.getNotRead().isEmpty()) {
+			problems.append(problems.length() == 0 ? "" : "\n").append(modelController.describeNotRead());
+		}
 		if (problems.length() > 0) {
 			throw new MEBNException(problems.toString());
 		}

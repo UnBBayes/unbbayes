@@ -59,6 +59,8 @@ public class Resources_pt extends ControllerResources_pt {
 		/* {0} is a node with its entities, {1} the value that counts, {2} the other one */
 		{"findingLeftOut", "{0} tem mais de um valor. Este vale: {1}. Este ficou de fora: {2}."},
 		{"findingsLeftOutMore", "... e mais {0}."},
+		{"findingsLineNotLoaded", "Linha {0}: {1} n\u00e3o foi carregada."},
+		{"findingsStopMakingSense", "O arquivo deixa de fazer sentido na linha {0}, ent\u00e3o podem faltar observa\u00e7\u00f5es."},
 		{"loadedButLeftOut", "O arquivo foi carregado, mas nem todas as suas evid\u00eancias."},
 		{"nameCantBeAsked", "{0}: carregado, mas uma consulta que chega a ele falha. D\u00ea outro nome a ele."},
 		{"nameNotLoaded", "{0}: a base de conhecimento n\u00e3o aceita este nome, ent\u00e3o ele e as evid\u00eancias dele n\u00e3o foram carregados."},
