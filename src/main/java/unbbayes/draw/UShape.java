@@ -1,5 +1,6 @@
 package unbbayes.draw;
 
+import unbbayes.gui.util.Shortcuts;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
@@ -2007,8 +2008,10 @@ public class UShape extends JComponent implements ActionListener,
 			getCanvas().add(this);
 		}
 
-		// For selection
-		if (getCanvas().getState() == UCanvas.STATE_CTRL) {
+		// For selection. The click itself says whether ⌘ or Ctrl is down: the canvas forgets it when something changes above
+		// it between two clicks, as the table that opens for the first node does (#4501)
+		if (getCanvas().getState() == UCanvas.STATE_CTRL
+				|| SwingUtilities.isLeftMouseButton(arg0) && Shortcuts.isMenuShortcutOrCtrlDown(arg0)) {
 			if (getState() != STATE_SELECTED) {
 				setState(STATE_SELECTED, null);
 				getCanvas().onShapeChanged(this);
