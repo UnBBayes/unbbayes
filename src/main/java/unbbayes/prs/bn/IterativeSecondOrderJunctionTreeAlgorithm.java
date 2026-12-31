@@ -537,8 +537,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 					sum += (getInitialVirtualCounts() + table.getValue(column + state)) * getVirtualCountMultiplier();
 				}
 				if (sum == 0) {
-					throw new IllegalStateException(MessageFormat.format(words().getString("secondOrderNoCounts"),
-							node.getName()));
+					throw new IllegalStateException(noCountsMessage(node.getName()));
 				}
 			}
 		}
@@ -555,6 +554,14 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 				throw new IllegalStateException(words().getString("secondOrderNoSample"));
 			}
 		}
+	}
+
+	/**
+	 * @return the sentence that refuses a column without any counts, virtual ones included (#5008), in the user's language.
+	 *         The second-order samplings of the plug-ins say the same.
+	 */
+	public static String noCountsMessage(String nodeName) {
+		return MessageFormat.format(words().getString("secondOrderNoCounts"), nodeName);
 	}
 
 	private static ResourceBundle words() {

@@ -1,9 +1,7 @@
 package unbbayes.simulation.likelihoodweighting.sampling;
 
-import java.text.MessageFormat;
+import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
 import java.util.Arrays;
-import unbbayes.util.ResourceController;
-import unbbayes.prs.bn.resources.BnResources;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -243,8 +241,7 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 			}
 			if (Arrays.stream(alphas).allMatch(alpha -> alpha == 0)) {
 				// every draw would give the states the same probability, and the answer would look certain (#5008)
-				throw new IllegalStateException(MessageFormat.format(ResourceController.newInstance()
-						.getBundle(BnResources.class.getName()).getString("secondOrderNoCounts"), node.getName()));
+				throw new IllegalStateException(IterativeSecondOrderJunctionTreeAlgorithm.noCountsMessage(node.getName()));
 			}
 			
 			dirichlet = new DirichletSampler(alphas);
