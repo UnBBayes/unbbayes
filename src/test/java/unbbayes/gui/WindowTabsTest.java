@@ -111,6 +111,14 @@ public class WindowTabsTest {
 	}
 
 	private JInternalFrame open(String title) throws Exception {
+		JInternalFrame frame = frame(title);
+		step(() -> desktop.add(frame));
+		step(() -> resize(tabs.getWidth(), tabs.getHeight()));
+		return frame;
+	}
+
+	/** A frame as a module opens it, not yet on the desktop. */
+	private JInternalFrame frame(String title) {
 		JInternalFrame frame = new JInternalFrame(title, true, true, true, true) {
 			private static final long serialVersionUID = 1L;
 
@@ -121,8 +129,6 @@ public class WindowTabsTest {
 		};
 		frame.setDefaultCloseOperation(JInternalFrame.DISPOSE_ON_CLOSE);
 		frame.add(new JTextArea());
-		step(() -> desktop.add(frame));
-		step(() -> resize(tabs.getWidth(), tabs.getHeight()));
 		return frame;
 	}
 
@@ -351,6 +357,18 @@ public class WindowTabsTest {
 		for (JInternalFrame frame : Arrays.asList(a, b, c)) {
 			assertFills(frame);
 		}
+	}
+
+	@Test
+	public void framesAddedInOneEventGetTabsInTheOrderOfAddingWhicheverIsInFront() throws Exception {
+		JInternalFrame original = frame("original"), learned = frame("learned");
+		step(() -> {
+			desktop.add(original);
+			desktop.add(learned);
+			original.moveToFront();
+			original.setSelected(true);
+		});
+		assertEquals(Arrays.asList("original", "learned"), tabs.names());
 	}
 
 	@Test
