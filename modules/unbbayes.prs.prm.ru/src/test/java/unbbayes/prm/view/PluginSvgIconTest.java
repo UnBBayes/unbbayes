@@ -94,6 +94,6 @@ public class PluginSvgIconTest {
 	/** The core floor: 4.51.1 has {@code JunctionTreeAlgorithm.checkEvidence} (#4824) and draws SVG icons (#1810). */
 	@Test
 	public void importsACoreThatHasWhatThePluginNeeds() throws Exception {
-		assertTrue("plugin.xml must import core 4.51.1 or later", descriptor().contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.51.1\" match=\"greater-or-equal\"/>"));
+		assertTrue("plugin.xml must import core 5.0.0, compatible", descriptor().contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\" match=\"compatible\"/>"));
 	}
 }
