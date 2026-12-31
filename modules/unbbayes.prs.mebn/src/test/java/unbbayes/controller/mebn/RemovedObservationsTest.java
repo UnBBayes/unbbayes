@@ -87,6 +87,19 @@ public class RemovedObservationsTest {
 		assertEquals(Arrays.asList("Cruiser"), removed());
 	}
 
+	/** A removal stays dealt with in an ontology until the model has the observation again, after which it can be removed again. */
+	@Test
+	public void anObservationThatIsBackIsNotTakenOutOfAnOntologyAnyMore() {
+		RemovedObservations record = RemovedObservations.of(model);
+		Object ontology = new Object();
+		remove();
+		record.takenOutOf(ontology).addAll(record.get());
+		assertEquals(1, record.takenOutOf(ontology).size());
+		controller.addFinding(type, ship, state("Cruiser"));
+		record.get();
+		assertTrue(record.takenOutOf(ontology).isEmpty());
+	}
+
 	/** The Undo of the editor's steps (#4820) puts back what the model held, and the record isn't part of that. */
 	@Test
 	public void anUndoStepDoesNotForgetALaterRemoval() {

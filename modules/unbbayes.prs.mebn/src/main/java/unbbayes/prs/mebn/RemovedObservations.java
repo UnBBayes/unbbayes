@@ -3,6 +3,7 @@ package unbbayes.prs.mebn;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -42,6 +43,9 @@ public final class RemovedObservations {
 	/** Not followed by <i>Undo</i>'s copies of the model, which would forget what was removed since (#4820). */
 	private final transient Map<ResidentNode, Map<List<String>, Removed>> removed = new IdentityHashMap<ResidentNode, Map<List<String>, Removed>>();
 
+	/** For each ontology, the removals that are taken out of it. Ontologies by identity, because one is equal to one of its name. */
+	private final transient Map<Object, Set<RandomVariableFinding>> takenOut = new IdentityHashMap<Object, Set<RandomVariableFinding>>();
+
 	private RemovedObservations(MultiEntityBayesianNetwork model) {
 		this.model = model;
 	}
@@ -58,6 +62,15 @@ public final class RemovedObservations {
 	public void record(RandomVariableFinding finding) {
 		removed.computeIfAbsent(finding.getNode(), node -> new LinkedHashMap<List<String>, Removed>()).put(names(finding),
 				new Removed(finding, copy(finding)));
+	}
+
+	/**
+	 * @param ontology where a knowledge base keeps the observations
+	 * @return the ones of {@link #get()} that are dealt with there: what the user puts into it later, in another way, stays. A
+	 *         knowledge base adds to this set, for questions and saves alike.
+	 */
+	public Set<RandomVariableFinding> takenOutOf(Object ontology) {
+		return takenOut.computeIfAbsent(ontology, one -> Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>()));
 	}
 
 	/**
@@ -99,7 +112,9 @@ public final class RemovedObservations {
 			}
 			ofNode.forEach((names, one) -> {
 				// the live objects too: one that was added again and renamed since is still in the model
-				if (!here.contains(names) && !objects.contains(objects(one.finding)) && !isRedefined(one)) {
+				if (here.contains(names) || objects.contains(objects(one.finding))) {
+					takenOut.values().forEach(set -> set.remove(one.asRemoved)); // it may be removed again
+				} else if (!isRedefined(one)) {
 					gone.add(one.asRemoved);
 				}
 			});

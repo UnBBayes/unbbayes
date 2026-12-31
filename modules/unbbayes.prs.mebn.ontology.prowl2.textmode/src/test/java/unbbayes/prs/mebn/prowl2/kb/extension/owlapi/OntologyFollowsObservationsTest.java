@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -311,6 +312,34 @@ public class OntologyFollowsObservationsTest {
 	@Test
 	public void fileSaveUsesOneKnowledgeBaseForAModel() throws Exception {
 		assertSame(PROWL2KnowledgeBase.writerFor(model), PROWL2KnowledgeBase.writerFor(model));
+	}
+
+	/** A fact that the user puts back into the ontology by hand, after it was taken out, is theirs: File, Save keeps it. */
+	@Test
+	public void fileSaveKeepsAFactPutBackByHand() throws Exception {
+		answer();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		answer();
+		ontology().getOWLOntologyManager().addAxiom(ontology(), stated);
+		knowledgeBase.getDefaultOWLReasoner().flush();
+		fileSave();
+		assertTrue("in memory", ontology().containsAxiom(stated));
+		reopen();
+		assertTrue("in the file", ontology().containsAxiom(stated));
+	}
+
+	/** File, Save takes out too what no question has taken out, and counts it as done: what is put back afterwards stays. */
+	@Test
+	public void fileSaveKeepsAFactPutBackByHandAfterAnEarlierSave() throws Exception {
+		answer();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		fileSave();
+		assertFalse("taken out", ontology().containsAxiom(stated));
+		ontology().getOWLOntologyManager().addAxiom(ontology(), stated);
+		fileSave();
+		assertTrue("kept", ontology().containsAxiom(stated));
 	}
 
 	private void fileSave() throws Exception {

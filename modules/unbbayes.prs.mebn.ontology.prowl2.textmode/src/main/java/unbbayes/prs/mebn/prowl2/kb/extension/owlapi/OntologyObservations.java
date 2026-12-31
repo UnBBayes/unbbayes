@@ -21,6 +21,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -34,9 +35,6 @@ import unbbayes.util.ResourceController;
 class OntologyObservations {
 
 	final OntologyStatements statements = new OntologyStatements();
-	/** The removals that are dealt with: what the user puts into the ontology later, in another way, stays. */
-	private final Set<RandomVariableFinding> done = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
-
 	private boolean takenOut;
 
 	/** @return whether facts came out of the ontology since it was last read */
@@ -47,7 +45,6 @@ class OntologyObservations {
 	/** The ontology was read from a file again, so each removal is dealt with again. */
 	void readAnew() {
 		takenOut = false;
-		done.clear();
 	}
 
 	/**
@@ -62,11 +59,12 @@ class OntologyObservations {
 	void takeOut(MultiEntityBayesianNetwork mebn, List<RandomVariableFinding> removed,
 			UnaryOperator<RandomVariableFinding> original, Function<RandomVariableFinding, Set<OWLAxiom>> axiomsOf, OWLReasoner reasoner,
 			Runnable changed) {
+		OWLOntology ontology = reasoner.getRootOntology();
+		Set<RandomVariableFinding> done = RemovedObservations.of(mebn).takenOutOf(ontology);
 		List<RandomVariableFinding> pending = removed.stream().filter(one -> !done.contains(one)).collect(Collectors.toList());
 		if (pending.isEmpty()) {
 			return;
 		}
-		OWLOntology ontology = reasoner.getRootOntology();
 		List<Set<OWLAxiom>> axioms = pending.stream().map(original.andThen(axiomsOf)).collect(Collectors.toList());
 		if (remove(ontology, pending, axioms, axiomsOf)) {
 			takenOut = true;
