@@ -101,9 +101,15 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		return otherNeeded ? writers : Collections.singletonList(own);
 	}
 
+	/** None: the model's own format is what wins here, and after a refused save the next one asks. */
+	@Override
+	protected BaseIO writtenLast(File file) {
+		return null;
+	}
+
 	/** The format of the model: the one of the list that does what {@link #last} does, which may be another object. */
 	@Override
-	public BaseIO getPresentFormat() {
+	public BaseIO getPresentFormat(File file) {
 		if (last == null) {
 			return null;
 		}

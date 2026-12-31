@@ -1676,6 +1676,9 @@ public class UnBBayesFrame extends JFrame {
 					formats.applyOption();
 					try {
 						controller.saveNet(file, io, currentWindow.getPersistingGraph());
+						if (currentWindow.getIO() instanceof FileExtensionIODelegator) {
+							((FileExtensionIODelegator) currentWindow.getIO()).savedBy(file, io); // so Save keeps the format
+						}
 					} finally {
 						formats.resetOption();
 					}

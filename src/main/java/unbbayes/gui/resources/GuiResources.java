@@ -1499,7 +1499,7 @@ public class GuiResources extends ListResourceBundle {
 		{"openAsRemember", "Remember for this file"},
 		{"openAsAgain", "To choose again: File › Open as…"},
 		{"saveFormat", "Format"},
-		{"saveFormatAsOpened", "As it was opened."},
+		{"saveFormatPresent", "The present format."},
 		{"saveFormatTwoFiles", "Writes two files: {0} and {1}."},
 		{"openAsItemMn", "A"},
 		{"openAsOpen", "Open"},

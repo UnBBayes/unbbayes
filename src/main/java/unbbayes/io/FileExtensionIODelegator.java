@@ -196,7 +196,34 @@ public class FileExtensionIODelegator implements BaseIO {
 				}
 			}
 		}
-		return needed.isEmpty() ? writers : needed;
+		if (!needed.isEmpty()) {
+			writers = needed;
+		}
+		BaseIO last = writers.size() > 1 ? writtenLast(output) : null;
+		// Save keeps the format of the file: there is nothing to ask when that one is among several
+		return last != null && writers.contains(last) ? new ArrayList<BaseIO>(java.util.Collections.singletonList(last)) : writers;
+	}
+
+	/**
+	 * @return the format that the file was last saved in by this object, or else read or written with in this run; null
+	 *         if there is none
+	 * @since 5.0.0
+	 */
+	protected BaseIO writtenLast(File file) {
+		if (file == null) {
+			return null;
+		}
+		return lastSaveIO != null && file.equals(lastSaveFile) ? lastSaveIO : remembered(this.getDelegators(), ReaderChoices.inUse(file));
+	}
+
+	/**
+	 * Records that one of the formats saved the file without going through {@link #save}: the user chose it.
+	 *
+	 * @since 5.0.0
+	 */
+	public void savedBy(File file, BaseIO writer) {
+		this.lastSaveFile = file;
+		this.lastSaveIO = writer;
 	}
 
 	/**
@@ -251,11 +278,13 @@ public class FileExtensionIODelegator implements BaseIO {
 	}
 
 	/**
-	 * @return the format that the network was last saved in by this object, or null; the list <i>Format</i> starts there
+	 * @param file the network's file, or null
+	 * @return the format that the network was opened or last saved in, or null; the list <i>Format</i> starts there and
+	 *         calls it the present format
 	 * @since 5.0.0
 	 */
-	public BaseIO getPresentFormat() {
-		return lastSaveIO;
+	public BaseIO getPresentFormat(File file) {
+		return writtenLast(file);
 	}
 
 	@Override

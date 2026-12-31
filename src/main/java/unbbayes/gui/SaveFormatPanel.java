@@ -4,6 +4,8 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Rectangle;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -55,26 +57,27 @@ class SaveFormatPanel extends JScrollPane {
 
 	/**
 	 * @param io the formats of the window
-	 * @return the panel, or null where there is nothing to choose: fewer than two formats with a line, unless the only
-	 *         one isn't the model's present format
+	 * @return the panel with every format that can save the model; null if none of them says what it keeps, or if there is
+	 *         nothing to choose: only one format, and it is the model's present one
 	 */
 	static SaveFormatPanel of(BaseIO io, File file, Graph graph, ResourceBundle texts) {
 		if (!(io instanceof FileExtensionIODelegator) || graph == null) {
 			return null;
 		}
 		FileExtensionIODelegator delegator = (FileExtensionIODelegator) io;
-		List<BaseIO> said = new ArrayList<BaseIO>();
-		for (BaseIO format : delegator.getSaveChoices(file, graph)) {
-			String line = format.getSaveSummary(graph);
-			if (line != null && !line.isEmpty()) {
-				said.add(format);
-			}
-		}
-		BaseIO present = delegator.getPresentFormat();
-		if (said.isEmpty() || said.size() == 1 && (present == null || said.get(0) == present)) {
+		List<BaseIO> choices = delegator.getSaveChoices(file, graph);
+		BaseIO present = delegator.getPresentFormat(file);
+		if (choices.stream().allMatch(format -> line(format, graph).isEmpty())
+				|| choices.size() == 1 && (present == null || choices.get(0) == present)) {
 			return null;
 		}
-		return new SaveFormatPanel(said, present, delegator.getSupportedFileExtensions(false), graph, texts);
+		return new SaveFormatPanel(choices, present, delegator.getSupportedFileExtensions(false), graph, texts);
+	}
+
+	/** @return the format's line, empty if it has none */
+	private static String line(BaseIO format, Graph graph) {
+		String line = format.getSaveSummary(graph);
+		return line == null ? "" : line;
 	}
 
 	private SaveFormatPanel(List<BaseIO> formats, BaseIO present, String[] endings, Graph graph, ResourceBundle texts) {
@@ -91,9 +94,9 @@ class SaveFormatPanel extends JScrollPane {
 		body.getAccessibleContext().setAccessibleName(heading.getText());
 		ButtonGroup group = new ButtonGroup();
 		for (BaseIO format : formats) {
-			String line = format.getSaveSummary(graph);
+			String line = line(format, graph);
 			if (format == present) {
-				line = texts.getString("saveFormatAsOpened") + " " + line;
+				line = (texts.getString("saveFormatPresent") + " " + line).trim();
 			}
 			JRadioButton button = new JRadioButton(OpenAs.displayName(format));
 			button.setFont(button.getFont().deriveFont(Font.BOLD));
@@ -112,7 +115,18 @@ class SaveFormatPanel extends JScrollPane {
 			};
 			row.setLayout(new BoxLayout(row, BoxLayout.Y_AXIS));
 			add(row, button);
-			add(row, sentence(line));
+			MouseAdapter press = new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					button.doClick(0);
+				}
+			};
+			row.addMouseListener(press);
+			if (!line.isEmpty()) {
+				JTextArea sentence = sentence(line);
+				sentence.addMouseListener(press);
+				add(row, sentence);
+			}
 			rows.add(row);
 			body.add(Box.createVerticalStrut(scaled(6)));
 			add(body, row);
@@ -233,6 +247,22 @@ class SaveFormatPanel extends JScrollPane {
 	/** @return the file with an ending that the chosen format writes */
 	File fileFor(File typed) {
 		return FileExtensionIODelegator.withEnding(typed, getChosen(), endings);
+	}
+
+	/**
+	 * @return the name as typed, with the chosen format's ending where it has another format's; a name without an ending,
+	 *         and no name, stay as they are
+	 */
+	String renamed(String typed) {
+		if (typed == null || typed.isEmpty()) {
+			return typed;
+		}
+		File name = new File(typed);
+		boolean hasEnding = false;
+		for (String ending : endings) {
+			hasEnding |= typed.toLowerCase().endsWith("." + ending.replaceFirst("^\\*?\\.", "").toLowerCase());
+		}
+		return hasEnding ? fileFor(name).getPath() : typed;
 	}
 
 	/** Tells the chosen format about its box, just before it saves. */

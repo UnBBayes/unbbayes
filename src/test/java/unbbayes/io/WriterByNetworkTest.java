@@ -82,6 +82,30 @@ public class WriterByNetworkTest {
 		}
 	}
 
+	@Test
+	public void saveKeepsTheFormatThatTheUserChose() throws IOException {
+		Writer other = new Writer(false, false);
+		FileExtensionIODelegator two = new FileExtensionIODelegator() {
+			{
+				setDelegators(new ArrayList<BaseIO>(Arrays.asList(usual, other)));
+			}
+		};
+		File chosen = new File("chosen.net");
+		two.savedBy(chosen, other); // as after the list Format
+		assertEquals(other, two.getPresentFormat(chosen));
+		two.save(chosen, plain);
+		assertEquals("no question", Arrays.asList((Graph) plain), other.saved);
+		assertTrue(usual.saved.isEmpty());
+	}
+
+	/** A file that was opened in this run is saved in the format that read it. */
+	@Test
+	public void theFormatThatReadTheFileIsThePresentOne() {
+		File opened = new File("opened.net");
+		ReaderChoices.used(opened, tree.getReaderId());
+		assertEquals(tree, delegator.getPresentFormat(opened));
+	}
+
 	private static class Writer extends NetIO {
 		final List<Graph> saved = new ArrayList<Graph>();
 		private final boolean keeps;

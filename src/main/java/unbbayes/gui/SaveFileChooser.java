@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
+import javax.swing.plaf.basic.BasicFileChooserUI;
 
 import unbbayes.io.BaseIO;
 
@@ -46,11 +47,19 @@ public class SaveFileChooser extends JFileChooser {
 		setAccessory(list);
 		filterBy(list);
 		list.onChange(() -> {
+			String typed = getTypedName(); // another file filter empties the box
 			filterBy(list);
-			if (getSelectedFile() != null) {
-				setSelectedFile(list.fileFor(getSelectedFile()));
-			}
+			setTypedName(list.renamed(typed));
 		});
+	}
+
+	/** @return what stands in the box of the file's name */
+	String getTypedName() {
+		return ((BasicFileChooserUI) getUI()).getFileName();
+	}
+
+	void setTypedName(String name) {
+		((BasicFileChooserUI) getUI()).setFileName(name);
 	}
 
 	/** The list of file types follows the chosen format; it only filters what is shown. */
