@@ -155,12 +155,16 @@ public class LearningTabTest {
 		SwingUtilities.invokeAndWait(() -> {
 			assertNull("it would lead to the choices of the newer network", first[0].getHeadingAction(null));
 			((AbstractButton) find(module[0].getPage(), "act")).doClick();
-			PanelSection second = ((NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
+			NetworkWindow other = (NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
 					.filter(window -> window instanceof NetworkWindow && (name + " 2").equals(window.getTitle()))
-					.findFirst().get()).getPanelSection();
+					.findFirst().get();
+			PanelSection second = other.getPanelSection();
 			assertNotNull(second.getHeadingAction(null));
+			int listeners = other.getInternalFrameListeners().length;
 			module[0].dispose();
 			assertNull("no steps to go back to", second.getHeadingAction(null));
+			assertEquals("the network no longer holds on to the closed tab", listeners - 1,
+					other.getInternalFrameListeners().length);
 		});
 	}
 

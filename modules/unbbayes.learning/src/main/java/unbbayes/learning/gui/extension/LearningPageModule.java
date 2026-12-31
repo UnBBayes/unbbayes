@@ -18,6 +18,7 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.event.InternalFrameAdapter;
 import javax.swing.event.InternalFrameEvent;
+import javax.swing.event.InternalFrameListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import unbbayes.controller.FileHistoryController;
@@ -124,17 +125,20 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 						data.getAbsoluteFile().getParentFile());
 				LearnedFrom from = new LearnedFrom(words, data.getName(), request, () -> learnAgain(learn));
 				window.setPanelSection(from);
-				Runnable end = () -> {
-					from.linkGone();
-					window.setPanelSection(from);
-				};
-				links.add(end);
-				window.addInternalFrameListener(new InternalFrameAdapter() {
+				List<Runnable> gone = new ArrayList<Runnable>(1);
+				InternalFrameListener closed = new InternalFrameAdapter() {
 					@Override
 					public void internalFrameClosed(InternalFrameEvent e) {
-						links.remove(end); // or the closed network would be kept
+						links.remove(gone.get(0)); // or the closed network would be kept
 					}
+				};
+				gone.add(() -> {
+					from.linkGone();
+					window.removeInternalFrameListener(closed); // or the network would keep this tab
+					window.setPanelSection(from);
 				});
+				links.add(gone.get(0));
+				window.addInternalFrameListener(closed);
 			} catch (Throwable t) {
 				showError(t);
 			}
