@@ -769,7 +769,8 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		Set<OWLNamedIndividual> individuals = new HashSet<OWLNamedIndividual>();
 		// use reasoner to load instances, if possible
 		if (this.getLastOWLReasoner() != null) {
-			for (OWLNamedIndividual owlNamedIndividual : this.getLastOWLReasoner().getInstances(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing(), true).getFlattened()) {
+			// all of them: the reasoner's list of the direct instances of owl:Thing can miss one that may be another (#4271)
+			for (OWLNamedIndividual owlNamedIndividual : ontology.getIndividualsInSignature(true)) {
 				//We want to extract individuals that are only owl:Thing (because the other cases will be treated by other methods)
 				if (isOfNoClass(owlNamedIndividual)) {
 					// this is an owl:Thing and not "something else". 
@@ -5405,9 +5406,9 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 	 */
 	public boolean isOfType(OWLNamedIndividual individual, OWLClass type) {
 		try {
-			Set<OWLNamedIndividual> members = EntailedFacts.membersOf(type, this.getLastOWLReasoner());
-			if (members != null) {
-				return members.contains(individual);
+			Boolean member = EntailedFacts.isMember(individual, type, this.getLastOWLReasoner());
+			if (member != null) {
+				return member;
 			}
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "Could not test the members of " + type, e);
@@ -5416,26 +5417,16 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 	}
 
 	/**
-	 * Direct types are those with no subclass among the types, counting only the classes that the individual has to be a member
-	 * of. They are worked out here because HermiT can fail when asked for the direct ones of an individual that may be another.
-	 *
-	 * @return whether the individual has at most one direct type: such an individual becomes an instance of the owl:Thing
-	 *         entity, unless it is already an instance of another one
+	 * @return whether the individual has to be a member of no class but owl:Thing: such an individual becomes an instance of the
+	 *         owl:Thing entity
 	 */
 	boolean isOfNoClass(OWLNamedIndividual individual) {
-		Set<OWLClass> types = new HashSet<OWLClass>();
 		for (OWLClass type : this.getLastOWLReasoner().getTypes(individual, false).getFlattened()) {
 			if (!type.isOWLThing() && isOfType(individual, type)) {
-				types.add(type);
+				return false;
 			}
 		}
-		int direct = 0;
-		for (OWLClass type : types) {
-			if (Collections.disjoint(types, this.getLastOWLReasoner().getSubClasses(type, false).getFlattened())) {
-				direct++;
-			}
-		}
-		return direct <= 1;
+		return true;
 	}
 
 }
