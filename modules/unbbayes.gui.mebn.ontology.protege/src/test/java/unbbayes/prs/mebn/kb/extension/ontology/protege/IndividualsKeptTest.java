@@ -36,7 +36,10 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 
-/** The same in the Protégé plug-in as in the text mode: what the user does with individuals is followed (#5018, #5107). */
+/**
+ * The same in the Protégé plug-in as in the text mode: what the user does with individuals is followed (#5018, #5107). Only the
+ * main cases, which run slowly here; the rest is in the text mode's test of the same name.
+ */
 public class IndividualsKeptTest {
 
 	private File ubf;
@@ -50,65 +53,6 @@ public class IndividualsKeptTest {
 		}
 		ubf = new File(folder, "VehicleIdentification.ubf");
 		reopen();
-	}
-
-	@Test
-	public void aRenamedIndividualHasItsNewNameAfterOpening() throws Exception {
-		Set<String> before = individuals();
-
-		rename("Rpt1", "Rpt1b");
-		saveAndOpen();
-
-		assertEquals(renamed(before), individuals());
-		assertEquals("saved and opened again", renamed(before), saveAndOpen());
-	}
-
-	@Test
-	public void twoIndividualsCanTradeNames() throws Exception {
-		Set<String> before = individuals();
-
-		rename("Rgn1", "Spare");
-		rename("Rgn2", "Rgn1");
-		rename("Spare", "Rgn2");
-
-		assertEquals(before, saveAndOpen());
-	}
-
-	@Test
-	public void anAddedIndividualStaysAndADeletedOneDoesNotComeBack() throws Exception {
-		ObjectEntity region = model.getObjectEntityContainer().getObjectEntityByName("Region");
-		new ModelController(model).createEntityInstance(region, "RgnNew");
-		Set<String> added = individuals();
-		assertEquals(added, saveAndOpen());
-
-		new ModelController(model).removeEntityInstance(individual("Rgn2"));
-		added.remove("Region: Rgn2");
-
-		assertEquals(added, saveAndOpen());
-	}
-
-	@Test
-	public void clearingDeletesNothingFromTheOntology() throws Exception {
-		Set<String> before = individuals();
-
-		new ModelController(model).clearFindings();
-
-		assertEquals(before, saveAndOpen());
-	}
-
-	/** The facts of the ontology, the groups of observations among them, and the answer of one question (#5018). */
-	@Test
-	public void theObservationsAndTheAnswerStayWithTheRenamedIndividual() throws Exception {
-		Set<String> facts = facts();
-		String answer = ask();
-
-		rename("Rpt1", "Rpt1b");
-		saveAndOpen();
-
-		Set<String> expected = new TreeSet<>();
-		facts.forEach(fact -> expected.add(fact.replaceAll("(?<=[#_])Rpt1(?=[_>])", "Rpt1b")));
-		assertEquals(expected, facts());
-		assertEquals(answer, ask());
 	}
 
 	/** A question before any save follows a renamed individual, like after saving (#5107). */
@@ -182,47 +126,6 @@ public class IndividualsKeptTest {
 				StandardCharsets.UTF_8).contains("kept-note-5107"));
 	}
 
-	/** Two related individuals, deleted together and brought back one at a time, keep their facts (#5107). */
-	@Test
-	public void twoRelatedIndividualsComeBackWithTheirFacts() throws Exception {
-		Set<String> facts = facts();
-		for (String[] order : new String[][] { { "Rpt1", "Rgn1" }, { "Rgn1", "Rpt1" } }) {
-			open();
-			KeptModel both = KeptModel.of(model);
-			new ModelController(model).removeEntityInstance(individual(order[0]));
-			KeptModel one = KeptModel.of(model);
-			new ModelController(model).removeEntityInstance(individual(order[1]));
-			knowledgeBase().createGenerativeKnowledgeBase(model);
-			one.restore();
-			knowledgeBase().createGenerativeKnowledgeBase(model);
-			both.restore();
-			knowledgeBase().createGenerativeKnowledgeBase(model);
-			saveAndOpen();
-
-			assertEquals(order[0] + " first", facts, facts());
-		}
-	}
-
-	/** An individual that the user adds under a deleted one's name is a new one, with none of its facts (#5107). */
-	@Test
-	public void aNewIndividualUnderADeletedNameHasNoneOfItsFacts() throws Exception {
-		for (boolean saveFirst : new boolean[] { false, true }) {
-			open();
-			String entity = individual("Rpt1").getInstanceOf().getName();
-			new ModelController(model).removeEntityInstance(individual("Rpt1"));
-			ask();
-			if (saveFirst) {
-				saveAndOpen();
-			}
-			new ModelController(model).createEntityInstance(model.getObjectEntityContainer().getObjectEntityByName(entity),
-					"Rpt1");
-			ask();
-			saveAndOpen();
-
-			assertTrue(saveFirst + " " + facts(), facts().stream().noneMatch(fact -> fact.matches(".*#Rpt1>.*")));
-		}
-	}
-
 	/** What an imported ontology says can't be changed from the model, so the save says so and writes nothing. */
 	@Test
 	public void anIndividualThatAnImportStatesIsNotRenamed() throws Exception {
@@ -244,66 +147,6 @@ public class IndividualsKeptTest {
 
 		assertTrue(refused.getMessage(), refused.getMessage().contains("Rpt1"));
 		assertArrayEquals(before, Files.readAllBytes(new File(ubf.getParentFile(), "VehicleIdentification.owl").toPath()));
-	}
-
-	@Test
-	public void theNameOfADeletedIndividualCanBeGivenToAnother() throws Exception {
-		Set<String> expected = individuals();
-		expected.remove("Region: Rgn2");
-
-		new ModelController(model).removeEntityInstance(individual("Rgn2"));
-		rename("Rgn1", "Rgn2");
-		saveAndOpen();
-
-		expected.remove("Region: Rgn1");
-		expected.add("Region: Rgn2");
-		assertEquals(expected, individuals());
-	}
-
-	/** The answer of a question stays in the session, and names the individual as it was. */
-	@Test
-	public void anAnswerOfTheSessionDoesNotBringAnIndividualBack() throws Exception {
-		for (boolean renaming : new boolean[] { true, false }) {
-			for (int saves = 1; saves <= 2; saves++) {
-				open();
-				ask();
-				if (renaming) {
-					rename("Rpt1", "Rpt1b");
-				} else {
-					new ModelController(model).removeEntityInstance(individual("Rpt1"));
-				}
-				for (int save = 1; save < saves; save++) {
-					UbfIO2.getInstance().saveMebn(ubf, model);
-				}
-
-				Set<String> after = saveAndOpen();
-
-				assertTrue(renaming + " " + saves + " " + after,
-						after.stream().noneMatch(one -> one.endsWith(": Rpt1")));
-			}
-		}
-	}
-
-	/** Renaming an entity, an MFrag and a node is there after opening, too. */
-	@Test
-	public void renamedPartsOfTheModelStayRenamed() throws Exception {
-		ModelController controller = new ModelController(model);
-		controller.renameObjectEntity(model.getObjectEntityContainer().getObjectEntityByName("Region"), "Zone");
-		controller.renameMFrag(model.getMFragByName("Speed_MFrag"), "Pace_MFrag");
-		controller.renameResidentNode(model.getMFragByName("Pace_MFrag").getResidentNodeList().get(0), "Pace");
-		String names = names();
-
-		saveAndOpen();
-
-		assertEquals(names, names());
-	}
-
-	private String names() {
-		Set<String> names = new TreeSet<>();
-		model.getDomainMFragList().forEach(mfrag -> mfrag.getResidentNodeList()
-				.forEach(node -> names.add(mfrag.getName() + "." + node.getName())));
-		model.getObjectEntityContainer().getListEntity().forEach(entity -> names.add(entity.getName()));
-		return names.toString();
 	}
 
 	/** HermiT throws AssertionErrors under {@code -ea}. */
@@ -352,12 +195,6 @@ public class IndividualsKeptTest {
 
 	private void rename(String from, String to) throws Exception {
 		new ModelController(model).renameEntityInstance(individual(from), to);
-	}
-
-	private static Set<String> renamed(Set<String> before) {
-		Set<String> after = new TreeSet<>();
-		before.forEach(text -> after.add(text.replaceAll("(?<=[ _])Rpt1(?=_|$)", "Rpt1b")));
-		return after;
 	}
 
 	private Set<String> saveAndOpen() throws Exception {
