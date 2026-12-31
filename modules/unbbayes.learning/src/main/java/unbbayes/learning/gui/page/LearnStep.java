@@ -46,6 +46,7 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
@@ -164,6 +165,7 @@ public class LearnStep implements LearningStep {
 
 	@Override
 	public JComponent component() {
+		page.themed = this::themed;
 		return page.scroll;
 	}
 
@@ -346,6 +348,20 @@ public class LearnStep implements LearningStep {
 		show(view);
 		view.start();
 		changed.run();
+	}
+
+	/**
+	 * Sets the colours of a new theme, which the look and feel doesn't know about; also on the parts that are out of the
+	 * window just now, which the change doesn't reach.
+	 */
+	private void themed() {
+		for (JComponent part : new JComponent[] { page, knownPanel, knownTitle, knownLine, toChoices }) {
+			if (!SwingUtilities.isDescendingFrom(part, page.scroll)) {
+				SwingUtilities.updateComponentTreeUI(part);
+			}
+		}
+		knownPanel.restyle();
+		refresh();
 	}
 
 	private void showChoices() {
@@ -959,7 +975,7 @@ public class LearnStep implements LearningStep {
 			setEditable(false);
 			setFocusable(false);
 			setOpaque(false);
-			setBorder(null);
+			setBorder(BorderFactory.createEmptyBorder());
 			setMinimumSize(new Dimension(UIScale.scale(80), UIScale.scale(16)));
 			addComponentListener(new ComponentAdapter() {
 				private int width;
@@ -1192,14 +1208,26 @@ public class LearnStep implements LearningStep {
 	/** The page: its rows one under the other, as wide as the window, and scrolled when they don't fit. */
 	private static final class Page extends JPanel implements Scrollable {
 		private static final long serialVersionUID = 1L;
-		final JScrollPane scroll = new JScrollPane(this);
+		/** What to do after a change of theme */
+		Runnable themed;
+		final JScrollPane scroll = new JScrollPane(this) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void updateUI() {
+				super.updateUI();
+				if (themed != null) {
+					themed.run();
+				}
+			}
+		};
 
 		Page() {
 			super(new GridBagLayout());
 			setOpaque(false);
 			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(12), UIScale.scale(20), UIScale.scale(12),
 					UIScale.scale(20)));
-			scroll.setBorder(null);
+			scroll.setBorder(BorderFactory.createEmptyBorder());
 			scroll.setOpaque(false);
 			scroll.getViewport().setOpaque(false);
 			scroll.getVerticalScrollBar().setUnitIncrement(UIScale.scale(16));

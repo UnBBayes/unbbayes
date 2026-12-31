@@ -101,6 +101,11 @@ class KnownPanel extends JPanel {
 		repaint();
 	}
 
+	/** Sets the colours again, for a new theme. */
+	void restyle() {
+		mark();
+	}
+
 	/** Takes a line that was drawn on the picture; rows with nothing chosen give way to it. */
 	private void drawn(KnownLines.Line line) {
 		for (KnownLines.Line old : known.lines) {
