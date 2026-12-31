@@ -50,20 +50,12 @@
 			type="code">
 			<export prefix="*" />
 		</library>
-		<library id="commons-beanutils-1.9.4.jar"
-			path="lib/commons-beanutils-1.9.4.jar" type="code">
-			<export prefix="*" />
-		</library>
 		<library id="commons-cli-1.4.jar" path="lib/commons-cli-1.4.jar"
 			type="code">
 			<export prefix="*" />
 		</library>
 		<library id="commons-codec-1.10.jar"
 			path="lib/commons-codec-1.10.jar" type="code">
-			<export prefix="*" />
-		</library>
-		<library id="commons-collections-3.2.2.jar"
-			path="lib/commons-collections-3.2.2.jar" type="code">
 			<export prefix="*" />
 		</library>
 		<library id="commons-io-2.5.jar" path="lib/commons-io-2.5.jar"

@@ -214,12 +214,6 @@
 			</dependency>
 			
 			
-			<!-- Enable access to bean methods (e.g., getter/setter) without using reflection directly -->
-			<dependency>
-				<groupId>commons-beanutils</groupId>
-				<artifactId>commons-beanutils</artifactId>
-				<version>1.9.4</version>
-			</dependency>
 			 
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
 		<dependency>
