@@ -184,6 +184,27 @@ public class IndividualsKeptTest {
 				StandardCharsets.UTF_8).contains("kept-note-5107"));
 	}
 
+	/** Two related individuals, deleted together and brought back one at a time, keep their facts (#5107). */
+	@Test
+	public void twoRelatedIndividualsComeBackWithTheirFacts() throws Exception {
+		Set<String> facts = facts();
+		for (String[] order : new String[][] { { "Rpt1", "Rgn1" }, { "Rgn1", "Rpt1" } }) {
+			open();
+			KeptModel both = KeptModel.of(model);
+			new ModelController(model).removeEntityInstance(individual(order[0]));
+			KeptModel one = KeptModel.of(model);
+			new ModelController(model).removeEntityInstance(individual(order[1]));
+			knowledgeBase().createGenerativeKnowledgeBase(model);
+			one.restore();
+			knowledgeBase().createGenerativeKnowledgeBase(model);
+			both.restore();
+			knowledgeBase().createGenerativeKnowledgeBase(model);
+			saveAndOpen();
+
+			assertEquals(order[0] + " first", facts, facts());
+		}
+	}
+
 	/** An individual that the user adds under a deleted one's name is a new one, with none of its facts (#5107). */
 	@Test
 	public void aNewIndividualUnderADeletedNameHasNoneOfItsFacts() throws Exception {

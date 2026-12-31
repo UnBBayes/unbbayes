@@ -4469,8 +4469,10 @@ public class OWLAPICompatiblePROWL2IO
 			deleted.forEach(iri -> {
 				manager.getOWLDataFactory().getOWLNamedIndividual(iri).accept(remover);
 				// exactly what goes, annotations too, kept in case the user brings the individual back
-				DELETED.computeIfAbsent(manager, o -> new HashMap<IRI, Set<OWLAxiom>>()).put(iri,
-						remover.getChanges().stream().map(change -> change.getAxiom()).collect(Collectors.toSet()));
+				// added to: one that goes again, such as after one Undo of two, still has what it had the first time
+				DELETED.computeIfAbsent(manager, o -> new HashMap<IRI, Set<OWLAxiom>>())
+						.computeIfAbsent(iri, o -> new HashSet<OWLAxiom>())
+						.addAll(remover.getChanges().stream().map(change -> change.getAxiom()).collect(Collectors.toSet()));
 				manager.applyChanges(remover.getChanges());
 				remover.reset();
 			});
