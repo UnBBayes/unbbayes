@@ -272,7 +272,7 @@ public class ArrangeTest {
 		show(mfrag);
 		on(this::arrange);
 		on(() -> assertTrue("arranging isn't a change of its own", editor.getCanvas().canUndo()));
-		on(() -> editor.getModelTree().getCommands().rename(mfrag.getResidentNodeList().get(0), "Another"));
+		on(() -> editor.getController().insertDomainMFrag());
 		on(() -> assertFalse("after an edit", editor.getCanvas().canUndo()));
 		show(model.getMFragByName("Zone_MFrag"));
 		on(this::arrange);

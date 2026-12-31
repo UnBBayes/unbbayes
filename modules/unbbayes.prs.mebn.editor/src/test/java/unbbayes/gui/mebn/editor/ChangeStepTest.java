@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.editor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
@@ -15,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -36,9 +38,10 @@ import unbbayes.prs.Node;
 import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 
-/** A change of a description or a colour is one step of <i>Undo</i> and <i>Redo</i> (#4820). */
+/** A change of a name, a description or a colour is one step of <i>Undo</i> and <i>Redo</i> (#4820). */
 public class ChangeStepTest {
 
 	private static final File EXAMPLES = new File("../unbbayes.prs.mebn/examples/mebn");
@@ -48,6 +51,7 @@ public class ChangeStepTest {
 
 	private MultiEntityBayesianNetwork model;
 	private MEBNEditor editor;
+	private final List<String> told = new ArrayList<>();
 
 	private interface Step {
 		void run() throws Exception;
@@ -81,6 +85,7 @@ public class ChangeStepTest {
 		on(() -> {
 			editor = new MEBNEditor(model, null, Locale.ENGLISH);
 			editor.setSize(1280, 780);
+			editor.setWarn(told::add); // a dialog would stay open for the tests that come after
 		});
 	}
 
@@ -116,6 +121,10 @@ public class ChangeStepTest {
 		assertEquals("redone", after, content());
 	}
 
+	private void rename(Object element, String name) {
+		assertNull(editor.getModelTree().getCommands().rename(element, name));
+	}
+
 	private void describe(Object element, String text) {
 		editor.getPartHost().describe(element, text);
 		editor.getPartHost().described();
@@ -143,12 +152,22 @@ public class ChangeStepTest {
 		String start = content();
 		MFrag mfrag = model.getDomainMFragList().get(0);
 		List<ResidentNode> residents = editor.getController().residents();
+		List<OrdinaryVariable> variables = new ArrayList<>();
+		model.getDomainMFragList().forEach(one -> variables.addAll(one.getOrdinaryVariableList()));
 
 		oneStep(() -> editor.getPartHost().setColour(Collections.singletonList(residents.get(0)), Color.PINK));
 		oneStep(() -> editor.getPartHost().setColour(new ArrayList<Node>(mfrag.getNodes()), Color.ORANGE));
 		oneStep(() -> describe(residents.get(0), "what a node is"));
 		oneStep(() -> describe(mfrag, "what an MFrag is"));
 		oneStep(() -> describe(model, "what a model is"));
+		// one node and one variable of each model: a rename saves the whole model twice, too slow for all of them
+		ResidentNode named = mostUsed(residents);
+		oneStep(() -> rename(named, named.getName() + "X"));
+		OrdinaryVariable variable = variables.get(0);
+		oneStep(() -> rename(variable, variable.getName() + "x"));
+		oneStep(() -> rename(mfrag, mfrag.getName() + "X"));
+		oneStep(() -> rename(model, model.getName() + "X"));
+
 		String end = content();
 		while (editor.getCanvas().canUndo()) {
 			on(() -> editor.getCanvas().undo());
@@ -158,6 +177,13 @@ public class ChangeStepTest {
 			on(() -> editor.getCanvas().redo());
 		}
 		assertEquals("all redone", end, content());
+	}
+
+	/** The node that the most tables name: its rename has the most to take back. */
+	private static ResidentNode mostUsed(List<ResidentNode> residents) {
+		return Collections.max(residents, Comparator.comparingLong(node -> residents.stream()
+				.filter(other -> other.getTableFunction() != null && other.getTableFunction().contains(node.getName()))
+				.count()));
 	}
 
 	/** A description that's still being typed goes into the list before the step that comes after it. */
@@ -281,11 +307,38 @@ public class ChangeStepTest {
 		return offers;
 	}
 
+	/** What is typed in a table and can't be read yet keeps a name, after <i>Undo</i> as after a rename by hand. */
+	@Test
+	public void undoOfARenameSaysWhichTypedTextKeepsTheName() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		List<ResidentNode> residents = editor.getController().residents();
+		ResidentNode user = null, used = null;
+		for (ResidentNode one : residents) {
+			for (ResidentNode other : residents) {
+				if (one != other && one.getTableFunction() != null && one.getTableFunction().contains(other.getName())) {
+					user = one;
+					used = other;
+				}
+			}
+		}
+		ResidentNode table = user, renamed = used;
+		on(() -> rename(renamed, "Renamed"));
+		on(() -> {
+			editor.openTable(table);
+			javax.swing.text.Document text = editor.getDock().getTable().getScript().getDocument();
+			text.insertString(text.getLength(), "\nif any x have (Renamed = ", null);
+		});
+		told.clear();
+		on(() -> editor.getCanvas().undo());
+		assertEquals(told.toString(), 1, told.size());
+		assertTrue(told.get(0), told.get(0).contains(table.getName()));
+	}
+
 	@Test
 	public void aLongNameIsCutInTheMenuAndWholeInTheStatus() {
-		ChangeStep step = new ChangeStep("description of AVeryLongNameOfANodeInTheModel", null, null, null, null, null);
+		ChangeStep step = new ChangeStep("rename of AVeryLongNameOfANode to AnotherVeryLongName", null, null, null, null, null);
 		assertEquals(40, step.getPresentationName().length());
 		assertTrue(step.getPresentationName().endsWith("\u2026"));
-		assertTrue(step.getWholeName().endsWith("InTheModel"));
+		assertTrue(step.getWholeName().endsWith("AnotherVeryLongName"));
 	}
 }

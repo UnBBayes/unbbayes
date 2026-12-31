@@ -494,7 +494,7 @@ public class NodeStepTest {
 	@Test
 	public void anotherChangeEndsTheList() throws Exception {
 		List<Step> others = new ArrayList<Step>(Arrays.asList(
-				() -> editor.getModelTree().getCommands().rename(cooling, "Cooling2"),
+				() -> editor.getModelTree().getCommands().addNode(Part.RESIDENT, cooling.getMFrag()),
 				() -> editor.getEvidenceCommands().remove(cooling.getRandomVariableFindingList().get(0)),
 				() -> editor.getController().insertDomainMFrag(),
 				() -> editor.getController().deleteMFrag(cooling.getMFrag())));

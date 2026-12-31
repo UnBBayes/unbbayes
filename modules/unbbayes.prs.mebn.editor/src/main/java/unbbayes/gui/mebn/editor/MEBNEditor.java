@@ -1040,32 +1040,28 @@ public class MEBNEditor extends JPanel {
 			if (problem != null) {
 				return problem;
 			}
+			flushDescription();
 			String before = RenameField.nameOf(element);
-			Node node = element instanceof ResidentNode || element instanceof OrdinaryVariable ? (Node) element : null;
-			OpenTables open = node == null ? null : dock.tableWith(node, name);
-			LpdRename tables;
-			try {
-				tables = controller.rename(element, name);
-			} catch (DuplicatedNameException e) {
-				return words.get("nameTaken", name);
-			} catch (ReservedWordException e) {
-				return words.get("nameReserved", name);
+			Map<ResidentNode, String> tablesBefore = scripts();
+			String textBefore = element instanceof Node ? ((Node) element).getDescription() : null;
+			Renamed renamed = renameTo(element, name, true);
+			if (renamed.problem != null) {
+				return renamed.problem;
 			}
-			if (node != null) {
-				if (open != null) {
-					open.apply();
-					dock.getTable().getScript().forgetHistory(); // it has the old name
-				}
-				dock.refresh(); // at once: until it reads the new script, the old one would look typed
-				String message = TablesLeft.message(before, node, tables.getLeft(),
-						open == null ? Collections.<ResidentNode>emptyList() : open.getLeft());
-				if (message != null) {
-					SwingUtilities.invokeLater(() -> warn.accept(message)); // the name's field is still closing
-				}
+			String after = RenameField.nameOf(element);
+			String said = words.get("renamed", before, after)
+					+ (renamed.tables == 0 ? "" : " " + words.count("tablesChanged", renamed.tables));
+			if (after.equals(before)) {
+				status.setText(said);
+				return null;
 			}
-			int changed = tables == null ? 0 : tables.getChanged().size();
-			status.setText(words.get("renamed", before, RenameField.nameOf(element))
-					+ (changed == 0 ? "" : " " + words.count("tablesChanged", changed)));
+			Map<ResidentNode, String> tablesAfter = scripts();
+			String textAfter = element instanceof Node ? ((Node) element).getDescription() : null;
+			canvas.addStep(new ChangeStep(words.get("stepRename", before, after), said, element,
+					() -> renameAgain(element, before, tablesBefore, textBefore),
+					() -> renameAgain(element, after, tablesAfter, textAfter), MEBNEditor.this::restored));
+			controller.editedByStep();
+			canvas.offerUndo(said);
 			return null;
 		}
 
@@ -1870,6 +1866,68 @@ public class MEBNEditor extends JPanel {
 		} else {
 			open(element);
 		}
+	}
+
+	/** @return the table of every resident node, as it is written */
+	private Map<ResidentNode, String> scripts() {
+		Map<ResidentNode, String> scripts = new IdentityHashMap<>();
+		controller.residents().forEach(node -> scripts.put(node, node.getTableFunction()));
+		return scripts;
+	}
+
+	/** What a rename did: why it didn't happen, or how many tables have the new name too. */
+	private static class Renamed {
+		private final String problem;
+		private final int tables;
+
+		Renamed(String problem, int tables) {
+			this.problem = problem;
+			this.tables = tables;
+		}
+	}
+
+	/** Gives an element another name, with its tables and the text of an open one. The steps of <i>Undo</i> stay. */
+	private Renamed renameTo(Object element, String name, boolean tell) {
+		String before = RenameField.nameOf(element);
+		Node node = element instanceof ResidentNode || element instanceof OrdinaryVariable ? (Node) element : null;
+		OpenTables open = node == null ? null : dock.tableWith(node, name);
+		boolean forGood = controller.isEditedForGood();
+		LpdRename tables;
+		try {
+			tables = controller.rename(element, name);
+		} catch (DuplicatedNameException e) {
+			return new Renamed(words.get("nameTaken", name), 0);
+		} catch (ReservedWordException e) {
+			return new Renamed(words.get("nameReserved", name), 0);
+		}
+		controller.keepSteps(forGood);
+		if (node != null) {
+			if (open != null) {
+				open.apply();
+				dock.getTable().getScript().forgetHistory(); // it has the old name
+			}
+			dock.refresh(); // at once: until it reads the new script, the old one would look typed
+			// after Undo or Redo the model's tables are given back as they were, but not what is typed in an open one
+			String message = TablesLeft.message(before, node, tell ? tables.getLeft() : Collections.<ResidentNode>emptyList(),
+					open == null ? Collections.<ResidentNode>emptyList() : open.getLeft());
+			if (message != null) {
+				SwingUtilities.invokeLater(() -> warn.accept(message)); // the name's field is still closing
+			}
+		}
+		return new Renamed(null, tables == null ? 0 : tables.getChanged().size());
+	}
+
+	/** Gives back a name that the element had, with the tables and the text as they were written then. */
+	private void renameAgain(Object element, String name, Map<ResidentNode, String> tables, String text) {
+		Renamed renamed = renameTo(element, name, false);
+		if (renamed.problem != null) {
+			throw new IllegalStateException(renamed.problem); // the name was the element's, so nothing else can have it
+		}
+		tables.forEach((node, script) -> node.setTableFunction(script));
+		if (element instanceof Node) {
+			((Node) element).setDescription(text);
+		}
+		dock.refresh();
 	}
 
 	/** Shows a node that <i>Undo</i> or <i>Redo</i> changed. */
