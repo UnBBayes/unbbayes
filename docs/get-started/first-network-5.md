@@ -8,6 +8,10 @@ In about ten minutes you open a small medical network, say what you observed, re
 change, and build a network of your own. You need [UnBBayes 5 installed](install.md). It opens with the new
 window by default.
 
+!!! note "UnBBayes 5.0 isn't out yet"
+    This page is for the new window of UnBBayes 5.0, which isn't released yet.
+    <!-- Remove this box before the 5.0.0 tag (#5136). -->
+
 <!-- tutorial-test: unbbayes.docs.FirstNetwork5PageTest -->
 
 !!! success "Checked by a test"

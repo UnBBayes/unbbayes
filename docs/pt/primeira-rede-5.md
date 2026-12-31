@@ -8,6 +8,10 @@ Em uns dez minutos você abre uma pequena rede médica, diz o que observou, vê 
 monta uma rede sua. Você precisa do [UnBBayes 5 instalado](instalar.md). Ele abre com a janela nova. Os
 nomes dos nós e dos estados deste exemplo estão em inglês.
 
+!!! note "O UnBBayes 5.0 ainda não saiu"
+    Esta página é sobre a janela nova do UnBBayes 5.0, que ainda não foi lançado.
+    <!-- Retire este quadro antes da tag 5.0.0 (#5136). -->
+
 <!-- tutorial-test: unbbayes.docs.FirstNetwork5PageTest -->
 
 !!! success "Verificado por um teste"
@@ -25,8 +29,8 @@ o câncer de pulmão e a bronquite mais prováveis. Um raio X do tórax não sep
 Na página **Início**, em **Experimente um exemplo**, clique em **Clínica torácica**. Ele abre como uma cópia,
 em **Crenças**: cada nó já mostra a probabilidade de cada estado.
 
-![A rede da clínica em Crenças: oito nós, cada um com uma barra para yes e no](../assets/tutorials/first-network-5/light/1-beliefs.png#only-light)
-![A rede da clínica em Crenças: oito nós, cada um com uma barra para yes e no](../assets/tutorials/first-network-5/dark/1-beliefs.png#only-dark)
+![A rede da clínica em Crenças: oito nós, cada um com uma barra para yes e no](../assets/tutorials/first-network-5-pt/light/1-beliefs.png#only-light)
+![A rede da clínica em Crenças: oito nós, cada um com uma barra para yes e no](../assets/tutorials/first-network-5-pt/dark/1-beliefs.png#only-dark)
 
 ## 2. Diga o que observou
 
@@ -34,14 +38,14 @@ Clique em um estado de um nó para dizer que o observou. Os outros números muda
 
 1. Em **Positive X-ray?** (raio X positivo), clique em **yes**.
 
-![Raio X observado como yes: o câncer de pulmão sobe para 48,9 %](../assets/tutorials/first-network-5/light/2-x-ray.png#only-light)
-![Raio X observado como yes: o câncer de pulmão sobe para 48,9 %](../assets/tutorials/first-network-5/dark/2-x-ray.png#only-dark)
+![Raio X observado como yes: o câncer de pulmão sobe para 48,9 %](../assets/tutorials/first-network-5-pt/light/2-x-ray.png#only-light)
+![Raio X observado como yes: o câncer de pulmão sobe para 48,9 %](../assets/tutorials/first-network-5-pt/dark/2-x-ray.png#only-dark)
 
 2. Em **Dyspnoea?**, clique em **yes**.
 3. Em **Visit to Asia?** (visita à Ásia), clique em **yes**.
 
-![Três observações, listadas à esquerda: tuberculose 39,2 %, câncer 44,4 %](../assets/tutorials/first-network-5/light/3-three-observations.png#only-light)
-![Três observações, listadas à esquerda: tuberculose 39,2 %, câncer 44,4 %](../assets/tutorials/first-network-5/dark/3-three-observations.png#only-dark)
+![Três observações, listadas à esquerda: tuberculose 39,2 %, câncer 44,4 %](../assets/tutorials/first-network-5-pt/light/3-three-observations.png#only-light)
+![Três observações, listadas à esquerda: tuberculose 39,2 %, câncer 44,4 %](../assets/tutorials/first-network-5-pt/dark/3-three-observations.png#only-dark)
 
 A probabilidade de *yes* depois de cada passo:
 
@@ -67,8 +71,8 @@ todas.
 Clique em **Modelo**, no alto à esquerda. É ali que se edita a rede. Clique em um nó para ver o nome e os
 estados à direita, e aperte **Editar tabela** para ver os números abaixo do desenho.
 
-![A mesma rede em Modelo: o desenho e as ferramentas de edição](../assets/tutorials/first-network-5/light/4-model.png#only-light)
-![A mesma rede em Modelo: o desenho e as ferramentas de edição](../assets/tutorials/first-network-5/dark/4-model.png#only-dark)
+![A mesma rede em Modelo: o desenho e as ferramentas de edição](../assets/tutorials/first-network-5-pt/light/4-model.png#only-light)
+![A mesma rede em Modelo: o desenho e as ferramentas de edição](../assets/tutorials/first-network-5-pt/dark/4-model.png#only-dark)
 
 ## 4. Monte uma rede sua
 
@@ -83,19 +87,19 @@ Bastam dois nós: fumar e câncer de pulmão.
 5. Escolha **Seleção**, clique em *Câncer de pulmão* e aperte **Editar tabela**. Digite estes números; cada
    coluna deve somar 1.
 
-| Câncer de pulmão | Fumante: yes | Fumante: no |
+| Câncer de pulmão | Fumante: sim | Fumante: não |
 |---|---:|---:|
-| yes | 0.1 | 0.01 |
-| no | 0.9 | 0.99 |
+| sim | 0,1 | 0,01 |
+| não | 0,9 | 0,99 |
 
-![A tabela do segundo nó, com uma coluna para cada estado do primeiro](../assets/tutorials/first-network-5/light/5-table.png#only-light)
-![A tabela do segundo nó, com uma coluna para cada estado do primeiro](../assets/tutorials/first-network-5/dark/5-table.png#only-dark)
+![A tabela do segundo nó, com uma coluna para cada estado do primeiro](../assets/tutorials/first-network-5-pt/light/5-table.png#only-light)
+![A tabela do segundo nó, com uma coluna para cada estado do primeiro](../assets/tutorials/first-network-5-pt/dark/5-table.png#only-dark)
 
-6. Aperte **Ver crenças**. Com *Fumante* em 50 % e 50 %, **Câncer de pulmão** mostra yes 5,5 %, o mesmo da
+6. Aperte **Ver crenças**. Com *Fumante* em 50 % e 50 %, **Câncer de pulmão** mostra sim 5,5 %, o mesmo da
    rede da clínica.
 
-![Os dois nós em Crenças: yes 5,5 %](../assets/tutorials/first-network-5/light/6-built.png#only-light)
-![Os dois nós em Crenças: yes 5,5 %](../assets/tutorials/first-network-5/dark/6-built.png#only-dark)
+![Os dois nós em Crenças: sim 5,5 %](../assets/tutorials/first-network-5-pt/light/6-built.png#only-light)
+![Os dois nós em Crenças: sim 5,5 %](../assets/tutorials/first-network-5-pt/dark/6-built.png#only-dark)
 
 7. Aperte **Salvar** e dê ao arquivo um nome terminado em `.net`.
 
