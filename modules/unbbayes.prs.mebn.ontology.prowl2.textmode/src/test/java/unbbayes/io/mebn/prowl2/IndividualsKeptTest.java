@@ -112,6 +112,50 @@ public class IndividualsKeptTest {
 		assertEquals(answer, ask());
 	}
 
+	/** A question before any save follows a renamed individual, like after saving (#5107). */
+	@Test
+	public void aQuestionFollowsARenamedIndividualBeforeAnySave() throws Exception {
+		String answer = ask();
+		rename("Rpt1", "Rpt1b");
+
+		assertEquals("asked, renamed, asked", answer, ask());
+
+		open();
+		rename("Rpt1", "Rpt1b");
+		assertEquals("renamed, first question", answer, ask());
+
+		saveAndOpen();
+		assertEquals("saved and opened", answer, ask());
+	}
+
+	/** A deleted individual no longer counts in a question, and Undo brings back what the ontology said about it (#5107). */
+	@Test
+	public void aQuestionFollowsADeletedIndividualBeforeAnySave() throws Exception {
+		Set<String> facts = facts();
+		String with = ask();
+		ObjectEntityInstance report = individual("Rpt1");
+		ObjectEntity entity = report.getInstanceOf();
+		new ModelController(model).removeEntityInstance(report);
+
+		String without = ask();
+		saveAndOpen();
+		assertEquals("as after saving and opening", ask(), without);
+		assertTrue("the report no longer counts", !with.equals(without));
+
+		open();
+		ask();
+		new ModelController(model).removeEntityInstance(individual("Rpt1"));
+		ask();
+		new ModelController(model).createEntityInstance(model.getObjectEntityContainer().getObjectEntityByName(entity.getName()), "Rpt1");
+		ask();
+		saveAndOpen();
+		Set<String> got = facts();
+		Set<String> lost = new TreeSet<>(facts);
+		lost.removeAll(got);
+		got.removeAll(facts);
+		assertEquals("", (lost + " " + got).replaceAll("http[^#]*#", "").replace("[] []", ""));
+	}
+
 	/** What an imported ontology says can't be changed from the model, so the save says so and writes nothing. */
 	@Test
 	public void anIndividualThatAnImportStatesIsNotRenamed() throws Exception {

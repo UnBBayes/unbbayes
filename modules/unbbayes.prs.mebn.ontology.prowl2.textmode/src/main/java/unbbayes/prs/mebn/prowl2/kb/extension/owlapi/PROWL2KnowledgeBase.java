@@ -93,6 +93,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 */
 	@Override
 	public void createGenerativeKnowledgeBase(MultiEntityBayesianNetwork mebn) {
+		followIndividuals(mebn);
 		super.createGenerativeKnowledgeBase(mebn);
 		if (mebn == null || mebn == mtheoryWithOntologyFindings) {
 			return;
@@ -109,6 +110,27 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			}
 		}
 		removed.forEach(one -> one.getNode().getRandomVariableFindingList().removeIf(one::equals));
+	}
+
+	/** Lets the ontology know of the individuals that the user renamed or deleted since it was last read or saved. */
+	private void followIndividuals(MultiEntityBayesianNetwork mebn) {
+		if (mebn == null || !(mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator)) {
+			return;
+		}
+		OWLReasoner reasoner = ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor()).getOWLReasoner();
+		if (reasoner == null) {
+			return;
+		}
+		OWLAPICompatiblePROWL2IO.followIndividualsBeforeQuestion(mebn, reasoner.getRootOntology());
+		// an observation about a deleted individual is not one, as in the saved model
+		Set<ObjectEntityInstance> deleted = RemovedObservations.of(mebn).getIndividuals();
+		mebn.getDomainResidentNodes().forEach(node -> node.getRandomVariableFindingList()
+				.removeIf(one -> Arrays.stream(one.getArguments())
+						.anyMatch(argument -> deleted.contains(argument) && !argument.getInstanceOf().getInstanceList().contains(argument))));
+		reasoner.flush();
+		setDefaultMEBN(mebn);
+		setIsToResetCache(true); // or a renamed or deleted individual is still found in what was read before
+		resetCache();
 	}
 
 	/** A fact about an entity that the model doesn't have, such as after Clear, gives no observation. */

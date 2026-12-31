@@ -85,7 +85,7 @@ public class OntologyFollowsObservationsTest {
 		assertEquals(facts, facts());
 	}
 
-	/** The ontology keeps the individual of an entity that was renamed, so nothing is stated twice or left behind. */
+	/** The individual of a renamed entity is renamed with it (#5107), so nothing is stated twice or left behind. */
 	@Test
 	public void aRenamedEntityLeavesNoFactBehind() throws Exception {
 		answer();
@@ -94,21 +94,25 @@ public class OntologyFollowsObservationsTest {
 		controller().renameEntityInstance(region, "North");
 		controller().takeOutRemovedFindings();
 		save();
-		assertEquals("renamed", facts, facts());
+		Set<String> renamed = new TreeSet<String>();
+		facts.forEach(fact -> renamed.add(fact.replace("#Rgn1>", "#North>")));
+		assertEquals("renamed", renamed, facts());
 		RandomVariableFinding terrain = finding("TerrainType", "North");
 		controller().removeFinding(terrain);
 		controller().takeOutRemovedFindings();
 		assertEquals("removed after the rename", facts.size() - 1, facts().size());
 		controller().addFinding(terrain.getNode(), terrain.getArguments(), terrain.getState());
 		save();
-		assertEquals("added back", facts, facts());
+		assertEquals("added back", renamed, facts());
 		controller().removeFinding(finding("TerrainType", "North"));
 		controller().renameEntityInstance(region, "South");
 		controller().takeOutRemovedFindings();
 		assertEquals("removed, then renamed", facts.size() - 1, facts().size());
 		controller().addFinding(terrain.getNode(), terrain.getArguments(), terrain.getState());
 		save();
-		assertEquals("added after the rename", facts, facts());
+		Set<String> south = new TreeSet<String>();
+		facts.forEach(fact -> south.add(fact.replace("#Rgn1>", "#South>")));
+		assertEquals("added after the rename", south, facts());
 	}
 
 	/** The record isn't emptied: a removal is dealt with once, and what the user states again in the ontology stays. */
@@ -507,7 +511,9 @@ public class OntologyFollowsObservationsTest {
 		model.getObjectEntityContainer().getEntityInstanceByName("Rgn1").setName("North");
 		model.getDomainResidentNode("TerrainType").setName("GroundType");
 		save();
-		assertTrue(ontology().containsAxiom(commented));
+		// the individual is renamed with its entity (#5107), and the comment stays on what is said about it
+		assertTrue(ontology().getAxioms(AxiomType.OBJECT_PROPERTY_ASSERTION).stream()
+				.anyMatch(axiom -> axiom.toString().contains("#North>") && axiom.toString().contains("seen from the air")));
 	}
 
 	@Test

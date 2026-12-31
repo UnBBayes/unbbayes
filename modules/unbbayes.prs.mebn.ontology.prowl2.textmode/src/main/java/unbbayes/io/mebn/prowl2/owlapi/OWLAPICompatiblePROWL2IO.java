@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -4425,6 +4426,7 @@ public class OWLAPICompatiblePROWL2IO
 		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
 			present.addAll(entity.getInstanceList());
 		}
+		bringBack(mebn, ontology, present);
 
 		Map<ObjectEntityInstance, IRI> renamed = new IdentityHashMap<ObjectEntityInstance, IRI>();
 		Set<IRI> deleted = new HashSet<IRI>();
@@ -4464,7 +4466,13 @@ public class OWLAPICompatiblePROWL2IO
 
 		if (!deleted.isEmpty()) {
 			OWLEntityRemover remover = new OWLEntityRemover(Collections.singleton(ontology));
-			deleted.forEach(iri -> manager.getOWLDataFactory().getOWLNamedIndividual(iri).accept(remover));
+			deleted.forEach(iri -> {
+				OWLNamedIndividual gone = manager.getOWLDataFactory().getOWLNamedIndividual(iri);
+				// kept in case the user brings the individual back
+				DELETED.computeIfAbsent(manager, o -> new HashMap<IRI, Set<OWLAxiom>>()).put(iri,
+						ontology.referencingAxioms(gone, Imports.EXCLUDED).collect(Collectors.toSet()));
+				gone.accept(remover);
+			});
 			manager.applyChanges(remover.getChanges());
 		}
 		Map<IRI, IRI> moves = new LinkedHashMap<IRI, IRI>();
@@ -4500,6 +4508,46 @@ public class OWLAPICompatiblePROWL2IO
 				used.add(instance.getName());
 			}
 			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, instance, wanted);
+		}
+	}
+
+	/** What the ontology said about each individual that was taken out of it because the user deleted it. */
+	private static final Map<OWLOntologyManager, Map<IRI, Set<OWLAxiom>>> DELETED = Collections
+			.synchronizedMap(new WeakHashMap<OWLOntologyManager, Map<IRI, Set<OWLAxiom>>>());
+
+	/** Puts back what the ontology said about a deleted individual that the model has again, such as after <i>Undo</i>. */
+	private void bringBack(MultiEntityBayesianNetwork mebn, OWLOntology ontology, Set<ObjectEntityInstance> present) {
+		Map<IRI, Set<OWLAxiom>> kept = DELETED.get(ontology.getOWLOntologyManager());
+		if (kept == null) {
+			return;
+		}
+		Map<Object, IRI> iriMap = ((IRIAwareMultiEntityBayesianNetwork) mebn).getIriMap();
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		for (Iterator<Map.Entry<IRI, Set<OWLAxiom>>> it = kept.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<IRI, Set<OWLAxiom>> entry = it.next();
+			String name = this.extractName(manager.getOWLDataFactory().getOWLNamedIndividual(entry.getKey()));
+			for (ObjectEntityInstance instance : present) {
+				if (instance.getName().equals(name) && (iriMap.get(instance) == null || iriMap.get(instance).equals(entry.getKey()))) {
+					manager.addAxioms(ontology, entry.getValue());
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, instance, entry.getKey());
+					it.remove();
+					break;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Does before a question what a save does with renamed and deleted individuals, so that the answer is the one that the saved
+	 * model gives (#5107).
+	 *
+	 * @throws IllegalStateException with the reason, if the ontology can't follow the change
+	 */
+	public static void followIndividualsBeforeQuestion(MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
+		try {
+			((OWLAPICompatiblePROWL2IO) newInstance()).followIndividuals(mebn, ontology);
+		} catch (IOMebnException e) {
+			throw new IllegalStateException(e.getMessage(), e);
 		}
 	}
 
