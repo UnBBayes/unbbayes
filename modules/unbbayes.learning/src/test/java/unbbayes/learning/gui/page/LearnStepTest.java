@@ -10,6 +10,10 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -323,7 +327,43 @@ public class LearnStepTest {
 		click(step, "method.TABU");
 		type(step, LearningSetting.EQUIVALENT_ROWS, "1,000");
 
-		assertEquals("Rows that the prior is worth: A number more than 0.", step.problem());
+		assertEquals("Rows that the prior is worth: Write thousands without a comma or a point: 1000.", step.problem());
+	}
+
+	/** With a column that counts the rows, the rows are the cases, not the lines of the file. */
+	@Test
+	public void theStatusCountsTheCasesAndSaysOneInTheSingular() throws IOException {
+		assertEquals("Ready to learn from 10,000 rows.", stepOnCounts("x y 9999", "y x 1").status());
+		assertEquals("Ready to learn from 1 row.", stepOnCounts("x y 1").status());
+	}
+
+	private static LearnStep stepOnCounts(String... lines) throws IOException {
+		File file = File.createTempFile("counts", ".txt");
+		file.deleteOnExit();
+		List<String> text = new ArrayList<String>(Arrays.asList(lines));
+		text.add(0, "a b count");
+		Files.write(file.toPath(), text, StandardCharsets.UTF_8);
+		LearningData data = LearningData.from(file).countColumn("count").read();
+		LearnStep step = new LearnStep(WORDS, () -> LearningRequest.of(data));
+		step.choices.method = LearningMethod.HILL_CLIMBING;
+		return step;
+	}
+
+	/** A thousand written with its separator is refused saying how to write it. */
+	@Test
+	public void thousandsAreWrittenWithoutSeparators() {
+		LearnStep step = step();
+		for (String text : new String[] { "1,000", "1 000" }) {
+			type(step, LearningSetting.RESAMPLES, text);
+			assertTrue(step.problem(), step.problem().endsWith("Write thousands without a comma or a point: 1000."));
+		}
+		LearnStep portuguese = new LearnStep(ResourceBundle.getBundle(PageResources.class.getName(), new Locale("pt")),
+				data("x x x", "y y y", "x y x"));
+		type(portuguese, LearningSetting.RESAMPLES, "1.000");
+		assertTrue(portuguese.problem(), portuguese.problem().endsWith("sem ponto nem v\u00edrgula: 1000."));
+		// there the comma is the decimal separator: 1,500 may mean 1.5, so 1500 is not proposed
+		type(portuguese, LearningSetting.RESAMPLES, "1,500");
+		assertTrue(portuguese.problem(), portuguese.problem().endsWith("sem ponto nem v\u00edrgula."));
 	}
 
 	@Test
