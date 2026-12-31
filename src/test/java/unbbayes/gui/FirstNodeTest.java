@@ -559,9 +559,39 @@ public class FirstNodeTest {
 		network.addNode(plain);
 		open("new", new FlatLightLaf(), network);
 		select(other);
-		EdtTestSupport.runOnEdt(() -> assertTrue("row", window.getNetWindowEdition().getJtbState().isVisible()));
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("row", window.getNetWindowEdition().getJtbState().isVisible());
+			window.getGraphPane().showNode(plain); // Values follows a click, not a frame
+			window.getGraphPane().showNode(other);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			java.awt.Component values = named(window, "values");
+			assertTrue("its Values are in the row", values.getParent() == window.getNetWindowEdition().getJtbState() && values.isShowing());
+		});
 		select(plain);
 		EdtTestSupport.runOnEdt(() -> assertFalse("no row", window.getNetWindowEdition().getJtbState().isVisible()));
+	}
+
+	/** The panel that came by itself still goes with Enter when a second node is placed before it was closed (#4851). */
+	@Test
+	public void aSecondNewNodeLeavesThePanelOneThatOpenedByItself() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		narrow();
+		addTheFirstNode();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().setAction(GraphAction.CREATE_PROBABILISTIC_NODE);
+			click(window.getGraphPane(), 100, 100);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(2, network.getNodeCount());
+			type("Second");
+			assertFalse("Enter closes it", isPanelOpen());
+		});
 	}
 
 	/** A frame around another node doesn't leave <i>Values</i> with the node that was clicked before (#4851). */

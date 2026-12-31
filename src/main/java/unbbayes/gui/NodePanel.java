@@ -207,6 +207,10 @@ final class NodePanel extends JPanel {
 	}
 
 	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
+	/** Where the choice of Values sits in the panel, and the choice; see {@link #takeValuesBack}. */
+	private Component valuesChoice;
+	private JPanel valuesHolder;
+
 	/**
 	 * Puts <i>Values</i>, the choice <i>States</i> or <i>A number</i>, above the states (#4851). The line takes no room while the
 	 * choice is hidden, as it is for a node whose values can't be changed here.
@@ -234,7 +238,18 @@ final class NodePanel extends JPanel {
 		start.setOpaque(false);
 		start.add(choice, BorderLayout.LINE_START);
 		line.add(start, BorderLayout.CENTER);
+		valuesChoice = choice;
+		valuesHolder = start;
 		valuesPlace.add(left(line));
+	}
+
+	/**
+	 * Takes the choice of <i>Values</i> back into the panel, after the row had it for a node the panel does not edit (#4851).
+	 */
+	void takeValuesBack() {
+		if (valuesHolder != null && valuesChoice.getParent() != valuesHolder) {
+			valuesHolder.add(valuesChoice, BorderLayout.LINE_START);
+		}
 	}
 
 	/**

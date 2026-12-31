@@ -222,9 +222,7 @@ final class ModelColumns extends EditorColumns {
 
 	/** Puts the selected node, or else the network, in the panel; another node opens a panel that was closed. */
 	private void describe(Node one) {
-		if (one != panelNode) {
-			openedForNaming = false;
-		}
+		// openedForNaming stays: a second new node is described before startNaming, and the panel is still there by itself
 		about.show(one);
 		nodePanel.setTitle(one == null ? null : about.shapeOf(one), about.titleOf(one));
 		if (one != panelNode && one != null && !isPanelFolded()) { // in a narrow window it would lie over the canvas

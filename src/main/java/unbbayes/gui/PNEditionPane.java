@@ -2227,6 +2227,19 @@ public class PNEditionPane extends JPanel {
 			jtbState.setVisible(row);
 			topPanel.revalidate();
 		}
+		if (modelColumns == null) {
+			return;
+		}
+		// the panel does not show such a node, so its Values choice goes with the row
+		Component values = numbers.getValues();
+		if (selected != null && !NodePanel.editsAllOf(selected)) {
+			if (values.getParent() != jtbState) {
+				jtbState.add(values, jtbState.getComponentIndex(btnAddState)); // where the classic window has it
+				jtbState.revalidate();
+			}
+		} else {
+			modelColumns.getAboutNode().takeValuesBack();
+		}
 	}
 
 	/** Puts the canvas in this pane, in the window of Core 5.0 with its tools above it. */
