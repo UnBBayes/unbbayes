@@ -271,7 +271,7 @@ public class KnownOnThePageTest {
 		for (int pass = 0; pass < 4; pass++) {
 			layout(window);
 		}
-		BufferedImage image = new BufferedImage(width, 720, BufferedImage.TYPE_INT_RGB);
+		BufferedImage image = new BufferedImage(width, tall, BufferedImage.TYPE_INT_RGB);
 		java.awt.Graphics2D g = image.createGraphics();
 		window.printAll(g);
 		g.dispose();
