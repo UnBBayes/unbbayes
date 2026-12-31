@@ -709,6 +709,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				
 				List<Argument> argumentList = byNumber(randomVariableFinding.getNode());
 				Collection<OWLAxiom> nTupleAxioms = new ArrayList<OWLAxiom>();		// set of axioms for this n-tuple
+				// the individual is found again by this and what is said about it, whatever its name
+				nTupleAxioms.add(factory.getOWLClassAssertionAxiom(factory.getOWLThing(), nTupleIndividual));
 				for (int i = 0; i < argumentList.size(); i++) {
 					Argument argument = argumentList.get(i);
 					
@@ -834,6 +836,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// extract the OWL properties associated with each argument by isSubjectIn and isObjectOf
 			List<Argument> argumentList = byNumber(randomVariableFinding.getNode());
 			Collection<OWLAxiom> nTupleAxioms = new ArrayList<OWLAxiom>();		// set of axioms for this n-tuple
+			// the individual is found again by this and what is said about it, whatever its name
+			nTupleAxioms.add(factory.getOWLClassAssertionAxiom(factory.getOWLThing(), nTupleIndividual));
 			for (int i = 0; i < argumentList.size(); i++) {
 				Argument argument = argumentList.get(i);
 				

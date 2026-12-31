@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
 import java.util.Set;
@@ -23,6 +24,7 @@ import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLObjectPropertyAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
+import org.semanticweb.owlapi.util.SimpleIRIMapper;
 
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.mebn.UbfIO2;
@@ -157,6 +159,27 @@ public class OntologyFollowsObservationsTest {
 		assertEquals("Fast", finding("MTI", "Rpt1", "T0").getState().getName());
 	}
 
+	/** Under the user's own name, a group is found only by what is said about it. */
+	@Test
+	public void aGroupUnderTheUsersOwnNameIsNotWrittenAgainAndComesOut() throws Exception {
+		File owl = new File(ubf.getParentFile(), "VehicleIdentification.owl");
+		String text = new String(Files.readAllBytes(owl.toPath()), StandardCharsets.UTF_8);
+		Files.write(owl.toPath(), text.replace("FINDING_MTI_Rpt1_T0_Slow", "reading1").getBytes(StandardCharsets.UTF_8));
+		reopen();
+		Set<String> facts = facts();
+		assertTrue(facts.toString().contains("#reading1>"));
+		answer();
+		assertEquals(facts, facts());
+		controller().removeFinding(finding("MTI", "Rpt1", "T0"));
+		answer();
+		save();
+		assertTrue(facts().stream().noneMatch(fact -> fact.contains("#reading1>")));
+		reopen();
+		answer();
+		assertTrue(model.getDomainResidentNode("MTI").getRandomVariableFindingList().stream()
+				.noneMatch(one -> one.getArguments()[0].getName().endsWith("Rpt1") && one.getArguments()[1].getName().endsWith("T0")));
+	}
+
 	/** A true-or-false property. */
 	@Test
 	public void aRemovedTrueOrFalseObservationStaysRemoved() throws Exception {
@@ -185,6 +208,8 @@ public class OntologyFollowsObservationsTest {
 		OWLOntologyManager manager = ontology().getOWLOntologyManager();
 		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
 		IRI imported = IRI.create("http://example.org/terrain");
+		// a manager with mappers needs one for an ontology that it makes, or it looks for it on the web
+		manager.addIRIMapper(new SimpleIRIMapper(imported, IRI.create(new File(ubf.getParentFile(), "terrain.owl"))));
 		manager.addAxiom(manager.createOntology(imported), stated);
 		manager.applyChange(new AddImport(ontology(), manager.getOWLDataFactory().getOWLImportsDeclaration(imported)));
 		manager.removeAxiom(ontology(), stated);
