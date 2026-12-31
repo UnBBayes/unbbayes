@@ -14,10 +14,10 @@ package unbbayes.gui;
 public enum WindowStyle {
 	/** The window of UnBBayes 4.x. */
 	CLASSIC,
-	/** The window of Core 5.0, still being built. */
+	/** The window of Core 5.0, which opens unless the classic one is asked for. */
 	NEW;
 
-	/** System property that chooses the window: {@code new} or {@code classic}. */
+	/** System property that chooses the window: {@code new}, the default, or {@code classic}. */
 	public static final String PROPERTY = "unbbayes.window";
 
 	/** The window to use, from the {@link #PROPERTY} system property. */
@@ -26,13 +26,13 @@ public enum WindowStyle {
 	}
 
 	/**
-	 * Picks the window from the raw setting, ignoring case and spaces around it. An unknown value means
-	 * {@link #CLASSIC} rather than an error, so a typo never stops the application starting.
+	 * Picks the window from the raw setting, ignoring case and spaces around it. No value, or an unknown one, means
+	 * {@link #NEW}, so a typo never stops the application starting.
 	 *
 	 * @param value value of the {@link #PROPERTY} system property, may be null
 	 * @return the window to use, never null
 	 */
 	static WindowStyle resolve(String value) {
-		return value != null && NEW.name().equalsIgnoreCase(value.trim()) ? NEW : CLASSIC;
+		return value != null && CLASSIC.name().equalsIgnoreCase(value.trim()) ? CLASSIC : NEW;
 	}
 }

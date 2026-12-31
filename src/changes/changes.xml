@@ -504,6 +504,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4932">
 				Plug-in MLN 1.0.10: Marginal inference in the MLN plug-in lists every query atom: before, atoms that no formula could make true from the evidence were left out without a word, although their probability is not 0. An atom that no sample made true is listed at 0%. changes.xml: fix (4932)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2995">
+				UnBBayes now opens the new window. For the classic one, start it with the Java option `-Dunbbayes.window=classic`: `JAVA_OPTS="-Dunbbayes.window=classic" ./unbbayes.sh`, or on Windows `set JAVA_OPTS=-Dunbbayes.window=classic` and then `unbbayes.bat`. (2995)
+			</action>
 		</release>
 
 		<release version="4.54.2" date="unreleased" description="Changes after 4.54.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
