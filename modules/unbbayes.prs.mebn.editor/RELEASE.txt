@@ -1,0 +1,5 @@
+UNBBAYES PLUGIN - MEBN EDITOR VERSION 2.0.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+The editor's version is always MEBN's: it is delivered in the MEBN plug-in's download (#2967), released with UnBBayes 5.0.0.
+What changed in it is in the MEBN plug-in's release notes.

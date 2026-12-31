@@ -477,6 +477,33 @@
 			<action dev="Rommel Carvalho" type="fix" issue="5029">
 				Explanation phrases has clearer words in both languages (Kind of evidence, Complementary, Excluding, None (not shown)), its frame follows the theme, and Esc cancels. (5029)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4390">
+				Plug-in Gibbs Sampling 1.4.3: The **Chains** option of Gibbs sampling now says that with 1 chain nothing is checked, and that an answer can be wrong without a message when a table has zeros. Leave it at 4 unless you want to see that. (4390)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4411">
+				Plug-in MLN 1.0.10: MLN: **Infer** now uses the values that the **Parameters** tab shows, whichever button was clicked last, and also after UnBBayes is started again. Before, only **Save** gave a changed value to **Infer**, and only until UnBBayes closed. So with the values that come with MLN, **Infer** now always makes up to 100 tries for a MAP answer (`-maxTries`), where it made one before the first **Save**, and answers can differ. `-maxFlips` still has no effect. A value that isn't a number is now said in a message. (4411)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3096">
+				Plug-in MLN 1.0.10: MLN: the **Save** buttons of the evidence file and the query file, which did nothing, are gone. When no line of `parameters.txt` can be read, the window now says so and asks to take the file from the plug-in's ZIP again, and **Apply** and **Save** leave the file as it is. Before, the **Parameters** tab was empty without a message, and **Apply** emptied the file. (3096)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4572">
+				Plug-in MLN 1.0.10: MLN: the **Parameters** tab no longer shows `-maxFlips`, `-ActivateAll` and `Qualquer`. None had any effect, so answers are the same as before. A `parameters.txt` that still has them loads as before. (4572)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="663">
+				Plug-in MLN 1.0.10: MLN: the window says above an answer that the numbers are estimates and can be far off. (663)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4350">
+				Plug-in Likelihood Weighting 1.3.3: In a Java program, the file of samples that `backupSamplesToFile` writes has the probabilities that likelihood weighting calculates; with a finding, rare cases were missing from it and others were written too often, without a message. (4350)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4325">
+				Plug-in Likelihood Weighting 1.3.3: Second-order likelihood weighting now gives the right probabilities and standard deviations with findings: each drawn table counts as much as the findings speak for it, and a node shows the answer of all tables, not that of the last one. Before, a rare cause or small counts could give a far wrong answer. (4325)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4572">
+				Plug-in MLN 1.0.10: MLN: Infer now takes 1,000 samples for marginal probabilities instead of 20, so the answers are no longer multiples of 5 % and are on average closer to the right ones. A single probability can still be about 20 points off. Large networks take a little longer. To keep 20, set -mcsatSamples in the Parameters tab. (4572)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4932">
+				Plug-in MLN 1.0.10: Marginal inference in the MLN plug-in lists every query atom: before, atoms that no formula could make true from the evidence were left out without a word, although their probability is not 0. An atom that no sample made true is listed at 0%. changes.xml: fix (4932)
+			</action>
 		</release>
 
 		<release version="4.54.2" date="unreleased" description="Changes after 4.54.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">

@@ -1,3 +1,12 @@
+UNBBAYES PLUGIN - GIBBS SIMULATION VERSION 1.4.3
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.4.2 (release/plugins-4.54.1-p6).
+
+BUG LIST
+Number	Request ID	Summary
+1	4390		The **Chains** option of Gibbs sampling now says that with 1 chain nothing is checked, and that an answer can be wrong without a message when a table has zeros. Leave it at 4 unless you want to see that.
+
 UNBBAYES PLUGIN - GIBBS SIMULATION VERSION 1.4.2
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
