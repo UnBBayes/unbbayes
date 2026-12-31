@@ -148,7 +148,8 @@
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the released core that a release of this plug-in is built with, from Maven Central (#2061, as metaphor in #2040);
 		     check-tag.sh plugins checks it equals the team tag's core -->
-		<unbbayes.core.release>4.53.0</unbbayes.core.release>
+		<!-- 5.0.0: it uses unbbayes.prs.SameName (#37), which core 4.53.0 doesn't have (#3358) -->
+		<unbbayes.core.release>5.0.0</unbbayes.core.release>
 		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
 		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
 		<unbbayes.core.version>4.55.0-SNAPSHOT</unbbayes.core.version>
