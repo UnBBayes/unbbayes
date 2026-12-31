@@ -14,6 +14,10 @@ import java.awt.image.BufferedImage;
 import java.awt.print.PageFormat;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -78,6 +82,14 @@ final class AnswerFiles {
 	private Consumer<JDialog> open = dialog -> dialog.setVisible(true);
 	private LongSupplier room = AnswerFiles::freeMemory;
 
+	private Encoder encode = ImageIO::write;
+
+	/** Writes an image to a file, as {@link ImageIO#write(java.awt.image.RenderedImage, String, File)} does. */
+	interface Encoder {
+		/** @return false if there is no writer for this ending */
+		boolean write(BufferedImage image, String ending, File file) throws IOException;
+	}
+
 	/** @param window what the dialogs belong to */
 	AnswerFiles(Words words, Component window, Host host) {
 		this.words = words;
@@ -128,10 +140,39 @@ final class AnswerFiles {
 		JFileChooser chooser = chooser("savePicture", name + ".png");
 		chooser.setFileFilter(new SimpleFileFilter(PICTURES.toArray(new String[0]), words.get("pictureFiles")));
 		save(chooser, file -> {
-			if (!PICTURES.contains(ending(file)) || !ImageIO.write(paint(picture), ending(file), file)) {
+			if (!PICTURES.contains(ending(file))) {
 				throw new IOException(words.get("savePictureEndings"));
 			}
+			writePicture(picture, file);
 		}, "png");
+	}
+
+	/**
+	 * Paints the picture and writes it beside the file first, so that a write that fails, for lack of memory or anything
+	 * else, leaves no broken file and keeps the one that was to be replaced (#3889).
+	 */
+	private void writePicture(JComponent picture, File file) throws IOException {
+		BufferedImage painted = paint(picture);
+		Path target = file.exists() ? file.toPath().toRealPath() : file.toPath().toAbsolutePath(); // a link stays a link
+		Path part = Files.createTempFile(target.getParent(), "picture", ".part");
+		try {
+			boolean written;
+			try {
+				written = encode.write(painted, ending(file), part.toFile());
+			} catch (OutOfMemoryError e) { // some formats need a second copy of the picture
+				throw tooLarge(picture, e);
+			}
+			if (!written) {
+				throw new IOException(words.get("savePictureEndings"));
+			}
+			try {
+				Files.move(part, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(part);
+		}
 	}
 
 	/**
@@ -315,6 +356,11 @@ final class AnswerFiles {
 	/** Answers instead of the file dialog, for tests. */
 	void setChoose(Function<JFileChooser, File> choose) {
 		this.choose = choose;
+	}
+
+	/** Changes what writes the picture, for tests. */
+	void setEncoder(Encoder encode) {
+		this.encode = encode;
 	}
 
 	/** Says how many bytes a picture may have, for tests. */
