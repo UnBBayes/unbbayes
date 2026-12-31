@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.editor;
 
 import unbbayes.prs.mebn.NodeNumber;
 import java.io.File;
+import java.io.IOException;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -79,6 +80,8 @@ import unbbayes.draw.UShapeLine;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
+import unbbayes.util.Debug;
+import unbbayes.gui.OpenedExample;
 import unbbayes.gui.PartKeys;
 import unbbayes.gui.SidePanel;
 import unbbayes.gui.StatusLine;
@@ -411,6 +414,7 @@ public class MEBNEditor extends JPanel {
 		header.ask.addActionListener(e -> openAsk());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
 		addHierarchyListener(e -> sayExampleHasEvidence()); // Core says which example it is after the editor is made
+		addHierarchyListener(e -> offerExampleQuestion());
 		header.knowledgeBase.addActionListener(
 				e -> knowledgeBaseMenu().show(header.knowledgeBase, 0, header.knowledgeBase.getHeight()));
 		page.add(status, BorderLayout.SOUTH);
@@ -1682,8 +1686,17 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void describe(Object element, String text) {
+			if (describing != element) {
+				startDescription(element); // before the letter goes into the model
+			}
+			EditorController.setDescription(element, text);
+		}
+
+		@Override
 		public void described() {
-			controller.editedElsewhere();
+			flushDescription();
+			controller.editedByStep();
 		}
 
 		@Override
@@ -1698,9 +1711,24 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void setColour(List<Node> nodes, Color colour) {
-			edit(null, null, () -> nodes.forEach(node -> NodeLook.setOwnColour(node, colour)),
-					nodes.size() == 1 ? words.get("colourChanged", Part.label(nodes.get(0), words))
-							: words.get("coloursChanged", nodes.size()));
+			if (!mayEdit(null, null)) {
+				return;
+			}
+			List<Node> changed = new ArrayList<>(nodes);
+			List<Color> before = changed.stream().map(Node::getColor).collect(Collectors.toList());
+			changed.forEach(node -> NodeLook.setOwnColour(node, colour));
+			List<Color> after = changed.stream().map(Node::getColor).collect(Collectors.toList());
+			String said = changed.size() == 1 ? words.get("colourChanged", Part.label(changed.get(0), words))
+					: words.get("coloursChanged", changed.size());
+			if (after.equals(before)) {
+				status.setText(said);
+				return;
+			}
+			String step = changed.size() == 1 ? words.get("stepColour", canvas.shortName(changed.get(0)))
+					: words.get("stepColours", changed.size());
+			canvas.addStep(new ChangeStep(step, said, changed, () -> paint(changed, before), () -> paint(changed, after), MEBNEditor.this::restored));
+			controller.editedByStep();
+			canvas.offerUndo(said);
 		}
 
 		@Override
@@ -1757,6 +1785,90 @@ public class MEBNEditor extends JPanel {
 			status.setText(said);
 		} else if (said != null) {
 			canvas.offerUndo(said);
+		}
+	}
+
+	private static void paint(List<Node> nodes, List<Color> colours) {
+		for (int i = 0; i < nodes.size(); i++) {
+			nodes.get(i).setColor(colours.get(i));
+		}
+	}
+
+	/** The element whose description is being typed; null else. */
+	private transient Object describing;
+	/** The step of that visit to the field, and the description before it: as the model had it, and as the field showed it. */
+	private transient ChangeStep description;
+	private transient String describedBefore, shownBefore;
+	/** What the model had when the visit ended, for <i>Redo</i>. */
+	private transient String[] describedAfter;
+
+	/** @return the description as the model has it, which may be the name */
+	private static String descriptionOf(Object element) {
+		return element instanceof MFrag ? ((MFrag) element).getDescription()
+				: element instanceof Node ? ((Node) element).getDescription()
+						: ((MultiEntityBayesianNetwork) element).getDescription();
+	}
+
+	/**
+	 * Adds the step of a visit to a description field with its first letter, so that <i>Undo</i> names it while it's typed, and no
+	 * offer of an older step stays in the status line.
+	 */
+	private void startDescription(Object element) {
+		flushDescription();
+		String before = descriptionOf(element);
+		String[] after = new String[1];
+		String name = element instanceof Node ? canvas.shortName((Node) element) : RenameField.nameOf(element);
+		ChangeStep step = new ChangeStep(words.get("stepDescription", name), null, element,
+				() -> EditorController.setDescription(element, before), () -> EditorController.setDescription(element, after[0]),
+				this::restored);
+		canvas.addStep(step);
+		describing = element;
+		description = step;
+		describedBefore = before;
+		shownBefore = EditorController.getDescription(element);
+		describedAfter = after;
+	}
+
+	/** The visit to the description field ends: the step keeps what was typed, or goes when that is what was there before. */
+	private void flushDescription() {
+		Object element = describing;
+		if (element == null) {
+			return;
+		}
+		describing = null;
+		if (EditorController.getDescription(element).equals(shownBefore)) {
+			EditorController.setDescription(element, describedBefore);
+			description.drop();
+		} else {
+			describedAfter[0] = descriptionOf(element);
+		}
+	}
+
+	/** Shows what <i>Undo</i> or <i>Redo</i> changed of a name, a description or a colour. */
+	private void restored(ChangeStep step, boolean undone) {
+		header.views.setSelectedIndex(0);
+		canvas.quietly(() -> show(step.getShown()));
+		controller.editedByStep();
+		if (undone) {
+			status.setText(words.get("undone", step.getWholeName()));
+		} else if (step.getSaid() != null) {
+			canvas.offerUndo(step.getSaid());
+		} else {
+			status.setText(words.get("ready"));
+		}
+	}
+
+	/** Opens the MFrag of what changed and selects it. */
+	private void show(Object element) {
+		if (element instanceof List) {
+			@SuppressWarnings("unchecked")
+			List<Node> nodes = (List<Node>) element;
+			open(nodes.get(0));
+			if (nodes.size() > 1) {
+				selectOnCanvas(nodes);
+			}
+		} else {
+			open(element);
 		}
 	}
 
@@ -1822,6 +1934,8 @@ public class MEBNEditor extends JPanel {
 
 	/** The colour of the plug-in's node that is shown; else null. */
 	private Appearance pluginAppearance;
+	/** The description field in the inspector of a plug-in node; null when another node or none is shown. */
+	private Description pluginDescription;
 
 	private void inspect(Object selection) {
 		if (asking) {
@@ -1851,11 +1965,13 @@ public class MEBNEditor extends JPanel {
 			// what the user is typing in the plug-in's panel stays
 			pluginContent.setShownName(Part.label(pluginNode, words));
 			pluginAppearance.refresh();
+			pluginDescription.refresh(EditorController.getDescription(pluginNode));
 			return;
 		}
 		pluginNode = null;
 		pluginContent = null;
 		pluginAppearance = null;
+		pluginDescription = null;
 		if (selection instanceof List) {
 			inspector.setTitle(null, words.get("severalSelected", ((List<?>) selection).size()));
 			@SuppressWarnings("unchecked")
@@ -1888,10 +2004,10 @@ public class MEBNEditor extends JPanel {
 		pluginAppearance = new Appearance(Collections.singletonList(node), words, partHost);
 		content.addPart(pluginAppearance);
 		content.addPart(PartPanel.title(words.get("description"), null));
-		Description description = new Description(words.get("description"), words.get("descriptionNode"),
-				text -> EditorController.setDescription(node, text), partHost::described);
-		description.refresh(EditorController.getDescription(node));
-		content.addPart(description);
+		pluginDescription = new Description(words.get("description"), words.get("descriptionNode"),
+				text -> partHost.describe(node, text), partHost::described);
+		pluginDescription.refresh(EditorController.getDescription(node));
+		content.addPart(pluginDescription);
 		shownContent = content;
 		inspector.setContent(content);
 		pauseContent();
@@ -1924,6 +2040,7 @@ public class MEBNEditor extends JPanel {
 		}
 		if (queryPanel == null) {
 			queryPanel = new QueryPanel(words, evidence, entities, new QueryCommands());
+			suggestQuestion();
 		}
 		if (!asking) {
 			Object selected = tabPanel instanceof EvidencePanel ? tabPanel.getElement() : controller.getSelection();
@@ -2009,6 +2126,7 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void ask(ResidentNode node, List<String> names) {
+			exampleQuestion = null; // there has been an answer's worth of work with it
 			MEBNEditor.this.ask(node, names);
 		}
 
@@ -3050,6 +3168,116 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** The question to try of the example that was opened, until it is asked; null without one. */
+	private transient ExampleQuestion exampleQuestion;
+	private boolean lookedForQuestion;
+	/** Whether a click has filled the form with it, so that its entities are there to be looked for. */
+	private boolean usedQuestion;
+
+	/**
+	 * Offers the question that the example comes with (#4747): the MFrag of its node opens, and <i>Ask</i> beside it where
+	 * there is room.
+	 */
+	private void offerExampleQuestion() {
+		if (lookedForQuestion || !isShowing()) {
+			return;
+		}
+		OpenedExample example;
+		try {
+			example = OpenedExample.of(this);
+		} catch (LinkageError olderCore) { // a Core that doesn't say which example it opened
+			return;
+		}
+		if (example == null) {
+			return;
+		}
+		lookedForQuestion = true;
+		ExampleQuestion question = ExampleQuestion.of(example.getFile(), words.getLocale());
+		SwingUtilities.invokeLater(() -> {
+			ResidentNode node = question == null ? null : residentNode(question.node);
+			if (node == null) {
+				return;
+			}
+			exampleQuestion = question;
+			showMFrag(node.getMFrag());
+			if (queryPanel != null) {
+				suggestQuestion();
+			}
+			if (getWidth() >= UIScale.scale(1000)) {
+				openAsk(); // the keys go to the question
+			}
+			SwingUtilities.invokeLater(canvas::zoomToFit); // all of the MFrag, in what the panel left of the canvas
+		});
+	}
+
+	private ResidentNode residentNode(String name) {
+		for (ResidentNode node : evidence.nodes()) {
+			if (node.getName().equals(name)) {
+				return node;
+			}
+		}
+		return null;
+	}
+
+	/** Puts the example's question above the form of <i>Ask</i>. */
+	private void suggestQuestion() {
+		ExampleQuestion question = exampleQuestion;
+		if (question == null) {
+			return;
+		}
+		KnowledgeBaseMenu.ExampleSet set = setOf(question.evidence);
+		queryPanel.suggest(question.text, set == null ? "" : words.get("askLoads", set.name()),
+				() -> stands(question), () -> useQuestion(question));
+	}
+
+	/**
+	 * Whether the question can be taken up: its node is there, its evidence can be loaded (not after <i>Save as</i>, when the
+	 * model is the user's), and after a click no entity of it was renamed or deleted. With no entity left, as after
+	 * <i>Clear</i>, a click brings them back.
+	 */
+	private boolean stands(ExampleQuestion question) {
+		return residentNode(question.node) != null && (question.evidence == null || setOf(question.evidence) != null)
+				&& (!usedQuestion || entities.count() == 0 || hasEntities(question));
+	}
+
+	private boolean hasEntities(ExampleQuestion question) {
+		return question.arguments.stream().allMatch(name -> entities.find(name) != null);
+	}
+
+	private KnowledgeBaseMenu.ExampleSet setOf(File file) {
+		for (KnowledgeBaseMenu.ExampleSet set : knowledgeBase.exampleSets()) {
+			try {
+				if (file != null && set.file().getCanonicalFile().equals(file)) {
+					return set;
+				}
+			} catch (IOException e) {
+				Debug.println(getClass(), "Could not find " + set.file(), e);
+			}
+		}
+		return null;
+	}
+
+	/** Loads the question's evidence and fills the form in. It doesn't ask, so that people see what a question is made of. */
+	private void useQuestion(ExampleQuestion question) {
+		if (question.evidence != null) {
+			KnowledgeBaseMenu.ExampleSet set = setOf(question.evidence);
+			if (set != null) {
+				knowledgeBase.loadSet(set);
+			}
+			queryPanel.refresh();
+			// the form is filled only with the evidence loaded: not if the user kept theirs or the file couldn't be read
+			if (set == null || !knowledgeBase.holds(set.file())) {
+				return;
+			}
+		}
+		ResidentNode node = residentNode(question.node);
+		if (node != null && hasEntities(question)) {
+			queryPanel.setQuestion(node, question.arguments);
+			usedQuestion = true;
+			queryPanel.focusAsk();
+		}
+	}
+
 	/** @return the menu of the header's <i>Knowledge base</i> button */
 	JPopupMenu knowledgeBaseMenu() {
 		readModel(); // the button says the same as the menu
@@ -4048,11 +4276,11 @@ public class MEBNEditor extends JPanel {
 		/** Something changed that isn't a step: the steps before it would bring back a model that never was. */
 		private void forgetSteps() {
 			forgetOffer();
-			if (getUndoManager().canUndoOrRedo()) {
-				getUndoManager().discardAllEdits();
-				if (status.getText().equals(stepSaid)) {
-					status.setText(stepSaid); // without the offer
-				}
+			describing = null; // it began before this change
+			// without asking first: with a dropped step at the end, canUndoOrRedo() only asks whether something can be redone
+			getUndoManager().discardAllEdits();
+			if (status.getText().equals(stepSaid)) {
+				status.setText(stepSaid); // without the offer
 			}
 		}
 
@@ -4068,6 +4296,7 @@ public class MEBNEditor extends JPanel {
 
 		/** Adds a step. An offer in the status line goes: its <i>Undo</i> would take back this step, not what it names. */
 		void addStep(UndoableEdit step) {
+			flushDescription(); // it was typed first
 			getUndoManager().addEdit(step);
 			forgetOffer();
 			if (status.getText().equals(stepSaid)) {
@@ -4078,6 +4307,18 @@ public class MEBNEditor extends JPanel {
 		void offerUndo(String said) {
 			stepSaid = said;
 			status.setText(said, words.get("undo"), this::undo);
+		}
+
+		@Override
+		public void undo() {
+			flushDescription();
+			super.undo();
+		}
+
+		@Override
+		public void redo() {
+			flushDescription();
+			super.redo();
 		}
 
 		@Override

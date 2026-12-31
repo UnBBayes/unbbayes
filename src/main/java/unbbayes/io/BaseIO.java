@@ -148,4 +148,36 @@ public interface BaseIO {
 	public default boolean recognises(File file) throws IOException {
 		return false;
 	}
+
+	/**
+	 * @return what the choice of this reader for a file is remembered by. A reader that wraps another answers with that one's
+	 * @since 5.0.0
+	 */
+	public default String getReaderId() {
+		return getClass().getName();
+	}
+
+	/**
+	 * Whether this format can save this network to this file. A format that only takes some networks says so here, so
+	 * that it is not offered, or asked about, for the others.
+	 *
+	 * @param output the file as it would be given to {@link #save(File, Graph)}
+	 * @param graph the network or model that would be saved; it can be null if the window has none
+	 * @return by default what {@link #supports(File, boolean)} answers for saving
+	 * @since 5.0.0
+	 */
+	public default boolean canSave(File output, Graph graph) {
+		return supports(output, false);
+	}
+
+	/**
+	 * Whether the network must be saved by this format, because the other formats that take the file would lose part
+	 * of it. Those are then left out of the choice. Asked only of a format whose {@link #canSave} says yes.
+	 *
+	 * @return false by default
+	 * @since 5.0.0
+	 */
+	public default boolean isNeededToSave(File output, Graph graph) {
+		return false;
+	}
 }

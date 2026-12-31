@@ -82,11 +82,23 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		setDelegators(formats);
 	}
 
-	/** To save, the model's own format wins, so that there is no question. */
+	/** To save, the model's own format wins, so that there is no question; see {@link #ownFirst}. */
 	@Override
-	public List<BaseIO> getCompatibleIOs(File file, boolean isLoadOnly) {
-		return !isLoadOnly && own != null && own.supports(file, false) ? Collections.<BaseIO>singletonList(own)
-				: super.getCompatibleIOs(file, isLoadOnly);
+	public List<BaseIO> getWriters(File output, Graph graph) {
+		return ownFirst(super.getWriters(output, graph), own, output, graph);
+	}
+
+	/**
+	 * @param writers the formats that can save the model, or only those that are needed for it
+	 * @param own the model's format, which needn't be one of them: a window can take it over from another one
+	 * @return the model's own format alone, unless it can't save the model or another one is needed for it
+	 */
+	static List<BaseIO> ownFirst(List<BaseIO> writers, BaseIO own, File output, Graph graph) {
+		if (own == null || !own.canSave(output, graph)) {
+			return writers;
+		}
+		boolean otherNeeded = !writers.isEmpty() && writers.get(0).isNeededToSave(output, graph) && !own.isNeededToSave(output, graph);
+		return otherNeeded ? writers : Collections.singletonList(own);
 	}
 
 	/** Takes over the format that another window opened the model in, before this window was made. */
@@ -102,6 +114,21 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 
 		Format(BaseIO format) {
 			this.format = format;
+		}
+
+		@Override
+		public boolean canSave(File output, Graph graph) {
+			return format.canSave(output, graph);
+		}
+
+		@Override
+		public boolean isNeededToSave(File output, Graph graph) {
+			return format.isNeededToSave(output, graph);
+		}
+
+		@Override
+		public String getReaderId() {
+			return format.getReaderId();
 		}
 
 		@Override

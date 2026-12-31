@@ -31,6 +31,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.io.ReaderChoices;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
 import unbbayes.gui.OpenAs;
@@ -110,6 +111,7 @@ public class ModelFormatsTest {
 	@After
 	public void uninstall() throws Exception {
 		on(() -> windows.forEach(MEBNEditorWindow::dispose));
+		ReaderChoices.remember(STAR_TREK, null); // the next test is asked too
 	}
 
 	private void copy(File plugin, String name) throws Exception {
@@ -272,6 +274,10 @@ public class ModelFormatsTest {
 			windows.add((MEBNEditorWindow) asks.openFile(STAR_TREK));
 			assertEquals(new HashSet<String>(Arrays.asList("Old", "UnBBayes File")), new HashSet<String>(offered));
 			windows.get(0).getIO().save(folder.newFile("again.ubf"), windows.get(0).getPersistingGraph()); // no question
+			offered.clear();
+			windows.add((MEBNEditorWindow) asks.openFile(STAR_TREK));
+			assertTrue("the choice was remembered: no question", offered.isEmpty());
+			ReaderChoices.askAgain(STAR_TREK); // as File > Open as does
 			answer[0] = null; // the user cancels
 			assertNull(asks.openFile(STAR_TREK));
 		});
