@@ -1750,6 +1750,34 @@ public class BeliefsViewTest {
 		});
 	}
 
+	/** A write that runs out of memory keeps the file that was to be replaced and leaves nothing else (#3889). */
+	@Test
+	public void aPictureThatFailsWhileItIsWrittenKeepsTheOldFile() throws Exception {
+		File file = new File(folder.newFolder("pictures"), "old.gif");
+		Files.write(file.toPath(), "the old picture".getBytes(StandardCharsets.UTF_8));
+		on(() -> {
+			List<String> warnings = new ArrayList<>();
+			editor.setWarn(warnings::add);
+			editor.setConfirm(question -> true);
+			beliefs().getFiles().setChoose(chooser -> file);
+			beliefs().getFiles().setEncoder((image, ending, out) -> {
+				Files.write(out.toPath(), new byte[] {'G', 'I', 'F'});
+				throw new OutOfMemoryError("for the test");
+			});
+			saveAsPicture();
+			assertEquals("the old picture", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+			assertEquals(Arrays.asList(file.getName()), Arrays.asList(file.getParentFile().list()));
+			assertEquals(1, warnings.size());
+			assertTrue(warnings.get(0), warnings.get(0).contains("there isn't enough memory for it"));
+
+			beliefs().getFiles().setEncoder(ImageIO::write);
+			saveAsPicture();
+			assertNotNull("a write that works replaces it", ImageIO.read(file));
+			assertEquals(Arrays.asList(file.getName()), Arrays.asList(file.getParentFile().list()));
+			return null;
+		});
+	}
+
 	private void saveAsPicture() {
 		for (Component item : editor.moreMenu().getComponents()) {
 			if ("savePicture".equals(item.getName())) {
