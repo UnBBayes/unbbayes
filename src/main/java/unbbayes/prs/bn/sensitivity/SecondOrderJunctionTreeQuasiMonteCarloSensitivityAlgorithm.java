@@ -11,7 +11,7 @@ import java.util.Set;
 
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 
-import cc.mallet.types.Dirichlet;
+import unbbayes.util.DirichletSampler;
 import unbbayes.prs.INode;
 import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
@@ -147,7 +147,7 @@ public class SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm
 		// statistics to fill
 		Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState = new LinkedHashMap<ProbabilisticNode, List<StatisticalSummary>>();
 		// dirichlet dist
-		Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT = new LinkedHashMap<ProbabilisticNode, List<Dirichlet>>();
+		Map<ProbabilisticNode, List<DirichletSampler>> mapDirichletCPT = new LinkedHashMap<ProbabilisticNode, List<DirichletSampler>>();
 		// backups of evidence
 		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
 		Set<String> negativeEvidenceNodeNames = new HashSet<String>();

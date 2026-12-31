@@ -1,5 +1,7 @@
 package unbbayes.prs.bn;
 
+import org.apache.commons.math3.random.RandomGenerator;
+import org.apache.commons.math3.random.Well19937c;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
@@ -15,8 +17,6 @@ import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
 import org.apache.log4j.Logger;
 
-import cc.mallet.types.Dirichlet;
-import cc.mallet.util.Randoms;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -26,6 +26,7 @@ import unbbayes.prs.SameName;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
+import unbbayes.util.DirichletSampler;
 
 /**
  * This is an extension to {@link JunctionTreeAlgorithm} in order to support
@@ -78,7 +79,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	private Integer seed = null;
 
 	/** Random generator of the current propagation; null when {@link #seed} is null. */
-	private Randoms randoms = null;
+	private RandomGenerator random = null;
 
 	/**
 	 * True while {@link #propagate(boolean)} runs. {@link #run()} and
@@ -359,12 +360,12 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	private void doPropagate(boolean resampleCPT) {
 
 		// with a seed, every propagation draws the same sequence of samples
-		randoms = (seed != null) ? new Randoms(seed.intValue()) : null;
+		random = (seed != null) ? new Well19937c(seed.intValue()) : null;
 
 		// initialize maps of objects that calculate statistics associated with
 		// each node
 		Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState = new LinkedHashMap<ProbabilisticNode, List<StatisticalSummary>>();
-		Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT = new LinkedHashMap<ProbabilisticNode, List<Dirichlet>>();
+		Map<ProbabilisticNode, List<DirichletSampler>> mapDirichletCPT = new LinkedHashMap<ProbabilisticNode, List<DirichletSampler>>();
 
 		// backup the list of evidences, because they will be reset when
 		// JunctionTreeAlgorithm#run() is called
@@ -587,7 +588,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 * @see #propagate(boolean)
 	 */
 	protected void resampleCPTs(boolean compileNet, ProbabilisticNetwork net,
-			Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT,
+			Map<ProbabilisticNode, List<DirichletSampler>> mapDirichletCPT,
 			Map<String, Integer> evidenceMap,
 			Set<String> negativeEvidenceNodeNames,
 			Map<String, float[]> likelihoodMap) {
@@ -600,7 +601,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 						.getProbabilityFunction();
 
 				// extract dirichlet objects
-				List<Dirichlet> dirichletByParentState = mapDirichletCPT
+				List<DirichletSampler> dirichletByParentState = mapDirichletCPT
 						.get(node);
 
 				// iterate on combination of states of parent nodes
@@ -612,11 +613,11 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 
 						// sample a conditional probability from
 						// respective dirichlet dist
-						Dirichlet dirichlet = dirichletByParentState
+						DirichletSampler dirichlet = dirichletByParentState
 								.get(dirichletListIndex);
-						double[] sampleConditionalProb = (randoms != null)
-								? dirichlet.randomVector(randoms)
-								: dirichlet.nextDistribution();
+						double[] sampleConditionalProb = (random != null)
+								? dirichlet.sample(random)
+								: dirichlet.sample();
 
 						// corresponding cell in table is the base cell
 						// index (see code below) + offset
@@ -771,7 +772,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	protected void initStatMappings(boolean resampleCPT,
 			ProbabilisticNetwork net,
 			Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState,
-			Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT,
+			Map<ProbabilisticNode, List<DirichletSampler>> mapDirichletCPT,
 			Map<String, Integer> evidenceMap,
 			Set<String> negativeEvidenceNodeNames,
 			Map<String, float[]> likelihoodMap) {
@@ -914,7 +915,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 					// initialize list to be filled with dirichlet distribution
 					// of CPT (separated by each combination of states of parent
 					// nodes)
-					List<Dirichlet> dirichletByParentState = new ArrayList<Dirichlet>();
+					List<DirichletSampler> dirichletByParentState = new ArrayList<DirichletSampler>();
 
 					// iterate on cells of the count table as cell = base cell +
 					// offset (the offset is relative to states of owner node).
@@ -937,7 +938,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 											baseCellIndex + stateOffset))
 									* getVirtualCountMultiplier();
 						}
-						Dirichlet dirichlet = new Dirichlet(alphas);
+						DirichletSampler dirichlet = new DirichletSampler(alphas);
 						dirichletByParentState.add(dirichlet);
 
 						// skip to next cell in which the state of CPT owner
