@@ -32,6 +32,14 @@ interface PartHost extends Appearance.Commands {
 	boolean edit(String question, String action, Runnable change, String said);
 
 	/**
+	 * A change to a condition, or to what an input node stands for, as one step of <i>Undo</i> (#4820).
+	 *
+	 * @param step what <i>Undo</i> calls it
+	 * @return whether the change was made; false while editing is paused
+	 */
+	boolean editKept(Node node, String step, Runnable change, String said);
+
+	/**
 	 * Changes one resident node as {@link #edit} does, and as a step of <i>Undo</i> (#4151). The change may touch only the node's states or
 	 * number, its table and its observations.
 	 *

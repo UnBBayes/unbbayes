@@ -183,7 +183,7 @@ class CopiesPage extends PartPanel {
 	private void useSelected() {
 		ResidentNode chosen = (ResidentNode) tree.selected();
 		if (chosen != null && (chosen == node.getInputInstanceOf()
-				|| host.edit(null, null, () -> edits.setCopied(node, chosen), words.get("nowCopies", chosen.getName())))) {
+				|| host.editKept(node, words.get("stepInput", node.getName()), () -> edits.setCopied(node, chosen), words.get("nowCopies", chosen.getName())))) {
 			back.run();
 		}
 	}

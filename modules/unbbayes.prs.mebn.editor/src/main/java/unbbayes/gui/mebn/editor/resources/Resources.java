@@ -393,6 +393,8 @@ public class Resources extends ListResourceBundle {
 			{"stepDistribution", "distribution of {0}"},
 			{"stepTable", "table of {0}"},
 			{"stepPaste", "paste of {0}"},
+			{"stepCondition", "condition in {0}"},
+			{"stepInput", "input node {0}"},
 			{"stepPasteMany", "paste of {0} nodes"},
 			{"stepNewNode", "new node {0}"},
 			{"stepNewInput", "new input node"},

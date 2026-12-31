@@ -2,6 +2,8 @@ package unbbayes.gui.mebn.editor;
 
 import unbbayes.controller.mebn.KeptElements;
 import unbbayes.prs.extension.IPluginNode;
+import unbbayes.prs.mebn.IMultiEntityNode;
+import unbbayes.prs.mebn.KeptModel;
 import unbbayes.prs.mebn.NodeNumber;
 import java.io.File;
 import java.io.IOException;
@@ -1647,6 +1649,25 @@ public class MEBNEditor extends JPanel {
 			if (said != null) {
 				status.setText(said);
 			}
+			return true;
+		}
+
+		@Override
+		public boolean editKept(Node node, String step, Runnable change, String said) {
+			if (!mayEdit(null, null)) {
+				return false;
+			}
+			KeptModel before = KeptModel.of(controller.getModel());
+			try {
+				change.run();
+			} catch (RuntimeException e) {
+				controller.editedElsewhere(); // half changed: no older step fits it
+				throw e;
+			}
+			KeptModel after = before.again();
+			elementStep(((IMultiEntityNode) node).getMFrag(), Collections.singletonList(node), step, said, before::restore, after::restore);
+			status.setText(said);
+			canvas.offerUndo(said);
 			return true;
 		}
 

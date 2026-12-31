@@ -266,7 +266,7 @@ class ConditionPanel extends JPanel {
 		if (checked.isCondition() && conditions.isSame(node, checked)) {
 			conditions.keepDraft(node, null);
 		} else if (checked.isCondition()) {
-			host.edit(null, null, () -> {
+			host.editKept(node, words.get("stepCondition", node.getName()), () -> {
 				conditions.set(node, checked);
 				conditions.keepDraft(node, null);
 				shown = conditions.textOf(node); // before the editor asks this panel to read the model again
