@@ -408,7 +408,7 @@ class MapView extends JPanel {
 
 	/** @return what paints the whole map at 100%, without the dots behind it and the selection, as large as the picture is */
 	JComponent picture() {
-		return AnswerFiles.pictureOf(shownCanvas(), isFull() ? FramePacking.MARGIN : UIScale.scale(24));
+		return AnswerFiles.pictureOf(shownCanvas(), FramePacking.MARGIN);
 	}
 
 	/** @return whether there is something to save as a picture */
