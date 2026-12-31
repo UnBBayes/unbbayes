@@ -357,12 +357,20 @@ public class ParameterFitter {
 			}
 		}
 
+		// a column with no value in any row that counts says no more about its variable than no column (#4639)
+		boolean[] observed = new boolean[hasColumn.length];
+		for (int r = 0; r < data.length; r++) {
+			for (int i = 0; i < observed.length; i++) {
+				observed[i] |= hasColumn[i] && data[r][i] >= 0 && weights[r] > 0;
+			}
+		}
+
 		boolean em = !incomplete.isEmpty() && !families.isEmpty();
 		for (Family family : families) {
 			if (em) {
 				// EM starts from the complete rows where they say something, and from the current
 				// table elsewhere (hidden parents, columns without complete rows)
-				family.startEm(hasColumn);
+				family.startEm(observed);
 			} else {
 				family.setTable(family.complete);
 			}
@@ -698,13 +706,14 @@ public class ParameterFitter {
 
 		/**
 		 * Sets the table EM starts from. A column with complete rows gets their estimate; a
-		 * column without (always so when a family member has no column, i.e. a hidden parent)
-		 * keeps the network's current numbers, so EM can tell the hidden parent's states apart. If
+		 * column without (always so when a family member has no value, i.e. a hidden parent)
+		 * keeps the network's current numbers, so EM can tell the hidden parent's states apart, or
+		 * starts even where those are all zeros. If
 		 * the family has a hidden member and all its current columns are equal (a uniform table,
 		 * say), EM could not break that symmetry, so the columns are moved apart by a small
 		 * deterministic amount.
 		 */
-		void startEm(boolean[] hasColumn) {
+		void startEm(boolean[] observed) {
 			int states = node.getStatesSize();
 			float[] current = table.getValues().clone();
 			setTable(complete);
@@ -714,14 +723,19 @@ public class ParameterFitter {
 					cases += complete[start + k];
 				}
 				if (cases == 0) {
+					double kept = 0;
 					for (int k = 0; k < states; k++) {
-						table.setValue(start + k, current[start + k]);
+						kept += current[start + k];
+					}
+					// a column of zeros is no table yet, as in a newly learned network: it starts even (#4639)
+					for (int k = 0; k < states; k++) {
+						table.setValue(start + k, kept == 0 ? 1f / states : current[start + k]);
 					}
 				}
 			}
 			boolean hidden = false;
 			for (int index : nodeIndex) {
-				hidden |= index < 0 || !hasColumn[index];
+				hidden |= index < 0 || !observed[index];
 			}
 			if (hidden && complete.length > states && columnsAreEqual(table.getValues(), states)) {
 				Random random = new Random(SYMMETRY_SEED + node.getName().hashCode());
