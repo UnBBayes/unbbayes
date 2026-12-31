@@ -124,6 +124,21 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		});
 	}
 
+	/**
+	 * Takes what the user removed out of the ontology that is about to be written as the model's file, whichever knowledge base is
+	 * chosen. It asks no reasoner and reports nothing: what an imported ontology states can't stop a save (#4947).
+	 */
+	public static void takeOutBeforeSave(MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
+		List<RandomVariableFinding> removed = RemovedObservations.of(mebn).get();
+		if (removed.isEmpty()) {
+			return;
+		}
+		PROWL2KnowledgeBase knowledgeBase = (PROWL2KnowledgeBase) getInstance(mebn);
+		List<Set<OWLAxiom>> axioms = removed.stream().map(RemovedObservations.of(mebn)::original).map(knowledgeBase::axiomsOf)
+				.collect(Collectors.toList());
+		knowledgeBase.observations.remove(ontology, removed, axioms, knowledgeBase::axiomsOf);
+	}
+
 	private Set<OWLAxiom> axiomsOf(RandomVariableFinding finding) {
 		Set<OWLAxiom> axioms = new HashSet<OWLAxiom>();
 		collected = axioms;

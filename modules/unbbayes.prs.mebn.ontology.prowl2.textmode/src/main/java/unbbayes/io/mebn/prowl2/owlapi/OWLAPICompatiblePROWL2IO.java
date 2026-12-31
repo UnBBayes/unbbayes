@@ -111,6 +111,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNetworkBuilder;
 import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBase;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.ContextNode;
@@ -4082,6 +4083,8 @@ public class OWLAPICompatiblePROWL2IO
 		this.saveContextNodes(mebn, ontology);
 		this.saveGenerativeInputNodes(mebn, ontology);
 		this.checkConditionsKept(mebn, ontology, file);
+
+		PROWL2KnowledgeBase.takeOutBeforeSave(mebn, ontology); // or what the user removed is back on opening (#4947)
 
 		// save the ontology itself as owl xml file
 		writeOntology(file, ontology);
