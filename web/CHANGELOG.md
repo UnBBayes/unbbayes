@@ -6,6 +6,12 @@ adds its row under "Unreleased". A release puts its version and date on that hea
 [docs/developer/web-release.md](../docs/developer/web-release.md)). Changes that only touch tests,
 CI or docs are not listed.
 
+## 1.2.2 (2026-12-30)
+
+Update org.json. Nothing else changes.
+
+Built on the released core 4.52.1 and MCP module 1.3.0, as 1.2.1 is. **Operators:** no database migration; going back to 1.2.1 needs nothing.
+
 ## 1.2.1 (2026-12-29)
 
 A repair of Web 1.2.0: your last changes are no longer lost when you reload the page, and nodes moved with the arrow keys are saved.
