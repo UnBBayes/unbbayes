@@ -1,6 +1,6 @@
 # Abrir um modelo da galeria
 
-A galeria lista redes bayesianas clássicas (Asia, ALARM, CHILD, Hailfinder e outras) e, a partir do núcleo 4.55.0, 16 modelos do [repositório da BNMA](https://bnma.co/bnrepo/). O UnBBayes **baixa o modelo que você escolhe, no seu computador**, confere se o arquivo é o esperado e o abre.
+A galeria lista redes bayesianas clássicas (Asia, ALARM, CHILD, Hailfinder e outras) e, a partir do núcleo 5.0.0, 16 modelos do [repositório da BNMA](https://bnma.co/bnrepo/). O UnBBayes **baixa o modelo que você escolhe, no seu computador**, confere se o arquivo é o esperado e o abre.
 
 - **Uma rede clássica** vem da sua própria fonte, o repositório do bnlearn.
 - **Um modelo do repositório da BNMA** vem como uma cópia que nós convertemos e conferimos, do repositório do UnBBayes no GitHub. O painel mostra os autores, a página deles, a licença e o que mudamos.
