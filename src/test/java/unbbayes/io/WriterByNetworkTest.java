@@ -96,6 +96,13 @@ public class WriterByNetworkTest {
 		two.save(chosen, plain);
 		assertEquals("no question", Arrays.asList((Graph) plain), other.saved);
 		assertTrue(usual.saved.isEmpty());
+		two.setChoosingAnew(true); // Save as over the same file
+		try {
+			two.save(chosen, plain);
+			throw new AssertionError("saved without asking");
+		} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException asked) {
+			assertEquals(2, asked.getIOs().size());
+		}
 	}
 
 	/** A file that was opened in this run is saved in the format that read it. */

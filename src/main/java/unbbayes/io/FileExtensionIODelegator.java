@@ -34,6 +34,9 @@ public class FileExtensionIODelegator implements BaseIO {
 	/** The file and writer of the last save by this delegator, until the next load. */
 	private File lastSaveFile;
 	private BaseIO lastSaveIO;
+
+	/** See {@link #setChoosingAnew}. */
+	private boolean choosingAnew;
 	/** Whether the reader of that call was picked by the file's content, among several. */
 	private boolean pickedByContent;
 
@@ -210,10 +213,19 @@ public class FileExtensionIODelegator implements BaseIO {
 	 * @since 5.0.0
 	 */
 	protected BaseIO writtenLast(File file) {
-		if (file == null) {
+		if (file == null || choosingAnew) {
 			return null;
 		}
 		return lastSaveIO != null && file.equals(lastSaveFile) ? lastSaveIO : remembered(this.getDelegators(), ReaderChoices.inUse(file));
+	}
+
+	/**
+	 * While true, {@link #save} doesn't settle for the format that the file has: <i>Save as</i> lets the user choose.
+	 *
+	 * @since 5.0.0
+	 */
+	public void setChoosingAnew(boolean choosing) {
+		this.choosingAnew = choosing;
 	}
 
 	/**
