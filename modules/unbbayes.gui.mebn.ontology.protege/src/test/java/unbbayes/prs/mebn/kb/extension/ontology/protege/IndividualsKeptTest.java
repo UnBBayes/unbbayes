@@ -232,6 +232,9 @@ public class IndividualsKeptTest {
 		OWLNamedIndividual individual = ontology.getIndividualsInSignature().stream()
 				.filter(one -> one.getIRI().toString().endsWith("#Rpt1")).findFirst().get();
 		IRI imported = IRI.create("http://example.org/reports");
+		// without an address of its own, this OWL API looks for it on the web
+		manager.addIRIMapper(new org.semanticweb.owlapi.util.SimpleIRIMapper(imported,
+				IRI.create(new File(ubf.getParentFile(), "reports.owl"))));
 		manager.addAxiom(manager.createOntology(imported), data.getOWLDeclarationAxiom(individual));
 		manager.applyChange(new AddImport(ontology, data.getOWLImportsDeclaration(imported)));
 		byte[] before = Files.readAllBytes(new File(ubf.getParentFile(), "VehicleIdentification.owl").toPath());
