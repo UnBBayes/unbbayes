@@ -2981,7 +2981,7 @@ public class MEBNEditor extends JPanel {
 
 	/** A step that puts nodes and arcs back, or takes them out: it opens their MFrag and selects the nodes that are there. */
 	void elementStep(MFrag mfrag, List<?> elements, String name, String said, Runnable back, Runnable forth) {
-		canvas.addStep(new ChangeStep(name, said, mfrag, () -> redrawn(mfrag, back), () -> redrawn(mfrag, forth), (step, undone) -> {
+		canvas.addStep(new ChangeStep(name, said, mfrag, () -> redrawn(mfrag, elements, back), () -> redrawn(mfrag, elements, forth), (step, undone) -> {
 			restored(step, undone);
 			List<Node> there = mfrag.getNodes().stream().filter(node -> elements.stream().anyMatch(one -> one == node))
 					.collect(Collectors.toList());
@@ -2995,7 +2995,12 @@ public class MEBNEditor extends JPanel {
 		controller.editedByStep();
 	}
 
-	private void redrawn(MFrag mfrag, Runnable change) {
+	/** @param elements what the change takes out or puts back */
+	private void redrawn(MFrag mfrag, List<?> elements, Runnable change) {
+		if (dock.hasTyped() && elements.stream().anyMatch(one -> one == dock.getTable().getNode())) {
+			// the table of a node that goes is closed: the node takes the text with it, and has it when it comes back
+			dock.getTable().getNode().setTableFunction(dock.getTable().getTyped());
+		}
 		canvas.quietly(() -> {
 			open(mfrag); // an arc is taken from the current MFrag
 			controller.unselectAll();

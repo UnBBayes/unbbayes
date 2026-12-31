@@ -301,6 +301,36 @@ public class ChangeStepTest {
 		assertEquals(before, content());
 	}
 
+	/** What is typed in the table of a node that <i>Undo</i> or <i>Redo</i> takes away comes back with the node. */
+	@Test
+	public void typedTextGoesWithItsNode() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		on(() -> editor.getModelTree().getCommands().addNode(Part.RESIDENT, mfrag));
+		ResidentNode added = mfrag.getResidentNodeList().get(mfrag.getResidentNodeList().size() - 1);
+
+		type(added, "typed first");
+		on(() -> editor.getCanvas().undo()); // takes the node away
+		on(() -> editor.getCanvas().redo());
+		assertTrue(added.getTableFunction(), added.getTableFunction().contains("typed first"));
+
+		editor.setConfirm(question -> true);
+		on(() -> editor.getModelTree().getCommands().delete(added));
+		on(() -> editor.getCanvas().undo());
+		type(added, "typed again");
+		on(() -> editor.getCanvas().redo()); // deletes it
+		on(() -> editor.getCanvas().undo());
+		assertTrue(added.getTableFunction(), added.getTableFunction().contains("typed again"));
+	}
+
+	private void type(ResidentNode node, String text) throws Exception {
+		on(() -> {
+			editor.openTable(node);
+			insert(editor.getDock().getTable().getScript().getDocument(), text);
+		});
+		assertTrue(editor.getDock().hasTyped());
+	}
+
 	@Test
 	public void anArcIsAStep() throws Exception {
 		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
