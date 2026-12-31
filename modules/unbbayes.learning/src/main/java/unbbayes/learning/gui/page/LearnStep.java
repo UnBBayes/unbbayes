@@ -110,7 +110,6 @@ public class LearnStep implements LearningStep {
 	private boolean showOthers, showMore, updating;
 	private String selected;
 	private RunningView view;
-	private LearningResult result;
 	/** Makes the view of a run; a test makes one that runs on its thread. */
 	BiFunction<LearningRequest, RunningView.Outcome, RunningView> views;
 	private Runnable changed = () -> { };
@@ -125,6 +124,7 @@ public class LearnStep implements LearningStep {
 	public LearnStep(ResourceBundle words, Supplier<LearningRequest.Builder> data) {
 		this.words = words;
 		this.data = data;
+		choices.pointSeparatesThousands = "pt".equals(words.getLocale().getLanguage());
 		this.views = (request, outcome) -> new RunningView(words, request, outcome);
 		build();
 		refresh();
@@ -188,17 +188,17 @@ public class LearnStep implements LearningStep {
 	 */
 	@Override
 	public void shown() {
-		if (result != null) {
-			showChoices();
-		} else if (view == null) {
+		if (view == null) {
 			reload();
+		} else if (!view.isRunning()) {
+			showChoices();
 		}
 	}
 
 	@Override
 	public String status() {
 		if (view != null) {
-			return view.isRunning() ? words.getString("running.keepWorking") : null;
+			return view.isRunning() ? words.getString("running.keepWorking") : "";
 		}
 		LearningRequest request = request();
 		if (request == null) {
@@ -211,26 +211,25 @@ public class LearnStep implements LearningStep {
 				.format(new Object[] { request.getData().getRowCount() });
 	}
 
-	/** <i>Learn the network</i>, and <i>Cancel</i> while it learns or after it failed. */
+	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */
 	@Override
 	public Action mainAction() {
-		boolean busy = busy();
-		if (view != null && !busy) {
-			return null; // it learned: what comes next is Review
-		}
-		Action action = new AbstractAction(words.getString(busy ? "cancel" : "learn")) {
+		boolean choosing = view == null, busy = busy();
+		Action action = new AbstractAction(words.getString(choosing ? "learn" : busy ? "cancel" : "backToChoices")) {
 			private static final long serialVersionUID = 1L;
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				if (busy) {
-					cancel();
-				} else {
+				if (choosing) {
 					learn();
+				} else if (busy) {
+					view.cancel();
+				} else {
+					showChoices();
 				}
 			}
 		};
-		if (!busy) {
+		if (choosing) {
 			String problem = problem();
 			action.setEnabled(problem == null);
 			action.putValue(Action.SHORT_DESCRIPTION, problem);
@@ -240,7 +239,7 @@ public class LearnStep implements LearningStep {
 
 	@Override
 	public boolean busy() {
-		return view != null && result == null;
+		return view != null && view.isRunning();
 	}
 
 	@Override
@@ -259,9 +258,8 @@ public class LearnStep implements LearningStep {
 	private void learn() {
 		view = views.apply(request(), new RunningView.Outcome() {
 			@Override
-			public void learned(LearningResult learned, ProbabilisticNetwork network) {
-				result = learned;
-				changed.run();
+			public void learned(LearningResult result, ProbabilisticNetwork network) {
+				changed.run(); // the step Review will take the result (#1096)
 			}
 
 			@Override
@@ -275,24 +273,14 @@ public class LearnStep implements LearningStep {
 		changed.run();
 	}
 
-	private void cancel() {
-		RunningView running = view;
-		running.cancel();
-		if (view == running) { // it had failed, so there was nothing to tell it
-			showChoices();
-		}
-	}
-
 	private void showChoices() {
 		view = null;
-		result = null;
 		page.scroll.setViewportView(page);
 		refresh();
 	}
 
 	private void show(RunningView running) {
-		JPanel room = new JPanel(new BorderLayout());
-		room.setOpaque(false);
+		JPanel room = new Room();
 		room.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(20), UIScale.scale(20), UIScale.scale(20),
 				UIScale.scale(20)));
 		room.add(running);
@@ -1062,6 +1050,41 @@ public class LearnStep implements LearningStep {
 		@Override
 		public Dimension minimumLayoutSize(Container target) {
 			return preferredLayoutSize(target);
+		}
+	}
+
+	/** Holds the view of a run, as wide as the window, as the choices are. */
+	private static final class Room extends JPanel implements Scrollable {
+		private static final long serialVersionUID = 1L;
+
+		Room() {
+			super(new BorderLayout());
+			setOpaque(false);
+		}
+
+		@Override
+		public Dimension getPreferredScrollableViewportSize() {
+			return getPreferredSize();
+		}
+
+		@Override
+		public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+			return UIScale.scale(16);
+		}
+
+		@Override
+		public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+			return visible.height;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			return true;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportHeight() {
+			return false;
 		}
 	}
 }

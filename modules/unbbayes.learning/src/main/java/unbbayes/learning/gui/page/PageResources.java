@@ -188,7 +188,7 @@ public class PageResources extends ListResourceBundle {
 				{ "running.note.cancel", "Cancel keeps only your choices." },
 				{ "running.tryAgain", "Try again" },
 				{ "running.copy", "Copy the details" },
-				{ "running.noMemory", "There isn't enough memory for this run." },
+				{ "running.noMemory", "There isn't enough memory for this run. Your choices are kept." },
 				{ "running.state.WAITING", "waiting" },
 				{ "running.state.RUNNING", "running" },
 				{ "running.state.DONE", "done" },
@@ -196,9 +196,15 @@ public class PageResources extends ListResourceBundle {
 				{ "learn", "Learn the network" },
 				{ "cancel", "Cancel" },
 				{ "running.keepWorking", "You can keep working in the other tabs." },
-				{ "running.failed", "This run didn't finish. Copy the details to report it." },
+				{ "running.failed", "An error stopped this part: {0}. Your choices are kept. If it happens again, copy the details and report it." },
 				{ "status.rows", "Ready to learn from {0,number,integer} rows." },
 				{ "status.order", "K2 needs an order. Yours is the order of the file." },
+				{ "takesNoSeparator", "Write thousands without a comma or a point: {0}." },
+				{ "backToChoices", "Back to the choices" },
+				{ "running.done", "The network is learned" },
+				{ "running.stopped", "The run stopped" },
+				{ "running.note.stopAveraged", "Stop here finds the arcs from the {0,number,integer} resamples that are done. Cancel keeps only your choices." },
+				{ "running.under", "under 0.1 s" },
 		};
 	}
 }

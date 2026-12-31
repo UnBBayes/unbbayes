@@ -188,7 +188,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "running.note.cancel", "Cancelar mant\u00e9m s\u00f3 as suas escolhas." },
 				{ "running.tryAgain", "Tentar de novo" },
 				{ "running.copy", "Copiar os detalhes" },
-				{ "running.noMemory", "N\u00e3o h\u00e1 mem\u00f3ria suficiente para este aprendizado." },
+				{ "running.noMemory", "N\u00e3o h\u00e1 mem\u00f3ria suficiente para este aprendizado. Suas escolhas foram mantidas." },
 				{ "running.state.WAITING", "aguardando" },
 				{ "running.state.RUNNING", "em andamento" },
 				{ "running.state.DONE", "pronto" },
@@ -196,9 +196,15 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "learn", "Aprender a rede" },
 				{ "cancel", "Cancelar" },
 				{ "running.keepWorking", "Voc\u00ea pode continuar trabalhando nas outras abas." },
-				{ "running.failed", "O aprendizado n\u00e3o terminou. Copie os detalhes para relatar o problema." },
+				{ "running.failed", "Um erro interrompeu esta parte: {0}. Suas escolhas foram mantidas. Se acontecer de novo, copie os detalhes e relate o problema." },
 				{ "status.rows", "Pronto para aprender com {0,number,integer} linhas." },
 				{ "status.order", "O K2 precisa de uma ordem. A sua \u00e9 a ordem do arquivo." },
+				{ "takesNoSeparator", "Escreva os milhares sem ponto nem v\u00edrgula: {0}." },
+				{ "backToChoices", "Voltar \u00e0s escolhas" },
+				{ "running.done", "A rede foi aprendida" },
+				{ "running.stopped", "O aprendizado parou" },
+				{ "running.note.stopAveraged", "Parar aqui encontra os arcos com as {0,number,integer} reamostras j\u00e1 feitas. Cancelar mant\u00e9m s\u00f3 as suas escolhas." },
+				{ "running.under", "menos de 0,1 s" },
 		};
 	}
 }

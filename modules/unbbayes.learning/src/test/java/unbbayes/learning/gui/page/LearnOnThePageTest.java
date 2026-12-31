@@ -2,7 +2,6 @@ package unbbayes.learning.gui.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.BorderLayout;
@@ -21,6 +20,9 @@ import java.util.concurrent.Executor;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JTextField;
 import javax.swing.JPanel;
 import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
@@ -31,6 +33,7 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.actions.DataTable;
+import unbbayes.gui.StatusLine;
 import unbbayes.learning.api.LearningData;
 import unbbayes.learning.api.LearningMethod;
 import unbbayes.learning.api.LearningRequest;
@@ -76,9 +79,10 @@ public class LearnOnThePageTest {
 
 		work.remove(0).run();
 
-		assertFalse(button("act").isVisible());
+		assertEquals("Back to the choices", button("act").getText());
 		assertFalse(step.busy());
-		assertNull(step.status());
+		button("act").doClick();
+		assertEquals("Learn the network", button("act").getText());
 	}
 
 	@Test
@@ -94,6 +98,36 @@ public class LearnOnThePageTest {
 		assertFalse(step.hasChanges());
 		button("act").doClick();
 		assertTrue(step.busy());
+	}
+
+	/** Cancel takes the place of Learn: the second click of a double click mustn't reach it. */
+	@Test
+	public void aDoubleClickDoesNotCancel() {
+		assertEquals(500, ((JButton) button("act")).getMultiClickThreshhold());
+	}
+
+	@Test
+	public void theStatusLineSaysTheProblemThatTurnsLearnOff() {
+		JTextField resamples = (JTextField) find(page, "field.RESAMPLES");
+
+		resamples.setText("x");
+
+		assertFalse(button("act").isEnabled());
+		JLabel status = new JLabel(step.problem());
+		assertEquals(status.getText(), button("act").getToolTipText());
+		assertTrue(said(page, step.problem()));
+	}
+
+	private static boolean said(Container in, String text) {
+		for (Component component : in.getComponents()) {
+			if (component.isVisible() && component instanceof StatusLine && text.equals(((StatusLine) component).getText())) {
+				return true;
+			}
+			if (component instanceof Container && said((Container) component, text)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Test
@@ -174,6 +208,7 @@ public class LearnOnThePageTest {
 			}
 		};
 		((AbstractButton) find(shown, "act")).doClick();
+		ImageIO.write(paint(shown), "png", new File(folder, "page-finished" + end));
 
 		// a run that fails, which the step's own checks would not start
 		LearnStep failing = new LearnStep(words, () -> LearningRequest.of(data));

@@ -323,7 +323,7 @@ public class LearnStepTest {
 		click(step, "method.TABU");
 		type(step, LearningSetting.EQUIVALENT_ROWS, "1,000");
 
-		assertEquals("Rows that the prior is worth: A number more than 0.", step.problem());
+		assertEquals("Rows that the prior is worth: Write thousands without a comma or a point: 1000.", step.problem());
 	}
 
 	@Test
