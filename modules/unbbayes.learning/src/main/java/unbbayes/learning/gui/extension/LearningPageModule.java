@@ -88,7 +88,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	/** Asks for a data file and starts <i>Learn a network</i> with it. */
 	private void chooseData() {
-		if (!mayLeaveTask()) {
+		if (!mayLeaveTask(null)) {
 			return;
 		}
 		FileHistoryController history = FileHistoryController.getInstance();
@@ -102,19 +102,24 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	/** Starts with a data file that was opened or dropped, after the question of <i>Choose a data file…</i>. */
 	void openData(File data) {
-		if (mayLeaveTask()) {
+		if (mayLeaveTask(data)) {
 			open(data);
 		}
 	}
 
-	/** @return whether nothing would be lost by another file, or the person says so */
-	private boolean mayLeaveTask() {
+	/**
+	 * @param next the data file that was already chosen, or null when one is still to be chosen
+	 * @return whether nothing would be lost by another file, or the person says so
+	 */
+	private boolean mayLeaveTask(File next) {
 		if (page.hasChanges()) {
-			Object[] answers = { words.getString("chooseAnother"),
+			String text = next == null ? MessageFormat.format(words.getString("otherFileText"), fileName)
+					: MessageFormat.format(words.getString("openedFileText"), fileName, next.getName());
+			Object[] answers = { words.getString(next == null ? "chooseAnother" : "useOpenedFile"),
 					unbbayes.util.ResourceController.newInstance()
 							.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("closeCancel") };
 			if (JOptionPane.showOptionDialog(getUnbbayesFrame(),
-					MessageFormat.format(words.getString("otherFileText"), fileName), words.getString("otherFileTitle"),
+					text, words.getString("otherFileTitle"),
 					JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) != 0) {
 				return false;
 			}
