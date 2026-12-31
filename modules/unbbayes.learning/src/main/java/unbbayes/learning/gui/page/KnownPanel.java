@@ -1,5 +1,6 @@
 package unbbayes.learning.gui.page;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -39,6 +40,8 @@ class KnownPanel extends JPanel {
 	final List<Row> shown = new ArrayList<Row>();
 	final JButton add = new JButton();
 	final LearnStep.Warning warning = new LearnStep.Warning();
+	/** Shows while a line has a box that nothing was chosen in */
+	final LearnStep.Text unfinished = new LearnStep.Text();
 	/** Where the focus was last sent; a test has no window to give it. */
 	Component focused;
 
@@ -71,6 +74,9 @@ class KnownPanel extends JPanel {
 		under.setOpaque(false);
 		under.add(add, java.awt.BorderLayout.WEST);
 		card.add(under);
+		unfinished.setName("unfinished");
+		unfinished.setText(words.getString("knownUnfinished"));
+		card.add(unfinished);
 		add(card, row(0));
 		warning.setName("knownWarning");
 		add(warning, row(1));
@@ -92,6 +98,12 @@ class KnownPanel extends JPanel {
 
 	/** Says whether the lines can all hold, and marks those that can't. */
 	private void mark() {
+		boolean empty = false;
+		for (KnownLines.Line line : known.lines) {
+			empty |= line.first == null || line.second == null;
+		}
+		unfinished.setVisible(empty);
+		unfinished.setForeground(CanvasPalette.current().mutedText());
 		List<String> names = variables.get();
 		StructureConstraints facts = known.constraints(names);
 		List<String> both = null;
@@ -103,25 +115,39 @@ class KnownPanel extends JPanel {
 		}
 		List<String> circle = facts.getCircle();
 		String problem = null;
-		if (both != null) {
+		boolean same = false;
+		for (KnownLines.Line line : known.lines) {
+			same |= isOneVariable(line);
+		}
+		if (same) {
+			problem = words.getString("knownSameVariable");
+		} else if (both != null) {
 			problem = MessageFormat.format(words.getString("problem.REQUIRED_AND_FORBIDDEN"), String.join(", ", both));
 		} else if (!circle.isEmpty()) {
 			problem = MessageFormat.format(words.getString("problem.CIRCLE_WITH_ORDER"), String.join(", ", circle));
 		}
 		for (Row row : shown) {
-			boolean wrong = both != null ? isAbout(row.line, names, both)
-					: problem != null && KnownLines.inCircle(row.line, names, circle);
+			boolean wrong = same ? isOneVariable(row.line)
+					: both != null ? isAbout(row.line, names, both)
+							: problem != null && KnownLines.inCircle(row.line, names, circle);
 			for (JComponent box : new JComponent[] { row.first, row.kind, row.second }) {
-				box.putClientProperty("JComponent.outline", wrong ? "warning" : null);
+				// twice the colour: FlatLaf fades a single one while the box has no focus
+				Color mark = CanvasPalette.current().warning();
+				box.putClientProperty("JComponent.outline", wrong ? new Color[] { mark, mark } : null);
 				box.getAccessibleContext().setAccessibleDescription(wrong ? problem : null);
 				box.repaint();
 			}
 		}
 		warning.setVisible(problem != null);
-		warning.title.setText(words.getString("knownCannotHold"));
+		warning.title.setText(words.getString(same ? "knownSameTitle" : "knownCannotHold"));
 		warning.title.setForeground(CanvasPalette.current().text());
 		warning.text.setText(problem == null ? "" : problem);
 		warning.text.setForeground(CanvasPalette.current().text());
+	}
+
+	/** A line about one variable and itself says nothing, which the person has to hear. */
+	private static boolean isOneVariable(KnownLines.Line line) {
+		return line.first != null && line.first.equals(line.second) && !KnownLines.EVERY_OTHER.equals(line.first);
 	}
 
 	/** Whether the line requires or rules out this arc. */
@@ -161,9 +187,10 @@ class KnownPanel extends JPanel {
 		Row(int index, KnownLines.Line line, List<String> names) {
 			this.line = line;
 			int number = index + 1;
-			first = side(line.first, names, "firstVariable", number);
+			first = side(line.first, names, "firstVariable", number, false);
 			first.addActionListener(e -> {
 				line.first = (String) first.getSelectedItem();
+				tell(first, false);
 				edited();
 			});
 			kind.setName("kind" + number);
@@ -179,13 +206,16 @@ class KnownPanel extends JPanel {
 			});
 			kind.setSelectedItem(line.kind);
 			kind.getAccessibleContext().setAccessibleName(MessageFormat.format(words.getString("lineKind"), number));
+			second = side(line.second, names, "secondVariable", number, true);
 			kind.addActionListener(e -> {
 				line.kind = (KnownLines.Kind) kind.getSelectedItem();
+				tell(second, true);
+				second.repaint();
 				edited();
 			});
-			second = side(line.second, names, "secondVariable", number);
 			second.addActionListener(e -> {
 				line.second = (String) second.getSelectedItem();
+				tell(second, true);
 				edited();
 			});
 			remove.setName("removeLine" + number);
@@ -212,7 +242,7 @@ class KnownPanel extends JPanel {
 			rows.add(remove, c);
 		}
 
-		private JComboBox<String> side(String chosen, List<String> names, String word, int number) {
+		private JComboBox<String> side(String chosen, List<String> names, String word, int number, boolean isSecond) {
 			JComboBox<String> box = new JComboBox<String>(names.toArray(new String[0]));
 			box.addItem(KnownLines.EVERY_OTHER);
 			// a variable that was left out since stays in its line, which the step then says
@@ -227,15 +257,30 @@ class KnownPanel extends JPanel {
 				@Override
 				public Component getListCellRendererComponent(JList<?> list, Object value, int at, boolean picked,
 						boolean focus) {
-					Object text = value == null ? words.getString("chooseVariable")
-							: KnownLines.EVERY_OTHER.equals(value) ? words.getString("everyOther") : value;
-					return super.getListCellRendererComponent(list, text, at, picked, focus);
+					return super.getListCellRendererComponent(list, said((String) value, isSecond), at, picked, focus);
 				}
 			});
 			box.getAccessibleContext().setAccessibleName(MessageFormat.format(words.getString(word), number));
 			// a long name must not push the other boxes off the page
 			box.setPrototypeDisplayValue("Tuberculosis or Cancer");
+			box.setToolTipText(chosen == null ? null : said(chosen, isSecond));
 			return box;
+		}
+
+		/** What a box reads for a value. <i>Can't point to every other</i> would read as <i>to some of them</i>. */
+		String said(String value, boolean isSecond) {
+			if (value == null) {
+				return words.getString("chooseVariable");
+			}
+			if (!KnownLines.EVERY_OTHER.equals(value)) {
+				return value;
+			}
+			return words.getString(isSecond && line.kind == KnownLines.Kind.CANT ? "anyOther" : "everyOther");
+		}
+
+		private void tell(JComboBox<String> box, boolean isSecond) {
+			String value = (String) box.getSelectedItem();
+			box.setToolTipText(value == null ? null : said(value, isSecond));
 		}
 
 		private void edited() {
