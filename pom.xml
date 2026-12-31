@@ -289,6 +289,9 @@
 							<includes>
 								<include>unbbayes/docs/TutorialPage.class</include>
 								<include>unbbayes/docs/TutorialPage$*.class</include>
+								<!-- for the modules' tests that answer real windows (#5119) -->
+								<include>unbbayes/gui/WindowTimeLimit*.class</include>
+								<exclude>unbbayes/gui/WindowTimeLimitTest*.class</exclude>
 							</includes>
 						</configuration>
 					</execution>

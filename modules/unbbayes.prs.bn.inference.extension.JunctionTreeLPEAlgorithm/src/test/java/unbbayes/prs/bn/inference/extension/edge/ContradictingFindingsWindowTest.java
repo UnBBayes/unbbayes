@@ -29,6 +29,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 /** What the network window shows for findings that can't all be true, with each algorithm of the plug-in (issue #4239). */
 public class ContradictingFindingsWindowTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+
 	/**
 	 * Propagates, and closes the message that this may open, which would hold up the event thread.
 	 * @return whether the window says that it shows the probabilities without findings

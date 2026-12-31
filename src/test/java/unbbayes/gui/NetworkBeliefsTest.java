@@ -130,6 +130,10 @@ import unbbayes.prs.bn.TreeVariable;
  */
 public class NetworkBeliefsTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private static final String ASIA = "examples/bn/net/asia.net";
 
 	/**

@@ -29,6 +29,10 @@ import unbbayes.controller.FileHistoryController;
  */
 public class FileWindowsTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+
 	@Rule
 	public final TemporaryFolder folder = new TemporaryFolder();
 

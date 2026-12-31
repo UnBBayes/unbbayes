@@ -60,6 +60,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  */
 public class StructureStepGuiTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+
 	private static final File DATA = new File("examples/Chest_Clinic.txt");
 
 	/** Warnings that the user's reversals left the class, counted by {@link Learner}. */

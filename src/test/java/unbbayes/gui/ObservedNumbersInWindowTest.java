@@ -57,6 +57,10 @@ import unbbayes.prs.id.UtilityNode;
 /** A value or a range of a number is observed in a compiled window (#4031, part A2). */
 public class ObservedNumbersInWindowTest extends NumbersInWindow {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private ProbabilisticNode faulty;
 	private ProbabilisticNode load;
 	private ProbabilisticNode heat;

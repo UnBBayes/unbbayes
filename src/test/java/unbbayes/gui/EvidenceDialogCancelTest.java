@@ -41,6 +41,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
  */
 public class EvidenceDialogCancelTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	/** The ways to close one of the dialogs without OK. */
 	private enum Close { CANCEL, ESCAPE, CLOSE_BUTTON }
 

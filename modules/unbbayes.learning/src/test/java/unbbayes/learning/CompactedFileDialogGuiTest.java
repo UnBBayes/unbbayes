@@ -64,6 +64,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
  */
 public class CompactedFileDialogGuiTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+
 	private static final File DATA = new File("examples/contact-lenses3.txt");
 
 	private static String userHome;

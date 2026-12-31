@@ -41,6 +41,10 @@ import unbbayes.prs.bn.TreeVariable;
  */
 public class EvaluationFindingsTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+
 	private ProbabilisticNetwork net;
 	private EvaluationController controller;
 	private Thread worker;

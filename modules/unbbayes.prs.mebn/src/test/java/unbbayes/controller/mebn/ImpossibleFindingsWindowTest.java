@@ -62,6 +62,10 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
  */
 public class ImpossibleFindingsWindowTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+
 	private static final String IMPOSSIBLE = "These findings can't all be true: together they have probability 0 in this model. Remove or change one of them.\n"
 			+ "Until then, the other nodes show their probabilities without any findings.";
 	private static final String STATUS = "No answer for these findings. The numbers shown don't include them.";
