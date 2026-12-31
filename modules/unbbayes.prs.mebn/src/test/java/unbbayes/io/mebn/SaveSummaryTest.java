@@ -33,5 +33,8 @@ public class SaveSummaryTest {
 			}
 		}
 		assertNotNull(UbfIO.getInstance().getSaveSummary(new Linked()));
+		// and it asks before it replaces that model's files
+		assertNotNull(UbfIO.getInstance().getSaveOverQuestion(new Linked()));
+		assertNull(UbfIO.getInstance().getSaveOverQuestion(new MultiEntityBayesianNetwork("plain")));
 	}
 }
