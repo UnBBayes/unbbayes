@@ -177,6 +177,14 @@ class LearnChoices {
 	Wrong wrong(LearningSetting setting) {
 		String text = text(setting).trim();
 		Takes takes = takes(setting);
+		// a thousand written with its separator would be refused without saying why, or read as 1
+		String thousands = pointSeparatesThousands ? "[ ,.]" : "[ ,]";
+		String typed = takes == Takes.PERCENT && text.endsWith("%") ? text.substring(0, text.length() - 1).trim() : text;
+		if (typed.matches("[1-9]\\d{0,2}(" + thousands + "\\d{3})+")) {
+			// where the separator typed is the decimal one, the number meant is not known: none is proposed
+			return pointSeparatesThousands && typed.indexOf(',') >= 0 ? new Wrong("takesNoSeparatorAtAll", null)
+					: new Wrong("takesNoSeparator", typed.replaceAll("[ ,.]", ""));
+		}
 		switch (takes) {
 			case WHOLE_FROM_0:
 			case WHOLE_FROM_1:
@@ -219,7 +227,7 @@ class LearnChoices {
 	/** A finite number with a point or a comma, or null; "1,000" too, since it may be a thousand or one. */
 	private static Double number(String text) {
 		String plain = text.trim().replace(',', '.');
-		if (text.trim().matches("[+-]?[1-9]\\d{0,2},\\d{3}") || !plain.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?")) {
+		if (!plain.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?")) {
 			return null;
 		}
 		double value = Double.parseDouble(plain);
@@ -323,6 +331,9 @@ class LearnChoices {
 	void setOrder(List<String> names) {
 		order = new ArrayList<String>(names);
 	}
+
+	/** Whether a thousand is written <i>1.000</i>, as in Portuguese */
+	boolean pointSeparatesThousands;
 
 	/** Puts the choices into the request. A field that can't be used is left out; see {@link #firstWrong()}. */
 	LearningRequest.Builder applyTo(LearningRequest.Builder builder) {

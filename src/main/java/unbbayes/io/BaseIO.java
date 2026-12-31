@@ -180,4 +180,33 @@ public interface BaseIO {
 	public default boolean isNeededToSave(File output, Graph graph) {
 		return false;
 	}
+
+	/**
+	 * What this format keeps of the network, in a short sentence for the list <i>Format</i> of <i>Save as</i>. The list
+	 * shows when the formats that can save have such a sentence, so that a user can choose between what they keep.
+	 *
+	 * @return null or empty if there is nothing to say, which is the default
+	 * @since 5.0.0
+	 */
+	public default String getSaveSummary(Graph graph) {
+		return null;
+	}
+
+	/**
+	 * @return the words of the one box that this format adds to <i>Save as</i>, or null if it has nothing to offer for
+	 * this network (the default)
+	 * @since 5.0.0
+	 */
+	public default String getSaveOption(Graph graph) {
+		return null;
+	}
+
+	/**
+	 * Says whether the box of {@link #getSaveOption} is ticked, before {@link #save}. It is ticked unless this is
+	 * called with false, and the caller ticks it again after the save.
+	 *
+	 * @since 5.0.0
+	 */
+	public default void setSaveOption(boolean ticked) {
+	}
 }

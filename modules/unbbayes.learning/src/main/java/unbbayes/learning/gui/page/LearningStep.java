@@ -1,5 +1,6 @@
 package unbbayes.learning.gui.page;
 
+import javax.swing.Action;
 import javax.swing.JComponent;
 
 /**
@@ -24,10 +25,27 @@ public interface LearningStep {
 		return null;
 	}
 
-	/** @param changed to run when {@link #line()} or {@link #problem()} changed */
 	/** @return what the status line says while this step shows and has no problem, or null for <i>Ready.</i> */
 	default String status() {
 		return null;
+	}
+
+	/** @return the step's own main button, at the right of the status line, or null; asked for at each change */
+	default Action mainAction() {
+		return null;
+	}
+
+	/** @return whether the step is at work: the page offers only {@link #mainAction()}, and no other step opens */
+	default boolean busy() {
+		return false;
+	}
+
+	/** The page is about to show the step. */
+	default void shown() {
+	}
+
+	/** The task is left or the page closed: stops what runs. */
+	default void close() {
 	}
 
 	/** @return whether closing the page would lose something the person did in this step */
@@ -35,6 +53,7 @@ public interface LearningStep {
 		return false;
 	}
 
+	/** @param changed to run when {@link #line()} or {@link #problem()} changed */
 	default void onChange(Runnable changed) {
 	}
 }

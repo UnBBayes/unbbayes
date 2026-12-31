@@ -1,6 +1,7 @@
 package unbbayes.learning.gui.page;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -84,7 +85,17 @@ public class DataStep implements LearningStep {
 	};
 	private final JLabel title = new JLabel();
 	private final JLabel subtitle = new JLabel();
-	private final JLabel fileName = new JLabel(), fileCounts = new JLabel(), shown = new JLabel();
+	private final JLabel fileName = new JLabel(), fileCounts = new JLabel() {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			// when they don't fit, the counts are left out rather than cut; the line below the table has the rows
+			if (getWidth() >= getPreferredSize().width) {
+				super.paintComponent(g);
+			}
+		}
+	}, shown = new JLabel();
 	private final JButton another = new JButton();
 	private final JComboBox<String> separator = new JComboBox<String>();
 	private final JCheckBox names = new JCheckBox();
@@ -153,7 +164,7 @@ public class DataStep implements LearningStep {
 		JPanel fileLine = new JPanel(new BorderLayout(UIScale.scale(8), 0));
 		fileLine.setOpaque(false);
 		fileLine.add(fileName, BorderLayout.WEST);
-		fileLine.add(fileCounts, BorderLayout.CENTER); // cut first when there is little room
+		fileLine.add(fileCounts, BorderLayout.CENTER);
 		fileLine.add(another, BorderLayout.EAST);
 
 		CardBox card = new CardBox(new BorderLayout(0, UIScale.scale(8)));
@@ -209,7 +220,11 @@ public class DataStep implements LearningStep {
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 		table.setDefaultRenderer(Object.class, new Cells());
 		table.getTableHeader().setReorderingAllowed(false);
-		// Tab leaves the table; the arrow keys move in it
+		tabLeaves(table);
+	}
+
+	/** Tab leaves the table; the arrow keys move in it. */
+	static void tabLeaves(JTable table) {
 		table.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
 				Collections.singleton(AWTKeyStroke.getAWTKeyStroke(KeyEvent.VK_TAB, 0)));
 		table.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, Collections
@@ -480,7 +495,7 @@ public class DataStep implements LearningStep {
 	}
 
 	/** @return what was read, or null after an error */
-	LearningData data() {
+	public LearningData data() {
 		return data;
 	}
 
@@ -542,7 +557,7 @@ public class DataStep implements LearningStep {
 	}
 
 	/** As wide as the panel, so that only its height scrolls. */
-	private static final class Fitted extends JPanel implements Scrollable {
+	static final class Fitted extends JPanel implements Scrollable {
 		private static final long serialVersionUID = 1L;
 
 		Fitted(JComponent content) {

@@ -239,6 +239,10 @@ public class UnBBayesFrame extends JFrame {
 	// private ActionListener alGibbs;
 
 	private JFileChooser chooser;
+	/** The list of formats of the Save window that was just closed with Save, until the file is written; else null. */
+	private SaveFormatPanel chosenFormats;
+	/** Whether the file being written is the window's own, and no file window was opened for it: a plain Save. */
+	private boolean plainSave;
 
 	private FileHistoryController fileHistoryController;
 
@@ -1138,8 +1142,11 @@ public class UnBBayesFrame extends JFrame {
 
 		JInternalFrame selected = desktop.getSelectedFrame();
 		UnBBayesModule window = selected instanceof UnBBayesModule ? (UnBBayesModule) selected : null;
+		File present = window == null || window.getFile() == null ? new File("model") : window.getFile();
+		SaveFormatPanel formats = window == null ? null
+				: SaveFormatPanel.of(window.getIO(), present, window.getPersistingGraph(), resource);
 		chooser = new SaveFileChooser(fileHistoryController.getCurrentDirectory(), resource,
-				chosen -> replacedFiles(window, chosen));
+				chosen -> replacedFiles(window, chosen, formats == null ? window == null ? null : window.getIO() : formats.getChosen()));
 		chooser.setMultiSelectionEnabled(false);
 		chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
 		// chooser.setDialogTitle(dialogueTitle);
@@ -1148,6 +1155,9 @@ public class UnBBayesFrame extends JFrame {
 		SimpleFileFilter fileFilter = new SimpleFileFilter(nets, filterMessage);
 		chooser.addChoosableFileFilter(fileFilter);
 		chooser.setFileFilter(fileFilter);	// make sure chooser selected the default file filter
+		if (formats != null) {
+			((SaveFileChooser) chooser).setFormats(formats);
+		}
 		File suggested = suggestedFileForExample(desktop.getSelectedFrame());
 		if (suggested != null) {
 			chooser.setCurrentDirectory(suggested.getParentFile());
@@ -1156,6 +1166,7 @@ public class UnBBayesFrame extends JFrame {
 		int option = chooser.showSaveDialog(null);
 		if (option == JFileChooser.APPROVE_OPTION) {
 			file = chooser.getSelectedFile();
+			chosenFormats = formats;
 			return file;
 		}
 		return null;
@@ -1168,15 +1179,20 @@ public class UnBBayesFrame extends JFrame {
 	 * and a model that isn't a single network: such a format writes into the folder, as the MSBN plug-in does.
 	 */
 	static List<File> replacedFiles(UnBBayesModule window, File chosen) {
-		if (window == null || window.getIO() == null) {
+		return replacedFiles(window, chosen, window == null ? null : window.getIO());
+	}
+
+	/** As {@link #replacedFiles(UnBBayesModule, File)}, for the format that is going to write. */
+	static List<File> replacedFiles(UnBBayesModule window, File chosen, BaseIO writer) {
+		if (window == null || writer == null) {
 			return existingFiles(Collections.singletonList(chosen), Collections.emptyList());
 		}
 		unbbayes.prs.Graph graph = window.getPersistingGraph();
-		List<File> written = new ArrayList<File>(window.getIO().getFilesWritten(chosen, graph));
+		List<File> written = new ArrayList<File>(writer.getFilesWritten(chosen, graph));
 		boolean intoFolder = chosen.isDirectory() && graph != null && !(graph instanceof unbbayes.prs.bn.SingleEntityNetwork);
-		String[] extensions = window.getSupportedFileExtensions(false);
+		String[] extensions = writer == window.getIO() ? window.getSupportedFileExtensions(false) : writer.getSupportedFileExtensions(false);
 		if (!intoFolder && written.equals(Collections.singletonList(chosen)) && chosen.getName().indexOf('.') < 0 && extensions != null
-				&& extensions.length > 0 && window.getIO().supports(chosen, false)) {
+				&& extensions.length > 0 && writer.supports(chosen, false)) {
 			written.add(new File(chosen.getPath() + "." + extensions[0]));
 		}
 		return existingFiles(written, ownFiles(window));
@@ -1564,7 +1580,9 @@ public class UnBBayesFrame extends JFrame {
 				Debug.println(getClass(), e.getMessage(), e);
 			}
 		}
-		if (file == null || saveAs || !supports) {
+		chosenFormats = null;
+		plainSave = !(file == null || saveAs || !supports);
+		if (!plainSave) {
 			file = chooseFile(window.getSupportedFilesDescription(false), window.getSupportedFileExtensions(false));
 			if (file != null) {
 				window.setFile(file);
@@ -1651,8 +1669,34 @@ public class UnBBayesFrame extends JFrame {
 		applyTypedText(currentWindow);
 		try {
 			BaseIO io = currentWindow.getIO();
+			SaveFormatPanel formats = chosenFormats;
+			chosenFormats = null;
 			try {
-				controller.saveNet(file, currentWindow);
+				if (formats == null) {
+					FileExtensionIODelegator all = io instanceof FileExtensionIODelegator ? (FileExtensionIODelegator) io : null;
+					if (all != null) {
+						all.setKeepingFormat(plainSave);
+					}
+					try {
+						controller.saveNet(file, currentWindow);
+					} finally {
+						plainSave = false;
+						if (all != null) {
+							all.setKeepingFormat(false);
+						}
+					}
+				} else { // the user chose the format, so there is nothing left to ask
+					io = formats.getChosen();
+					formats.applyOption();
+					try {
+						controller.saveNet(file, io, currentWindow.getPersistingGraph());
+						if (currentWindow.getIO() instanceof FileExtensionIODelegator) {
+							((FileExtensionIODelegator) currentWindow.getIO()).savedBy(file, io); // so Save keeps the format
+						}
+					} finally {
+						formats.resetOption();
+					}
+				}
 			} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException more) {
 				// Loading treats this in the module, because only the module knows its formats. Saving treats it here,
 				// because the window to save is known: ask the user which format to write.
@@ -1673,6 +1717,9 @@ public class UnBBayesFrame extends JFrame {
 					return "";
 				}
 				controller.saveNet(file, io, currentWindow.getPersistingGraph());
+				if (currentWindow.getIO() instanceof FileExtensionIODelegator) {
+					((FileExtensionIODelegator) currentWindow.getIO()).savedBy(file, io); // so Save keeps the format
+				}
 			}
 			showSavedFileName(currentWindow, file);
 			if (currentWindow instanceof NetworkWindow) {

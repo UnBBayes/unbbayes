@@ -43,6 +43,8 @@ import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 
 /** A change of a name, a description or a colour is one step of <i>Undo</i> and <i>Redo</i> (#4820). */
@@ -235,6 +237,27 @@ public class ChangeStepTest {
 		} catch (javax.swing.text.BadLocationException e) {
 			throw new AssertionError(e);
 		}
+	}
+
+	/** What <i>Undo</i> takes out counts as removed by the user, and what it puts back doesn't (#4947). */
+	@Test
+	public void anObservationStepKeepsTheListOfRemovedOnes() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		ResidentNode node = model.getDomainResidentNode("StarshipClass");
+		List<ObjectEntityInstance> about = entitiesFor(node);
+		RemovedObservations removed = RemovedObservations.of(model);
+
+		on(() -> assertNull(editor.getEvidenceCommands().add(node, about, node.getPossibleValueList().get(0))));
+		RandomVariableFinding added = node.getRandomVariableFindingList().get(node.getRandomVariableFindingList().size() - 1);
+		on(() -> editor.getCanvas().undo());
+		assertEquals(Collections.singletonList(added), removed.get());
+		on(() -> editor.getCanvas().redo());
+		assertTrue(removed.get().isEmpty());
+
+		on(() -> editor.getEvidenceCommands().remove(added));
+		assertEquals(1, removed.get().size());
+		on(() -> editor.getCanvas().undo());
+		assertTrue(removed.get().isEmpty());
 	}
 
 	/** A node with states, one with named states where there is one. */
