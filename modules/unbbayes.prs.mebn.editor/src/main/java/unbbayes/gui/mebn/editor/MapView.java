@@ -29,6 +29,7 @@ import javax.swing.JTextArea;
 import com.formdev.flatlaf.ui.FlatLineBorder;
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.draw.NodeStyle;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UCanvas;
 import unbbayes.gui.ViewSwitch;
@@ -43,6 +44,9 @@ class MapView extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	/** From how many points on a name is easy to read in print. */
+	private static final int EASY_TO_READ = 6;
+
 	/** What the map asks the editor for. */
 	interface Commands {
 
@@ -52,7 +56,7 @@ class MapView extends JPanel {
 		/** Goes to an MFrag in the <i>Model</i> view. */
 		void open(MFrag mfrag);
 
-		/** The user hid MFrags or shows them again. */
+		/** The user hid MFrags, shows them again or changed what the frames hold. */
 		void hiddenChanged();
 
 		/** Opens an MFrag in <i>Model</i> with one of its nodes selected. */
@@ -272,6 +276,22 @@ class MapView extends JPanel {
 		}
 	}
 
+	/**
+	 * What the status line says about the full MTheory before anyone saves it: how many of the model's MFrags are drawn,
+	 * and how high the names are when the drawing fills the width of a page. With one frame only the first is said.
+	 */
+	String inPrint() {
+		int all = mfrags.size(), shown = all - hidden.size();
+		String counted = hidden.isEmpty() ? words.count("mfrags", all) : words.get("mapShownOf", shown, all);
+		Rectangle drawn = full.getContentBounds();
+		if (shown < 2 || drawn == null) {
+			return counted + ".";
+		}
+		double points = Math.round(10 * NodeStyle.labelFont().getSize2D() * FramePacking.Shape.TALL.scaleOf(drawn.getSize())) / 10.0;
+		return counted + ". " + words.get("mapPrintPoints", words.decimal(points))
+				+ (points < EASY_TO_READ ? " " + words.get("mapPrintSmall") : "");
+	}
+
 	boolean isShown(MFrag mfrag) {
 		return !hidden.contains(mfrag);
 	}
@@ -365,6 +385,7 @@ class MapView extends JPanel {
 		item.addActionListener(e -> {
 			action.accept(item.isSelected());
 			open(mfrags);
+			commands.hiddenChanged();
 		});
 		menu.add(item);
 	}
