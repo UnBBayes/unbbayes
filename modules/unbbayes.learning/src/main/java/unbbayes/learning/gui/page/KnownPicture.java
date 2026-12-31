@@ -2,16 +2,20 @@ package unbbayes.learning.gui.page;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Line2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
@@ -21,10 +25,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.swing.JComponent;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.JToolTip;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import com.formdev.flatlaf.util.UIScale;
@@ -48,20 +57,100 @@ class KnownPicture extends JComponent {
 	private Set<KnownLines.Line> wrong = new HashSet<KnownLines.Line>();
 	private KnownLayout layout;
 	private int placedFor;
+	private final Consumer<KnownLines.Line> drawn;
+	/** Where a drag started and where it is now */
+	private Point from, to;
 
-	KnownPicture(ResourceBundle words, KnownLines known) {
+	/** @param drawn takes a line that was drawn here */
+	KnownPicture(ResourceBundle words, KnownLines known, Consumer<KnownLines.Line> drawn) {
+		this.drawn = drawn;
 		this.words = words;
 		this.known = known;
 		setName("knownPicture");
 		setFont(UIManager.getFont("Label.font"));
 		setToolTipText(""); // registers it; the text is decided when it is asked for
 		addPropertyChangeListener("font", e -> layout = null);
+		MouseAdapter mouse = new MouseAdapter() {
+			@Override
+			public void mouseMoved(MouseEvent e) {
+				setCursor(variableAt(e.getPoint()) == null ? null : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+			}
+
+			@Override
+			public void mousePressed(MouseEvent e) {
+				from = SwingUtilities.isLeftMouseButton(e) && variableAt(e.getPoint()) != null ? e.getPoint() : null;
+				to = from;
+			}
+
+			@Override
+			public void mouseDragged(MouseEvent e) {
+				to = e.getPoint();
+				repaint();
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				JPopupMenu menu = from == null ? null : menu(from, e.getPoint());
+				from = null;
+				repaint();
+				if (menu != null) {
+					menu.show(KnownPicture.this, e.getX(), e.getY());
+				}
+			}
+		};
+		addMouseListener(mouse);
+		addMouseMotionListener(mouse);
 		addComponentListener(new ComponentAdapter() {
 			@Override
 			public void componentResized(ComponentEvent e) {
 				revalidate(); // the rows wrap at the width
 			}
 		});
+	}
+
+	/** The variable whose box is at the point; the box for all the others is none. */
+	private String variableAt(Point point) {
+		for (KnownLayout.Box box : placed().boxes) {
+			if (!box.others && box.at.contains(point.x - margin(), point.y)) {
+				return box.text;
+			}
+		}
+		return null;
+	}
+
+	/** What a drag from one point to another offers; null if it doesn't join two variables. */
+	JPopupMenu menu(Point start, Point end) {
+		String first = variableAt(start), second = variableAt(end);
+		if (first == null || second == null || first.equals(second)) {
+			return null;
+		}
+		JPopupMenu menu = new JPopupMenu();
+		for (KnownLines.Kind kind : KnownLines.Kind.values()) {
+			JMenuItem item = new JMenuItem();
+			item.putClientProperty("html.disable", Boolean.TRUE); // a column's name is only text
+			item.setText(shortened(first, 40) + " " + words.getString("line." + kind.name()) + " " + shortened(second, 40));
+			item.setName("draw." + kind.name());
+			item.addActionListener(e -> drawn.accept(new KnownLines.Line(first, kind, second)));
+			menu.add(item);
+		}
+		return menu;
+	}
+
+	/** A name of thousands of characters would take seconds to measure again and again. */
+	private static String shortened(String name) {
+		return shortened(name, 300);
+	}
+
+	private static String shortened(String name, int most) {
+		return name.length() > most ? name.substring(0, most) + "\u2026" : name;
+	}
+
+	/** A tooltip shows a name as it is, also one that starts like HTML. */
+	@Override
+	public JToolTip createToolTip() {
+		JToolTip tip = super.createToolTip();
+		tip.putClientProperty("html.disable", Boolean.TRUE);
+		return tip;
 	}
 
 	/** Shows the variables, with these lines marked as ones that can't hold. */
@@ -129,7 +218,8 @@ class KnownPicture extends JComponent {
 		FontMetrics metrics = getFontMetrics(getFont().deriveFont(Font.BOLD));
 		for (KnownLayout.Box box : placed().boxes) {
 			if (box.at.contains(x, y)) {
-				return metrics.stringWidth(box.text) > box.at.width - UIScale.scale(12) ? box.text : null;
+				return metrics.stringWidth(shortened(box.text)) > box.at.width - UIScale.scale(12) ? shortened(box.text)
+						: null;
 			}
 		}
 		for (KnownLayout.Arrow arrow : placed().arrows) {
@@ -211,6 +301,22 @@ class KnownPicture extends JComponent {
 			double length = Math.max(1, end.distance(before));
 			head(g, end.getX(), end.getY(), (end.getX() - before.getX()) / length, (end.getY() - before.getY()) / length);
 		}
+		String start = from == null ? null : variableAt(from), over = from == null ? null : variableAt(to);
+		if (from != null && !from.equals(to)) {
+			g.setColor(palette.accent());
+			g.setStroke(new BasicStroke(UIScale.scale(1.5f)));
+			// over another box the line stops at its edge, where the head still shows
+			double reach = 1;
+			for (KnownLayout.Box box : placed.boxes) {
+				if (over != null && !over.equals(start) && !box.others && box.text.equals(over)) {
+					reach = entry(box.at, from.x - margin(), from.y, to.x - from.x, to.y - from.y);
+				}
+			}
+			double x = from.x - margin() + reach * (to.x - from.x), y = from.y + reach * (to.y - from.y);
+			g.draw(new Line2D.Double(from.x - margin(), from.y, x, y));
+			double length = from.distance(to);
+			head(g, x, y, (to.x - from.x) / length, (to.y - from.y) / length);
+		}
 		Font font = getFont();
 		g.setFont(font.deriveFont(Font.BOLD));
 		int round = UIScale.scale(14);
@@ -218,11 +324,13 @@ class KnownPicture extends JComponent {
 			Rectangle at = box.at;
 			g.setColor(box.others ? palette.canvas() : palette.nodeFill());
 			g.fillRoundRect(at.x, at.y, at.width, at.height, round, round);
-			g.setColor(palette.outline());
-			g.setStroke(box.others ? stroke(KnownLines.Kind.BEFORE, false) : new BasicStroke(UIScale.scale(1.3f)));
+			boolean end = !box.others && (box.text.equals(start) || box.text.equals(over));
+			g.setColor(end ? palette.accent() : palette.outline());
+			g.setStroke(box.others ? stroke(KnownLines.Kind.BEFORE, false)
+					: new BasicStroke(UIScale.scale(end ? 2f : 1.3f)));
 			g.drawRoundRect(at.x, at.y, at.width, at.height, round, round);
 			g.setColor(palette.text());
-			text(g, fit(box.text, g.getFontMetrics(), at.width - UIScale.scale(12)), at.getCenterX(), at.getCenterY());
+			text(g, fit(shortened(box.text), g.getFontMetrics(), at.width - UIScale.scale(12)), at.getCenterX(), at.getCenterY());
 		}
 		g.setFont(font.deriveFont(Font.BOLD, font.getSize2D() - 1));
 		for (KnownLayout.Arrow arrow : placed.arrows) {
@@ -240,6 +348,13 @@ class KnownPicture extends JComponent {
 		g.translate(-margin(), 0);
 		legend(g, palette, font);
 		g.dispose();
+	}
+
+	/** How far along a way that ends inside a box it gets to the box's edge: 0 at its start, 1 at its end. */
+	private static double entry(Rectangle at, double x, double y, double dx, double dy) {
+		double across = dx == 0 ? 0 : ((dx > 0 ? at.x : at.x + at.width) - x) / dx;
+		double down = dy == 0 ? 0 : ((dy > 0 ? at.y : at.y + at.height) - y) / dy;
+		return Math.max(0, Math.min(1, Math.max(across, down)));
 	}
 
 	private static KnownLines.Kind drawnAs(KnownLayout.Arrow arrow) {

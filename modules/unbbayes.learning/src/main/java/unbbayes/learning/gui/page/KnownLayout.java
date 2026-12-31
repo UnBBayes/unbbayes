@@ -262,17 +262,37 @@ class KnownLayout {
 		}
 		for (Arrow arrow : arrows) {
 			int wide = measure.applyAsInt(said(arrow)) + UIScale.scale(14), tall = UIScale.scale(18);
+			// of two arrows between the same pair, each word goes outward, clear of the other arrow
+			boolean both = arrows.stream().anyMatch(back -> back.from == arrow.to && back.to == arrow.from);
+			Point2D start = arrow.path.get(0), end = arrow.path.get(arrow.path.size() - 1);
+			double length = Math.max(1, start.distance(end));
+			double nx = -(end.getY() - start.getY()) / length, ny = (end.getX() - start.getX()) / length;
+			// only as far as the word's box needs: further, a slanted arrow's word lands on another arrow
+			double aside = both ? wide / 2.0 * Math.abs(nx) + tall / 2.0 * Math.abs(ny) + UIScale.scale(3) : 0;
+			double dx = nx * aside, dy = ny * aside;
 			for (double along : new double[] { 0.5, 0.35, 0.65, 0.25, 0.75, 0.15, 0.85 }) {
 				Point2D middle = along(arrow.path, along);
-				Rectangle place = new Rectangle((int) (middle.getX() - wide / 2.0), (int) (middle.getY() - tall / 2.0),
-						wide, tall);
-				if (taken.stream().noneMatch(place::intersects)) {
+				Rectangle place = new Rectangle((int) (middle.getX() + dx - wide / 2.0),
+						(int) (middle.getY() + dy - tall / 2.0), wide, tall);
+				if (taken.stream().noneMatch(place::intersects) && !crossed(place, arrow)) {
 					arrow.label = place;
 					taken.add(place);
 					break;
 				}
 			}
 		}
+	}
+
+	/** Whether an arrow other than this one runs through the place, where its word would be read as that arrow's. */
+	private boolean crossed(Rectangle place, Arrow own) {
+		for (Arrow other : arrows) {
+			for (int i = 1; other != own && i < other.path.size(); i++) {
+				if (place.intersectsLine(new Line2D.Double(other.path.get(i - 1), other.path.get(i)))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private static Point2D along(List<Point2D> path, double share) {

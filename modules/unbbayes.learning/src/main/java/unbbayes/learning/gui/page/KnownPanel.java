@@ -83,7 +83,7 @@ class KnownPanel extends JPanel {
 		add(card, row(0));
 		warning.setName("knownWarning");
 		add(warning, row(1));
-		picture = new KnownPicture(words, known);
+		picture = new KnownPicture(words, known, this::drawn);
 		add(picture, row(2));
 		rebuild();
 	}
@@ -99,6 +99,20 @@ class KnownPanel extends JPanel {
 		mark();
 		revalidate();
 		repaint();
+	}
+
+	/** Takes a line that was drawn on the picture; rows with nothing chosen give way to it. */
+	private void drawn(KnownLines.Line line) {
+		for (KnownLines.Line old : known.lines) {
+			if (line.kind == old.kind && line.first.equals(old.first) && line.second.equals(old.second)) {
+				return;
+			}
+		}
+		known.lines.removeIf(old -> old.first == null && old.second == null);
+		known.lines.add(line);
+		rebuild();
+		focus(shown.get(shown.size() - 1).first);
+		changed.run();
 	}
 
 	/** Says whether the lines can all hold, and marks those that can't. */

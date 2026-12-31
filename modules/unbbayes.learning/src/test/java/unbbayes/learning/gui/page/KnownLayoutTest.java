@@ -33,7 +33,7 @@ public class KnownLayoutTest {
 		return new KnownLines.Line(first, kind, second);
 	}
 
-	/** No arrow goes behind a box that isn't one of its ends, and no word covers a box or a word. */
+	/** No arrow goes behind a box that isn't one of its ends, and no word covers a box, a word or another arrow. */
 	private static void readable(KnownLayout layout) {
 		List<java.awt.Rectangle> taken = new ArrayList<>();
 		layout.boxes.forEach(box -> taken.add(box.at));
@@ -47,6 +47,12 @@ public class KnownLayoutTest {
 			if (arrow.label != null) {
 				assertFalse(taken.stream().anyMatch(arrow.label::intersects));
 				taken.add(arrow.label);
+				for (KnownLayout.Arrow other : layout.arrows) {
+					for (int i = 1; other != arrow && i < other.path.size(); i++) {
+						assertFalse("the word of " + arrow.from.text + " to " + arrow.to.text + " is on another arrow",
+								arrow.label.intersectsLine(new Line2D.Double(other.path.get(i - 1), other.path.get(i))));
+					}
+				}
 			}
 		}
 	}
@@ -59,6 +65,17 @@ public class KnownLayoutTest {
 		assertEquals(5, layout.arrows.size());
 		readable(layout);
 		assertNotNull(layout.arrows.get(0).label);
+	}
+
+	@Test
+	public void theWordOfOneOfTwoOppositeArrowsStaysOffAThirdArrow() {
+		KnownLayout layout = of(Arrays.asList("Asia", "Tuberculosis", "Smoking", "Lung cancer"), 568,
+				line("Lung cancer", KnownLines.Kind.CANT, "Tuberculosis"),
+				line("Tuberculosis", KnownLines.Kind.CANT, "Lung cancer"),
+				line("Tuberculosis", KnownLines.Kind.BEFORE, "Lung cancer"),
+				line("Lung cancer", KnownLines.Kind.MUST, "Smoking"));
+		readable(layout);
+		assertNotNull("the third arrow keeps its word", layout.arrows.get(layout.arrows.size() - 1).label);
 	}
 
 	@Test
