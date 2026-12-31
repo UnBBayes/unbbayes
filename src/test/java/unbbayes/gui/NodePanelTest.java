@@ -112,6 +112,15 @@ public class NodePanelTest {
 			assertEquals("", window.getNetWindowEdition().getTxtName().getText());
 			assertFalse(window.getNetWindowEdition().getTxtName().isEnabled());
 		});
+		select(first);
+		JTextField name = window.getNetWindowEdition().getTxtName();
+		takeKeyboard(name);
+		EdtTestSupport.runOnEdt(() -> {
+			name.setText("Renamed");
+			window.applyTypedText(); // applied while the node stays selected
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("the panel shows the new name", showsText(window, "Renamed", name)));
 	}
 
 	/** Text confirmed with Enter is one step that Undo takes back, and Undo and Save take what is not confirmed yet (#5054). */
@@ -156,6 +165,20 @@ public class NodePanelTest {
 		});
 		assertEquals(name, node.getName());
 		closeMessage();
+	}
+
+	/** @return whether a text field inside, other than the one given, holds the text */
+	private static boolean showsText(java.awt.Container in, String text, JTextField besides) {
+		for (java.awt.Component each : in.getComponents()) {
+			if (each != besides && each instanceof javax.swing.text.JTextComponent && each.isVisible()
+					&& text.equals(((javax.swing.text.JTextComponent) each).getText())) {
+				return true;
+			}
+			if (each instanceof java.awt.Container && showsText((java.awt.Container) each, text, besides)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Waits for the message and closes it. */

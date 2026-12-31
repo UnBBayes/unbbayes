@@ -1558,6 +1558,9 @@ public class PNEditionPane extends JPanel {
 			canvas.update();
 		} else {
 			canvas.redraw(node);
+			if (modelColumns != null) {
+				modelColumns.lookLater(); // the panel and the list still show the old texts
+			}
 		}
 	}
 
