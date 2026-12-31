@@ -256,7 +256,7 @@ public class PageResources extends ListResourceBundle {
 				{ "knownCannotHold", "These lines can\u2019t all hold" },
 				{ "knownTitle", "What you already know" },
 				{ "knownQuestion", "What do you already know?" },
-				{ "knownLine", "The learner obeys these lines, whatever the data say." },
+				{ "knownLine", "The learner obeys these lines, whatever the data say. You can also draw them on the picture: drag from one variable to another." },
 				{ "knownAbout", "Optional. The learner obeys it, whatever the data say." },
 				{ "addKnown", "Add what you know\u2026" },
 				{ "changeKnown", "Change what you know\u2026" },
