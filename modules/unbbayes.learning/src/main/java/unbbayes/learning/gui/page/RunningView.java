@@ -83,7 +83,6 @@ final class RunningView extends JPanel {
 
 	private final List<Row> rows = new ArrayList<Row>();
 	private final JLabel title = new JLabel();
-	private final LearnStep.Text subtitle = new LearnStep.Text();
 	private boolean finished;
 	private final JProgressBar bar = new JProgressBar(0, 1000);
 	private final JButton stop = new JButton();
@@ -286,7 +285,6 @@ final class RunningView extends JPanel {
 		bar.setForeground(palette.accent());
 		bar.setVisible(!failed && !finished);
 		title.setText(words.getString(finished ? "running.done" : failed ? "running.stopped" : "running.title"));
-		subtitle.setVisible(!failed && !finished);
 		String key = rows.get(current).stage + " " + (int) (within * 4);
 		if (!key.equals(announced)) {
 			announced = key; // once for each part and every 25%
@@ -358,9 +356,6 @@ final class RunningView extends JPanel {
 		title.setForeground(CanvasPalette.current().text());
 		title.setName("title");
 		add(title, c);
-		subtitle.setText(words.getString("running.subtitle"));
-		subtitle.setForeground(CanvasPalette.current().mutedText());
-		add(subtitle, c);
 		JPanel card = new Card();
 		add(card, c);
 		c.insets = new Insets(UIScale.scale(6), UIScale.scale(20), UIScale.scale(6), UIScale.scale(20));
