@@ -3,8 +3,8 @@ package unbbayes.gui;
 /**
  * The start-up setting that chooses Core's window: today's ({@link #CLASSIC}) or the one of Core 5.0
  * ({@link #NEW}, docs/design/core-5.md, D10 and issue #2980). It is read from the {@code unbbayes.window}
- * system property, e.g. {@code -Dunbbayes.window=new}; without it, or with any other value, the window is
- * {@link #CLASSIC}.
+ * system property, e.g. {@code -Dunbbayes.window=classic}; without it, or with any other value, the window is
+ * {@link #NEW} (Rommel's decision on #1438, 31 December 2026).
  * <p>
  * The setting only decides what the program's own window looks like. The palette's colours and the shared
  * parts work with either value, because plug-ins use them too.

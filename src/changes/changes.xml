@@ -504,8 +504,11 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4932">
 				Plug-in MLN 1.0.10: Marginal inference in the MLN plug-in lists every query atom: before, atoms that no formula could make true from the evidence were left out without a word, although their probability is not 0. An atom that no sample made true is listed at 0%. changes.xml: fix (4932)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="5116">
+				The plug-in manager puts a plug-in made for UnBBayes 4 under *Need your attention* also when its plugin.xml asks for UnBBayes "4 or newer", as one added by hand may. Before, it showed it as one in use, though UnBBayes had not loaded it. (5116)
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2995">
-				UnBBayes now opens the new window. For the classic one, start it with the Java option `-Dunbbayes.window=classic`: `JAVA_OPTS="-Dunbbayes.window=classic" ./unbbayes.sh`, or on Windows `set JAVA_OPTS=-Dunbbayes.window=classic` and then `unbbayes.bat`. (2995)
+				UnBBayes now opens the new window. For the classic one, start it with the Java option `-Dunbbayes.window=classic`: `JAVA_OPTS="-Dunbbayes.window=classic" ./unbbayes.sh`, or on Windows `set JAVA_OPTS=-Dunbbayes.window=classic` and then `unbbayes.bat`. A program that uses UnBBayes as a library and sets nothing now draws nodes and tables in the new style; the same option brings the earlier one back. (2995)
 			</action>
 		</release>
 
