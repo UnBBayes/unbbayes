@@ -262,6 +262,20 @@ public class NodeListRealFocusTest {
 		assertEquals(new java.util.HashSet<Node>(java.util.Arrays.asList(node("L"), node("B"), node("E"))), selected());
 	}
 
+	/** The first click opens the table above the canvas, which used to make the canvas forget that Ctrl is down (#4501). */
+	@Test
+	public void ctrlAddsAlsoWhenNothingWasChosenBefore() throws Exception {
+		robot.keyPress(KeyEvent.VK_CONTROL);
+		try {
+			clickNode("L");
+			clickNode("B");
+			clickNode("E");
+		} finally {
+			robot.keyRelease(KeyEvent.VK_CONTROL);
+		}
+		assertEquals(new java.util.HashSet<Node>(java.util.Arrays.asList(node("L"), node("B"), node("E"))), selected());
+	}
+
 	@Test
 	public void theArcToolStaysOnAfterTheFindKey() throws Exception {
 		clickNode("L");
