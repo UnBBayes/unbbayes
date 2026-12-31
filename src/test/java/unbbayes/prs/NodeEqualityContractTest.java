@@ -5,7 +5,9 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.Test;
@@ -15,7 +17,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
  * Pins the equality contract documented on {@link Node} (issue #37): a node is equal only to itself, and its hash code
- * does not depend on its name.
+ * stays when it is renamed.
  */
 public class NodeEqualityContractTest {
 
@@ -32,6 +34,27 @@ public class NodeEqualityContractTest {
 		assertEquals(a, a);
 		assertNotEquals(a, b);
 		assertTrue(SameName.same(a, b));
+	}
+
+	/** Some code takes the first node of a hashed set, so the order is the same whenever the same nodes are made again. */
+	@Test
+	public void testAHashSetOfNodesIsWalkedInTheSameOrderInEveryRun() {
+		List<String> first = walk("R1", "R2", "R3", "R4");
+		for (int i = 0; i < 20; i++) {
+			assertEquals(first, walk("R1", "R2", "R3", "R4"));
+		}
+	}
+
+	private static List<String> walk(String... names) {
+		Set<Node> nodes = new HashSet<Node>();
+		for (String name : names) {
+			nodes.add(node(name));
+		}
+		List<String> walked = new ArrayList<String>();
+		for (Node each : nodes) {
+			walked.add(each.getName());
+		}
+		return walked;
 	}
 
 	/** A node renamed inside a HashSet is still found there. */

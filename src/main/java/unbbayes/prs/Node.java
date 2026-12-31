@@ -21,7 +21,7 @@ import unbbayes.util.SerializablePoint2D;
  * A class representing a generic node containing graphical/visual information.
  * <p>
  * <b>Equality and hashing (issue #37).</b> A node is {@link #equals(Object) equal} only to itself, and
- * {@link #hashCode()} is the one of the object, so a node can be renamed while it is in a
+ * {@link #hashCode()} never changes, so a node can be renamed while it is in a
  * {@link java.util.HashMap} or a {@link java.util.HashSet}. Two nodes with one name (a deleted
  * node and the node that took its name, a node and its clone in another network) are two nodes.
  * Where matching by name is the point (e.g. finding the node with the same name in a cloned
@@ -1007,14 +1007,24 @@ public abstract class Node implements Serializable,
 	}
 
 	/**
-	 * The hash of this object, which does not change when the node is renamed.
+	 * The hash of the name that the node had when it was first asked for, and it stays when the node is renamed (#37). It comes
+	 * from the name, and not from the object, so that a hashed set or map of nodes is walked in the same order in every run:
+	 * some code takes the first it meets, such as an alias of a resident node. A node without a name yet has the hash of the
+	 * object.
 	 * 
 	 * @see java.lang.Object#hashCode()
 	 */
 	@Override
 	public int hashCode() {
-		return super.hashCode();
+		if (hash == 0) {
+			int first = name == null || name.isEmpty() ? super.hashCode() : name.hashCode();
+			hash = first == 0 ? 1 : first;
+		}
+		return hash;
 	}
+
+	/** What {@link #hashCode()} answered first; 0 until then. */
+	private int hash;
 
 	/**
 	 * @param state
