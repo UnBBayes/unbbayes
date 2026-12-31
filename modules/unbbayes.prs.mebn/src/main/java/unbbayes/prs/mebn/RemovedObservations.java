@@ -1,8 +1,10 @@
 package unbbayes.prs.mebn;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -42,6 +44,22 @@ public final class RemovedObservations {
 	/** Not followed by <i>Undo</i>'s copies of the model, which would forget what was removed since (#4820). */
 	private final transient Map<ResidentNode, Map<List<String>, Removed>> removed = new IdentityHashMap<ResidentNode, Map<List<String>, Removed>>();
 
+	/** What a knowledge base did with removals in one ontology, which the record doesn't keep alive. */
+	private static final class InOntology {
+		private final WeakReference<Object> ontology;
+		/** The removals that are taken out of it. */
+		private final Set<RandomVariableFinding> takenOut = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
+		/** The removals that are known not to hold there any more, or that the user was told of. */
+		private final Set<RandomVariableFinding> settled = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
+
+		private InOntology(Object ontology) {
+			this.ontology = new WeakReference<Object>(ontology);
+		}
+	}
+
+	/** Ontologies are told apart by identity, because one is equal to one of its name. */
+	private final transient List<InOntology> ontologies = new ArrayList<InOntology>();
+
 	private RemovedObservations(MultiEntityBayesianNetwork model) {
 		this.model = model;
 	}
@@ -58,6 +76,36 @@ public final class RemovedObservations {
 	public void record(RandomVariableFinding finding) {
 		removed.computeIfAbsent(finding.getNode(), node -> new LinkedHashMap<List<String>, Removed>()).put(names(finding),
 				new Removed(finding, copy(finding)));
+	}
+
+	/**
+	 * @param ontology where a knowledge base keeps the observations
+	 * @return the ones of {@link #get()} that a save has taken out of it: they aren't taken out again, so what the user puts into it
+	 *         later, in another way, stays. A question still has to ask whether they hold. A knowledge base adds to this set.
+	 */
+	public Set<RandomVariableFinding> takenOutOf(Object ontology) {
+		return in(ontology).takenOut;
+	}
+
+	/**
+	 * @param ontology where a knowledge base keeps the observations
+	 * @return the ones of {@link #get()} that need nothing more there, from a question or a save: a reasoner was asked and they don't
+	 *         hold, or the user was told. A knowledge base adds to this set.
+	 */
+	public Set<RandomVariableFinding> settledIn(Object ontology) {
+		return in(ontology).settled;
+	}
+
+	private InOntology in(Object ontology) {
+		ontologies.removeIf(one -> one.ontology.get() == null);
+		for (InOntology one : ontologies) {
+			if (one.ontology.get() == ontology) {
+				return one;
+			}
+		}
+		InOntology added = new InOntology(ontology);
+		ontologies.add(added);
+		return added;
 	}
 
 	/**
@@ -99,7 +147,12 @@ public final class RemovedObservations {
 			}
 			ofNode.forEach((names, one) -> {
 				// the live objects too: one that was added again and renamed since is still in the model
-				if (!here.contains(names) && !objects.contains(objects(one.finding)) && !isRedefined(one)) {
+				if (here.contains(names) || objects.contains(objects(one.finding))) {
+					ontologies.forEach(in -> { // it may be removed again
+						in.takenOut.remove(one.asRemoved);
+						in.settled.remove(one.asRemoved);
+					});
+				} else if (!isRedefined(one)) {
 					gone.add(one.asRemoved);
 				}
 			});
