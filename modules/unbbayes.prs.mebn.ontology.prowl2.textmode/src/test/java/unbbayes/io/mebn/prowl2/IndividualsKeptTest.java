@@ -33,6 +33,7 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.KeptModel;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -110,6 +111,118 @@ public class IndividualsKeptTest {
 		facts.forEach(fact -> expected.add(fact.replaceAll("(?<=[#_])Rpt1(?=[_>])", "Rpt1b")));
 		assertEquals(expected, facts());
 		assertEquals(answer, ask());
+	}
+
+	/** A question before any save follows a renamed individual, like after saving (#5107). */
+	@Test
+	public void aQuestionFollowsARenamedIndividualBeforeAnySave() throws Exception {
+		String answer = ask();
+		rename("Rpt1", "Rpt1b");
+
+		assertEquals("asked, renamed, asked", answer, ask());
+
+		open();
+		rename("Rpt1", "Rpt1b");
+		assertEquals("renamed, first question", answer, ask());
+
+		saveAndOpen();
+		assertEquals("saved and opened", answer, ask());
+	}
+
+	/** A deleted individual no longer counts in a question, and Undo brings back what the ontology said about it (#5107). */
+	@Test
+	public void aQuestionFollowsADeletedIndividualBeforeAnySave() throws Exception {
+		Set<String> facts = facts();
+		String with = ask();
+		ObjectEntityInstance report = individual("Rpt1");
+		ObjectEntity entity = report.getInstanceOf();
+		new ModelController(model).removeEntityInstance(report);
+
+		String without = ask();
+		saveAndOpen();
+		assertEquals("as after saving and opening", ask(), without);
+		assertTrue("the report no longer counts", !with.equals(without));
+
+		open();
+		ask();
+		new ModelController(model).removeEntityInstance(individual("Rpt1"));
+		ask();
+		// as Undo does it, which doesn't go through the controller's adding
+		model.getObjectEntityContainer().addEntityInstance(
+				model.getObjectEntityContainer().getObjectEntityByName(entity.getName()).addInstance("Rpt1"));
+		ask();
+		saveAndOpen();
+		Set<String> got = facts();
+		Set<String> lost = new TreeSet<>(facts);
+		lost.removeAll(got);
+		got.removeAll(facts);
+		assertEquals("", (lost + " " + got).replaceAll("http[^#]*#", "").replace("[] []", ""));
+	}
+
+	/** Undo of a delete brings back the facts, also for an individual renamed before it, and what is noted on it (#5107). */
+	@Test
+	public void undoOfADeleteBringsBackWhatTheOntologySaid() throws Exception {
+		String answer = ask();
+		OWLDataFactory data = knowledgeBase().getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager()
+				.getOWLDataFactory();
+		OWLOntology ontology = knowledgeBase().getDefaultOWLReasoner().getRootOntology();
+		IRI report = ontology.individualsInSignature().map(one -> one.getIRI())
+				.filter(iri -> iri.toString().endsWith("#Rpt1")).findFirst().get();
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				data.getOWLAnnotationAssertionAxiom(report, data.getOWLAnnotation(data.getRDFSComment(), data.getOWLLiteral("kept-note-5107"))));
+
+		rename("Rpt1", "Rpt1b");
+		KeptModel before = KeptModel.of(model);
+		new ModelController(model).removeEntityInstance(individual("Rpt1b"));
+		ask();
+		before.restore();
+
+		assertEquals(answer, ask());
+		saveAndOpen();
+		assertEquals("saved and opened", answer, ask());
+		assertTrue(new String(Files.readAllBytes(new File(ubf.getParentFile(), "VehicleIdentification.owl").toPath()),
+				StandardCharsets.UTF_8).contains("kept-note-5107"));
+	}
+
+	/** Two related individuals, deleted together and brought back one at a time, keep their facts (#5107). */
+	@Test
+	public void twoRelatedIndividualsComeBackWithTheirFacts() throws Exception {
+		Set<String> facts = facts();
+		for (String[] order : new String[][] { { "Rpt1", "Rgn1" }, { "Rgn1", "Rpt1" } }) {
+			open();
+			KeptModel both = KeptModel.of(model);
+			new ModelController(model).removeEntityInstance(individual(order[0]));
+			KeptModel one = KeptModel.of(model);
+			new ModelController(model).removeEntityInstance(individual(order[1]));
+			knowledgeBase().createGenerativeKnowledgeBase(model);
+			one.restore();
+			knowledgeBase().createGenerativeKnowledgeBase(model);
+			both.restore();
+			knowledgeBase().createGenerativeKnowledgeBase(model);
+			saveAndOpen();
+
+			assertEquals(order[0] + " first", facts, facts());
+		}
+	}
+
+	/** An individual that the user adds under a deleted one's name is a new one, with none of its facts (#5107). */
+	@Test
+	public void aNewIndividualUnderADeletedNameHasNoneOfItsFacts() throws Exception {
+		for (boolean saveFirst : new boolean[] { false, true }) {
+			open();
+			String entity = individual("Rpt1").getInstanceOf().getName();
+			new ModelController(model).removeEntityInstance(individual("Rpt1"));
+			ask();
+			if (saveFirst) {
+				saveAndOpen();
+			}
+			new ModelController(model).createEntityInstance(model.getObjectEntityContainer().getObjectEntityByName(entity),
+					"Rpt1");
+			ask();
+			saveAndOpen();
+
+			assertTrue(saveFirst + " " + facts(), facts().stream().noneMatch(fact -> fact.matches(".*#Rpt1>.*")));
+		}
 	}
 
 	/** What an imported ontology says can't be changed from the model, so the save says so and writes nothing. */

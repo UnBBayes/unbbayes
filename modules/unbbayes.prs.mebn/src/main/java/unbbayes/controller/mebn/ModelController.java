@@ -1212,6 +1212,7 @@ public class ModelController {
 	private void addInstance(ObjectEntityInstance instance) throws EntityInstanceAlreadyExistsException {
 		model.getObjectEntityContainer().addEntityInstance(instance);
 		model.getNamesUsed().add(instance.getName());
+		RemovedObservations.of(model).recordNew(instance); // not the one that was deleted under this name (#5107)
 	}
 
 	/**
