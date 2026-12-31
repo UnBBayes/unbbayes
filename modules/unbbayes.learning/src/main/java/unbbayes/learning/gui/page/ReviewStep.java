@@ -1,8 +1,12 @@
 package unbbayes.learning.gui.page;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +14,9 @@ import java.util.ResourceBundle;
 
 import javax.swing.Action;
 import javax.swing.BorderFactory;
+import javax.swing.Icon;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -29,9 +35,10 @@ public class ReviewStep implements LearningStep {
 	private final LearnStep.Text title = new LearnStep.Text();
 	private final LearnStep.Text sentence = new LearnStep.Text();
 	private final LearnStep.Text legend = new LearnStep.Text();
+	private final JLabel dashedLegend = new JLabel(new Dashes());
 	private final LearnStep.Text arcTitle = new LearnStep.Text();
 	private final LearnStep.Text arcSaid = new LearnStep.Text();
-	private final JPanel root = new JPanel(new BorderLayout(UIScale.scale(16), UIScale.scale(8)));
+	private final JPanel root = new JPanel(new BorderLayout(UIScale.scale(16), UIScale.scale(16)));
 	private LearningResult shown;
 
 	/** @param learn the step before this one, which has the result and opens the network */
@@ -45,7 +52,11 @@ public class ReviewStep implements LearningStep {
 		arcTitle.setName("reviewArc");
 		arcSaid.setName("reviewSaid");
 		legend.setName("reviewLegend");
-		JPanel top = new JPanel(new BorderLayout());
+		dashedLegend.setName("reviewDashedLegend");
+		dashedLegend.setText(words.getString("reviewDashedLegend"));
+		dashedLegend.setIconTextGap(UIScale.scale(8));
+		dashedLegend.setHorizontalAlignment(JLabel.LEADING);
+		JPanel top = new JPanel(new BorderLayout(0, UIScale.scale(8)));
 		top.setOpaque(false);
 		top.add(title, BorderLayout.NORTH);
 		top.add(sentence, BorderLayout.SOUTH);
@@ -56,12 +67,15 @@ public class ReviewStep implements LearningStep {
 		side.setOpaque(false);
 		side.add(panel, BorderLayout.NORTH);
 		side.setPreferredSize(new Dimension(UIScale.scale(260), 0));
-		JScrollPane scroll = new JScrollPane(new DataStep.Fitted(picture));
-		scroll.setBorder(BorderFactory.createEmptyBorder());
+		JScrollPane scroll = new JScrollPane(picture);
 		root.add(top, BorderLayout.NORTH);
 		root.add(scroll, BorderLayout.CENTER);
 		root.add(side, BorderLayout.EAST);
-		root.add(legend, BorderLayout.SOUTH);
+		JPanel below = new JPanel(new BorderLayout(0, UIScale.scale(4)));
+		below.setOpaque(false);
+		below.add(legend, BorderLayout.NORTH);
+		below.add(dashedLegend, BorderLayout.SOUTH);
+		root.add(below, BorderLayout.SOUTH);
 		describe();
 	}
 
@@ -97,6 +111,7 @@ public class ReviewStep implements LearningStep {
 	public void shown() {
 		SwingUtilities.updateComponentTreeUI(root); // the theme may have changed while the page was away
 		title.setFont(LearnStep.font(Font.BOLD, 6f));
+		arcTitle.setFont(LearnStep.font(Font.BOLD, 0f));
 		LearningResult result = learn.result();
 		if (result == shown) {
 			return;
@@ -117,6 +132,7 @@ public class ReviewStep implements LearningStep {
 		picture.show(result == null ? new ArrayList<String>() : result.getRequest().getVariables(), pairs, labels, open, said);
 		picture.getAccessibleContext().setAccessibleName(words.getString("reviewPicture"));
 		describe();
+		SwingUtilities.invokeLater(() -> picture.zoomToOpen(() -> null)); // once the page has its size
 	}
 
 	/** What is written on an arc: its share, <i>required</i>, or nothing. */
@@ -125,6 +141,42 @@ public class ReviewStep implements LearningStep {
 			return words.getString("arc.MUST");
 		}
 		return arc.getStrength().isPresent() ? share(arc.getStrength().getAsDouble()) : "";
+	}
+
+	/** The share on the selected arc, or on the first one, in words. */
+	private String legendOf(LearningResult result) {
+		if (result == null || result.getArcs().isEmpty()) {
+			return "";
+		}
+		if (result.getNoShares().isPresent()) {
+			return words.getString("reviewNoShares." + result.getNoShares().get().name());
+		}
+		LearnedArc arc = result.getArcs().get(Math.max(picture.selected, 0));
+		return arc.getStrength().isPresent() ? MessageFormat.format(words.getString("reviewLegend"),
+				share(arc.getStrength().getAsDouble()), result.getResamplesUsed()) : "";
+	}
+
+	/** A short dashed line, as on the canvas. */
+	private static final class Dashes implements Icon {
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y) {
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setColor(c.getForeground());
+			g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
+					new float[] { UIScale.scale(6), UIScale.scale(4) }, 0));
+			g2.drawLine(x, y + getIconHeight() / 2, x + getIconWidth(), y + getIconHeight() / 2);
+			g2.dispose();
+		}
+
+		@Override
+		public int getIconWidth() {
+			return UIScale.scale(28);
+		}
+
+		@Override
+		public int getIconHeight() {
+			return UIScale.scale(8);
+		}
 	}
 
 	/** What a screen reader says for an arc; a very long name is cut, as in the picture. */
@@ -151,7 +203,9 @@ public class ReviewStep implements LearningStep {
 				: result.getArcs().isEmpty() ? "reviewNoArcs" : "reviewChoose");
 		if (result != null && picture.selected >= 0) {
 			LearnedArc arc = result.getArcs().get(picture.selected);
-			heading = arc.getFrom() + " \u2192 " + arc.getTo();
+			// no arrow where the direction is open
+			heading = arc.isOpen() ? MessageFormat.format(words.getString("reviewTwo"), arc.getFrom(), arc.getTo())
+					: arc.getFrom() + " \u2192 " + arc.getTo();
 			text = arc.isRequired() ? words.getString("reviewRequired")
 					: arc.getStrength().isPresent()
 							? MessageFormat.format(words.getString("reviewConnected"),
@@ -164,13 +218,12 @@ public class ReviewStep implements LearningStep {
 		arcTitle.setText(heading);
 		arcTitle.setVisible(!heading.isEmpty());
 		arcSaid.setText(text);
-		String below = "";
-		if (result != null && !result.getArcs().isEmpty()) {
-			below = result.getNoShares().isPresent()
-					? words.getString("reviewNoShares." + result.getNoShares().get().name())
-					: MessageFormat.format(words.getString("reviewLegend"), result.getResamplesUsed());
+		legend.setText(legendOf(result));
+		boolean dashed = false;
+		for (LearnedArc each : result == null ? new ArrayList<LearnedArc>() : result.getArcs()) {
+			dashed |= each.isOpen();
 		}
-		legend.setText(below);
+		dashedLegend.setVisible(dashed);
 		picture.getAccessibleContext().setAccessibleDescription((heading + ". " + text).trim());
 	}
 }

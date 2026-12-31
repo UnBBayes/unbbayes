@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
 import java.awt.Graphics2D;
+import java.awt.event.ComponentEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.image.BufferedImage;
@@ -89,6 +90,9 @@ public class ReviewPictureTest {
 				each.focusGained(new FocusEvent(line(1), FocusEvent.FOCUS_GAINED));
 			}
 		});
+		SwingUtilities.invokeAndWait(() -> assertEquals(1, picture.selected));
+		// scrolling moves the canvas, and the arc stays selected
+		SwingUtilities.invokeAndWait(() -> picture.componentMoved(new ComponentEvent(picture, ComponentEvent.COMPONENT_MOVED)));
 		SwingUtilities.invokeAndWait(() -> assertEquals(1, picture.selected));
 		SwingUtilities.invokeAndWait(() -> {
 			picture.setShapeStateAll(UShape.STATE_NONE, null);
