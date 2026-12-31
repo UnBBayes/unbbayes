@@ -125,7 +125,9 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 	/** Starts <i>Learn a network</i> with a data file. */
 	public void open(File data) {
 		fileName = data.getName();
-		DataStep read = new DataStep(words, data, this::chooseData);
+		DataStep[] made = new DataStep[1];
+		DataStep.waiting(getUnbbayesFrame(), () -> made[0] = new DataStep(words, data, this::chooseData));
+		DataStep read = made[0];
 		VariablesStep variables = new VariablesStep(words, read::data, read::request);
 		LearnStep learn = new LearnStep(words, variables::request);
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");

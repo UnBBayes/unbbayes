@@ -3,12 +3,14 @@ package unbbayes.learning.gui.page;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.nio.file.Files;
 import java.io.File;
 import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.util.Locale;
@@ -183,6 +185,23 @@ public class LearningTabTest {
 			}
 			LearningPageModule tab = (LearningPageModule) frame.getSelectedWindow();
 			assertEquals("Learning: " + data.getName().replace(".txt", ""), tab.getTitle());
+		});
+	}
+
+	@Test
+	public void theWaitCursorShowsWhileAFileIsReadAndGoesAfterAnError() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			int[] during = new int[1];
+			try {
+				DataStep.waiting(frame, () -> {
+					during[0] = frame.getCursor().getType();
+					throw new IllegalStateException("the file can't be read");
+				});
+				fail("the error goes on");
+			} catch (IllegalStateException expected) {
+				assertEquals(Cursor.WAIT_CURSOR, during[0]);
+				assertEquals(Cursor.DEFAULT_CURSOR, frame.getCursor().getType());
+			}
 		});
 	}
 
