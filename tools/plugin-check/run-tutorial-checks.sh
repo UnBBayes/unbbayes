@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs the plug-in tutorial checks of the Build's `plugins` job side by side (#1624):
 #
-#   1. the tutorial page tests: each module's *PageTest checks the numbers of its GUI tutorial page (#443),
-#      modules in parallel (-T 1C);
+#   1. the tutorial page tests: each module's unbbayes.docs.*PageTest checks the numbers of its GUI tutorial
+#      page (#443), modules in parallel (-T 1C). Only that package: other tests are named *PageTest too (a
+#      window's page), and run side by side on one display they take the keyboard from each other (#4747);
 #   2. the API tutorials: tools/plugin-check/run-api-tutorials.sh runs each API tutorial's program on its
 #      installed ZIP and compares the output with the page.
 #
@@ -24,10 +25,10 @@ PAGES_LOG="$ROOT/target/page-tests.log"
 API_LOG="$ROOT/target/api-tutorials.log"
 
 # xvfb-run -a picks a free display number, so both halves can each start their own X server.
-PAGE_TESTS_CMD="${PAGE_TESTS_CMD:-xvfb-run -a mvn -B -T 1C -f modules/pom.xml surefire:test -Dtest=*PageTest -Dsurefire.failIfNoSpecifiedTests=false}"
+PAGE_TESTS_CMD="${PAGE_TESTS_CMD:-xvfb-run -a mvn -B -T 1C -f modules/pom.xml surefire:test -Dtest=unbbayes.docs.*PageTest -Dsurefire.failIfNoSpecifiedTests=false}"
 API_TUTORIALS_CMD="${API_TUTORIALS_CMD:-tools/plugin-check/run-api-tutorials.sh}"
 
-# No globbing when the command strings are split (-Dtest=*PageTest goes to Maven as written).
+# No globbing when the command strings are split (-Dtest=unbbayes.docs.*PageTest goes to Maven as written).
 set -f
 start=$SECONDS
 # Word splitting of the command strings is intended: each is a command line.

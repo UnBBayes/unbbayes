@@ -282,6 +282,26 @@ public class MarginalOpinionEstimatorImplTest {
 		}
 	}
 
+	/** The same for two states, which have a method of their own (#4935), with either base rate. */
+	@Test
+	void testAlmostNoCasesOfTwoStates() {
+		for (boolean priorAsBaseRate : new boolean[] { false, true }) {
+			MarginalOpinionEstimatorImpl toTest = (MarginalOpinionEstimatorImpl) MarginalOpinionEstimatorImpl.getInstance();
+			toTest.setApplyBaseRateAsPriorProbability(priorAsBaseRate);
+			// the variance of a node with no case at all, and 1 % more and less
+			for (double factor : new double[] { 0.99, 1, 1.01 }) {
+				List<StatisticalSummary> stats = new ArrayList<>();
+				for (double mean : new double[] { 0.25, 0.75 }) {
+					double half = Math.sqrt(factor * mean * (1 - mean) / 2);
+					stats.add(new SummaryStatisticsOf(mean - half, mean + half).summary);
+				}
+				IOpinionDTO opinion = toTest.getOpinion(null, stats);
+				assertEquals(List.of(0f, 0f), opinion.getMarginals(), "factor " + factor);
+				assertEquals(1f, opinion.getEpistemicUncertainty(), 0f, "factor " + factor);
+			}
+		}
+	}
+
 	/** A belief above 1 is rounded to 1, and the others to 0; it used to become 0 itself. */
 	@Test
 	void testBeliefAboveOne() {

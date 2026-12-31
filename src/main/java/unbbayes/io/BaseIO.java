@@ -148,4 +148,65 @@ public interface BaseIO {
 	public default boolean recognises(File file) throws IOException {
 		return false;
 	}
+
+	/**
+	 * @return what the choice of this reader for a file is remembered by. A reader that wraps another answers with that one's
+	 * @since 5.0.0
+	 */
+	public default String getReaderId() {
+		return getClass().getName();
+	}
+
+	/**
+	 * Whether this format can save this network to this file. A format that only takes some networks says so here, so
+	 * that it is not offered, or asked about, for the others.
+	 *
+	 * @param output the file as it would be given to {@link #save(File, Graph)}
+	 * @param graph the network or model that would be saved; it can be null if the window has none
+	 * @return by default what {@link #supports(File, boolean)} answers for saving
+	 * @since 5.0.0
+	 */
+	public default boolean canSave(File output, Graph graph) {
+		return supports(output, false);
+	}
+
+	/**
+	 * Whether the network must be saved by this format, because the other formats that take the file would lose part
+	 * of it. Those are then left out of the choice. Asked only of a format whose {@link #canSave} says yes.
+	 *
+	 * @return false by default
+	 * @since 5.0.0
+	 */
+	public default boolean isNeededToSave(File output, Graph graph) {
+		return false;
+	}
+
+	/**
+	 * What this format keeps of the network, in a short sentence for the list <i>Format</i> of <i>Save as</i>. The list
+	 * shows when the formats that can save have such a sentence, so that a user can choose between what they keep.
+	 *
+	 * @return null or empty if there is nothing to say, which is the default
+	 * @since 5.0.0
+	 */
+	public default String getSaveSummary(Graph graph) {
+		return null;
+	}
+
+	/**
+	 * @return the words of the one box that this format adds to <i>Save as</i>, or null if it has nothing to offer for
+	 * this network (the default)
+	 * @since 5.0.0
+	 */
+	public default String getSaveOption(Graph graph) {
+		return null;
+	}
+
+	/**
+	 * Says whether the box of {@link #getSaveOption} is ticked, before {@link #save}. It is ticked unless this is
+	 * called with false, and the caller ticks it again after the save.
+	 *
+	 * @since 5.0.0
+	 */
+	public default void setSaveOption(boolean ticked) {
+	}
 }

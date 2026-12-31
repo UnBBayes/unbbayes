@@ -316,7 +316,8 @@ public class StepRail extends JPanel {
 		public Dimension getPreferredSize() {
 			// room for the name and two lines
 			int text = getFontMetrics(font(Font.BOLD, 0.5f)).getHeight() + 2 * getFontMetrics(font(Font.PLAIN, -2f)).getHeight();
-			return new Dimension(scaled(LIST_WIDTH) - 1, Math.max(scaled(58), text + scaled(12)));
+			// 6 px above and below the text, inside the outline, which is 4 px in
+			return new Dimension(scaled(LIST_WIDTH) - 1, Math.max(scaled(58), text + scaled(20)));
 		}
 
 		@Override
@@ -354,7 +355,7 @@ public class StepRail extends JPanel {
 			mark(g, p, state, middle);
 			Font nameFont = font(state == State.CURRENT ? Font.BOLD : Font.PLAIN, 0.5f);
 			Font lineFont = font(Font.PLAIN, -2f);
-			int left = scaled(52), room = getWidth() - left - scaled(10);
+			int left = scaled(52), room = getWidth() - left - scaled(16); // within the card, not at its edge
 			g.setFont(nameFont);
 			g.setColor(state == State.NOT_YET ? p.mutedText() : p.text());
 			FontMetrics nameMetrics = g.getFontMetrics(), lineMetrics = g.getFontMetrics(lineFont);

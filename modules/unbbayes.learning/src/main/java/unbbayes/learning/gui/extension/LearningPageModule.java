@@ -1,0 +1,174 @@
+package unbbayes.learning.gui.extension;
+
+import java.awt.Desktop;
+import java.awt.Dimension;
+import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.text.MessageFormat;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.ResourceBundle;
+
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.filechooser.FileNameExtensionFilter;
+
+import unbbayes.controller.FileHistoryController;
+import unbbayes.gui.PageWindow;
+import unbbayes.gui.UnBBayesFrame;
+import unbbayes.io.BaseIO;
+import unbbayes.learning.gui.page.DataStep;
+import unbbayes.learning.gui.page.LearnStep;
+import unbbayes.learning.gui.page.LearningPage;
+import unbbayes.learning.gui.page.PageResources;
+import unbbayes.learning.gui.page.VariablesStep;
+import unbbayes.learning.gui.page.StartTask;
+import unbbayes.prs.Graph;
+import unbbayes.util.extension.UnBBayesModule;
+
+/**
+ * The tab of the new window that has the Learning page (#1155). It is a {@link PageWindow}: there is nothing in it to
+ * save, and only one is open.
+ */
+public class LearningPageModule extends UnBBayesModule implements PageWindow {
+
+	private static final long serialVersionUID = 1L;
+
+	private final ResourceBundle words = ResourceBundle.getBundle(PageResources.class.getName(), Locale.getDefault(),
+			PageResources.class.getClassLoader());
+
+	private LearningPage page;
+	private String fileName;
+
+	LearningPageModule(String name) {
+		setName(name);
+	}
+
+	@Override
+	public void setUnbbayesFrame(UnBBayesFrame unbbayesFrame) {
+		super.setUnbbayesFrame(unbbayesFrame);
+		StartTask network = new StartTask("network", words.getString("learnNetworkTitle"),
+				words.getString("learnNetworkText"), words.getString("chooseData"), LearningPage.networkPicture(), () -> {
+					try {
+						chooseData();
+					} catch (Throwable t) {
+						showError(t);
+					}
+				});
+		page = new LearningPage(words, Collections.singletonList(network), () -> browse(words.getString("helpAddress")));
+		page.addPropertyChangeListener(LearningPage.TITLE, e -> setTitle(page.getTitle()));
+		setTitle(page.getTitle());
+		setContentPane(page);
+		setResizable(true);
+		setClosable(true);
+		setMaximizable(true);
+		Dimension room = unbbayesFrame.getDesktop().getSize();
+		setSize(room.width > 0 ? room.width : 900, room.height > 0 ? room.height : 600);
+		setVisible(true);
+		moveToFront();
+		try {
+			setSelected(true);
+		} catch (java.beans.PropertyVetoException e) {
+			// another window keeps the focus
+		}
+		SwingUtilities.invokeLater(page::focusStart);
+	}
+
+	/** Asks for a data file and starts <i>Learn a network</i> with it. */
+	private void chooseData() {
+		if (page.hasChanges()) {
+			Object[] answers = { words.getString("chooseAnother"),
+					unbbayes.util.ResourceController.newInstance()
+							.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("closeCancel") };
+			if (JOptionPane.showOptionDialog(getUnbbayesFrame(),
+					MessageFormat.format(words.getString("otherFileText"), fileName), words.getString("otherFileTitle"),
+					JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) != 0) {
+				return;
+			}
+		}
+		FileHistoryController history = FileHistoryController.getInstance();
+		JFileChooser chooser = new JFileChooser(history.getCurrentDirectory());
+		chooser.addChoosableFileFilter(new FileNameExtensionFilter(words.getString("chooseFilter"), "txt", "csv"));
+		if (chooser.showOpenDialog(getUnbbayesFrame()) == JFileChooser.APPROVE_OPTION) {
+			history.setCurrentDirectory(chooser.getCurrentDirectory());
+			open(chooser.getSelectedFile());
+		}
+	}
+
+	/** Starts <i>Learn a network</i> with a data file. */
+	public void open(File data) {
+		fileName = data.getName();
+		DataStep read = new DataStep(words, data, this::chooseData);
+		VariablesStep variables = new VariablesStep(words, read::data, read::request);
+		page.start(words.getString("learnNetworkTitle"),
+				Arrays.asList(read, variables, new LearnStep(words, variables::request)), data.getName());
+	}
+
+	@Override
+	public CloseQuestion getCloseQuestion() {
+		return page != null && page.hasChanges()
+				? new CloseQuestion(
+						MessageFormat.format(words.getString("leaveTitle"), words.getString("learnNetworkTitle")),
+						words.getString("leaveText"), words.getString("leave"))
+				: null;
+	}
+
+	@Override
+	public void dispose() {
+		if (page != null) {
+			page.close();
+		}
+		super.dispose();
+	}
+
+	/** @return the page */
+	public LearningPage getPage() {
+		return page;
+	}
+
+	@Override
+	public String getSaveOffReason() {
+		return words.getString("saveOff");
+	}
+
+	@Override
+	public String getModuleName() {
+		return getName();
+	}
+
+	/** Files are opened by {@link LearningModule}, not by the page. */
+	@Override
+	public UnBBayesModule openFile(File file) throws IOException {
+		return new LearningModule().openFile(file);
+	}
+
+	@Override
+	public BaseIO getIO() {
+		return null;
+	}
+
+	@Override
+	public Graph getPersistingGraph() {
+		return null;
+	}
+
+	private void browse(String address) {
+		try {
+			Desktop.getDesktop().browse(new URI(address));
+		} catch (Exception e) {
+			JOptionPane.showMessageDialog(getUnbbayesFrame(), address);
+		}
+	}
+
+	private void showError(Throwable t) {
+		t.printStackTrace();
+		JOptionPane.showMessageDialog(getUnbbayesFrame(),
+				t.getMessage() != null ? t.getMessage() : words.getString("stepFailed"),
+				unbbayes.util.ResourceController.newInstance()
+						.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("error"),
+				JOptionPane.ERROR_MESSAGE);
+	}
+}

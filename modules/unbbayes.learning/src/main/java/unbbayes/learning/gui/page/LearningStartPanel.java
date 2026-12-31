@@ -39,6 +39,13 @@ class LearningStartPanel extends JPanel implements Scrollable {
 	private final List<JButton> buttons = new ArrayList<JButton>();
 	private final JLabel heading;
 
+	/** Puts the focus on the main button, the first task's. */
+	void focusFirst() {
+		if (!buttons.isEmpty()) {
+			buttons.get(0).requestFocusInWindow();
+		}
+	}
+
 	/**
 	 * @param resume the way back to an open task, on the question's line; the page shows and names it
 	 * @param help   <i>Help</i>, at the end of that line

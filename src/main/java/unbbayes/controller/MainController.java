@@ -196,6 +196,9 @@ public class MainController {
 								.getSupportedFilesDescription(false));
 			}
 			moduleToUse.getIO().save(file, moduleToUse.getPersistingGraph());
+			if (!(moduleToUse.getIO() instanceof unbbayes.io.FileExtensionIODelegator)) { // it says which writer it used
+				unbbayes.io.ReaderChoices.used(file, moduleToUse.getIO().getReaderId());
+			}
 			LearnedFromFileIO.saveBeside(file, moduleToUse.getIO(), moduleToUse.getPersistingGraph());
 		} catch (NullPointerException e) {
 			throw new NoObjectToBeSavedException(
@@ -242,6 +245,7 @@ public class MainController {
 						+ ": " + ioToUse.getSupportedFilesDescription(false));
 			}
 			ioToUse.save(file, graphToSave);
+			unbbayes.io.ReaderChoices.used(file, ioToUse.getReaderId());
 			LearnedFromFileIO.saveBeside(file, ioToUse, graphToSave);
 		} catch (NullPointerException e) {
 			throw new UBIOException(

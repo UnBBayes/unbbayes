@@ -33,6 +33,7 @@ import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
@@ -157,12 +158,40 @@ public class ModelController {
 		}
 	}
 
-	/** Removes every finding and every entity from the model, and empties the knowledge base. */
+	/** Removes an observation that the user takes out, and records it for the knowledge base (#4947). */
+	public void removeFinding(RandomVariableFinding finding) {
+		RemovedObservations.of(model).record(finding);
+		finding.getNode().getRandomVariableFindingList().removeIf(one -> one == finding);
+	}
+
+	/** Has the knowledge base take out what the user removed: called right before a question and before saving (#4947). */
+	public void takeOutRemovedFindings() {
+		List<RandomVariableFinding> removed = RemovedObservations.of(model).get();
+		if (!removed.isEmpty()) {
+			try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+				getKnowledgeBase().takeOutRemovedFindings(model, removed);
+			}
+		}
+	}
+
+	/** The user's Clear: removes every finding and every entity, records the findings, and empties the knowledge base. */
 	public void clearFindings() {
+		removeAll(true);
+	}
+
+	/** Like {@link #clearFindings()}, to put other observations in their place: nothing is recorded as removed. */
+	public void emptyFindings() {
+		removeAll(false);
+	}
+
+	private void removeAll(boolean record) {
 		// held from the start: when the engine is busy, the model keeps its findings too
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			for (MFrag mfrag : model.getDomainMFragList()) {
 				for (IResidentNode residentNode : mfrag.getResidentNodeList()) {
+					if (record && residentNode instanceof ResidentNode) {
+						((ResidentNode) residentNode).getRandomVariableFindingList().forEach(RemovedObservations.of(model)::record);
+					}
 					residentNode.cleanRandomVariableFindingList();
 				}
 			}
@@ -187,6 +216,7 @@ public class ModelController {
 	/** Fills the knowledge base from the model, then writes the findings. */
 	public void saveFindings(File file) {
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			takeOutRemovedFindings();
 			resetKnowledgeBase();
 			getKnowledgeBase().saveFindings(model, file);
 		}
@@ -225,6 +255,8 @@ public class ModelController {
 					allRead = false;
 				}
 			}
+			List<RandomVariableFinding> read = new ArrayList<RandomVariableFinding>(); // before some are left out
+			model.getDomainResidentNodes().forEach(resident -> read.addAll(resident.getRandomVariableFindingList()));
 			FindingsFile lines = linesOf(file);
 			keepFirstFindings(lines);
 			unusableNames.clear();
@@ -238,6 +270,7 @@ public class ModelController {
 					unusableNames.add(say(problem.getReason() == FindingsLoad.Reason.CANT_BE_ASKED ? "nameCantBeAsked" : "nameNotLoaded", name));
 				}
 			}
+			RemovedObservations.of(model).forget(read); // once nothing can fail
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (with time to load on GUI)");
 			return allRead;
@@ -285,6 +318,8 @@ public class ModelController {
 			} else if (load.hadFindings()) {
 				load.complete(getKnowledgeBase()); // it has only what was read
 			}
+			RemovedObservations.of(model).forget(load.getRead(choice)); // after what can fail
+			load.getReplaced(choice).forEach(RemovedObservations.of(model)::record);
 		} finally {
 			keepSaved(changed);
 		}
@@ -354,6 +389,7 @@ public class ModelController {
 	public SSBN query(List<Query> queries, BooleanSupplier cancelled) throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
 			try {
+				takeOutRemovedFindings();
 				resetKnowledgeBase();
 				return generateSSBN(queries, null, cancelled);
 			} finally {

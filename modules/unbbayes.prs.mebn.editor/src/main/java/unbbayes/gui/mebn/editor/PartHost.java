@@ -39,7 +39,10 @@ interface PartHost extends Appearance.Commands {
 	 */
 	boolean editNode(ResidentNode node, String step, Ask question, Runnable change, String said);
 
-	/** The description was changed while it was being typed; the model has it. */
+	/** A letter of a description was typed or removed: puts the text in the model. */
+	void describe(Object element, String text);
+
+	/** The user left a description after typing in it: the visit to the field is one step of <i>Undo</i>. */
 	void described();
 
 	/** Puts the page's title, or the element's kind for null, at the top of the inspector. */

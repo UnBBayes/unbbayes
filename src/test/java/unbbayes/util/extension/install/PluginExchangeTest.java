@@ -316,6 +316,28 @@ public class PluginExchangeTest {
 		}
 	}
 
+	/** A plug-in that UnBBayes brings is still there when its update stops halfway, so it isn't named as missing (#4943). */
+	@Test
+	public void anUpdateOfOneThatUnBBayesBringsNamesNothingAsMissing() throws Exception {
+		Folder.unzip(folder.program, "alone-1.0.0", Folder.manifest("alone", "1.0.0", "5.0.0"));
+		folder.add(Folder.list("alone, 1.0.0", "alone, 2.0.0"), "alone 2.0.0");
+		int told = 0;
+		for (int step = 1; step < 100; step++) {
+			Folder stopped = new Folder(new File(root.getRoot(), "halfway-" + step));
+			copyTo(folder.plugins.getParentFile().toPath(), stopped);
+			Folder.unzip(stopped.program, "alone-1.0.0", Folder.manifest("alone", "1.0.0", "5.0.0"));
+			if (!stop(stopped, new StoppingDisk(step))) {
+				break;
+			}
+			PluginExchange.Trouble trouble = PluginExchange.getTrouble(stopped.plugins);
+			if (trouble != null) {
+				told++;
+				assertEquals("stopped before step " + step, Collections.emptyList(), trouble.getMissing());
+			}
+		}
+		assertTrue("no stop left anything to tell", told > 0);
+	}
+
 	// ---- a file is in use
 
 	/** Refuses to move what is in one folder, as Windows does while a file in it is open. */

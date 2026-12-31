@@ -22,12 +22,6 @@ public abstract class UnBBayesModule extends JInternalFrame implements
 
 	private String moduleID = "UnBBayesModule";
 
-	/**
-	 * A client property for a module that has nothing to save, such as a plug-in's page: its value says why, and is the
-	 * tooltip of <i>Save</i>, which is off while the module is selected.
-	 */
-	public static final String SAVE_OFF = "unbbayes.saveOff";
-
 	private UnBBayesFrame unbbayesFrame;
 
 	// This file storage the module in the hard disk

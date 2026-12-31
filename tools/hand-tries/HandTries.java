@@ -47,6 +47,17 @@ public final class HandTries {
 	private static int failed;
 	private static int shot = 1;
 
+	/** Opens the report and the mouse, for a script of another class ({@link PluginTries}). */
+	static void start(File folder) throws Exception {
+		folder.mkdirs();
+		pictures = folder;
+		report = new PrintStream(new java.io.FileOutputStream(new File(folder, "report.txt"), true), true, "UTF-8");
+		robot = new Robot();
+		robot.setAutoDelay(40);
+		File[] taken = folder.listFiles((where, name) -> name.endsWith(".png"));
+		shot = taken == null ? 1 : taken.length + 1; // the process before took the first ones
+	}
+
 	private static void run(File folder) {
 		try {
 			folder.mkdirs();
@@ -670,7 +681,7 @@ public final class HandTries {
 
 	// ---- the model, by reflection: the plug-in's classes are not the agent's
 
-	private static Object call(Object target, String method, Object... arguments) {
+	static Object call(Object target, String method, Object... arguments) {
 		for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) {
 			for (Method candidate : type.getDeclaredMethods()) {
 				if (candidate.getName().equals(method) && candidate.getParameterCount() == arguments.length) {
@@ -914,7 +925,7 @@ public final class HandTries {
 		return null;
 	}
 
-	private static <T> T waitFor(String what, Supplier<T> supplier) throws Exception {
+	static <T> T waitFor(String what, Supplier<T> supplier) throws Exception {
 		for (int i = 0; i < 150; i++) {
 			T value = onEdt(() -> supplier.get());
 			if (value != null) {
@@ -925,11 +936,11 @@ public final class HandTries {
 		throw new AssertionError("waited 15 s for " + what);
 	}
 
-	private interface OnEdt<T> {
+	interface OnEdt<T> {
 		T get() throws Exception;
 	}
 
-	private static <T> T onEdt(OnEdt<T> work) throws Exception {
+	static <T> T onEdt(OnEdt<T> work) throws Exception {
 		List<T> value = new ArrayList<T>();
 		Throwable[] thrown = new Throwable[1];
 		SwingUtilities.invokeAndWait(() -> {
@@ -953,7 +964,7 @@ public final class HandTries {
 
 	// ---- the mouse and the keys
 
-	private static void settle() throws InterruptedException {
+	static void settle() throws InterruptedException {
 		robot.waitForIdle();
 		Thread.sleep(400);
 	}
@@ -963,21 +974,21 @@ public final class HandTries {
 		Thread.sleep(150);
 	}
 
-	private static void clickAt(Point at) throws InterruptedException {
+	static void clickAt(Point at) throws InterruptedException {
 		move(at);
 		robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
 		robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
 		settle();
 	}
 
-	private static Point middle(Component component) throws Exception {
+	static Point middle(Component component) throws Exception {
 		return onEdt(() -> {
 			Point at = component.getLocationOnScreen();
 			return new Point(at.x + component.getWidth() / 2, at.y + component.getHeight() / 2);
 		});
 	}
 
-	private static void click(Component component) throws Exception {
+	static void click(Component component) throws Exception {
 		onEdt(() -> {
 			reveal(component, new java.awt.Rectangle(component.getSize()));
 			return null;
@@ -990,7 +1001,7 @@ public final class HandTries {
 	 * Scrolls every scroll pane around a part of a component until it shows: a panel that scrolls may hold a list or a field that
 	 * scrolls too, and one call to scrollRectToVisible stops at the innermost.
 	 */
-	private static void reveal(Component component, java.awt.Rectangle part) {
+	static void reveal(Component component, java.awt.Rectangle part) {
 		for (Container up = component.getParent(); up != null; up = up.getParent()) {
 			if (up instanceof javax.swing.JViewport) {
 				Component view = ((javax.swing.JViewport) up).getView();
@@ -1049,7 +1060,7 @@ public final class HandTries {
 		}
 	}
 
-	private static Window waitForFrame() throws InterruptedException {
+	static Window waitForFrame() throws InterruptedException {
 		for (int i = 0; i < 600; i++) {
 			if (!GraphicsEnvironment.isHeadless()) {
 				for (Window window : Window.getWindows()) {
@@ -1077,13 +1088,13 @@ public final class HandTries {
 		}
 	}
 
-	private static void say(String line) {
+	static void say(String line) {
 		report.println(line);
 		report.flush();
 		System.out.println(line);
 	}
 
-	private static void picture(String name) throws Exception {
+	static void picture(String name) throws Exception {
 		Rectangle screen = new Rectangle(Toolkit.getDefaultToolkit().getScreenSize());
 		ImageIO.write(robot.createScreenCapture(screen), "png", new File(pictures, String.format("%02d-%s.png", shot++, name)));
 	}

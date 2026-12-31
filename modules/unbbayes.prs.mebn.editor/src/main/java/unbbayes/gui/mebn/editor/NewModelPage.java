@@ -78,6 +78,7 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 							new StartPage.Choice("folder-open", words.get("newPageOpen"), words.get("newPageOpenLine"),
 									frame::chooseFileToOpen)),
 					Arrays.asList(
+							new StartPage.LearnLink(words.get("newPageStarter"), () -> browse(starter(language()))),
 							new StartPage.LearnLink(words.get("newPageTutorial"), () -> browse(guide(false, language()))),
 							new StartPage.LearnLink(words.get("newPageNumbers"), () -> browse(guide(true, language())))),
 					examples(), frame);
@@ -137,6 +138,11 @@ class NewModelPage extends UnBBayesModule implements PageWindow {
 		boolean portuguese = "pt".equals(locale.getLanguage());
 		return URI.create(DocsLinks.base() + (numbers ? portuguese ? "pt/mebn-numeros/" : "user-guide/mebn-numbers/"
 				: portuguese ? "pt/mebn/" : "tutorials/mebn/"));
+	}
+
+	/** @return the address of the tutorial of this editor, in the program's language */
+	static URI starter(Locale locale) {
+		return URI.create(DocsLinks.base() + ("pt".equals(locale.getLanguage()) ? "pt/mebn-editor/" : "tutorials/mebn-editor/"));
 	}
 
 	private void browse(URI address) {

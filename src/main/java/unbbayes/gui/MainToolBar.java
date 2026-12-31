@@ -40,7 +40,7 @@ final class MainToolBar extends WordToolBar {
 	private final ResourceBundle words;
 	/** The menu of now: it is made again when the plug-ins are loaded again. */
 	private final transient Supplier<EditMenu> edit;
-	private final transient BooleanSupplier hasWindow;
+	private final transient BooleanSupplier canSave;
 	/** Why the selected window can't be saved, or null. */
 	private transient Supplier<String> saveOff = () -> null;
 	private boolean saveOffShown;
@@ -55,14 +55,14 @@ final class MainToolBar extends WordToolBar {
 	/**
 	 * @param words   the texts of the main window
 	 * @param edit    gives the <i>Edit</i> menu
-	 * @param hasWindow whether a window is selected, which <i>Save</i> would save
+	 * @param canSave whether the selected window has something for <i>Save</i> to save
 	 * @param plugIns where the plug-ins' buttons are, see {@link #plugInsPlace()}
 	 */
-	MainToolBar(ResourceBundle words, Supplier<EditMenu> edit, BooleanSupplier hasWindow, JPanel plugIns) {
+	MainToolBar(ResourceBundle words, Supplier<EditMenu> edit, BooleanSupplier canSave, JPanel plugIns) {
 		super(words.getString("barName"));
 		this.words = words;
 		this.edit = edit;
-		this.hasWindow = hasWindow;
+		this.canSave = canSave;
 		this.plugIns = plugIns;
 		IconController icons = IconController.getInstance();
 		newTool = addTool(WordTool.action(icons.getNewBNIcon(), words.getString("barNew")));
@@ -156,7 +156,7 @@ final class MainToolBar extends WordToolBar {
 		addTool(tool);
 	}
 
-	/** @param reason why the selected window can't be saved, or null when it can; see {@code UnBBayesModule.SAVE_OFF} */
+	/** @param reason why the selected window can't be saved, or null when it can; see {@code PageWindow.getSaveOffReason()} */
 	void setSaveOff(Supplier<String> reason) {
 		saveOff = reason;
 	}
@@ -179,7 +179,7 @@ final class MainToolBar extends WordToolBar {
 	/** Switches <i>Save</i>, <i>Undo</i> and <i>Redo</i> on or off, and names the steps. */
 	void refresh() {
 		String off = saveOff.get();
-		saveTool.setEnabled(hasWindow.getAsBoolean() && off == null);
+		saveTool.setEnabled(canSave.getAsBoolean());
 		if (off != null || saveOffShown) {
 			saveTool.setToolTipText(off);
 			saveOffShown = off != null;

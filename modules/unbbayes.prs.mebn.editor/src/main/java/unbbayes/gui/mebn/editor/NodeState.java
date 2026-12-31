@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.StateLink;
@@ -79,6 +80,11 @@ final class NodeState {
 		}
 		if (table != node.getTableFunction()) { // the same object, by which NumberEdits knows the starting distribution
 			node.setTableFunction(table);
+		}
+		for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+			if (observations.stream().noneMatch(one -> one == finding)) { // what Undo or Redo takes out, the user removes (#4947)
+				RemovedObservations.of(node.getMFrag().getMultiEntityBayesianNetwork()).record(finding);
+			}
 		}
 		node.getRandomVariableFindingList().clear();
 		node.getRandomVariableFindingList().addAll(observations);
