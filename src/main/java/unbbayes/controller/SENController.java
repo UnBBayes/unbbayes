@@ -2127,7 +2127,9 @@ public class SENController {
 		// Create the confirm action listener. Responsible for setting the distribution values.
 		ActionListener confirmAL = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				setContinuousDistributionValues(distributionPane, node.getCnNormalDistribution());
+				// one Undo step, "Edit Table" (#4974); nothing is recorded if no number changed
+				screen.getGraphPane().recordingNodeEdit(node, "editTableEdit",
+						() -> setContinuousDistributionValues(distributionPane, node.getCnNormalDistribution()));
 			}
 		};
 		

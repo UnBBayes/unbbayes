@@ -79,8 +79,12 @@ public class ContinuousNode extends TreeVariable implements Serializable {
 	
 	@Override
 	public void removeParent(Node parent) {
+		int before = getParents().size();
 		super.removeParent(parent);
-		cnNormalDistribution.refreshParents();
+		// removing a node asks every other node to drop it, so only a real parent starts the functions again (#4974)
+		if (getParents().size() != before) {
+			cnNormalDistribution.refreshParents();
+		}
 	}
 	
 	@Override
@@ -88,15 +92,12 @@ public class ContinuousNode extends TreeVariable implements Serializable {
 		if (child.getType() != Node.CONTINUOUS_NODE_TYPE) {
 			throw new InvalidParentException(resource.getString("continuousNodeInvalidParentException"));
 		}
-		super.addChild(child);
-		cnNormalDistribution.refreshParents();
+		super.addChild(child); // the node's own functions depend only on its parents (#4974)
 	}
 	
 	@Override
 	public void removeChild(Node child) {
-		// TODO Auto-generated method stub
 		super.removeChild(child);
-		cnNormalDistribution.refreshParents();
 	}
 
 	@Override

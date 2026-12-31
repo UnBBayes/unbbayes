@@ -321,6 +321,10 @@ public class NodeEdit extends AbstractUndoableEdit {
 	private void apply(State state) {
 		try {
 			state.restore();
+			// the step changed a continuous node's numbers, e.g. a typed mean (#4974)
+			if (!before.tables.sameDistributions(after.tables)) {
+				state.tables.restoreDistributions();
+			}
 		} finally {
 			if (refresh != null) {
 				refresh.run();
