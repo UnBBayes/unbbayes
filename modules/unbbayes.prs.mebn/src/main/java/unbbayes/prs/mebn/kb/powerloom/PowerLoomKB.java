@@ -187,6 +187,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	public static void initialize(){
 		Debug.println("Initializing...");
 		PLI.initialize();
+		// A name that PowerLoom uses itself, such as Total, made it ask "Do it anyway?" and wait on the standard input; with no
+		// input it defined nothing and answered wrong (#4171). The model's name is meant to hide PowerLoom's: the answer is yes.
+		Stella.$USER_QUERY_ACTION$.setDefaultValue(Stella.KWD_YES);
 		Debug.println("Done.");
 	}
 	
