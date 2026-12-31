@@ -146,6 +146,32 @@ public class PropertiesUndoTest {
 		}
 	}
 
+	/** The window can't be resized, so each kind of evidence must fit, also the longer Portuguese words, on both windows (#5029). */
+	@Test
+	public void noKindOfEvidenceIsCut() throws Throwable {
+		java.util.ResourceBundle portuguese = java.util.ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(),
+				new java.util.Locale("pt"));
+		for (String windowStyle : new String[] { "classic", "new" }) {
+			inAsia(windowStyle, (window, net) -> {
+				ExplanationProperties properties = open(window, net, (ProbabilisticNode) net.getNodes().get(0));
+				for (javax.swing.JTabbedPane tabs : all(properties, javax.swing.JTabbedPane.class)) {
+					tabs.setSelectedIndex(1);
+				}
+				for (String kind : new String[] { "Trigger", "Essential", "Complementary", "Excluding", "None" }) {
+					button(properties, WORDS.getString("phraseKind" + kind), null).setText(portuguese.getString("phraseKind" + kind));
+				}
+				properties.fitKindsOfEvidence(); // the program does it with the words of its own language
+				properties.addNotify();
+				properties.validate();
+				for (javax.swing.JRadioButton radio : all(properties, javax.swing.JRadioButton.class)) {
+					assertTrue(radio.getText() + " in " + windowStyle + ": " + radio.getWidth() + " of " + radio.getPreferredSize().width,
+							radio.getWidth() >= radio.getPreferredSize().width + 8); // room for wider window borders and fonts
+				}
+				properties.dispose();
+			});
+		}
+	}
+
 	private interface Change {
 		void run() throws Exception;
 	}

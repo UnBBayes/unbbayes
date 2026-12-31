@@ -306,6 +306,13 @@ public class ExplanationProperties extends JDialog
     for (i=0; i<size; i++)
     {   evidenceNodeComboBox.addItem(stringNodes[i]);
     }
+    fitKindsOfEvidence();
+  }
+
+  /** Widens the window, which can't be resized, as far as the words of the kinds of evidence need in this language (#5029). */
+  void fitKindsOfEvidence()
+  {   // the borders around the kinds, the tabs' and the window's take less than 100: the rest is room for wider fonts
+      setSize(Math.max(550, evidenceTypePanel.getPreferredSize().width + 120), getHeight());
   }
 
   public void setProbabilisticNode(ProbabilisticNode node)
