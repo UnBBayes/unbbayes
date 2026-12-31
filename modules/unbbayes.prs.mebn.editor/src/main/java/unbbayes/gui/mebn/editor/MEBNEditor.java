@@ -3265,6 +3265,7 @@ public class MEBNEditor extends JPanel {
 		String missing = copied.parentsMissingIn(mfrag).stream().map(node -> Part.label(node, words)).collect(Collectors.joining(", "));
 		Point pointer = canvas.getMousePosition(), corner = copied.corner();
 		Map<Node, Point> pasted;
+		boolean forGood = controller.isEditedForGood();
 		try {
 			pasted = pointer == null ? copied.paste(controller, BESIDE, BESIDE)
 					: copied.paste(controller, pointer.x - corner.x, pointer.y - corner.y);
@@ -3286,7 +3287,10 @@ public class MEBNEditor extends JPanel {
 		canvas.scrollRectToVisible(all);
 		String said = pasted.size() == 1 ? words.get("pasted", Part.label(pasted.keySet().iterator().next(), words))
 				: words.get("pastedMany", pasted.size(), mfrag.getName());
-		status.setText(missing.isEmpty() ? said : said + " " + words.get("parentsMissing", missing)); // their tables may name them
+		String whole = missing.isEmpty() ? said : said + " " + words.get("parentsMissing", missing); // their tables may name them
+		addedStep(copied.getAdded(), pasted.size() == 1 ? words.get("stepPaste", shortName(pasted.keySet().iterator().next()))
+				: words.get("stepPasteMany", pasted.size()), whole, forGood);
+		canvas.offerUndo(whole);
 	}
 
 	private static final int BESIDE = 24;

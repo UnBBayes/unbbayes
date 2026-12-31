@@ -391,6 +391,8 @@ public class Resources extends ListResourceBundle {
 			{"stepEnds", "ends of the steps of {0}"},
 			{"stepDistribution", "distribution of {0}"},
 			{"stepTable", "table of {0}"},
+			{"stepPaste", "paste of {0}"},
+			{"stepPasteMany", "paste of {0} nodes"},
 			{"stepNewNode", "new node {0}"},
 			{"stepNewInput", "new input node"},
 			{"stepNewContext", "new context node"},

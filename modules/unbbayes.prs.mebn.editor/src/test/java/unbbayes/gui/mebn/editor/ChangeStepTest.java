@@ -142,6 +142,11 @@ public class ChangeStepTest {
 		assertEquals("redone", after, left);
 	}
 
+	private void show(MFrag mfrag) {
+		model.setCurrentMFrag(mfrag);
+		editor.getCanvas().resetGraph();
+	}
+
 	private String said() {
 		return editor.getStatus().getText();
 	}
@@ -329,6 +334,36 @@ public class ChangeStepTest {
 			insert(editor.getDock().getTable().getScript().getDocument(), text);
 		});
 		assertTrue(editor.getDock().hasTyped());
+	}
+
+	/** A paste is one step, with the variables that it had to add. */
+	@Test
+	public void aPasteIsOneStep() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		ResidentNode node = model.getDomainResidentNode("StarshipClass");
+		on(() -> editor.getController().insertDomainMFrag());
+		on(() -> {
+			show(node.getMFrag());
+			editor.getCanvas().setShapeStateAll(UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(node).setState(UShape.STATE_SELECTED, null);
+			editor.getCanvas().copySelection();
+		});
+		MFrag other = model.getDomainMFragList().get(model.getDomainMFragList().size() - 1);
+		on(() -> show(other));
+		on(() -> {
+		});
+		String before = content();
+
+		on(() -> editor.getCanvas().pasteFromClipboard());
+		assertEquals(1, other.getResidentNodeList().size());
+		assertFalse("the variable it had to add", other.getOrdinaryVariableList().isEmpty());
+		assertTrue(said(), said().startsWith("Pasted: "));
+		String after = content();
+		on(() -> editor.getCanvas().undo());
+		assertTrue(other.getNodes().isEmpty());
+		assertEquals(before, content());
+		on(() -> editor.getCanvas().redo());
+		assertEquals(after, content());
 	}
 
 	@Test
