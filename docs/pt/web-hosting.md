@@ -28,7 +28,9 @@ Em resumo:
    `UNBBAYES_WEB_ALLOWED_ORIGINS`; sem isso, o WebSocket do editor recebe 403 na prévia. Rode nela o portão de
    lançamento da web; ela usa o banco de produção, então só fluxos que não criam redes. Pelo menos 60 minutos
    depois, com o "vai", `PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh` manda 100% do tráfego para a tag e
-   mostra a linha para voltar à revisão anterior. O build usa BuildKit (`DOCKER_BUILDKIT=1`), porque o
+   mostra a linha para voltar à revisão anterior. **Depois da troca, tire as
+   tags das revisões antigas** (deixe a da revisão que recebe o tráfego) e mantenha as revisões, pois voltar usa o nome da
+   revisão: `gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --remove-tags v110,v120`. O build usa BuildKit (`DOCKER_BUILDKIT=1`), porque o
    `FROM --platform=$BUILDPLATFORM` do `web/Dockerfile` não funciona no builder clássico.
    **`LIVE_DATABASE=1` deixa a nova versão iniciar no banco de produção,** e as migrações dela o alteram na hora, antes de
    qualquer tráfego. Use só quando três coisas valem (#3303): a versão que está no ar foi testada no novo esquema, o Rommel criou

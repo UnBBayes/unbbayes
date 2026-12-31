@@ -162,6 +162,14 @@ workflow made the draft, Rommel published it).
     revision keeps the preview's URL among its allowed origins. That URL serves the same revision, so it opens
     nothing new.
 
+    **After a switch, take away the tags of older revisions.** Keep the tag of the revision that now has the traffic, and
+    keep the revisions: [Roll back](#roll-back) names a revision, so it needs no tag. List the tags, then remove the older ones:
+
+    ```bash
+    gcloud run services describe unbbayes-web --region us-east4 --project unbbayes --format='value(status.traffic)'
+    gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --remove-tags v110,v120
+    ```
+
     **Direct mode** is for the first deploy or a change to `service.yaml`: without `PREVIEW` or `PROMOTE`, the
     script needs the Neon URL and user (the running revision's; `describe` above shows them). It applies
     `service.yaml` and moves 100% of traffic at once. It needs `LIVE_DATABASE=1` too when that is the live database, and it
