@@ -268,9 +268,17 @@ public class LearnStep implements LearningStep {
 				.format(new Object[] { request.getData().getCaseCount() });
 	}
 
-	/** @return what the last run that ended well learned, or null */
+	/**
+	 * @return what the last run that ended well learned; null if there was none, or if the data or the variables changed
+	 *         in an earlier step since
+	 */
 	LearningResult result() {
-		return learned;
+		if (learned == null) {
+			return null;
+		}
+		LearningRequest now = request(), then = learned.getRequest();
+		return now != null && now.getData() == then.getData() && now.getVariables().equals(then.getVariables()) ? learned
+				: null;
 	}
 
 	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */

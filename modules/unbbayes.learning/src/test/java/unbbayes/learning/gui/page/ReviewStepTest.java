@@ -2,6 +2,7 @@ package unbbayes.learning.gui.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -12,6 +13,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -135,6 +137,27 @@ public class ReviewStepTest {
 		assertEquals(0, picture.getComponentCount());
 		assertEquals("Nothing has been learned yet. Go back and choose Learn the network.",
 				((JTextArea) find(review.component(), "reviewSaid")).getText());
+	}
+
+	@Test
+	public void afterTheVariablesChangeTheOldResultIsGone() throws Exception {
+		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
+		List<String> variables = new ArrayList<String>(LearningRequest.of(data).build().getVariables());
+		LearnStep learn = new LearnStep(WORDS, () -> LearningRequest.of(data).variables(variables));
+		ReviewStep review = new ReviewStep(WORDS, learn);
+		learn.choices.checkShares = false;
+		learn.mainAction().actionPerformed(null);
+		for (int i = 0; i < 600 && learn.result() == null; i++) {
+			Thread.sleep(100);
+			javax.swing.SwingUtilities.invokeAndWait(() -> {
+			});
+		}
+		review.shown();
+		assertNotNull(review.mainAction());
+		variables.remove(0); // left out in step Variables
+		review.shown();
+		assertNull(review.mainAction());
+		assertEquals(0, ((ReviewPicture) find(review.component(), "reviewPicture")).getComponentCount());
 	}
 
 	@Test
