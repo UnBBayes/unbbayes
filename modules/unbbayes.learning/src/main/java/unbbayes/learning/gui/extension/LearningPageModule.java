@@ -88,15 +88,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	/** Asks for a data file and starts <i>Learn a network</i> with it. */
 	private void chooseData() {
-		if (page.hasChanges()) {
-			Object[] answers = { words.getString("chooseAnother"),
-					unbbayes.util.ResourceController.newInstance()
-							.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("closeCancel") };
-			if (JOptionPane.showOptionDialog(getUnbbayesFrame(),
-					MessageFormat.format(words.getString("otherFileText"), fileName), words.getString("otherFileTitle"),
-					JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) != 0) {
-				return;
-			}
+		if (!mayLeaveTask()) {
+			return;
 		}
 		FileHistoryController history = FileHistoryController.getInstance();
 		JFileChooser chooser = new JFileChooser(history.getCurrentDirectory());
@@ -105,6 +98,28 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 			history.setCurrentDirectory(chooser.getCurrentDirectory());
 			open(chooser.getSelectedFile());
 		}
+	}
+
+	/** Starts with a data file that was opened or dropped, after the question of <i>Choose a data file…</i>. */
+	void openData(File data) {
+		if (mayLeaveTask()) {
+			open(data);
+		}
+	}
+
+	/** @return whether nothing would be lost by another file, or the person says so */
+	private boolean mayLeaveTask() {
+		if (page.hasChanges()) {
+			Object[] answers = { words.getString("chooseAnother"),
+					unbbayes.util.ResourceController.newInstance()
+							.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("closeCancel") };
+			if (JOptionPane.showOptionDialog(getUnbbayesFrame(),
+					MessageFormat.format(words.getString("otherFileText"), fileName), words.getString("otherFileTitle"),
+					JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) != 0) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Starts <i>Learn a network</i> with a data file. */

@@ -168,6 +168,24 @@ public class LearningTabTest {
 		});
 	}
 
+	/** <i>File &rsaquo; Open…</i> and a dropped file come this way (#3137). */
+	@Test
+	public void anOpenedDataFileGoesToTheStepData() throws Exception {
+		File data = File.createTempFile("opened", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b", "x x", "y y"));
+
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				frame.addWindow(new LearningModule().openFile(data));
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+			LearningPageModule tab = (LearningPageModule) frame.getSelectedWindow();
+			assertEquals("Learning: " + data.getName().replace(".txt", ""), tab.getTitle());
+		});
+	}
+
 	private static Component find(Container in, String name) {
 		for (Component part : in.getComponents()) {
 			if (name.equals(part.getName())) {

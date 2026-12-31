@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.ResourceBundle;
 
 import javax.swing.JFileChooser;
+import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
 
 import unbbayes.controller.FileHistoryController;
@@ -170,11 +171,19 @@ public class LearningModule extends UnBBayesModule implements
 	 */
 	public void setUnbbayesFrame(UnBBayesFrame unbbayesFrame) {
 		super.setUnbbayesFrame(unbbayesFrame);
-		// the new window shows one page in a tab (#1155); a data file that was opened goes straight on, as before
-		if (unbbayesFrame != null && WindowStyle.current() == WindowStyle.NEW && this.getNetFileFromUnBBayesFrame() == null) {
+		// the new window shows one page in a tab (#1155); a data file that was opened or dropped goes to its step Data
+		if (unbbayesFrame != null && WindowStyle.current() == WindowStyle.NEW) {
 			unbbayesFrame.getDesktop().remove(this);
 			this.dispose();
 			unbbayesFrame.addWindow((UnBBayesModule) new LearningPageModule(this.getName()));
+			if (this.getNetFileFromUnBBayesFrame() != null) {
+				// the tab that is there now: the new one, or one that was open already
+				for (JInternalFrame tab : unbbayesFrame.getDesktop().getAllFrames()) {
+					if (tab instanceof LearningPageModule && !tab.isClosed()) {
+						((LearningPageModule) tab).openData(this.getNetFileFromUnBBayesFrame());
+					}
+				}
+			}
 			return;
 		}
 		try {
