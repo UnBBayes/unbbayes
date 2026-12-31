@@ -308,6 +308,15 @@ public class FindingsLoadTest {
 		assertEquals(Collections.emptyList(), controller.getNotRead());
 	}
 
+	/** An operator stays one with a comment between it and its parenthesis, as a file typed by hand can have (#5064). */
+	@Test
+	public void theOldLoadReadsAnOperatorAfterAComment() throws Exception {
+		assertTrue(controller.loadFindings(file("(ASSERT (STARSHIP_LABEL ST5))", "(ASSERT ( ; why; (", "",
+				"; more", " not (ISOWNSTARSHIP ST5)))")));
+		assertEquals(of(model, "IsOwnStarship").toString(), 1, of(model, "IsOwnStarship").size());
+		assertEquals(Collections.emptyList(), controller.getNotRead());
+	}
+
 	/** Two values and a line that can't be loaded: the lines are loaded without both, and both are named (#4948). */
 	@Test
 	public void theOldLoadNamesAnObservationWithTwoValuesThatIsDropped() throws Exception {

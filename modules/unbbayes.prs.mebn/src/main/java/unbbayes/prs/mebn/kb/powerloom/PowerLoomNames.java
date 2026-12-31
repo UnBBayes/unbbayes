@@ -155,11 +155,22 @@ public final class PowerLoomNames {
 		return found.appendTail(changed).toString();
 	}
 
-	/** @return whether only spaces are between the match and an opening parenthesis: the word is then an operator */
+	/** A line up to where its comment starts: a ; that is not in a string or between bars. */
+	private static final Pattern UP_TO_COMMENT = Pattern.compile("(?:\"(?:\\\\.|[^\"\\\\])*\"|\\|(?:\\\\.|[^|\\\\])*\\||[^;\"|])*+;");
+
+	/** @return whether only spaces and comments are between the match and an opening parenthesis: the word is then an operator */
 	private static boolean followsParenthesis(StringBuffer changed, Matcher found, String text, int first) {
 		int before = first + found.start() - 1;
-		while (before >= 0 && Character.isWhitespace(text.charAt(before))) {
-			before--;
+		while (before >= 0) {
+			if (Character.isWhitespace(text.charAt(before))) {
+				before--;
+				continue;
+			}
+			Matcher comment = UP_TO_COMMENT.matcher(text).region(text.lastIndexOf('\n', before) + 1, before + 1);
+			if (!comment.lookingAt()) {
+				break;
+			}
+			before = comment.end() - 2; // what is before the comment
 		}
 		return before >= 0 && text.charAt(before) == '(';
 	}
