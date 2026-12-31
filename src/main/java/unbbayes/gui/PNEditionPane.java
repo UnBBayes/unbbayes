@@ -1483,6 +1483,7 @@ public class PNEditionPane extends JPanel {
 
 	/** Gives a node the name in the field, and says so if it can't be one. */
 	private void applyName(final Node node, boolean confirmed) {
+		nameTyped = false; // taken: otherwise an Undo would be applied again when the field is left
 		final String name = txtName.getText();
 		matcher = wordPattern.matcher(name);
 		if (netWindow.getGraphPane().nameNewNode(node, name)) {
@@ -1511,6 +1512,7 @@ public class PNEditionPane extends JPanel {
 
 	/** Gives a node the description in the field, and says so if it can't be one. */
 	private void applyDescription(final Node node, boolean confirmed) {
+		descriptionTyped = false; // as in applyName
 		final String description = txtDescription.getText();
 		matcher = descriptionPattern.matcher(description);
 		if (!matcher.matches()) {

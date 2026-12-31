@@ -89,24 +89,7 @@ public class NodePanelTest {
 	@Test
 	public void theRowTakesNoTypingWithoutOneNodeAndKeepsWhatWasTypedForItsNode() throws Throwable {
 		Node first = net.getNodes().get(0), second = net.getNodes().get(1);
-		EdtTestSupport.runOnEdt(() -> {
-			Node learned = new ProbabilisticNode() {
-				private static final long serialVersionUID = 1L;
-			};
-			learned.setName("Learned");
-			net.addNode(learned);
-		});
-		select(first);
-		JTextField description = window.getNetWindowEdition().getTxtDescription();
-		EdtTestSupport.runOnEdt(() -> {
-			assertTrue("the row shows", description.isShowing());
-			description.requestFocusInWindow();
-		});
-		long deadline = System.currentTimeMillis() + 10000;
-		while (!description.isFocusOwner()) {
-			assertTrue("the field takes the keyboard", System.currentTimeMillis() < deadline);
-			Thread.sleep(10);
-		}
+		JTextField description = typingInTheRow(first);
 		EdtTestSupport.runOnEdt(() -> description.setText("Typed and not confirmed"));
 		select(second);
 		assertEquals("Typed and not confirmed", first.getDescription());
@@ -129,6 +112,61 @@ public class NodePanelTest {
 			assertEquals("", window.getNetWindowEdition().getTxtName().getText());
 			assertFalse(window.getNetWindowEdition().getTxtName().isEnabled());
 		});
+	}
+
+	/** Text confirmed with Enter is one step that Undo takes back, and Undo and Save take what is not confirmed yet (#5054). */
+	@Test
+	public void undoTakesBackWhatTheRowAppliedAndCountsWhatIsStillTyped() throws Throwable {
+		Node node = net.getNodes().get(0);
+		String before = node.getDescription();
+		JTextField description = typingInTheRow(node);
+		EdtTestSupport.runOnEdt(() -> {
+			description.setText("Confirmed");
+			description.dispatchEvent(new KeyEvent(description, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ENTER, KeyEvent.CHAR_UNDEFINED));
+		});
+		settle();
+		assertEquals("Confirmed", node.getDescription());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(before, node.getDescription());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().redo());
+		settle();
+		assertEquals("Confirmed", node.getDescription());
+		select(node); // the undone and redone canvas
+		takeKeyboard(description);
+		EdtTestSupport.runOnEdt(() -> {
+			description.setText("Not confirmed");
+			window.applyTypedText(); // what Undo, Redo and Save call first
+		});
+		assertEquals("Not confirmed", node.getDescription());
+	}
+
+	/** Shows the row, with a node the panel doesn't edit in the network, and puts the keyboard in its description. */
+	private JTextField typingInTheRow(Node node) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			Node learned = new ProbabilisticNode() {
+				private static final long serialVersionUID = 1L;
+			};
+			learned.setName("Learned");
+			net.addNode(learned);
+		});
+		select(node);
+		select(node);
+		JTextField description = window.getNetWindowEdition().getTxtDescription();
+		takeKeyboard(description);
+		return description;
+	}
+
+	private void takeKeyboard(JTextField description) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("the row shows", description.isShowing());
+			description.requestFocusInWindow();
+		});
+		long deadline = System.currentTimeMillis() + 10000;
+		while (!description.isFocusOwner()) {
+			assertTrue("the field takes the keyboard", System.currentTimeMillis() < deadline);
+			Thread.sleep(10);
+		}
 	}
 
 	@Test
