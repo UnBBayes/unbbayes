@@ -32,7 +32,7 @@ import unbbayes.prs.mebn.ResidentNode;
  *
  */
 public class IRIAwareMultiEntityBayesianNetwork extends
-		MultiEntityBayesianNetwork {
+		MultiEntityBayesianNetwork implements unbbayes.prs.mebn.OwlLinkedNetwork {
 	
 	/**
 	 * Name to be appended to property of {@link MultiEntityBayesianNetwork#getProperties()}
