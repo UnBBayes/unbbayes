@@ -1103,7 +1103,7 @@ public class UbfIO implements MebnIO {
 			throw e; // it says what the user can repair
 		} catch(Exception e) {
 			e.printStackTrace();
-			throw new IOException(e.getLocalizedMessage() + " : " + this.resource.getString("UnknownPrOWLError"));
+			throw new IOException(this.resource.getString("UnknownPrOWLError"), e);
 		}
 		
 		SafeSave.print(file, out -> writeUbf(out, prowlFile.getName(), mebn));

@@ -52,7 +52,6 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.Type;
-import unbbayes.prs.mebn.entity.exception.CategoricalStateDoesNotExistException;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
@@ -549,6 +548,10 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		
 		for (Object owlClass : subClasses) {
 
+			if (!(owlClass instanceof OWLNamedClass) || mebn.getObjectEntityContainer().getRootObjectEntity().getName()
+					.equals(((OWLNamedClass) owlClass).getBrowserText())) {
+				continue; // an rdfs:Class, an unnamed class of an imported ontology or Thing isn't an entity below this one
+			}
 			subClass = (OWLNamedClass) owlClass;
 			
 			objectProperty = (OWLObjectProperty) owlModel
@@ -614,13 +617,13 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 			CategoricalStateEntity state = mebn
 					.getCategoricalStatesEntityContainer()
-					.createCategoricalEntity(individualOne.getBrowserText());
+					.createCategoricalEntity(stateName(individualOne));
 			
 			// the explanation (description and alternative label)
 			state.setDescription(getDescription(individualOne));
 			state.setLabel(getLabel(individualOne));
 
-			mebn.getNamesUsed().add(individualOne.getBrowserText());
+			mebn.getNamesUsed().add(state.getName());
 			mapCategoricalStates.put(individualOne.getBrowserText(), state); // for the formulas
 
 			globallyExclusiveObjects = individualOne
@@ -1308,28 +1311,19 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 								} else {
 									/* case 3: categorical states */
-									try {
-										state = mebn
-												.getCategoricalStatesEntityContainer()
-												.getCategoricalState(
-														individualTwo
-																.getBrowserText());
-										StateLink link = domainResidentNode
-												.addPossibleValueLink(state);
+									state = mapCategoricalStates.get(individualTwo.getBrowserText());
+									StateLink link = domainResidentNode
+											.addPossibleValueLink(state);
 
-										List<String> globallyObjects = mapCategoricalStateGloballyObjects
-												.get(state.getName());
-										if (globallyObjects.contains(nameInFile)) {
-											link.setGloballyExclusive(true);
-										} else {
-											link.setGloballyExclusive(false);
-										}
-										domainResidentNode
-												.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
-									} catch (CategoricalStateDoesNotExistException e) {
-										// TODO Auto-generated catch block
-										e.printStackTrace();
+									List<String> globallyObjects = mapCategoricalStateGloballyObjects
+											.get(state.getName());
+									if (globallyObjects.contains(nameInFile)) {
+										link.setGloballyExclusive(true);
+									} else {
+										link.setGloballyExclusive(false);
 									}
+									domainResidentNode
+											.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
 								}
 
 							}
@@ -2132,27 +2126,47 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 				.getOWLNamedClass(OBJECT_ENTITY);
 		// the instances that have the name of their individual go first: another one can't take it then
 		List<Runnable> renamed = new ArrayList<Runnable>();
+		// an individual of two entities has one name in both (#3764)
+		Map<String, String> renamedTo = new HashMap<String, String>();
 		// TODO the for below has a dangerous unchecked class cast - solve it
 		// using more charming way
-		for (OWLNamedClass subClass : (Collection<OWLNamedClass>) objectEntityClass
-				.getSubclasses(true)) {
+		for (Object owlClass : objectEntityClass.getSubclasses(true)) {
+			if (!(owlClass instanceof OWLNamedClass)) {
+				continue;
+			}
+			OWLNamedClass subClass = (OWLNamedClass) owlClass;
 			ObjectEntity mebnEntity = this.mebn.getObjectEntityContainer()
 					.getObjectEntityByName(subClass.getName());
 			// TODO the for below has a dangerous unchecked class cast - solve
 			// it using more charming way
-			for (RDFIndividual individual : (Collection<RDFIndividual>) subClass
-					.getInstances(false)) {
+			for (Object instance : subClass.getInstances(false)) {
+				if (!(instance instanceof RDFIndividual)) {
+					continue; // the instances of rdf:Property and the like, from an imported ontology
+				}
+				RDFIndividual individual = (RDFIndividual) instance;
 				for (String name : instanceNames(individual, mebnEntity)) {
 					if (name.equals(individual.getName())) {
 						addInstance(individual, mebnEntity, name);
 					} else {
 						renamed.add(() -> addInstance(individual, mebnEntity,
-								mebn.getObjectEntityContainer().getEntityInstanceByName(name) == null ? name : individual.getName()));
+								renamedTo.computeIfAbsent(individual.getName() + " " + name,
+										key -> mebn.getObjectEntityContainer().getEntityInstanceByName(name) == null ? name : individual.getName())));
 					}
 				}
 			}
 		}
 		renamed.forEach(Runnable::run);
+	}
+
+	/** The state's name: the one in its hasUID when the file has it under another one, because it was taken (#3764). */
+	private String stateName(RDFIndividual individual) {
+		for (Object value : individual.getPropertyValueLiterals(owlModel.getOWLDatatypeProperty("hasUID"))) {
+			String uid = ((RDFSLiteral) value).getString();
+			if (uid != null && uid.startsWith("!") && SaverPrOwlIO.isIndividualOf(individual.getName(), uid.substring(1))) {
+				return uid.substring(1);
+			}
+		}
+		return individual.getBrowserText();
 	}
 
 	/**

@@ -50,6 +50,7 @@ import edu.stanford.smi.protegex.owl.model.OWLIndividual;
 import edu.stanford.smi.protegex.owl.model.OWLModel;
 import edu.stanford.smi.protegex.owl.model.OWLNamedClass;
 import edu.stanford.smi.protegex.owl.model.OWLObjectProperty;
+import edu.stanford.smi.protegex.owl.model.RDFResource;
 
 /**
  * Save the MEBN structure in a file pr-owl. 
@@ -90,7 +91,10 @@ public class SaverPrOwlIO extends PROWLModelUser{
 
 	/** The mark of a resident node that stands for a number (#2595); its type is in the .ubf file. */
 	static final String IS_NUMBER = "isNumber";
-	public static final String NUMBER_SEPARATOR = "_"; 
+	public static final String NUMBER_SEPARATOR = "_";
+
+	/** Before the number of a name in the file that stands for another one, which something else in the file has (#3764). */
+	static final String TAKEN_SEPARATOR = "__"; 
 	public static final String META_ENTITY_SUFIX = "_Label"; 
 	public static final String DECLARATIVE_DISTRO_SUFIX = "_Table"; 
 	public static final String INNER_SUFIX = "_Inner";
@@ -122,6 +126,7 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		//Debug.setDebug(true);
 	    mebn = _mebn; 	
 	    checkFormulas(); // before anything is changed
+	    checkThingTypes();
 	    if (this.owlModel == null) {
 	    	this.owlModel = ProtegeOWL.createJenaOWLModel();
 			//this.setOWLModelToUse(this.owlModel);   // currently redundant, but extended classes may be not
@@ -180,6 +185,51 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	 * node to repair (#3242); before, the message was "null value". The same goes for a part that PR-OWL can't write (#3545);
 	 * before, it was left out, and the condition said something else when the model was opened again.
 	 */
+	/** Stops a save that needs Thing, the root of the entities, which this format doesn't write (#3764). */
+	private void checkThingTypes() throws ConditionNotSavedException {
+		ObjectEntity root = mebn.getObjectEntityContainer().getRootObjectEntity();
+		Set<String> written = new HashSet<String>();
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			if (entity != root) {
+				for (ObjectEntityInstance instance : entity.getInstanceList()) {
+					written.add(instance.getName());
+				}
+			}
+		}
+		for (MFrag mFrag : mebn.getDomainMFragList()) {
+			for (OrdinaryVariable variable : mFrag.getOrdinaryVariableList()) {
+				if (variable.getValueType() == root.getType()) {
+					throw new ConditionNotSavedException(MessageFormat.format(resource.getString("VariableTypeNotWritten"),
+							variable.getName(), mFrag.getName()));
+				}
+			}
+			for (ContextNode contextNode : mFrag.getContextNodeList()) {
+				String entity = findUnwrittenEntity(contextNode.getFormulaTree(), written);
+				if (entity != null) {
+					throw new ConditionNotSavedException(MessageFormat.format(resource.getString("EntityNotWritten"),
+							mFrag.getName(), contextNode.getName(), entity));
+				}
+			}
+		}
+	}
+
+	private String findUnwrittenEntity(NodeFormulaTree node, Set<String> written) {
+		if (node == null) {
+			return null;
+		}
+		if (node.getNodeVariable() instanceof ObjectEntityInstance
+				&& !written.contains(((ObjectEntityInstance) node.getNodeVariable()).getName())) {
+			return ((ObjectEntityInstance) node.getNodeVariable()).getName();
+		}
+		for (NodeFormulaTree child : node.getChildren()) {
+			String entity = findUnwrittenEntity(child, written);
+			if (entity != null) {
+				return entity;
+			}
+		}
+		return null;
+	}
+
 	private void checkFormulas() throws ConditionNotSavedException {
 		Set<Object> inModel = new HashSet<Object>();
 		for (MFrag mFrag : mebn.getDomainMFragList()) {
@@ -406,8 +456,14 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		for(CategoricalStateEntity entity: mebn.getCategoricalStatesEntityContainer().getListEntity()){
 			if(entity.getName().equals("absurd")) continue; 
 			// check if individual exists
-			OWLIndividual categoricalStateIndividual = owlModel.getOWLIndividual(entity.getName());
-			if (categoricalStateIndividual == null) {
+			RDFResource taken = owlModel.getRDFResource(entity.getName());
+			OWLIndividual categoricalStateIndividual = taken instanceof OWLIndividual
+					&& ((OWLIndividual) taken).hasRDFType(categoricalStateClass) ? (OWLIndividual) taken : null;
+			if (categoricalStateIndividual == null && taken != null) {
+				// a class or something else has this name in the file: the state gets another one there, and keeps its own
+				categoricalStateIndividual = categoricalStateClass.createOWLIndividual(unusedName(individualName(entity.getName()), TAKEN_SEPARATOR));
+				categoricalStateIndividual.setPropertyValue(owlModel.getOWLDatatypeProperty("hasUID"), "!" + entity.getName());
+			} else if (categoricalStateIndividual == null) {
 				// if this is a new individual,　create it
 				categoricalStateIndividual = categoricalStateClass.createOWLIndividual(entity.getName()); 
 			}
@@ -1116,14 +1172,14 @@ public class SaverPrOwlIO extends PROWLModelUser{
     	
     	OWLObjectProperty hasArgumentProperty = (OWLObjectProperty)owlModel.getOWLObjectProperty("hasArgument"); 	
 		OWLNamedClass argumentClass = owlModel.getOWLNamedClass(ARGUMENT_RELATIONSHIP); 
-		OWLIndividual argumentIndividual = argumentClass.createOWLIndividual(node.getName() + "_" + argNumber);
+		OWLIndividual argumentIndividual = argumentClass.createOWLIndividual(unusedName(node.getName() + "_" + argNumber, TAKEN_SEPARATOR));
 		individual.addPropertyValue(hasArgumentProperty, argumentIndividual); 		
 			
 		OWLDatatypeProperty hasArgNumber = (OWLDatatypeProperty )owlModel.getOWLDatatypeProperty("hasArgNumber");
 		argumentIndividual.setPropertyValue(hasArgNumber, argNumber);
 		
 		OWLNamedClass contextNodeClass = owlModel.getOWLNamedClass(CONTEXT_NODE); 
-		OWLIndividual innerContextNode = contextNodeClass.createOWLIndividual(node.getName()  + "_" + argNumber + "_inner"); 
+		OWLIndividual innerContextNode = contextNodeClass.createOWLIndividual(unusedName(node.getName() + "_" + argNumber + "_inner", TAKEN_SEPARATOR)); 
 		
 		OWLObjectProperty isInnerTermOf = (OWLObjectProperty)owlModel.getOWLObjectProperty("isInnerTermOf"); 	
 		innerContextNode.addPropertyValue(isInnerTermOf, individual); 
@@ -1318,13 +1374,22 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		OWLIndividual individual = null;
 		OWLNamedClass currentOWLEntity = null;
 		Map<ObjectEntityInstance, String> names = individualNames();
+		Map<String, OWLIndividual> written = new HashMap<String, OWLIndividual>();
 		// extracts all entities found inside this MTheory
 		for (ObjectEntity entity : this.mebn.getObjectEntityContainer().getListEntity()) {
 			currentOWLEntity = this.mapObjectEntityClasses.get(entity);
 			 if (currentOWLEntity != null) {
 				 // create OWL individuals for each object entity instance found for that entity
 				 for ( ObjectEntityInstance entityInstance : entity.getInstanceList()) {
+					individual = written.get(names.get(entityInstance));
+					if (individual != null) { // the same individual of two entities, as PR-OWL 2 allows (#3764)
+						if (!individual.hasRDFType(currentOWLEntity)) {
+							individual.addRDFType(currentOWLEntity);
+						}
+						continue;
+					}
 					individual = currentOWLEntity.createOWLIndividual(names.get(entityInstance)); 
+					written.put(names.get(entityInstance), individual);
 					mapEntityInstances.put(entityInstance.getName(), individual);
 					// fill required properties (hasType and hasUID)
 					individual.addPropertyValue( owlModel.getOWLObjectProperty("hasType"),
@@ -1364,8 +1429,21 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	 */
 	static boolean isIndividualOf(String individual, String name) {
 		String expected = individualName(name);
-		return individual.equals(expected) || !expected.equals(name) // only a changed name can get a number
-				&& individual.startsWith(expected + NUMBER_SEPARATOR) && individual.substring(expected.length() + 1).matches("[0-9]+");
+		return individual.equals(expected) || numbered(individual, expected + TAKEN_SEPARATOR)
+				|| !expected.equals(name) && numbered(individual, expected + NUMBER_SEPARATOR); // only a changed name can get this number
+	}
+
+	private static boolean numbered(String individual, String start) {
+		return individual.startsWith(start) && individual.substring(start.length()).matches("[0-9]+");
+	}
+
+	/** @return the name if nothing in the file has it yet, else the name, the separator and the first free number */
+	private String unusedName(String name, String separator) {
+		String free = name;
+		for (int i = 2; owlModel.getRDFResource(free) != null; i++) {
+			free = name + separator + i;
+		}
+		return free;
 	}
 
 	/** Gives each instance a name of its own in the file: 9 and _9 became one instance, without a message (#3264). */
@@ -1375,7 +1453,8 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		List<ObjectEntityInstance> others = new ArrayList<ObjectEntityInstance>();
 		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
 			for (ObjectEntityInstance instance : entity.getInstanceList()) {
-				if (individualName(instance.getName()).equals(instance.getName())) { // these keep their name, wherever they are in the list
+				// these keep their name, wherever they are in the list, unless a state or a node has it
+				if (individualName(instance.getName()).equals(instance.getName()) && owlModel.getRDFResource(instance.getName()) == null) {
 					names.put(instance, instance.getName());
 					used.add(instance.getName());
 				} else {
@@ -1383,12 +1462,19 @@ public class SaverPrOwlIO extends PROWLModelUser{
 				}
 			}
 		}
+		Map<String, String> given = new HashMap<String, String>(); // one name for one thing, though two entities list it
 		for (ObjectEntityInstance instance : others) {
+			if (given.containsKey(instance.getName())) {
+				names.put(instance, given.get(instance.getName()));
+				continue;
+			}
 			String first = individualName(instance.getName()), name = first;
+			String separator = first.equals(instance.getName()) ? TAKEN_SEPARATOR : NUMBER_SEPARATOR;
 			for (int i = 2; used.contains(name) || owlModel.getRDFResource(name) != null; i++) {
-				name = first + NUMBER_SEPARATOR + i;
+				name = first + separator + i;
 			}
 			names.put(instance, name);
+			given.put(instance.getName(), name);
 			used.add(name);
 		}
 		return names;
