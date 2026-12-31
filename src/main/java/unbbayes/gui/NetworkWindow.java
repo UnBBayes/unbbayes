@@ -1144,23 +1144,27 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/**
 	 * Call after the network was saved. If the user changed something, it reads the file again, because a format may not
-	 * hold everything: what the file did not keep still counts as an unsaved change.
+	 * hold everything: what the file did not keep still counts as an unsaved change. So do the notes that the format drops,
+	 * also when nothing was changed, so that closing asks (#5079).
 	 * @param io the reader of the format that was written
 	 * @param written the file
 	 */
 	void markSaved(BaseIO io, File written) {
 		unsavedCopy = false;
 		NetworkContent now = content();
+		Set<String> notes = now != null && notesLeftOut(written) ? now.noteParts() : Collections.<String>emptySet();
 		if (now == null || savedContent == null || now.equals(savedContent)) {
-			savedContent = now;
-			notKept = Collections.emptySet();
+			savedContent = now == null ? null : now.without(notes);
+			notKept = notes;
 			return;
 		}
 		try {
 			NetworkContent reopened = NetworkContent.of((SingleEntityNetwork) io.load(written),
 					Collections.<INode>emptyList());
-			notKept = now.lost(savedContent, reopened);
-			savedContent = now.withPartsOf(savedContent, notKept);
+			Set<String> lost = new java.util.TreeSet<String>(now.lost(savedContent, reopened));
+			savedContent = now.withPartsOf(savedContent, lost).without(notes);
+			lost.addAll(notes);
+			notKept = lost;
 		} catch (Exception e) {
 			// not known to be saved, so the old content stays and closing asks
 			Debug.println(getClass(), "Could not check what " + written + " kept", e);

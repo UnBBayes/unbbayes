@@ -341,6 +341,68 @@ public class UnsavedChangesTest {
 		assertTrue(result(closing));
 	}
 
+	@Test(timeout = 60000)
+	public void notesAreKeptInNetAndToldForXmlWithoutAChange() throws Exception {
+		savesNotes(false);
+	}
+
+	@Test(timeout = 60000)
+	public void notesAreKeptInNetAndToldForXmlAfterAChange() throws Exception {
+		savesNotes(true);
+	}
+
+	/** Notes of an ordinary, a decision and a utility node and of the network, saved through the window (#5079). */
+	private void savesNotes(boolean changed) throws Exception {
+		File original = new File(folder.getRoot(), "n.net");
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(
+				new File(getClass().getResource("/testCases/asia.net").toURI()));
+		unbbayes.prs.id.DecisionNode decision = new unbbayes.prs.id.DecisionNode();
+		decision.setName("Act");
+		decision.appendState("go");
+		net.addNode(decision);
+		unbbayes.prs.id.UtilityNode utility = new unbbayes.prs.id.UtilityNode();
+		utility.setName("Value");
+		net.addNode(utility);
+		net.getNodeAt(0).setExplanationDescription("of a chance node");
+		decision.setExplanationDescription("of a decision");
+		utility.setExplanationDescription("of a utility");
+		net.addProperty(NetIO.NOTES, "of the network");
+		new NetIO().save(original, net);
+
+		NetworkWindow window = onEdt(() -> {
+			NetworkWindow opened = new NetworkWindow((ProbabilisticNetwork) new NetIO().load(original));
+			opened.setFile(original);
+			frame.addWindow(opened);
+			opened.setVisible(true);
+			return opened;
+		});
+		if (changed) {
+			change(window);
+		}
+		File kept = new File(folder.getRoot(), "kept.net");
+		save(true);
+		choose(kept);
+		saved();
+		ProbabilisticNetwork again = (ProbabilisticNetwork) new NetIO().load(kept);
+		assertEquals("of a chance node", again.getNodeAt(0).getExplanationDescription());
+		assertEquals("of a decision", again.getNode("Act").getExplanationDescription());
+		assertEquals("of a utility", again.getNode("Value").getExplanationDescription());
+		assertEquals("of the network", again.getProperty(NetIO.NOTES));
+		assertFalse(onEdt(window::hasUnsavedChanges));
+
+		save(true);
+		choose(new File(folder.getRoot(), "n.xml"));
+		saved();
+		assertTrue("told", onEdt(() -> all(window, javax.swing.JLabel.class, new ArrayList<>()).stream()
+				.anyMatch(label -> label.isShowing() && String.valueOf(label.getText()).startsWith("This format doesn't keep notes."))));
+		FutureTask<Boolean> closing = close(window);
+		JDialog question = question("closeQuestionTitle");
+		String message = String.valueOf(onEdt(() -> all(question, JOptionPane.class, new ArrayList<>()).get(0).getMessage()));
+		assertTrue(message, message.contains("notes"));
+		press(question, "closeAnyway");
+		assertTrue(result(closing));
+	}
+
 	/** The table with all cases of a number is a window of its own, but Save there is for its network, with what is typed (#2804). */
 	@Test(timeout = 60000)
 	public void saveInTheTableOfCasesSavesTheNetwork() throws Exception {
