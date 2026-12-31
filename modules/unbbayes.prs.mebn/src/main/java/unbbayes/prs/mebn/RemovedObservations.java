@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
@@ -31,6 +32,8 @@ public final class RemovedObservations {
 	private static final class Removed {
 		private final RandomVariableFinding finding, asRemoved;
 		private final List<Object> arguments;
+		/** Taken by <i>Clear</i>: it doesn't count, and it isn't to be taken out of a file that stated it (#5126). */
+		private boolean cleared;
 
 		private Removed(RandomVariableFinding finding, RandomVariableFinding asRemoved) {
 			this.finding = finding;
@@ -51,6 +54,8 @@ public final class RemovedObservations {
 		private final Set<RandomVariableFinding> takenOut = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
 		/** The removals that are known not to hold there any more, or that the user was told of. */
 		private final Set<RandomVariableFinding> settled = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
+		/** What came out of it for cleared observations, to be put back before it is written. */
+		private final Map<RandomVariableFinding, Set<Object>> aside = new IdentityHashMap<RandomVariableFinding, Set<Object>>();
 
 		private InOntology(Object ontology) {
 			this.ontology = new WeakReference<Object>(ontology);
@@ -60,6 +65,31 @@ public final class RemovedObservations {
 	/** The individuals that the user deleted, by identity, so that one that Undo brings back can be told from them (#5018). */
 	private final transient Set<ObjectEntityInstance> removedIndividuals = Collections
 			.newSetFromMap(new IdentityHashMap<ObjectEntityInstance, Boolean>());
+
+	/** The individuals that <i>Clear</i> took, in the order it took them. */
+	private final transient List<ObjectEntityInstance> clearedIndividuals = new ArrayList<ObjectEntityInstance>();
+
+	/** Records an individual that <i>Clear</i> takes out of the model. */
+	public void clear(ObjectEntityInstance individual) {
+		clearedIndividuals.add(individual);
+	}
+
+	/** Puts back into the model the individuals that <i>Clear</i> took, but those whose name is in use now. */
+	public void takeBackIndividuals() {
+		for (ObjectEntityInstance instance : clearedIndividuals) {
+			if (model.getObjectEntityContainer().getEntityInstanceByName(instance.getName()) == null
+					&& !model.getNamesUsed().contains(instance.getName())) {
+				try {
+					instance.getInstanceOf().putBack(instance);
+					model.getObjectEntityContainer().addEntityInstance(instance);
+					model.getNamesUsed().add(instance.getName());
+				} catch (EntityInstanceAlreadyExistsException e) {
+					throw new IllegalStateException(e); // the name was just found free
+				}
+			}
+		}
+		clearedIndividuals.clear();
+	}
 
 	/** Records an individual that the user deletes, for a knowledge base that would read it again from its own file. */
 	public void record(ObjectEntityInstance individual) {
@@ -88,8 +118,80 @@ public final class RemovedObservations {
 
 	/** Records an observation that the user takes out of the model, with the names it has now. */
 	public void record(RandomVariableFinding finding) {
-		removed.computeIfAbsent(finding.getNode(), node -> new LinkedHashMap<List<String>, Removed>()).put(names(finding),
-				new Removed(finding, copy(finding)));
+		Map<List<String>, Removed> ofNode = removed.computeIfAbsent(finding.getNode(),
+				node -> new LinkedHashMap<List<String>, Removed>());
+		// a value that was cleared and then replaced by this one is removed with it
+		List<String> arguments = arguments(names(finding));
+		ofNode.forEach((names, one) -> one.cleared &= !arguments(names).equals(arguments));
+		ofNode.put(names(finding), new Removed(finding, copy(finding)));
+	}
+
+	/**
+	 * Records an observation that <i>Clear</i> takes out of the model: like {@link #record(RandomVariableFinding)}, it doesn't
+	 * count, but a file that stated it keeps it (#5126).
+	 */
+	public void clear(RandomVariableFinding finding) {
+		record(finding);
+		removed.get(finding.getNode()).get(names(finding)).cleared = true;
+	}
+
+	/**
+	 * @param asRemoved one that {@link #get()} returned
+	 * @return whether <i>Clear</i> took it, and the model has had no other value for it at a save or a load since
+	 */
+	public boolean isCleared(RandomVariableFinding asRemoved) {
+		return removed.get(asRemoved.getNode()).get(names(asRemoved)).cleared;
+	}
+
+	/** @return whether <i>Clear</i> took something that may have to come back */
+	public boolean hasCleared() {
+		return !clearedIndividuals.isEmpty()
+				|| removed.values().stream().anyMatch(ofNode -> ofNode.values().stream().anyMatch(one -> one.cleared));
+	}
+
+	/** Keeps what a knowledge base took out of an ontology for a cleared observation. */
+	public void setAside(Object ontology, RandomVariableFinding asRemoved, Set<?> statements) {
+		if (!statements.isEmpty()) {
+			in(ontology).aside.computeIfAbsent(asRemoved, one -> new HashSet<Object>()).addAll(statements);
+		}
+	}
+
+	/**
+	 * Called before an ontology is written or read for the user. A cleared observation of which the model has another value now is
+	 * from then on a removed one: the new value wins.
+	 *
+	 * @return what {@link #setAside} kept of this ontology for the observations that are still cleared, to be put back into it; a
+	 *         knowledge base takes them out again before the next question
+	 */
+	public Set<Object> takeBack(Object ontology) {
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			Map<List<String>, Removed> ofNode = removed.get(node);
+			if (ofNode == null) {
+				continue;
+			}
+			for (RandomVariableFinding now : node.getRandomVariableFindingList()) {
+				List<String> here = names(now);
+				ofNode.forEach((names, one) -> one.cleared &= names.equals(here) || !arguments(names).equals(arguments(here)));
+			}
+		}
+		InOntology in = in(ontology);
+		Set<Object> back = new HashSet<Object>();
+		in.aside.forEach((asRemoved, statements) -> {
+			Map<List<String>, Removed> ofNode = removed.get(asRemoved.getNode());
+			Removed one = ofNode == null ? null : ofNode.get(names(asRemoved));
+			if (one != null && one.cleared) {
+				back.addAll(statements);
+				in.takenOut.remove(asRemoved);
+				in.settled.remove(asRemoved);
+			}
+		});
+		in.aside.clear();
+		return back;
+	}
+
+	/** @return the names of the entities, without the value */
+	private static List<String> arguments(List<String> names) {
+		return names.subList(0, names.size() - 1);
 	}
 
 	/**

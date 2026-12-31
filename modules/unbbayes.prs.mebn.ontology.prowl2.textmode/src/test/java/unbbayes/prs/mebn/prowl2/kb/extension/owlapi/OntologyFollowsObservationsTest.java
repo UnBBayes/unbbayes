@@ -42,6 +42,7 @@ import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
@@ -166,6 +167,75 @@ public class OntologyFollowsObservationsTest {
 				model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().size());
 		answer();
 		assertEquals(facts.size(), facts().size());
+	}
+
+	/** Clear means "answer without them": a question leaves them out, and no save takes them from the file (#5126). */
+	@Test
+	public void clearedFactsStayInTheFile() throws Exception {
+		UbfIO2Simple.getInstance().save(ubf, model); // File > Save writes the definitions its own way
+		reopen();
+		answer();
+		Set<String> facts = facts();
+		controller().clearFindings();
+		save(); // without a question in between
+		assertEquals(facts, facts());
+		controller().takeOutRemovedFindings(); // as before a question
+		assertTrue(facts().size() < facts.size());
+		save();
+		assertEquals("Save evidence after a question", facts, facts());
+		controller().takeOutRemovedFindings();
+		assertTrue("left out again", facts().size() < facts.size());
+		UbfIO2Simple.getInstance().save(ubf, model);
+		reopen();
+		answer();
+		assertEquals("File > Save after a question", facts, facts());
+	}
+
+	@Test
+	public void loadingEvidenceAfterClearBringsEverythingBack() throws Exception {
+		String before = answer();
+		Set<String> facts = facts();
+		int individuals = model.getObjectEntityContainer().getListEntityInstances().size();
+		long observations = observations();
+		for (boolean asked : new boolean[] { false, true }) {
+			controller().clearFindings();
+			if (asked) {
+				controller().takeOutRemovedFindings();
+			}
+			controller().loadFindings((File) null);
+			assertEquals(individuals, model.getObjectEntityContainer().getListEntityInstances().size());
+			assertEquals(observations, observations());
+			assertEquals(before, answer());
+			assertEquals(facts, facts());
+		}
+	}
+
+	/** A value observed after Clear replaces the cleared one in the file, and a removal before a Clear still leaves it. */
+	@Test
+	public void aNewValueWinsOverAClearedOneAndARemovalStays() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		RandomVariableFinding first = finding("isFirstTimeStep", "T0");
+		controller().removeFinding(first);
+		controller().clearFindings();
+		controller().takeOutRemovedFindings();
+		ObjectEntity type = terrain.getArguments()[0].getInstanceOf();
+		ObjectEntityInstance region = type.addInstance("Rgn1");
+		model.getObjectEntityContainer().addEntityInstance(region);
+		controller().takeOutRemovedFindings();
+		assertFalse("a cleared fact doesn't count for an entity added again", facts().stream().anyMatch(one -> one.contains("#TerrainType> <") && one.contains("#Rgn1>")));
+		Entity other = terrain.getNode().getPossibleValueListIncludingEntityInstances().stream()
+				.filter(one -> !one.getName().equals(terrain.getState().getName()) && !one.getName().equals("absurd")).findFirst()
+				.get();
+		controller().addFinding(terrain.getNode(), new ObjectEntityInstance[] { region }, other);
+		save();
+		assertEquals("one removed, one changed", facts.size() - 1, facts().size());
+		assertNotEquals(facts, facts());
+	}
+
+	private long observations() {
+		return model.getDomainResidentNodes().stream().mapToLong(node -> node.getRandomVariableFindingList().size()).sum();
 	}
 
 	/** The record stays with the model, so another knowledge base takes out what was removed under this one. */
@@ -377,9 +447,9 @@ public class OntologyFollowsObservationsTest {
 	public void loadingAfterClearWorks() throws Exception {
 		answer();
 		controller().clearFindings();
-		controller().loadFindings((File) null); // Clear took the entities too, so there is nothing to read them for
+		controller().loadFindings((File) null); // the entities that Clear took come back with their facts (#5126)
 		save();
-		assertTrue(model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().isEmpty());
+		assertFalse(model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().isEmpty());
 	}
 
 	/** A property with one argument. */

@@ -347,4 +347,22 @@ public interface KnowledgeBase {
 	public default void takeOutRemovedFindings(MultiEntityBayesianNetwork mebn, List<RandomVariableFinding> removed) {
 	}
 
+	/**
+	 * Puts back what {@link #takeOutRemovedFindings} took out for observations that <i>Clear</i> took, before a save writes it (#5126).
+	 *
+	 * @param mebn the model
+	 */
+	public default void takeBackCleared(MultiEntityBayesianNetwork mebn) {
+	}
+
+	/**
+	 * Called before evidence is loaded. A knowledge base whose facts are still where they were before <i>Clear</i> puts back what
+	 * it needs to read them again, the individuals included (#5126).
+	 *
+	 * @param mebn the model
+	 * @param file the file to load, or null for a knowledge base that isn't in a file
+	 */
+	public default void takeBackClearedToLoad(MultiEntityBayesianNetwork mebn, File file) {
+	}
+
 }

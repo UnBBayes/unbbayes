@@ -128,13 +128,52 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		});
 	}
 
+	@Override
+	public void takeBackCleared(MultiEntityBayesianNetwork mebn) {
+		if (!RemovedObservations.of(mebn).hasCleared()) {
+			return;
+		}
+		setDefaultMEBN(mebn);
+		if (putBack(mebn, getDefaultOWLReasoner().getRootOntology())) {
+			getDefaultOWLReasoner().flush();
+			setIsToResetCache(true);
+			resetCache();
+		}
+	}
+
+	/** The individuals come back too, unless another file is loaded: the facts of the model's ontology name them. */
+	@Override
+	public void takeBackClearedToLoad(MultiEntityBayesianNetwork mebn, File file) {
+		if (!RemovedObservations.of(mebn).hasCleared()) {
+			return;
+		}
+		takeBackCleared(mebn);
+		OWLOntology ontology = getDefaultOWLReasoner().getRootOntology();
+		if (file == null || IRI.create(file).equals(ontology.getOWLOntologyManager().getOntologyDocumentIRI(ontology))) {
+			RemovedObservations.of(mebn).takeBackIndividuals();
+		}
+	}
+
+	/** @return whether facts of cleared observations were put back into the ontology */
+	private static boolean putBack(MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
+		Set<OWLAxiom> back = new HashSet<OWLAxiom>();
+		RemovedObservations.of(mebn).takeBack(ontology).forEach(one -> back.add((OWLAxiom) one));
+		if (!back.isEmpty()) {
+			ontology.getOWLOntologyManager().addAxioms(ontology, back);
+		}
+		return !back.isEmpty();
+	}
+
 	/**
 	 * Takes what the user removed out of the ontology that is about to be written as the model's file, whichever knowledge base is
 	 * chosen, and writes what the model has now in its place. It asks no reasoner and reports nothing: what an imported ontology
 	 * states can't stop a save (#4947).
 	 */
 	public static void takeOutBeforeSave(MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
-		List<RandomVariableFinding> gone = RemovedObservations.of(mebn).get();
+		putBack(mebn, ontology);
+		// what Clear took stays in the file
+		List<RandomVariableFinding> gone = RemovedObservations.of(mebn).get().stream()
+				.filter(one -> !RemovedObservations.of(mebn).isCleared(one)).collect(Collectors.toList());
 		// what a question or an earlier save took out isn't taken out again, or a fact that the user put back would go
 		Set<RandomVariableFinding> done = RemovedObservations.of(mebn).takenOutOf(ontology);
 		Set<RandomVariableFinding> settled = RemovedObservations.of(mebn).settledIn(ontology);
