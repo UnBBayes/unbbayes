@@ -8,10 +8,8 @@ import java.awt.Insets;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
-import java.util.Set;
 import java.util.function.Supplier;
 
 import javax.swing.DefaultListCellRenderer;
@@ -44,7 +42,6 @@ class KnownPanel extends JPanel {
 	final LearnStep.Warning warning = new LearnStep.Warning();
 	/** Shows while a line has a box that nothing was chosen in */
 	final LearnStep.Text unfinished = new LearnStep.Text();
-	final KnownPicture picture;
 	/** Where the focus was last sent; a test has no window to give it. */
 	Component focused;
 
@@ -83,8 +80,6 @@ class KnownPanel extends JPanel {
 		add(card, row(0));
 		warning.setName("knownWarning");
 		add(warning, row(1));
-		picture = new KnownPicture(words, known);
-		add(picture, row(2));
 		rebuild();
 	}
 
@@ -131,14 +126,10 @@ class KnownPanel extends JPanel {
 		} else if (!circle.isEmpty()) {
 			problem = MessageFormat.format(words.getString("problem.CIRCLE_WITH_ORDER"), String.join(", ", circle));
 		}
-		Set<KnownLines.Line> cannotHold = new HashSet<KnownLines.Line>();
 		for (Row row : shown) {
 			boolean wrong = same ? isOneVariable(row.line)
 					: both != null ? isAbout(row.line, names, both)
 							: problem != null && KnownLines.inCircle(row.line, names, circle);
-			if (wrong) {
-				cannotHold.add(row.line);
-			}
 			for (JComponent box : new JComponent[] { row.first, row.kind, row.second }) {
 				// twice the colour: FlatLaf fades a single one while the box has no focus
 				Color mark = CanvasPalette.current().warning();
@@ -147,7 +138,6 @@ class KnownPanel extends JPanel {
 				box.repaint();
 			}
 		}
-		picture.show(names, cannotHold);
 		warning.setVisible(problem != null);
 		warning.title.setText(words.getString(same ? "knownSameTitle" : "knownCannotHold"));
 		warning.title.setForeground(CanvasPalette.current().text());

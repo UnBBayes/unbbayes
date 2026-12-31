@@ -148,22 +148,6 @@ public class KnownOnThePageTest {
 		assertFalse(page.hasChanges());
 	}
 
-	@Test
-	public void thePictureShowsAnArrowForEachLineAndMarksACircle() {
-		button("addKnown").doClick();
-		KnownPicture picture = step.knownPanel.picture;
-		choose("firstVariable1", "a");
-		choose("secondVariable1", "b");
-		assertEquals(1, picture.arrows().size());
-
-		button("addLine").doClick();
-		choose("firstVariable2", "b");
-		choose("secondVariable2", "a");
-		assertTrue("both arrows are marked", picture.arrows().stream().allMatch(arrow -> arrow.wrong));
-		picture.place(600);
-		assertFalse(picture.box("a").intersects(picture.box("b")));
-	}
-
 	/** Set {@code -Dlearning.pictures=<folder>} to look at the card and the page. */
 	@Test
 	public void pictures() throws Exception {
