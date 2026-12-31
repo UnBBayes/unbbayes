@@ -118,6 +118,11 @@ public class ObjectEntity extends Entity {
         return null;
 	}
 	
+	/** Puts back an instance of this entity that was removed, the same object. */
+	public void putBack(ObjectEntityInstance instance) {
+		listObjectEntityInstance.add(instance);
+	}
+
 	public void removeInstance(ObjectEntityInstance instance) {
 		listObjectEntityInstance.remove(instance);
 	}
