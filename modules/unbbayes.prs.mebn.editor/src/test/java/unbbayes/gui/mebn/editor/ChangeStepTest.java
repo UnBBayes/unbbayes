@@ -368,6 +368,25 @@ public class ChangeStepTest {
 		assertTrue(added.getTableFunction(), added.getTableFunction().contains("typed again"));
 	}
 
+	/** Text typed in the table of a node that stays is left alone by the steps of an MFrag, and Redo stays. */
+	@Test
+	public void typedTextElsewhereKeepsRedo() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		MFrag mfrag = model.getDomainResidentNode("StarshipClass").getMFrag();
+		ResidentNode other = model.getDomainResidentNode("DangerToOthers");
+		editor.setConfirm(question -> true);
+		on(() -> editor.getModelTree().getCommands().delete(mfrag));
+		type(other, "typed elsewhere");
+
+		on(() -> editor.getCanvas().undo());
+		assertTrue(model.getDomainMFragList().contains(mfrag));
+		assertTrue(editor.getCanvas().canRedo());
+		assertFalse(editor.getCanvas().canUndo());
+		assertTrue(editor.getDock().hasTyped());
+		on(() -> editor.getCanvas().redo());
+		assertFalse(model.getDomainMFragList().contains(mfrag));
+	}
+
 	private void type(ResidentNode node, String text) throws Exception {
 		on(() -> {
 			editor.openTable(node);

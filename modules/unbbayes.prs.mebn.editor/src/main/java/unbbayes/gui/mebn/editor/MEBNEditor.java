@@ -611,7 +611,7 @@ public class MEBNEditor extends JPanel {
 	 * @param after  the model after it
 	 */
 	private void mfragStep(MFrag mfrag, String name, String said, KeptModel before, KeptModel after) {
-		canvas.addStep(new ChangeStep(name, said, mfrag, () -> restoreMFrag(before), () -> restoreMFrag(after),
+		canvas.addStep(new ChangeStep(name, said, mfrag, () -> restoreMFrag(mfrag, before), () -> restoreMFrag(mfrag, after),
 				(step, undone) -> {
 					header.views.setSelectedIndex(0);
 					MultiEntityBayesianNetwork model = controller.getModel();
@@ -634,10 +634,8 @@ public class MEBNEditor extends JPanel {
 		controller.editedByStep();
 	}
 
-	private void restoreMFrag(KeptModel state) {
-		if (dock.hasTyped()) {
-			dock.getTable().keep(); // the node may go, and it takes the text with it
-		}
+	private void restoreMFrag(MFrag mfrag, KeptModel state) {
+		keepTyped(mfrag.getNodes());
 		canvas.quietly(controller::unselectAll);
 		restore(state::restore);
 	}
@@ -3152,15 +3150,22 @@ public class MEBNEditor extends JPanel {
 
 	/** @param elements what the change takes out or puts back */
 	private void redrawn(MFrag mfrag, List<?> elements, Runnable change) {
-		if (dock.hasTyped() && elements.stream().anyMatch(one -> one == dock.getTable().getNode())) {
-			// the table of a node that goes is closed: the node takes the text with it, and has it when it comes back
-			dock.getTable().getNode().setTableFunction(dock.getTable().getTyped());
-		}
+		keepTyped(elements);
 		canvas.quietly(() -> {
 			open(mfrag); // an arc is taken from the current MFrag
 			controller.unselectAll();
 		});
 		restore(change);
+	}
+
+	/**
+	 * The table of a node that a step takes out is closed: the node takes the typed text with it, and has it when it comes back.
+	 * This adds no step, as it runs inside <i>Undo</i> and <i>Redo</i>.
+	 */
+	private void keepTyped(Collection<?> elements) {
+		if (dock.hasTyped() && elements.stream().anyMatch(one -> one == dock.getTable().getNode())) {
+			dock.getTable().getNode().setTableFunction(dock.getTable().getTyped());
+		}
 	}
 
 	/** Runs a step's change of the model. */
