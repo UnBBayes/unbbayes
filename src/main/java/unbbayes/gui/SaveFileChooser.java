@@ -11,6 +11,8 @@ import java.util.stream.Collectors;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 
+import unbbayes.io.BaseIO;
+
 /**
  * The file window of Save and Save as. It asks before a file is replaced (#2905): <i>Replace</i> accepts the choice,
  * <i>Cancel</i> goes back to the file window. Saving a window's own file again needs no question.
@@ -35,9 +37,35 @@ public class SaveFileChooser extends JFileChooser {
 		this.replaced = replaced;
 	}
 
+	/** The list of formats at the right, or null. */
+	private SaveFormatPanel formats;
+
+	/** Shows the list, and keeps the name's ending to the chosen format's. */
+	void setFormats(SaveFormatPanel list) {
+		formats = list;
+		setAccessory(list);
+		filterBy(list);
+		list.onChange(() -> {
+			filterBy(list);
+			if (getSelectedFile() != null) {
+				setSelectedFile(list.fileFor(getSelectedFile()));
+			}
+		});
+	}
+
+	/** The list of file types follows the chosen format; it only filters what is shown. */
+	private void filterBy(SaveFormatPanel list) {
+		BaseIO format = list.getChosen();
+		resetChoosableFileFilters();
+		setFileFilter(new SimpleFileFilter(format.getSupportedFileExtensions(false), format.getSupportedFilesDescription(false)));
+	}
+
 	/** Called for Save, Enter and a double-click. Without the call to the parent, the file window stays open. */
 	@Override
 	public void approveSelection() {
+		if (formats != null && getSelectedFile() != null && !getSelectedFile().isDirectory()) {
+			setSelectedFile(formats.fileFor(getSelectedFile())); // the format decides the ending, before the question
+		}
 		if (getSelectedFile() == null || confirmsReplacing(this, texts, replaced.apply(getSelectedFile()))) {
 			super.approveSelection();
 		}

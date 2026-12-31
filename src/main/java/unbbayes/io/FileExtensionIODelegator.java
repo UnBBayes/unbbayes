@@ -199,6 +199,65 @@ public class FileExtensionIODelegator implements BaseIO {
 		return needed.isEmpty() ? writers : needed;
 	}
 
+	/**
+	 * The formats to choose from in <i>Save as</i>: each is asked about the file with its own ending, so the choice
+	 * doesn't depend on the ending that was typed. As in {@link #getWriters}, if some are needed, only those.
+	 *
+	 * @since 5.0.0
+	 */
+	public List<BaseIO> getSaveChoices(File output, Graph graph) {
+		List<BaseIO> writers = new ArrayList<BaseIO>();
+		List<BaseIO> needed = new ArrayList<BaseIO>();
+		for (BaseIO io : this.getDelegators()) {
+			File file = withEnding(output, io, this.getSupportedFileExtensions(false));
+			if (io.supports(file, false) && io.canSave(file, graph)) {
+				writers.add(io);
+				if (io.isNeededToSave(file, graph)) {
+					needed.add(io);
+				}
+			}
+		}
+		return needed.isEmpty() ? writers : needed;
+	}
+
+	/**
+	 * @param known the endings of all the formats, with or without a period
+	 * @return the file with an ending that the format writes: another format's ending is replaced, and any other period
+	 * stays part of the name
+	 * @since 5.0.0
+	 */
+	public static File withEnding(File file, BaseIO format, String[] known) {
+		String[] own = format.getSupportedFileExtensions(false);
+		if (own == null || own.length == 0 || endingOf(file.getName(), own) != null) {
+			return file;
+		}
+		String name = file.getName();
+		String other = known == null ? null : endingOf(name, known);
+		if (other != null) {
+			name = name.substring(0, name.length() - other.length());
+		}
+		return new File(file.getParentFile(), name + "." + own[0].replaceFirst("^\\*?\\.", ""));
+	}
+
+	/** @return the ending, with its period, that the name has among the given ones, or null */
+	private static String endingOf(String name, String[] endings) {
+		for (String ending : endings) {
+			String dotted = "." + ending.replaceFirst("^\\*?\\.", "");
+			if (name.length() > dotted.length() && name.regionMatches(true, name.length() - dotted.length(), dotted, 0, dotted.length())) {
+				return name.substring(name.length() - dotted.length());
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @return the format that the network was last saved in by this object, or null; the list <i>Format</i> starts there
+	 * @since 5.0.0
+	 */
+	public BaseIO getPresentFormat() {
+		return lastSaveIO;
+	}
+
 	@Override
 	public boolean canSave(File output, Graph graph) {
 		return !getWriters(output, graph).isEmpty();

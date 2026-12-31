@@ -101,6 +101,16 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		return otherNeeded ? writers : Collections.singletonList(own);
 	}
 
+	/** The format of the model: the one of the list that does what {@link #last} does, which may be another object. */
+	@Override
+	public BaseIO getPresentFormat() {
+		if (last == null) {
+			return null;
+		}
+		return getDelegators().stream().filter(one -> ((Format) one).format.getClass().getName().equals(last.format.getClass().getName()))
+				.findFirst().orElse(null);
+	}
+
 	/** Takes over the format that another window opened the model in, before this window was made. */
 	void openedBy(ModelFormats other) {
 		last = other.own == null ? null : new Format(other.own.format);
@@ -124,6 +134,21 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		@Override
 		public boolean isNeededToSave(File output, Graph graph) {
 			return format.isNeededToSave(output, graph);
+		}
+
+		@Override
+		public String getSaveSummary(Graph graph) {
+			return format.getSaveSummary(graph);
+		}
+
+		@Override
+		public String getSaveOption(Graph graph) {
+			return format.getSaveOption(graph);
+		}
+
+		@Override
+		public void setSaveOption(boolean ticked) {
+			format.setSaveOption(ticked);
 		}
 
 		@Override
