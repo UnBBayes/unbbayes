@@ -558,9 +558,13 @@ public class FirstNodeTest {
 		plain.getProbabilityFunction().setValue(0, 1f);
 		network.addNode(plain);
 		open("new", new FlatLightLaf(), network);
+		assertTrue("with nothing selected", window.getNetWindowEdition().getJtbState().isVisible());
+		int[] canvas = {canvasTop()};
+		select(plain);
+		assertEquals("a press on another node leaves the canvas where it was", canvas[0], canvasTop());
 		select(other);
+		assertEquals("and on the learned one", canvas[0], canvasTop());
 		EdtTestSupport.runOnEdt(() -> {
-			assertTrue("row", window.getNetWindowEdition().getJtbState().isVisible());
 			window.getGraphPane().showNode(plain); // Values follows a click, not a frame
 			window.getGraphPane().showNode(other);
 		});
@@ -570,8 +574,23 @@ public class FirstNodeTest {
 			java.awt.Component values = named(window, "values");
 			assertTrue("its Values are in the row", values.getParent() == window.getNetWindowEdition().getJtbState() && values.isShowing());
 		});
+		assertEquals("also with its Values in the row", canvas[0], canvasTop());
 		select(plain);
-		EdtTestSupport.runOnEdt(() -> assertFalse("no row", window.getNetWindowEdition().getJtbState().isVisible()));
+		EdtTestSupport.runOnEdt(() -> assertTrue("the row stays", window.getNetWindowEdition().getJtbState().isVisible()));
+		assertEquals(canvas[0], canvasTop());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().showNode(other));
+		EdtTestSupport.settle();
+		assertEquals("and with a click on it", canvas[0], canvasTop());
+	}
+
+	/** @return how far below the window's top the canvas shows */
+	private int canvasTop() throws Throwable {
+		int[] top = new int[1];
+		EdtTestSupport.runOnEdt(() -> {
+			Component view = window.getGraphPane().getParent();
+			top[0] = javax.swing.SwingUtilities.convertPoint(view, 0, 0, window).y;
+		});
+		return top[0];
 	}
 
 	/** The panel that came by itself still goes with Enter when a second node is placed before it was closed (#4851). */
@@ -654,6 +673,42 @@ public class FirstNodeTest {
 			window.getNetWindowEdition().startNaming();
 			type("Sleet");
 			assertTrue("a panel the person opened stays", isPanelOpen());
+		});
+	}
+
+	/** The list of <i>Beliefs</i> is built of the panel's bodies, and still scrolls to what it is asked to show (#4851). */
+	@Test
+	public void aBodyOutsideThePanelStillScrolls() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			javax.swing.JPanel body = new SidePanel.Body();
+			body.setPreferredSize(new java.awt.Dimension(100, 1000));
+			javax.swing.JViewport view = new javax.swing.JViewport();
+			view.setView(body);
+			view.setSize(100, 100);
+			view.doLayout();
+			body.scrollRectToVisible(new java.awt.Rectangle(0, 500, 10, 10));
+			assertTrue("scrolled", view.getViewPosition().y > 0);
+		});
+	}
+
+	/** A window widened since has the panel beside the canvas, where Enter leaves it (#4851). */
+	@Test
+	public void enterLeavesThePanelInAWindowThatWasWidened() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		narrow();
+		addTheFirstNode();
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setBounds(0, 0, 1280, 800);
+			window.setSize(frame.getContentPane().getSize());
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertFalse("wide", window.getNetWindowEdition().getModelColumns().isPanelFolded());
+			type("Rain");
+			assertTrue("stays", isPanelOpen());
 		});
 	}
 

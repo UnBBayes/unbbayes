@@ -79,6 +79,8 @@ import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.gui.table.TableKeys;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.SplitToggleButton;
+import unbbayes.prs.Graph;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticTable;
@@ -142,6 +144,8 @@ public class PNEditionPane extends JPanel {
 	private final JLabel lblName;
 
 	private final JLabel lblValues;
+	/** Whether the new window's panel has the name field for what is selected, also while the row is there (#4851). */
+	private boolean panelNamesSelection;
 
 	private final Component gapAfterValues = javax.swing.Box.createHorizontalStrut(16);
 
@@ -359,7 +363,13 @@ public class PNEditionPane extends JPanel {
 			jtbState.add(numbers.getValues());
 			jtbState.add(gapAfterValues);
 		}
+		if (modelTools != null) {
+			jtbState.add(numbers.getValues()); // only to be measured: the row must not grow when a press brings the choice
+		}
 		jtbState.getPreferredSize(); // with the choice in it
+		if (modelTools != null) {
+			jtbState.remove(numbers.getValues());
+		}
 		setNodeOfNumbers(null); // no node is shown yet
 
 		jtbState.add(btnAddState);
@@ -426,9 +436,9 @@ public class PNEditionPane extends JPanel {
 	/** Puts the cursor in the name of the node that was just placed: in the node's panel, or without one in the row (#4851). */
 	public void startNaming() {
 		if (modelColumns != null) {
-			modelColumns.lookNow(); // the row follows the selection
+			modelColumns.lookNow(); // the selection, as it is now
 		}
-		if (modelColumns != null && !jtbState.isVisible()) {
+		if (modelColumns != null && panelNamesSelection) {
 			modelColumns.startNaming();
 		} else {
 			txtName.requestFocusInWindow();
@@ -2221,8 +2231,13 @@ public class PNEditionPane extends JPanel {
 	 * doesn't edit, such as a learned one or Noisy-Max, and the nodes of an editor with a canvas of its own, as OOBN's.
 	 */
 	private void showRowFor(Node selected) {
-		boolean row = netWindow.getGraphPane().getClass() != GraphPane.class
-				|| selected != null && !NodePanel.editsAllOf(selected);
+		GraphPane canvas = netWindow.getGraphPane();
+		boolean ordinary = canvas.getClass() == GraphPane.class;
+		panelNamesSelection = ordinary && (selected == null || NodePanel.editsAllOf(selected));
+		// by the network, not by the selection: a row that came with a press would move the canvas under the pointer
+		Graph graph = netWindow.getController() == null ? null : netWindow.getController().getGraph();
+		boolean row = !ordinary || graph instanceof Network
+				&& ((Network) graph).getNodes().stream().anyMatch(node -> !NodePanel.editsAllOf(node));
 		if (row != jtbState.isVisible()) {
 			jtbState.setVisible(row);
 			topPanel.revalidate();

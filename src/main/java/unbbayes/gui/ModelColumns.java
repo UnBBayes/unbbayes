@@ -68,7 +68,7 @@ final class ModelColumns extends EditorColumns {
 		this.about = new NodePanel(canvas, words);
 		nodePanel.setContent(about);
 		about.setWhenNamed(() -> {
-			if (openedForNaming) {
+			if (openedForNaming && isPanelFolded()) { // widened since, the panel is beside the canvas and stays
 				setPanelOpen(false);
 				canvas.requestFocusInWindow();
 			}
