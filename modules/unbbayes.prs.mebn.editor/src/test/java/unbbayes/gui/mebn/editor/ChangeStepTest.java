@@ -364,6 +364,14 @@ public class ChangeStepTest {
 		assertEquals(before, content());
 		on(() -> editor.getCanvas().redo());
 		assertEquals(after, content());
+
+		// a second paste finds the variable there: its Undo leaves it
+		List<OrdinaryVariable> variables = new ArrayList<>(other.getOrdinaryVariableList());
+		on(() -> editor.getCanvas().pasteFromClipboard());
+		assertEquals(2, other.getResidentNodeList().size());
+		on(() -> editor.getCanvas().undo());
+		assertEquals(variables, other.getOrdinaryVariableList());
+		assertEquals(after, content());
 	}
 
 	/** A question about formulas or arguments ends in Undo too, once. */

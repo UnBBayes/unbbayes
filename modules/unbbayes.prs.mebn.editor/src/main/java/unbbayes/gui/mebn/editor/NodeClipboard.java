@@ -233,6 +233,8 @@ final class NodeClipboard {
 		private final ModelController commands;
 		private final MFrag mfrag;
 		private final Map<Node, Node> made = new IdentityHashMap<>();
+		/** The variables that this paste made: <code>made</code> also has those that the MFrag had. */
+		private final List<Node> newVariables = new ArrayList<>();
 		/** Names that aren't the original's: the tables name the nodes in their text. */
 		private final Map<String, String> renamed = new LinkedHashMap<>();
 
@@ -273,7 +275,7 @@ final class NodeClipboard {
 			}
 			pasted.stream().filter(node -> !(node instanceof OrdinaryVariable)).forEach(added::add);
 			pasted.stream().filter(node -> node instanceof OrdinaryVariable).forEach(added::add);
-			made.values().stream().distinct().filter(node -> !pasted.contains(node)).forEach(added::add); // variables it had to add
+			newVariables.stream().filter(variable -> !pasted.contains(variable)).forEach(added::add); // the ones it had to add
 			Map<Node, Point> places = new IdentityHashMap<>();
 			for (int i = 0; i < pasted.size(); i++) {
 				Point centre = copies.get(i).centre;
@@ -299,6 +301,7 @@ final class NodeClipboard {
 
 		private OrdinaryVariable variable(Ref original, double x, double y) throws Exception {
 			OrdinaryVariable variable = controller.insertOrdinaryVariable(x, y);
+			newVariables.add(variable);
 			name(variable, original.name);
 			commands.setOrdinaryVariableType(variable, original.type);
 			variable.setDescription(variable.getName());
