@@ -175,6 +175,8 @@ jobs:
           # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
           python3 tools/release/check_latest.py --flags || status=1
           python3 -m unittest discover tools/release -p 'test_check_latest.py' || status=1
+          # and no release-note fragment writes what the release step adds (#5021)
+          python3 -m unittest discover tools/release -p 'test_fragments.py' || status=1
           exit "$status"
 
       # The Python package's lint, inside this required check (#2839). python.yml does not start in the merge queue and

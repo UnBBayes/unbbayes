@@ -42,6 +42,17 @@ public class SaveFormatPanelTest {
 	}
 
 	@Test
+	public void comesUpWithoutLinesToOfferTheFormatThatKeeps() {
+		Format keeping = new Format("eee", null) { };
+		FileExtensionIODelegator io = delegator(null, silent, keeping);
+		assertNull(panel(io));
+		SaveFormatPanel offered = SaveFormatPanel.of(io, new File("model"), network, texts, keeping.getClass());
+		offered.choose(keeping.getClass());
+		assertEquals(keeping, offered.getChosen());
+		assertEquals("model.eee", offered.renamed("model.ccc"));
+	}
+
+	@Test
 	public void startsWithTheModelsFormatAndGivesTheNameItsEnding() {
 		SaveFormatPanel panel = panel(delegator(other, one, other));
 		assertEquals(other, panel.getChosen());

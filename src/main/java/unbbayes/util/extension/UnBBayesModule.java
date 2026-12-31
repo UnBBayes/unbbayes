@@ -91,6 +91,18 @@ public abstract class UnBBayesModule extends JInternalFrame implements
 	}
 
 	/**
+	 * A window that was read from a file with parts missing overrides this, so that saving does not lose them without the
+	 * user knowing (#2223). UnBBayes asks it before the file that was read is written over, also when the window closes or
+	 * the program quits, and offers <i>Save as…</i>, <i>Save over it</i> and <i>Cancel</i>.
+	 * 
+	 * @param format the format that is going to write
+	 * @return the question to ask, or null to save without asking, as it must be after a save that worked
+	 */
+	public String getSaveOverQuestion(BaseIO format) {
+		return null;
+	}
+
+	/**
 	 * Obtains the name of this module.
 	 * 
 	 * @return the name of this module.
