@@ -19,11 +19,12 @@ import unbbayes.prs.mebn.context.NodeFormulaTree;
  * {@link ModelController#delete(Object)} does and {@link #restore()} puts the same objects back, any number of times in turn.
  * <ul>
  * <li>To delete: {@link #keep} while they are there, then {@link #delete()}. Undo restores, Redo deletes.</li>
- * <li>To add: {@link #keep} right after they were added. Undo deletes, Redo restores.</li>
+ * <li>To add: {@link #added} right after they were added. Undo deletes, Redo restores.</li>
  * </ul>
- * It keeps the whole model ({@link KeptModel}), so steps are undone and redone in order. That includes the current MFrag:
- * a window shows the MFrag it wants after each call. A context node's formula needs nothing from the caller, which must not
- * call {@code forget()} on it.
+ * A step holds what differs in the model between the two ({@link KeptModel}), so steps are undone and redone in order. A
+ * context node's formula needs nothing from the caller, which must not call {@code forget()} on it. If a call throws, the model
+ * is half changed: drop all steps and tell the user. After a call, the caller redraws and sets the selection: no listener is
+ * told.
  */
 public final class KeptElements {
 
@@ -44,6 +45,21 @@ public final class KeptElements {
 	}
 
 	/**
+	 * For nodes and arcs just added: takes them out and puts them back, so that the step doesn't hold the whole model until it
+	 * is undone. Those that {@link #isRestorable()} refuses are left alone.
+	 *
+	 * @return the elements, which are in the model
+	 */
+	public static KeptElements added(MultiEntityBayesianNetwork model, Collection<?> elements) {
+		KeptElements kept = keep(model, elements);
+		if (kept.isRestorable()) {
+			kept.delete();
+			kept.restore();
+		}
+		return kept;
+	}
+
+	/**
 	 * @return whether all of them can be put back. A plug-in's node can't: what its class holds isn't kept, so the question
 	 *         before deleting keeps <i>This can't be undone.</i>
 	 */
@@ -58,7 +74,7 @@ public final class KeptElements {
 		return true;
 	}
 
-	/** Takes the elements out of the model. An arc is taken from the current MFrag, as the editor shows it. */
+	/** Takes the elements out of the model. The first time, an arc is taken from the current MFrag, as the editor shows it. */
 	public void delete() {
 		if (gone != null) {
 			gone.restore();

@@ -57,7 +57,8 @@ public class KeptElementsTest {
 		model.setCurrentMFrag(mfrag);
 		int before = mfrag.getContextNodeList().size();
 		ContextNode added = controller.insertContextNode(10, 10);
-		KeptElements kept = KeptElements.keep(model, Collections.singletonList(added));
+		KeptElements kept = KeptElements.added(model, Collections.singletonList(added));
+		assertSame(added, mfrag.getContextNodeList().get(before));
 		kept.delete();
 		assertEquals("Undo", before, mfrag.getContextNodeList().size());
 		kept.restore();
