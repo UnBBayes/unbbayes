@@ -255,7 +255,7 @@ public class RefusedTablesTest {
 				assertNull("the line is gone", inLine("modelRefusalText"));
 			});
 		} finally {
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 		}
 	}
 
@@ -282,7 +282,7 @@ public class RefusedTablesTest {
 				assertTrue("and leaves the table", dock.isOpen());
 			});
 		} finally {
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 		}
 	}
 
@@ -306,7 +306,7 @@ public class RefusedTablesTest {
 			EdtTestSupport.settle();
 			assertArrayEquals(new float[] {0.9f, 0.1f, 0.9f / 1.3f, 0.4f / 1.3f}, values(wet), 1e-6f);
 		} finally {
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 		}
 	}
 
@@ -331,7 +331,7 @@ public class RefusedTablesTest {
 			afterALook();
 			EdtTestSupport.runOnEdt(() -> assertNull("its node is gone", inLine("modelRefusalText")));
 		} finally {
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 		}
 	}
 
@@ -364,7 +364,7 @@ public class RefusedTablesTest {
 				assertNull(inLine("modelRefusalText"));
 			});
 		} finally {
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 		}
 	}
 

@@ -198,6 +198,8 @@ public class NetworkWindowGarbageCollectionTest {
 		command.add(System.getProperty("java.home") + File.separator + "bin" + File.separator + "java");
 		// clear soft references (e.g. Swing's painted image caches) at every collection
 		command.add("-XX:SoftRefLRUPolicyMSPerMB=0");
+		// the leak that it looks for is the classic window's, which a child JVM doesn't open unless told to (#2995)
+		command.add("-D" + WindowStyle.PROPERTY + "=classic");
 		command.add("-cp");
 		command.add(System.getProperty("java.class.path"));
 		command.add(WindowMain.class.getName());
