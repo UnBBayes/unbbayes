@@ -332,6 +332,9 @@ class LearnChoices {
 		order = new ArrayList<String>(names);
 	}
 
+	/** The lines of <i>What you already know</i> */
+	final KnownLines known = new KnownLines();
+
 	/** Whether a thousand is written <i>1.000</i>, as in Portuguese */
 	boolean pointSeparatesThousands;
 
@@ -341,6 +344,7 @@ class LearnChoices {
 			builder.reset(setting);
 		}
 		builder.method(method);
+		builder.knowledge(known.constraints(builder.build().getVariables()));
 		LearningRequest before = builder.build();
 		if (method.getSettings().contains(LearningSetting.SCORE)) {
 			builder.score(score());

@@ -246,6 +246,20 @@ public class PageResources extends ListResourceBundle {
 				{ "secondVariable", "Line {0}: second variable" },
 				{ "removeLine", "Remove line {0}" },
 				{ "knownCannotHold", "These lines can\u2019t all hold" },
+				{ "knownTitle", "What you already know" },
+				{ "knownQuestion", "What do you already know?" },
+				{ "knownLine", "The learner obeys these lines, whatever the data say." },
+				{ "knownAbout", "Optional. The learner obeys it, whatever the data say." },
+				{ "addKnown", "Add what you know\u2026" },
+				{ "changeKnown", "Change what you know\u2026" },
+				{ "known.name.MUST", "Arcs that must be there" },
+				{ "known.name.CANT", "Arcs that can\u2019t be there" },
+				{ "known.name.BEFORE", "What comes before what" },
+				{ "known.none", "none" },
+				{ "known.nothing", "nothing" },
+				{ "known.status.MUST", "{0,choice,1#1 arc required|1<{0,number,integer} arcs required}" },
+				{ "known.status.CANT", "{0,choice,1#1 arc ruled out|1<{0,number,integer} arcs ruled out}" },
+				{ "known.status.BEFORE", "{0,choice,1#1 rule about order|1<{0,number,integer} rules about order}" },
 		};
 	}
 }

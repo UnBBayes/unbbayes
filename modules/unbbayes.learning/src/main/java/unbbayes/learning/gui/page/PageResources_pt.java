@@ -246,6 +246,20 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "secondVariable", "Linha {0}: segunda vari\u00e1vel" },
 				{ "removeLine", "Remover a linha {0}" },
 				{ "knownCannotHold", "Essas linhas n\u00e3o podem valer juntas" },
+				{ "knownTitle", "O que voc\u00ea j\u00e1 sabe" },
+				{ "knownQuestion", "O que voc\u00ea j\u00e1 sabe?" },
+				{ "knownLine", "O aprendizado obedece a estas linhas, digam os dados o que disserem." },
+				{ "knownAbout", "Opcional. O aprendizado obedece a isso, digam os dados o que disserem." },
+				{ "addKnown", "Adicionar o que voc\u00ea sabe\u2026" },
+				{ "changeKnown", "Mudar o que voc\u00ea sabe\u2026" },
+				{ "known.name.MUST", "Arcos que precisam existir" },
+				{ "known.name.CANT", "Arcos que n\u00e3o podem existir" },
+				{ "known.name.BEFORE", "O que vem antes de qu\u00ea" },
+				{ "known.none", "nenhum" },
+				{ "known.nothing", "nada" },
+				{ "known.status.MUST", "{0,choice,1#1 arco obrigat\u00f3rio|1<{0,number,integer} arcos obrigat\u00f3rios}" },
+				{ "known.status.CANT", "{0,choice,1#1 arco proibido|1<{0,number,integer} arcos proibidos}" },
+				{ "known.status.BEFORE", "{0,choice,1#1 regra de ordem|1<{0,number,integer} regras de ordem}" },
 		};
 	}
 }

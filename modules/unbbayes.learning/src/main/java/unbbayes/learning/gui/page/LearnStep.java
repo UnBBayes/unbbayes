@@ -20,6 +20,7 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -68,8 +69,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * Step 3 of <i>Learn a network</i>, <i>How should it learn?</i> ({@code docs/design/learning-2.md}): the method with its
  * settings, the score in words, <i>Check how often each arc comes back</i> and, for K2, the order.
  * <p>
- * The data and the variables come from the steps before, as a builder to fill in. <i>What you already know</i> is not
- * here yet (#3136).
+ * The data and the variables come from the steps before, as a builder to fill in. <i>What you already know</i> is a
+ * card here, and a page of its own that <i>Back</i> leaves.
  * <p>
  * <b>Not yet public API:</b> it may change until Learning 2.0 ships.
  */
@@ -107,7 +108,22 @@ public class LearnStep implements LearningStep {
 	private final JPanel checkArea = column();
 	private final JButton useRecommended = link("useRecommended");
 
-	private boolean showOthers, showMore, updating;
+	/** Narrow beside the methods, and as tall as its sentences need at that width */
+	private final Card knownCard = new Card() {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Dimension getPreferredSize() {
+			return new Dimension(UIScale.scale(300), super.getPreferredSize().height);
+		}
+	};
+	private final JButton addKnown = new JButton();
+	private final JLabel[] knownNames = { new JLabel(), new JLabel(), new JLabel() },
+			knownCounts = { new JLabel(), new JLabel(), new JLabel() };
+	private final Text knownAbout = new Text(), knownLine = new Text();
+	private final JLabel knownTitle = new JLabel();
+	private KnownPanel knownPanel;
+	private boolean showOthers, showMore, updating, knowing;
 	private String selected;
 	private RunningView view;
 	private Runnable whenLearned = () -> { };
@@ -147,6 +163,16 @@ public class LearnStep implements LearningStep {
 	}
 
 	@Override
+	public boolean back() {
+		if (!knowing) {
+			return false;
+		}
+		showChoices();
+		focus(addKnown);
+		return true;
+	}
+
+	@Override
 	public String problem() {
 		LearningSetting wrong = choices.firstWrong();
 		if (wrong != null) {
@@ -181,6 +207,9 @@ public class LearnStep implements LearningStep {
 
 	/** Reads the data again, after an earlier step changed. */
 	public void reload() {
+		if (knowing) {
+			knownPanel.rebuild();
+		}
 		refresh();
 	}
 
@@ -209,6 +238,9 @@ public class LearnStep implements LearningStep {
 		LearningRequest request = request();
 		if (request == null) {
 			return null;
+		}
+		if (knowing && !request.getKnowledge().isEmpty()) {
+			return knownStatus(request.getVariables());
 		}
 		if (choices.method == LearningMethod.K2 && !choices.isOrderSet(request.getVariables())) {
 			return words.getString("status.order");
@@ -282,16 +314,100 @@ public class LearnStep implements LearningStep {
 
 	private void showChoices() {
 		view = null;
+		knowing = false;
 		page.scroll.setViewportView(page);
 		refresh();
 	}
 
 	private void show(RunningView running) {
+		knowing = false;
+		showInRoom(running);
+	}
+
+	private void showInRoom(JComponent content) {
 		JPanel room = new Room();
 		room.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(20), UIScale.scale(20), UIScale.scale(20),
 				UIScale.scale(20)));
-		room.add(running);
+		room.add(content);
 		page.scroll.setViewportView(room);
+	}
+
+	/** Opens the page of <i>What you already know</i>, with one empty line when there is none. */
+	private void showKnown() {
+		if (choices.known.lines.isEmpty()) {
+			choices.known.lines.add(new KnownLines.Line());
+		}
+		knownPanel.rebuild();
+		JPanel column = column();
+		column.add(knownTitle);
+		column.add(knownLine);
+		column.add(knownPanel);
+		JPanel top = new JPanel(new BorderLayout());
+		top.setOpaque(false);
+		top.add(column, BorderLayout.NORTH);
+		knowing = true;
+		showInRoom(top);
+		focus(knownPanel.shown.get(0).first);
+		refresh();
+	}
+
+	private String knownStatus(List<String> variables) {
+		List<String> parts = new ArrayList<String>();
+		for (KnownLines.Kind kind : KnownLines.Kind.values()) {
+			int count = choices.known.count(kind, variables);
+			if (count > 0) {
+				parts.add(new MessageFormat(words.getString("known.status." + kind.name()), words.getLocale())
+						.format(new Object[] { count }));
+			}
+		}
+		return String.join(", ", parts) + ".";
+	}
+
+	private void buildKnown() {
+		knownPanel = new KnownPanel(words, choices.known, () -> {
+			LearningRequest request = request();
+			return request == null ? Collections.<String>emptyList() : request.getVariables();
+		}, this::refresh);
+		knownTitle.setName("knownQuestion");
+		knownTitle.setText(words.getString("knownQuestion"));
+		knownLine.setText(words.getString("knownLine"));
+		knownCard.setName("knownCard");
+		knownCard.add(heading(words.getString("knownTitle")));
+		knownAbout.setText(words.getString("knownAbout"));
+		knownCard.add(knownAbout);
+		for (KnownLines.Kind kind : KnownLines.Kind.values()) {
+			int i = kind.ordinal();
+			knownNames[i].setText(words.getString("known.name." + kind.name()));
+			knownCounts[i].setName("known." + kind.name());
+			knownNames[i].setLabelFor(knownCounts[i]);
+			JPanel line = new JPanel(new BorderLayout(UIScale.scale(12), 0));
+			line.setOpaque(false);
+			line.add(knownNames[i], BorderLayout.CENTER);
+			line.add(knownCounts[i], BorderLayout.EAST);
+			knownCard.add(line);
+		}
+		addKnown.setName("addKnown");
+		addKnown.addActionListener(e -> showKnown());
+		knownCard.add(left(addKnown));
+	}
+
+	private void showCard(List<String> variables, CanvasPalette palette) {
+		knownTitle.setFont(font(Font.BOLD, 6f));
+		knownTitle.setForeground(palette.text());
+		knownLine.setForeground(palette.mutedText());
+		knownAbout.setForeground(palette.mutedText());
+		boolean any = false;
+		for (KnownLines.Kind kind : KnownLines.Kind.values()) {
+			int i = kind.ordinal(), count = choices.known.count(kind, variables);
+			any |= count > 0;
+			knownCounts[i].setText(count > 0 ? NumberFormat.getIntegerInstance(words.getLocale()).format(count)
+					: words.getString(kind == KnownLines.Kind.BEFORE ? "known.nothing" : "known.none"));
+			knownNames[i].setForeground(palette.text());
+			knownCounts[i].setForeground(palette.mutedText());
+			knownCounts[i].getAccessibleContext()
+					.setAccessibleName(knownNames[i].getText() + ": " + knownCounts[i].getText());
+		}
+		addKnown.setText(words.getString(any ? "changeKnown" : "addKnown"));
 	}
 
 	private String message(LearnChoices.Wrong wrong) {
@@ -412,7 +528,18 @@ public class LearnStep implements LearningStep {
 
 		page.addRow(title);
 		page.addRow(subtitle);
-		page.addRow(methodCard);
+		buildKnown();
+		JPanel beside = new JPanel(new GridBagLayout());
+		beside.setOpaque(false);
+		GridBagConstraints side = new GridBagConstraints();
+		side.fill = GridBagConstraints.HORIZONTAL;
+		side.anchor = GridBagConstraints.NORTH;
+		side.weightx = 1;
+		beside.add(methodCard, side);
+		side.weightx = 0;
+		side.insets = new Insets(0, UIScale.scale(12), 0, 0);
+		beside.add(knownCard, side);
+		page.addRow(beside);
 		page.addRow(orderCard);
 		page.addRow(settings);
 		page.finish();
@@ -562,8 +689,10 @@ public class LearnStep implements LearningStep {
 		title.setFont(font(Font.BOLD, 6f));
 		title.setForeground(palette.text());
 
+		boolean lines = built != null && !choices.known.constraints(variables).isEmpty();
+		showCard(variables, palette);
 		for (MethodRow row : methods.values()) {
-			row.show(palette);
+			row.show(palette, lines);
 		}
 		boolean otherChosen = false;
 		for (LearningMethod other : OTHERS) {
@@ -800,13 +929,19 @@ public class LearnStep implements LearningStep {
 			add(about, BorderLayout.CENTER);
 		}
 
-		void show(CanvasPalette palette) {
+		/** @param lines whether there is something that the method has to obey */
+		void show(CanvasPalette palette, boolean lines) {
+			boolean off = lines && !method.obeysKnowledge();
+			button.setEnabled(!off);
 			button.setSelected(choices.method == method);
 			button.setFont(font(Font.BOLD, 0f));
-			button.setForeground(palette.text());
+			button.setForeground(off ? palette.mutedText() : palette.text());
 			String text = MessageFormat.format(words.getString("about." + method.name()), choices.averagedResamples());
+			if (off) {
+				text = words.getString("problem.KNOWLEDGE_NOT_OBEYED") + " " + text;
+			}
 			about.setText(text);
-			about.setForeground(palette.mutedText());
+			about.setForeground(off ? palette.warning() : palette.mutedText());
 			button.getAccessibleContext().setAccessibleDescription(text);
 		}
 
