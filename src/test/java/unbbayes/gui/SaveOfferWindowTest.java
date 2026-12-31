@@ -219,7 +219,7 @@ public class SaveOfferWindowTest {
 	}
 
 	/** The offered name stays when a folder is opened, and the window and Recent files name the file there (#5133). */
-	@Test
+	@Test(timeout = 60000) // a window that stays open fails the test (#5130)
 	public void theOfferedNameIsSavedInTheOpenedFolder() throws Exception {
 		File inside = folder.newFolder("inside");
 		answers.add(openAndSave(inside, chooser -> chooser.setSelectedFile(new File(folder.getRoot(), "offered.net"))));
@@ -236,7 +236,7 @@ public class SaveOfferWindowTest {
 		recentFiles.run(); // back to what it held
 	}
 
-	@Test
+	@Test(timeout = 60000) // a window that stays open fails the test (#5130)
 	public void theTypedNameIsSavedInTheOpenedFolder() throws Exception {
 		File inside = folder.newFolder("inside");
 		answers.add(openAndSave(inside, chooser -> chooser.setTypedName("typed.net")));
@@ -247,7 +247,7 @@ public class SaveOfferWindowTest {
 	}
 
 	/** After another folder, another format changes the ending and keeps the name. */
-	@Test
+	@Test(timeout = 60000) // a window that stays open fails the test (#5130)
 	public void anotherFormatChangesOnlyTheEndingInTheOpenedFolder() throws Exception {
 		keeping.endings = new String[] { "kept" };
 		File inside = folder.newFolder("inside");
@@ -260,7 +260,7 @@ public class SaveOfferWindowTest {
 	}
 
 	/** The question before a file is replaced looks in the new folder, and Cancel leaves the file there as it was. */
-	@Test
+	@Test(timeout = 60000) // a window that stays open fails the test (#5130)
 	public void aFileOfThatNameInTheOpenedFolderIsAskedAbout() throws Exception {
 		File inside = folder.newFolder("inside");
 		File theirs = new File(inside, "typed.net");
