@@ -493,6 +493,8 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 	/** <i>Model</i> or today's compiled network shows instead. What is observed is kept. */
 	void close() {
 		open = false;
+		// Model can change the states of a node: numbers of the compiled network must not be read for it (#4703)
+		shown.forget();
 		window.getGraphPane().closeFilter();
 		canvas.setShownOnly(null, Collections.emptyList()); // at once: the filter's window tells it later
 		hideNotice();
@@ -1925,13 +1927,13 @@ final class NetworkBeliefs extends JPanel implements ViewSteps.Window, BeliefUpd
 
 		@Override
 		public int getMostLikely(Node node) {
-			return hasNumbers(node) ? NodeBeliefs.super.getMostLikely(node) : -1;
+			return beliefs.containsKey(node) && hasNumbers(node) ? NodeBeliefs.super.getMostLikely(node) : -1;
 		}
 
 		/** Only when there is evidence that changed something. */
 		@Override
 		public double getBeliefBefore(Node node, int state) {
-			float[] before = !hasNumbers(node) || getEntry(node) != null || updates.getCounted().isEmpty() || !updates.isBeforeEvidenceKnown() ? null : updates.getBeliefsBeforeEvidence((TreeVariable) node);
+			float[] before = !beliefs.containsKey(node) || !hasNumbers(node) || getEntry(node) != null || updates.getCounted().isEmpty() || !updates.isBeforeEvidenceKnown() ? null : updates.getBeliefsBeforeEvidence((TreeVariable) node);
 			return before == null ? Double.NaN : before[state];
 		}
 
