@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.swing.BorderFactory;
+import javax.swing.Action;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -67,7 +68,7 @@ public class LearningPage extends JPanel {
 	private final JPanel header = new Band(true);
 	private final StatusLine status = new StatusLine();
 	private final JButton startPage = new JButton(), back = new JButton(), next = new JButton(), help = new JButton(),
-			startHelp = new JButton(), resume = new JButton();
+			startHelp = new JButton(), resume = new JButton(), act = new JButton();
 	private final JLabel taskName = new JLabel(), fileName = new FileLabel();
 	/** Made after the status line and the buttons, which it holds. */
 	private final Footer footer = new Footer();
@@ -100,6 +101,13 @@ public class LearningPage extends JPanel {
 		startPage.addActionListener(e -> showStart());
 		back.addActionListener(e -> open(current - 1));
 		next.addActionListener(e -> open(current + 1));
+		button(act, "act", "");
+		act.addActionListener(e -> {
+			Action action = steps.get(current).mainAction();
+			if (action != null) {
+				action.actionPerformed(e);
+			}
+		});
 		help.addActionListener(e -> onHelp.run());
 		startHelp.addActionListener(e -> onHelp.run());
 		resume.addActionListener(e -> resume());
@@ -153,6 +161,7 @@ public class LearningPage extends JPanel {
 	 * @param path      the name of the file the task works on, or null
 	 */
 	public void start(String name, List<? extends LearningStep> taskSteps, String path) {
+		close();
 		steps = new ArrayList<LearningStep>(taskSteps);
 		task = name;
 		file = path;
@@ -185,6 +194,7 @@ public class LearningPage extends JPanel {
 		}
 		current = step;
 		onStart = false;
+		steps.get(step).shown();
 		stepArea.removeAll();
 		stepArea.add(steps.get(step).component(), BorderLayout.CENTER);
 		rail.setCurrent(step);
@@ -195,7 +205,15 @@ public class LearningPage extends JPanel {
 		steps.get(step).component().transferFocus();
 	}
 
+	/** Stops what the steps of the task are doing, before the page goes away. */
+	public void close() {
+		steps.forEach(LearningStep::close);
+	}
+
 	private boolean canOpen(int step) {
+		if (steps.get(current).busy()) {
+			return step == current;
+		}
 		if (step <= current) {
 			return true;
 		}
@@ -272,8 +290,17 @@ public class LearningPage extends JPanel {
 			resume.setText(MessageFormat.format(words.getString("backTo"), shortened));
 			resume.setToolTipText(shortened.equals(what) ? null : what);
 		}
-		back.setVisible(working && current > 0);
-		next.setVisible(working && current < steps.size() - 1);
+		boolean busy = working && steps.get(current).busy();
+		Action action = working ? steps.get(current).mainAction() : null;
+		back.setVisible(working && current > 0 && !busy);
+		next.setVisible(working && current < steps.size() - 1 && !busy);
+		act.setVisible(action != null);
+		if (action != null) {
+			act.setText((String) action.getValue(Action.NAME));
+			act.setToolTipText((String) action.getValue(Action.SHORT_DESCRIPTION));
+			act.setEnabled(action.isEnabled());
+			act.putClientProperty("FlatLaf.style", busy ? null : MAIN_BUTTON);
+		}
 		footer.setBand(working);
 		String message = working && steps.get(current).status() != null ? steps.get(current).status()
 				: words.getString("ready");
@@ -409,6 +436,7 @@ public class LearningPage extends JPanel {
 			status.setOpaque(false);
 			buttons.add(back);
 			buttons.add(next);
+			buttons.add(act);
 			add(status);
 			add(buttons);
 		}

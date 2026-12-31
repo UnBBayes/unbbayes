@@ -180,7 +180,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "running.DATA.done", "{0,number,integer} linhas, {1,number,integer} vari\u00e1veis" },
 				{ "running.ARCS.done", "{0,choice,0#Nenhum arco|1#1 arco|1<{0,number,integer} arcos}" },
 				{ "running.resample", "Reamostra {0,number,integer} de {1,number,integer}" },
-				{ "running.leftSeconds", "Faltam cerca de {0,number,integer} segundos" },
+				{ "running.leftSeconds", "{0,choice,1#Falta cerca de 1 segundo|1<Faltam cerca de {0,number,integer} segundos}" },
 				{ "running.leftMinutes", "Faltam cerca de {0,number,integer} minutos" },
 				{ "running.took", "{0} s" },
 				{ "running.stop", "Parar aqui e usar as {0,number,integer}" },
@@ -193,6 +193,12 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "running.state.RUNNING", "em andamento" },
 				{ "running.state.DONE", "pronto" },
 				{ "running.state.FAILED", "falhou" },
+				{ "learn", "Aprender a rede" },
+				{ "cancel", "Cancelar" },
+				{ "running.keepWorking", "Voc\u00ea pode continuar trabalhando nas outras abas." },
+				{ "running.failed", "O aprendizado n\u00e3o terminou. Copie os detalhes para relatar o problema." },
+				{ "status.rows", "Pronto para aprender com {0,number,integer} linhas." },
+				{ "status.order", "O K2 precisa de uma ordem. A sua \u00e9 a ordem do arquivo." },
 		};
 	}
 }

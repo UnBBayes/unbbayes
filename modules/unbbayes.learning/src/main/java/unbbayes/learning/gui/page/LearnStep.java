@@ -26,9 +26,11 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
+import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultListCellRenderer;
@@ -57,8 +59,10 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.learning.api.LearningMethod;
 import unbbayes.learning.api.LearningProblem;
 import unbbayes.learning.api.LearningRequest;
+import unbbayes.learning.api.LearningResult;
 import unbbayes.learning.api.LearningScore;
 import unbbayes.learning.api.LearningSetting;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
  * Step 3 of <i>Learn a network</i>, <i>How should it learn?</i> ({@code docs/design/learning-2.md}): the method with its
@@ -105,6 +109,10 @@ public class LearnStep implements LearningStep {
 
 	private boolean showOthers, showMore, updating;
 	private String selected;
+	private RunningView view;
+	private LearningResult result;
+	/** Makes the view of a run; a test makes one that runs on its thread. */
+	BiFunction<LearningRequest, RunningView.Outcome, RunningView> views;
 	private Runnable changed = () -> { };
 	/** Where the focus was last sent; a test has no window to give it. */
 	Component focused;
@@ -117,6 +125,7 @@ public class LearnStep implements LearningStep {
 	public LearnStep(ResourceBundle words, Supplier<LearningRequest.Builder> data) {
 		this.words = words;
 		this.data = data;
+		this.views = (request, outcome) -> new RunningView(words, request, outcome);
 		build();
 		refresh();
 	}
@@ -172,6 +181,117 @@ public class LearnStep implements LearningStep {
 	/** Reads the data again, after an earlier step changed. */
 	public void reload() {
 		refresh();
+	}
+
+	@Override
+	public void shown() {
+		if (!busy()) {
+			reload();
+		}
+	}
+
+	@Override
+	public String status() {
+		if (view != null) {
+			return view.isRunning() ? words.getString("running.keepWorking") : null;
+		}
+		LearningRequest request = request();
+		if (request == null) {
+			return null;
+		}
+		if (choices.method == LearningMethod.K2 && !choices.isOrderSet(request.getVariables())) {
+			return words.getString("status.order");
+		}
+		return new MessageFormat(words.getString("status.rows"), words.getLocale())
+				.format(new Object[] { request.getData().getRowCount() });
+	}
+
+	/** <i>Learn the network</i>, and <i>Cancel</i> while it learns or after it failed. */
+	@Override
+	public Action mainAction() {
+		boolean busy = busy();
+		if (view != null && !busy) {
+			return null; // it learned: what comes next is Review
+		}
+		Action action = new AbstractAction(words.getString(busy ? "cancel" : "learn")) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				if (busy) {
+					cancel();
+				} else {
+					learn();
+				}
+			}
+		};
+		if (!busy) {
+			String problem = problem();
+			action.setEnabled(problem == null);
+			action.putValue(Action.SHORT_DESCRIPTION, problem);
+		}
+		return action;
+	}
+
+	@Override
+	public boolean busy() {
+		return view != null && result == null;
+	}
+
+	@Override
+	public boolean hasChanges() {
+		return view != null;
+	}
+
+	@Override
+	public void close() {
+		if (view != null) {
+			view.cancel();
+		}
+	}
+
+	/** Learns from the choices as they are now. */
+	private void learn() {
+		view = views.apply(request(), new RunningView.Outcome() {
+			@Override
+			public void learned(LearningResult learned, ProbabilisticNetwork network) {
+				result = learned;
+				changed.run();
+			}
+
+			@Override
+			public void cancelled() {
+				showChoices();
+			}
+		});
+		view.onStateChange(changed::run);
+		show(view);
+		view.start();
+		changed.run();
+	}
+
+	private void cancel() {
+		RunningView running = view;
+		running.cancel();
+		if (view == running) { // it had failed, so there was nothing to tell it
+			showChoices();
+		}
+	}
+
+	private void showChoices() {
+		view = null;
+		result = null;
+		page.scroll.setViewportView(page);
+		refresh();
+	}
+
+	private void show(RunningView running) {
+		JPanel room = new JPanel(new BorderLayout());
+		room.setOpaque(false);
+		room.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(20), UIScale.scale(20), UIScale.scale(20),
+				UIScale.scale(20)));
+		room.add(running);
+		page.scroll.setViewportView(room);
 	}
 
 	private String message(LearnChoices.Wrong wrong) {
@@ -428,10 +548,11 @@ public class LearnStep implements LearningStep {
 	private void show() {
 		CanvasPalette palette = CanvasPalette.current();
 		LearningRequest.Builder builder = data.get();
-		List<String> variables = variables();
+		LearningRequest built = builder == null ? null : builder.build();
+		List<String> variables = built == null ? Collections.<String>emptyList() : built.getVariables();
 		choices.gapsStopTheCheck = false;
 		for (String variable : variables) {
-			if (builder.build().getData().getMissingCount(variable) > 0) {
+			if (built.getData().getMissingCount(variable) > 0) {
 				choices.gapsStopTheCheck = true;
 			}
 		}

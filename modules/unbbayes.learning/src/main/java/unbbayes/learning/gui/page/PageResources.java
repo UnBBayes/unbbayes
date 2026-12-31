@@ -180,7 +180,7 @@ public class PageResources extends ListResourceBundle {
 				{ "running.DATA.done", "{0,number,integer} rows, {1,number,integer} variables" },
 				{ "running.ARCS.done", "{0,choice,0#No arcs|1#1 arc|1<{0,number,integer} arcs}" },
 				{ "running.resample", "Resample {0,number,integer} of {1,number,integer}" },
-				{ "running.leftSeconds", "About {0,number,integer} seconds left" },
+				{ "running.leftSeconds", "About {0,choice,1#1 second|1<{0,number,integer} seconds} left" },
 				{ "running.leftMinutes", "About {0,number,integer} minutes left" },
 				{ "running.took", "{0} s" },
 				{ "running.stop", "Stop here and use the {0,number,integer}" },
@@ -193,6 +193,12 @@ public class PageResources extends ListResourceBundle {
 				{ "running.state.RUNNING", "running" },
 				{ "running.state.DONE", "done" },
 				{ "running.state.FAILED", "failed" },
+				{ "learn", "Learn the network" },
+				{ "cancel", "Cancel" },
+				{ "running.keepWorking", "You can keep working in the other tabs." },
+				{ "running.failed", "This run didn't finish. Copy the details to report it." },
+				{ "status.rows", "Ready to learn from {0,number,integer} rows." },
+				{ "status.order", "K2 needs an order. Yours is the order of the file." },
 		};
 	}
 }

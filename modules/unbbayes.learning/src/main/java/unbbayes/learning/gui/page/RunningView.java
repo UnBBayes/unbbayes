@@ -90,6 +90,7 @@ final class RunningView extends JPanel {
 	private final JButton copy = new JButton();
 	private final Timer timer = new Timer(200, e -> tick());
 
+	private Runnable changed = () -> { };
 	private LearningRun run;
 	private int current;
 	private int done;
@@ -117,6 +118,16 @@ final class RunningView extends JPanel {
 		this.ui = ui;
 		this.clock = clock;
 		build();
+	}
+
+	/** @return whether a run is going on */
+	boolean isRunning() {
+		return run != null;
+	}
+
+	/** @param changed to run when a run starts or ends */
+	void onStateChange(Runnable changed) {
+		this.changed = changed;
 	}
 
 	/** Starts a run, the first one or another after a failure. */
@@ -147,6 +158,7 @@ final class RunningView extends JPanel {
 		});
 		timer.start();
 		show(Stage.DATA);
+		changed.run();
 		worker.execute(() -> learn(started));
 	}
 
@@ -217,6 +229,7 @@ final class RunningView extends JPanel {
 		end();
 		failure = thrown;
 		showCurrent();
+		changed.run();
 	}
 
 	private void reached(LearningProgress progress) {
@@ -240,6 +253,8 @@ final class RunningView extends JPanel {
 			rows.get(current).time = now - since;
 			since = now;
 			current++;
+			done = 0; // the counts are those of the part that was closed
+			resamples = 0;
 		}
 		showCurrent();
 	}
@@ -288,8 +303,7 @@ final class RunningView extends JPanel {
 		if (thrown instanceof OutOfMemoryError) {
 			return words.getString("running.noMemory");
 		}
-		String message = thrown.getMessage();
-		return message == null ? thrown.getClass().getSimpleName() : message;
+		return words.getString("running.failed"); // the program's own text is in Copy the details
 	}
 
 	private String line(Stage stage, State state, long elapsed) {
