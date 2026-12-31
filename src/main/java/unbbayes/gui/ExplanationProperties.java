@@ -3,11 +3,11 @@ package unbbayes.gui;
 import unbbayes.prs.undo.ExplanationEdit;
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
@@ -17,6 +17,7 @@ import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -24,6 +25,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.border.Border;
 import javax.swing.border.TitledBorder;
 
@@ -57,7 +59,6 @@ public class ExplanationProperties extends JDialog
   private JPanel evidencePhraseBottomPanel = new JPanel();
   private JLabel evidenceNodeLabel = new JLabel();
   private JComboBox<String> evidenceNodeComboBox = new JComboBox<String>();
-  private TitledBorder titledBorder1;
   private JPanel notUsedPanel = new JPanel();
   private JPanel exclusivePanel = new JPanel();
   private JPanel necessaryPanel = new JPanel();
@@ -129,11 +130,16 @@ public class ExplanationProperties extends JDialog
       }
     });
 
+    // Esc is Cancel, as closing is: the window stops everything else while it is open
+    getRootPane().registerKeyboardAction(e -> cancelButton_actionPerformed(e),
+        KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+
     // Cria bordas
     border1 = BorderFactory.createEmptyBorder(0,10,0,10);
     border2 = BorderFactory.createEmptyBorder(20,20,20,20);
-    titledBorder1 = new TitledBorder(BorderFactory.createEtchedBorder(Color.white,new Color(148, 145, 140)), resource.getString("typeLabel"));
-    evidenceTypeBorder = BorderFactory.createCompoundBorder(new TitledBorder(BorderFactory.createEtchedBorder(Color.white,new Color(148, 145, 140)), resource.getString("typeLabel")),BorderFactory.createEmptyBorder(0,10,0,0));
+    // the look and feel draws the frame, so it has the theme's colour
+    evidenceTypeBorder = BorderFactory.createCompoundBorder(new TitledBorder(resource.getString("phraseKinds")),
+        BorderFactory.createEmptyBorder(0,10,0,0));
 
     // Muda propriedades do botao ok
     okButton.setMaximumSize(new Dimension(85, 27));
@@ -152,11 +158,11 @@ public class ExplanationProperties extends JDialog
     explanationPanel.setLayout(new GridLayout(2,0,0,10));
     explanationTopPanel.setLayout(new BorderLayout(0,10));
     evidencePhrasePanel.setLayout(new BorderLayout(0,5));
-    evidenceNodeLabel.setText(resource.getString("addConditionsSoftEvidence"));
+    evidenceNodeLabel.setText(resource.getString("phraseAbout"));
     evidenceNodePanel.setLayout(new BorderLayout());
     evidenceTypePanel.setBorder(evidenceTypeBorder);
     evidenceTypePanel.setLayout(new GridLayout(2,3,10,0));
-    triggerRadioButton.setText("Trigger");
+    triggerRadioButton.setText(resource.getString("phraseKindTrigger"));
     triggerRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -164,7 +170,7 @@ public class ExplanationProperties extends JDialog
         evidenceRadioButton_actionPerformed(e);
       }
     });
-    complementaryRadioButton.setText("Complementar");
+    complementaryRadioButton.setText(resource.getString("phraseKindComplementary"));
     complementaryRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -172,7 +178,7 @@ public class ExplanationProperties extends JDialog
         evidenceRadioButton_actionPerformed(e);
       }
     });
-    naRadioButton.setText("N/A");
+    naRadioButton.setText(resource.getString("phraseKindNone"));
     naRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -180,7 +186,7 @@ public class ExplanationProperties extends JDialog
         evidenceRadioButton_actionPerformed(e);
       }
     });
-    necessaryRadioButton.setText("Essential");
+    necessaryRadioButton.setText(resource.getString("phraseKindEssential"));
     necessaryRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -188,7 +194,7 @@ public class ExplanationProperties extends JDialog
         evidenceRadioButton_actionPerformed(e);
       }
     });
-    exclusiveRadioButton.setText("Excludent");
+    exclusiveRadioButton.setText(resource.getString("phraseKindExcluding"));
     exclusiveRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -202,7 +208,7 @@ public class ExplanationProperties extends JDialog
     necessaryPanel.setLayout(new BorderLayout());
     exclusivePanel.setLayout(new BorderLayout());
     notUsedPanel.setLayout(new BorderLayout());
-    evidencePhraseLabel.setText(resource.getString("probabilisticExplanationNodeColorLabel") + ": ");
+    evidencePhraseLabel.setText(resource.getString("phraseLabel"));
     evidencePhraseTopPanel.setLayout(new BorderLayout());
     evidencePhraseBottomPanel.setLayout(new BorderLayout());
     cancelButton.setText(resource.getString("cancelLabel"));
