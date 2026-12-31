@@ -323,7 +323,7 @@ final class RunningView extends JPanel {
 			return "";
 		}
 		if (stage == Stage.DATA) {
-			return state == State.DONE ? format("running.DATA.done", request.getData().getRowCount(),
+			return state == State.DONE ? format("running.DATA.done", request.getData().getCaseCount(),
 					request.getVariables().size()) : "";
 		}
 		if (state == State.DONE) {
@@ -356,6 +356,7 @@ final class RunningView extends JPanel {
 		c.insets = new Insets(UIScale.scale(6), 0, UIScale.scale(6), 0);
 		title.setFont(title.getFont().deriveFont(Font.BOLD, title.getFont().getSize2D() * 1.4f));
 		title.setForeground(CanvasPalette.current().text());
+		title.setName("title");
 		add(title, c);
 		subtitle.setText(words.getString("running.subtitle"));
 		subtitle.setForeground(CanvasPalette.current().mutedText());
@@ -371,6 +372,9 @@ final class RunningView extends JPanel {
 				card.add(row, c);
 			}
 		}
+		bar.setName("bar");
+		note.setName("note");
+		why.setName("why");
 		bar.setPreferredSize(new Dimension(UIScale.scale(100), UIScale.scale(8)));
 		card.add(bar, c);
 		card.add(why, c);

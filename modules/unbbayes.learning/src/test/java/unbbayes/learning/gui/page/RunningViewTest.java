@@ -114,6 +114,9 @@ public class RunningViewTest {
 		assertTrue(text(view, "line.ARCS"), text(view, "line.ARCS").matches("No arcs|\\d+ arcs?"));
 		assertNotNull(find(view, "part.TABLES"));
 		assertNull(view.details());
+		assertEquals("The network is learned", text(view, "title"));
+		assertFalse(find(view, "bar").isVisible());
+		assertFalse(find(view, "note").isVisible());
 	}
 
 	@Test
@@ -163,6 +166,8 @@ public class RunningViewTest {
 
 		assertTrue(told.isEmpty());
 		assertTrue(find(view, "again").isVisible());
+		assertEquals("The run stopped", text(view, "title"));
+		assertTrue(text(view, "why"), text(view, "why").startsWith("An error stopped this part: Read the data."));
 		assertFalse(find(view, "stop").isVisible());
 		assertTrue(copied.get(0), copied.get(0).contains("LearningRefusedException"));
 		((AbstractButton) find(view, "again")).doClick();

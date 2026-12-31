@@ -208,7 +208,7 @@ public class LearnStep implements LearningStep {
 			return words.getString("status.order");
 		}
 		return new MessageFormat(words.getString("status.rows"), words.getLocale())
-				.format(new Object[] { request.getData().getRowCount() });
+				.format(new Object[] { request.getData().getCaseCount() });
 	}
 
 	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */

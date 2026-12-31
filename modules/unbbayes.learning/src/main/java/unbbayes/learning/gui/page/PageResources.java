@@ -177,7 +177,7 @@ public class PageResources extends ListResourceBundle {
 				{ "running.ARCS", "Find the arcs" },
 				{ "running.SHARES", "How often each arc came back" },
 				{ "running.TABLES", "Learn the probabilities" },
-				{ "running.DATA.done", "{0,number,integer} rows, {1,number,integer} variables" },
+				{ "running.DATA.done", "{0,choice,1#1 row|1<{0,number,integer} rows}, {1,choice,1#1 variable|1<{1,number,integer} variables}" },
 				{ "running.ARCS.done", "{0,choice,0#No arcs|1#1 arc|1<{0,number,integer} arcs}" },
 				{ "running.resample", "Resample {0,number,integer} of {1,number,integer}" },
 				{ "running.leftSeconds", "About {0,choice,1#1 second|1<{0,number,integer} seconds} left" },
@@ -197,7 +197,7 @@ public class PageResources extends ListResourceBundle {
 				{ "cancel", "Cancel" },
 				{ "running.keepWorking", "You can keep working in the other tabs." },
 				{ "running.failed", "An error stopped this part: {0}. Your choices are kept. If it happens again, copy the details and report it." },
-				{ "status.rows", "Ready to learn from {0,number,integer} rows." },
+				{ "status.rows", "Ready to learn from {0,choice,1#1 row|1<{0,number,integer} rows}." },
 				{ "status.order", "K2 needs an order. Yours is the order of the file." },
 				{ "takesNoSeparator", "Write thousands without a comma or a point: {0}." },
 				{ "backToChoices", "Back to the choices" },
@@ -205,6 +205,7 @@ public class PageResources extends ListResourceBundle {
 				{ "running.stopped", "The run stopped" },
 				{ "running.note.stopAveraged", "Stop here finds the arcs from the {0,number,integer} resamples that are done. Cancel keeps only your choices." },
 				{ "running.under", "under 0.1 s" },
+				{ "takesNoSeparatorAtAll", "Write thousands without a comma or a point." },
 		};
 	}
 }
