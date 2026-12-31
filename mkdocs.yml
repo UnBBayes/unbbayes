@@ -234,6 +234,7 @@ nav:
               - pt/novidades/4.38.64.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
           - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
+          - Aviso de segurança do servidor web 1.2.2: pt/seguranca-atualizacao-servidor-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
           - Modelos da galeria: pt/galeria.md
           - Baixar um modelo da galeria: pt/galeria-baixar.md
@@ -433,6 +434,7 @@ nav:
       - "Why your numbers changed": project/why-your-numbers-changed.md
       - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
       - "Security note: web network list": project/security-web-network-list.md
+      - "Security note: web server 1.2.2": project/security-web-server-update.md
       - Site analytics: project/site-analytics.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md

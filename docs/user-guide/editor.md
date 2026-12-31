@@ -356,6 +356,9 @@ What the numbers mean is in [Evaluating a network](evaluation.md).
   and evidence. If the file can't be written, the window stays open. A MEBN model asks too, from MEBN 1.24.0 on.
 - **When a format can't keep a change**, the question comes back after saving and says what is missing. A `.net` file,
   for example, has no size for a single node; **Save as...** `.xml` keeps it.
+- **Notes are kept in a `.net` file** (also `.net.gz`). Saving as `.xml` or `.fg` leaves out the notes of the network
+  and of its nodes (an explanation node's explanation is kept in `.xml`): a line under the network says so, and closing
+  the window asks, naming the notes, even if you changed nothing.
 - **Quitting** asks one question that lists every network with changes, each with **Save it** checked. The button says
   **Save and quit**, or **Quit without saving** when nothing is checked; **Keep working** or Esc goes back. A network
   that couldn't be saved brings the question back, with the reason. Plug-in windows are listed only if their plug-in
