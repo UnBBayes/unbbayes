@@ -690,6 +690,11 @@ class KnowledgeBaseMenu {
 				return;
 			}
 			if (!base.supportsLocalFile(false)) {
+				KnowledgeBaseSection section = host.section();
+				String question = section == null ? null : section.getSaveQuestion(base);
+				if (question != null && !host.confirm(question, words.get("replace"))) {
+					return;
+				}
 				commands.saveGenerativeMTheory(null); // it keeps the model too, as in the classic editor
 				saveEvidence(null);
 				host.say(words.get("savedNow", words.count("observations", evidence.count() - uncertain)));

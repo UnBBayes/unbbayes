@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -138,6 +139,45 @@ public class ModelFormatsTest {
 		return windows.get(windows.size() - 1);
 	}
 
+	/** This knowledge base has no file of its own: saving the evidence rewrites the ontology at once, so it asks first (#4794). */
+	@Test
+	public void savingTheEvidenceAsksBeforeTheOntologyFileIsRewritten() throws Exception {
+		File model = folder.newFolder("vehicles");
+		for (File file : VEHICLES.getParentFile().listFiles()) {
+			Files.copy(file.toPath(), new File(model, file.getName()).toPath());
+		}
+		File ontology = new File(model, "VehicleIdentificationTBox.owl");
+		byte[] before = Files.readAllBytes(ontology.toPath());
+		List<String> asked = new ArrayList<String>();
+		MEBNEditorWindow window = open(new File(model, VEHICLES.getName()));
+		on(() -> {
+			editorIn(window).setConfirm(question -> !asked.add(question)); // no
+			named(editorIn(window).knowledgeBaseMenu(), "saveEvidence").doClick();
+		});
+		assertEquals(1, asked.size());
+		assertTrue(asked.get(0), asked.get(0).contains("VehicleIdentificationTBox.owl?\n"));
+		assertArrayEquals(before, Files.readAllBytes(ontology.toPath()));
+		on(() -> {
+			editorIn(window).setConfirm(question -> true);
+			named(editorIn(window).knowledgeBaseMenu(), "saveEvidence").doClick();
+		});
+		assertFalse(Arrays.equals(before, Files.readAllBytes(ontology.toPath())));
+	}
+
+	private static javax.swing.AbstractButton named(Container parent, String name) {
+		for (Component child : parent instanceof javax.swing.JMenu ? ((javax.swing.JMenu) parent).getMenuComponents()
+				: parent.getComponents()) {
+			if (name.equals(child.getName())) {
+				return (javax.swing.AbstractButton) child;
+			}
+			javax.swing.AbstractButton inside = child instanceof Container ? named((Container) child, name) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
+	}
+
 	/** The window's wrapper of a format passes on whether the format knows the file by its content (#2223). */
 	@Test
 	public void aFormatIsAskedAboutTheContent() throws Exception {
@@ -179,6 +219,17 @@ public class ModelFormatsTest {
 		assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
 		MEBNEditorWindow again = open(saved);
 		assertEquals(IRI.create(LINK), property(model(again)));
+	}
+
+	/** Its knowledge base reads them, and opening changes nothing in the model that closing would ask about (#4794). */
+	@Test
+	public void aModelWhoseOntologyHasFactsOpensWithTheKnowledgeBaseThatReadsThem() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		on(() -> {
+			assertEquals("PROWL2KnowledgeBase", editorIn(window).getController().getModelController()
+					.getKnowledgeBaseInUse().getClass().getSimpleName());
+			assertFalse(window.hasUnsavedChanges());
+		});
 	}
 
 	/**
