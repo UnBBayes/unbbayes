@@ -125,7 +125,7 @@ workflow made the draft, Rommel published it).
    refuses if `git status` shows modified or untracked files, because Cloud Build uploads the working tree):
 
     ```bash
-    git clone --depth 1 --branch web-v1.2.1 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
+    git clone --depth 1 --branch web-v1.2.2 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
     PROJECT=unbbayes PREVIEW=v121 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
     ```
 
@@ -248,7 +248,7 @@ If it prints nothing, only the go is needed. Otherwise:
    empty database that it deletes again. It ends with `The live version works on the new schema, and so does going back.`
 
     ```bash
-    python3 tools/web/migration_trial.py --live ghcr.io/unbbayes/unbbayes-web:1.2.0 --next ghcr.io/unbbayes/unbbayes-web:1.2.1
+    python3 tools/web/migration_trial.py --live ghcr.io/unbbayes/unbbayes-web:1.2.1 --next ghcr.io/unbbayes/unbbayes-web:1.2.2
     ```
 
 2. **Ask for the go.** Rommel's go for such a preview says that it changes the live database, and names the migrations, for example "V3 to V9".
