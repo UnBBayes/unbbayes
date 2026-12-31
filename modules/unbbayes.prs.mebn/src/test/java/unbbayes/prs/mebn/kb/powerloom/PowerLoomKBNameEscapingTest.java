@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.kb.powerloom;
 
+import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
 import java.util.Collections;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
@@ -161,6 +162,55 @@ public class PowerLoomKBNameEscapingTest {
 					m.getBooleanStatesEntityContainer().getFalseStateEntity(), m));
 
 			assertTrue(name, kb.existEntity(name));
+		}
+	}
+
+	/** With an instance and a state called not, "= false" is taken, read back, saved and loaded, and "not" still negates. */
+	@Test
+	public void negationStaysWithAStateAndAnInstanceCalledNot() throws Exception {
+		for (String name : new String[] { "not", "Not" }) {
+			setUp();
+			MFrag mFrag = mebn.getDomainMFragList().get(0);
+			ResidentNode first = new ResidentNode("first", mFrag);
+			mFrag.addResidentNode(first);
+			first.setTypeOfStates(ResidentNode.BOOLEAN_RV_STATES);
+			first.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+			first.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+			ResidentNode rnx = addNonBooleanResident("rn x", name, "high");
+			ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+			OrdinaryVariable ov = rnx.getOrdinaryVariableList().get(0);
+			first.addArgument(ov, false);
+			kb = PowerLoomKB.getNewInstanceKB();
+			kb.createGenerativeKnowledgeBase(mebn);
+			insertWithItsState(rnx, name);
+			ObjectEntityInstance step = insertInstance(myType, "s1");
+			kb.insertRandomVariableFinding(new RandomVariableFinding(first, new ObjectEntityInstance[] { step },
+					mebn.getBooleanStatesEntityContainer().getFalseStateEntity(), mebn));
+
+			ContextNode context = new ContextNode("cx", mFrag);
+			NodeFormulaTree not = new NodeFormulaTree("not", EnumType.SIMPLE_OPERATOR, EnumSubType.NOT, new BuiltInRVNot());
+			ResidentNodePointer pointer = new ResidentNodePointer(first, context);
+			pointer.addOrdinaryVariable(ov, 0);
+			not.addChild(new NodeFormulaTree("first", EnumType.OPERAND, EnumSubType.NODE, pointer));
+			context.setFormulaTree(not);
+			List<OVInstance> bound = Collections.singletonList(
+					OVInstance.getInstance(ov, LiteralEntityInstance.getInstance("s1", myType.getType())));
+			assertEquals(name, Boolean.TRUE, kb.evaluateContextNodeFormula(context, bound));
+
+			File file = File.createTempFile("not", ".plm");
+			file.deleteOnExit();
+			kb.saveFindings(mebn, file);
+			kb = PowerLoomKB.getNewInstanceKB();
+			kb.createGenerativeKnowledgeBase(mebn);
+			kb.loadModule(file, true);
+
+			assertEquals(name, Boolean.TRUE, kb.evaluateContextNodeFormula(context, bound));
+			StateLink read = kb.searchFinding(first, bound);
+			assertEquals(name, "false", read.getState().getName());
+			rnx.cleanRandomVariableFindingList();
+			kb.fillFindings(rnx);
+			assertEquals(name, 1, rnx.getRandomVariableFindingList().size());
+			assertTrue(name, rnx.getRandomVariableFindingList().get(0).getState().getName().equalsIgnoreCase(name));
 		}
 	}
 
