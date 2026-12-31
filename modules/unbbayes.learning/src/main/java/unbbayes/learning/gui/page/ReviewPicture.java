@@ -93,7 +93,12 @@ class ReviewPicture extends UCanvas {
 		Map<String, ProbabilisticNode> nodes = new HashMap<String, ProbabilisticNode>();
 		for (String variable : variables) {
 			ProbabilisticNode node = new ProbabilisticNode();
-			node.setName(KnownPicture.shortened(variable));
+			// names that are cut can end up alike, and a network refuses two of one name
+			String name = KnownPicture.shortened(variable);
+			while (network.getNode(name) != null) {
+				name += "'";
+			}
+			node.setName(name);
 			// a box wide enough for the name
 			node.setSize(Math.max(node.getWidth(), metrics.stringWidth(node.getName()) + UIScale.scale(56)),
 					node.getHeight());

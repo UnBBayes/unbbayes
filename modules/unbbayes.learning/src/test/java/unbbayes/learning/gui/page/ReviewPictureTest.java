@@ -65,6 +65,14 @@ public class ReviewPictureTest {
 	}
 
 	@Test
+	public void longNamesThatStartAlikeAreBothShown() throws Exception {
+		String start = String.join("", Collections.nCopies(100, "long name "));
+		SwingUtilities.invokeAndWait(() -> picture.show(Arrays.asList(start + "a", start + "b"), new ArrayList<String[]>(),
+				new ArrayList<String>(), new ArrayList<Boolean>(), new ArrayList<String>()));
+		assertEquals(2, picture.getComponentCount());
+	}
+
+	@Test
 	public void aVeryLongNameIsCutInTheNode() throws Exception {
 		String name = String.join("", Collections.nCopies(100, "long name "));
 		SwingUtilities.invokeAndWait(() -> picture.show(Arrays.asList(name), new ArrayList<String[]>(),
