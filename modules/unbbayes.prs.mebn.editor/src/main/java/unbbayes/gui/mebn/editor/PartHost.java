@@ -40,6 +40,9 @@ interface PartHost extends Appearance.Commands {
 	 */
 	boolean editKept(Node node, String step, Runnable change, String said);
 
+	/** As {@link #editKept}, after a question, which says that <i>Undo</i> brings everything back. @param question or null */
+	boolean editKept(Node node, String step, String question, String action, Runnable change, String said);
+
 	/** As {@link #editKept}, for what is typed: one visit to the field is one step, until {@link #typedKept()}. */
 	boolean typeKept(Node node, String step, Runnable change, String said);
 
