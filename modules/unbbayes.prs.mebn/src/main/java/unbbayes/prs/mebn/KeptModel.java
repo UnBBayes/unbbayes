@@ -13,20 +13,22 @@ import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * What every object of a model holds at one moment, so that a change can be taken back (#4820). {@link #restore} puts the same
- * objects back the way they were, with every link between them: arcs, arguments, input nodes, formulas, tables, observations,
- * states and the places in the model's lists. Deleting a node changes many of these lists, so nothing here names them one by one.
+ * What a model holds at one moment, so that a change can be taken back (#4820). {@link #restore} puts the same objects back the
+ * way they were, with every link between them: arcs, arguments, input nodes, formulas, tables, observations, states and the
+ * places in the model's lists. Deleting a node changes many of these, so nothing here names them one by one.
  * <p>
- * To undo a change, keep the model before it with {@link #of}, make the change, and keep it {@link #again()}. Undo restores
- * the first, Redo the second.
+ * To undo a change, keep the model with {@link #of}, make the change, and call {@link #again()} once. Undo restores the first,
+ * Redo the second. From then on both hold only what differs between them: what the change didn't touch, such as the selection
+ * or a listener that somebody added later, stays as it is, and a step costs little memory.
  * <p>
  * It is right only while the model is in the state of the other end of the step: the steps of a list are taken back in order.
  * What is <code>transient</code> isn't kept, so what a model last saved stays as it is and {@link MultiEntityBayesianNetwork
- * #hasUnsavedChanges()} keeps telling the truth. What lives outside the model's objects, such as the links of a PR-OWL 2 node
- * in its ontology, isn't kept either.
+ * #hasUnsavedChanges()} keeps telling the truth. What lives in objects that aren't UnBBayes's, such as a PR-OWL 2 ontology,
+ * isn't kept either.
  */
 public final class KeptModel {
 
@@ -34,70 +36,111 @@ public final class KeptModel {
 	private static final String[] NOT_OF_THE_MODEL = {"unbbayes.gui.", "unbbayes.controller.", "unbbayes.io.",
 			"unbbayes.prs.mebn.ssbn.", "unbbayes.prs.mebn.kb."};
 
-	private final List<Object> roots;
-	/** How to put back what each object holds: the values of its fields, or its elements. */
-	private final List<Runnable> fields = new ArrayList<Runnable>();
-	private final List<Runnable> lists = new ArrayList<Runnable>();
-	/** Sets and maps go back last: where they put something can depend on what it holds. */
-	private final List<Runnable> hashed = new ArrayList<Runnable>();
-	/** All objects that were read, so that the state after a change can read those that the change took out. */
-	private final List<Object> read = new ArrayList<Object>();
+	/** The fields of each class that are kept. */
+	private static final ClassValue<Field[]> FIELDS = new ClassValue<Field[]>() {
+		@Override
+		protected Field[] computeValue(Class<?> type) {
+			List<Field> out = new ArrayList<Field>();
+			for (Class<?> one = type; one != null && one.getName().startsWith("unbbayes."); one = one.getSuperclass()) {
+				for (Field field : one.getDeclaredFields()) {
+					int modifiers = field.getModifiers();
+					// a synthetic field is the enclosing object of an inner class: it never changes
+					if (!Modifier.isStatic(modifiers) && !Modifier.isTransient(modifiers) && !field.isSynthetic()) {
+						field.setAccessible(true);
+						out.add(field);
+					}
+				}
+			}
+			return out.toArray(new Field[0]);
+		}
+	};
 
-	private KeptModel(List<Object> roots) {
-		this.roots = roots;
-		Map<Object, Boolean> seen = new IdentityHashMap<Object, Boolean>();
+	/**
+	 * What each object holds: the values of its fields, its elements, its keys and values in turn, its coordinates, or, for an
+	 * array of numbers, a copy of it.
+	 */
+	private Map<Object, Object[]> held = new IdentityHashMap<Object, Object[]>();
+
+	private KeptModel(Collection<?> roots) {
+		Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 		Deque<Object> open = new ArrayDeque<Object>(roots);
 		while (!open.isEmpty()) {
 			Object object = open.pop();
-			if (seen.put(object, Boolean.TRUE) == null) {
-				keep(object, open);
+			if (seen.add(object)) {
+				Object[] values = valuesOf(object);
+				if (values != null) {
+					held.put(object, values);
+					if (isOfNumbers(object)) {
+						continue; // the copy isn't an object of the model
+					}
+					for (Object value : values) {
+						if (value != null && !(value instanceof Number || value instanceof String || value instanceof Boolean)) {
+							open.push(value);
+						}
+					}
+				}
 			}
 		}
 	}
 
 	/** @return what the model holds now */
 	public static KeptModel of(MultiEntityBayesianNetwork model) {
-		return new KeptModel(Collections.<Object>singletonList(model));
+		return new KeptModel(Collections.singletonList(model));
 	}
 
-	/** @return what the model holds now, and also what the objects that are no longer in it hold */
+	/**
+	 * Call once, after the change. This and the result then keep only what differs.
+	 *
+	 * @return what the model holds now, and also what the objects that are no longer in it hold
+	 */
 	public KeptModel again() {
-		List<Object> all = new ArrayList<Object>(roots);
-		all.addAll(read);
-		return new KeptModel(all);
+		KeptModel now = new KeptModel(held.keySet());
+		Set<Object> changed = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		for (Map.Entry<Object, Object[]> entry : held.entrySet()) {
+			if (!same(entry.getKey(), entry.getValue(), now.held.get(entry.getKey()))) {
+				changed.add(entry.getKey());
+			}
+		}
+		// a set or map looks the same when an element's hash changed and changed back: it must be filled again all the same
+		List<Object> keep = new ArrayList<Object>(changed);
+		for (Map.Entry<Object, Object[]> entry : held.entrySet()) {
+			if (isHashed(entry.getKey()) && !Collections.disjoint(changed, Arrays.asList(entry.getValue()))) {
+				keep.add(entry.getKey());
+			}
+		}
+		held = only(keep, held);
+		now.held = only(keep, now.held);
+		return now;
 	}
 
-	/** Puts the same objects back the way they were. */
+	/** A new map, so that the room of the whole model is given back. */
+	private static Map<Object, Object[]> only(List<Object> objects, Map<Object, Object[]> from) {
+		Map<Object, Object[]> out = new IdentityHashMap<Object, Object[]>(objects.size());
+		for (Object object : objects) {
+			out.put(object, from.get(object));
+		}
+		return out;
+	}
+
+	/**
+	 * Puts the same objects back the way they were. If it throws, which the lists and maps of the model don't, the model is
+	 * half put back: whoever holds the steps must then drop them and tell the user.
+	 */
 	public void restore() {
-		for (List<Runnable> some : Arrays.asList(fields, lists, hashed)) {
-			for (Runnable putBack : some) {
-				putBack.run();
+		// fields first, then lists, then sets and maps: where those put something can depend on what it holds
+		for (int pass = 0; pass < 3; pass++) {
+			for (Map.Entry<Object, Object[]> entry : held.entrySet()) {
+				Object object = entry.getKey();
+				int due = isHashed(object) ? 2 : object instanceof Collection || object.getClass().isArray() ? 1 : 0;
+				if (pass == due) {
+					putBack(object, entry.getValue());
+				}
 			}
 		}
 	}
 
-	private static void later(Object value, Deque<Object> open) {
-		if (value != null) {
-			open.push(value);
-		}
-	}
-
-	private void keep(Object object, Deque<Object> open) {
-		if (object instanceof Collection) {
-			keepCollection((Collection<?>) object, open);
-		} else if (object instanceof Map) {
-			keepMap((Map<?, ?>) object, open);
-		} else if (object.getClass().isArray()) {
-			keepArray(object, open);
-		} else if (object instanceof Point2D) {
-			final Point2D point = (Point2D) object;
-			final double x = point.getX();
-			final double y = point.getY();
-			fields.add(() -> point.setLocation(x, y));
-		} else if (isOfTheModel(object)) {
-			read.add(object);
-			keepFields(object, open);
-		}
+	private static boolean isHashed(Object object) {
+		return object instanceof Set || object instanceof Map;
 	}
 
 	private static boolean isOfTheModel(Object object) {
@@ -113,97 +156,95 @@ public final class KeptModel {
 		return true;
 	}
 
-	private void keepFields(final Object object, Deque<Object> open) {
-		for (Class<?> type = object.getClass(); type != null && type.getName().startsWith("unbbayes."); type = type.getSuperclass()) {
-			for (final Field field : type.getDeclaredFields()) {
-				if (Modifier.isStatic(field.getModifiers()) || Modifier.isTransient(field.getModifiers())) {
-					continue;
-				}
-				field.setAccessible(true);
-				try {
-					final Object value = field.get(object);
-					later(field.getType().isPrimitive() ? null : value, open);
-					if (field.isSynthetic()) {
-						continue; // the enclosing object of an inner class: it never changes
-					}
-					fields.add(() -> set(field, object, value));
-				} catch (IllegalAccessException e) {
-					throw new IllegalStateException(e);
-				}
+	/** @return what the object holds now; null for one that isn't kept */
+	private static Object[] valuesOf(Object object) {
+		if (object instanceof Collection) {
+			return ((Collection<?>) object).toArray();
+		} else if (object instanceof Map) {
+			List<Object> out = new ArrayList<Object>();
+			for (Map.Entry<?, ?> entry : ((Map<?, ?>) object).entrySet()) {
+				out.add(entry.getKey());
+				out.add(entry.getValue());
 			}
+			return out.toArray();
+		} else if (isOfNumbers(object)) {
+			Object copy = Array.newInstance(object.getClass().getComponentType(), Array.getLength(object));
+			System.arraycopy(object, 0, copy, 0, Array.getLength(object));
+			return new Object[] {copy};
+		} else if (object instanceof Object[]) {
+			return Arrays.copyOf((Object[]) object, ((Object[]) object).length, Object[].class);
+		} else if (object instanceof Point2D) {
+			return new Object[] {((Point2D) object).getX(), ((Point2D) object).getY()};
+		} else if (!isOfTheModel(object)) {
+			return null;
 		}
-	}
-
-	private static void set(Field field, Object object, Object value) {
+		Field[] fields = FIELDS.get(object.getClass());
+		Object[] out = new Object[fields.length];
 		try {
-			if (field.get(object) != value) {
-				field.set(object, value);
+			for (int i = 0; i < fields.length; i++) {
+				out[i] = fields[i].get(object);
 			}
 		} catch (IllegalAccessException e) {
 			throw new IllegalStateException(e);
 		}
+		return out;
 	}
 
 	@SuppressWarnings("unchecked")
-	private void keepCollection(final Collection<?> collection, Deque<Object> open) {
-		read.add(collection);
-		final Object[] elements = collection.toArray();
-		for (Object element : elements) {
-			later(element, open);
-		}
-		(collection instanceof Set ? hashed : lists).add(() -> {
-			if (!sameObjects(collection.toArray(), elements)) {
-				collection.clear();
-				Collections.addAll((Collection<Object>) collection, elements);
+	private static void putBack(Object object, Object[] values) {
+		Object[] now = valuesOf(object);
+		if (object instanceof Set) {
+			((Set<Object>) object).clear();
+			Collections.addAll((Set<Object>) object, values);
+		} else if (object instanceof Map) {
+			((Map<Object, Object>) object).clear();
+			for (int i = 0; i < values.length; i += 2) {
+				((Map<Object, Object>) object).put(values[i], values[i + 1]);
 			}
-		});
-	}
-
-	@SuppressWarnings("unchecked")
-	private void keepMap(final Map<?, ?> map, Deque<Object> open) {
-		read.add(map);
-		final Object[] entries = entries(map);
-		for (Object part : entries) {
-			later(part, open);
-		}
-		hashed.add(() -> {
-			if (!sameObjects(entries(map), entries)) {
-				map.clear();
-				for (int i = 0; i < entries.length; i += 2) {
-					((Map<Object, Object>) map).put(entries[i], entries[i + 1]);
+		} else if (same(object, values, now)) {
+			return;
+		} else if (object instanceof Collection) {
+			((Collection<Object>) object).clear();
+			Collections.addAll((Collection<Object>) object, values);
+		} else if (isOfNumbers(object)) {
+			System.arraycopy(values[0], 0, object, 0, Array.getLength(object));
+		} else if (object instanceof Object[]) {
+			System.arraycopy(values, 0, object, 0, values.length);
+		} else if (object instanceof Point2D) {
+			((Point2D) object).setLocation((Double) values[0], (Double) values[1]);
+		} else {
+			Field[] fields = FIELDS.get(object.getClass());
+			try {
+				for (int i = 0; i < fields.length; i++) {
+					if (!sameValue(values[i], now[i])) {
+						fields[i].set(object, values[i]);
+					}
 				}
-			}
-		});
-	}
-
-	/** @return keys and values in turn */
-	private static Object[] entries(Map<?, ?> map) {
-		List<Object> out = new ArrayList<Object>(2 * map.size());
-		for (Map.Entry<?, ?> entry : map.entrySet()) {
-			out.add(entry.getKey());
-			out.add(entry.getValue());
-		}
-		return out.toArray();
-	}
-
-	private void keepArray(final Object array, Deque<Object> open) {
-		read.add(array);
-		final int length = Array.getLength(array);
-		final Object copy = Array.newInstance(array.getClass().getComponentType(), length);
-		System.arraycopy(array, 0, copy, 0, length);
-		if (array instanceof Object[]) {
-			for (Object element : (Object[]) array) {
-				later(element, open);
+			} catch (IllegalAccessException e) {
+				throw new IllegalStateException(e);
 			}
 		}
-		lists.add(() -> System.arraycopy(copy, 0, array, 0, length));
 	}
 
-	private static boolean sameObjects(Object[] some, Object[] others) {
-		boolean same = some.length == others.length;
+	private static boolean isOfNumbers(Object object) {
+		return object.getClass().isArray() && object.getClass().getComponentType().isPrimitive();
+	}
+
+	/** @return whether the object held the same both times */
+	private static boolean same(Object object, Object[] some, Object[] others) {
+		if (isOfNumbers(object)) {
+			return Objects.deepEquals(some, others);
+		}
+		boolean same = others != null && some.length == others.length;
 		for (int i = 0; same && i < some.length; i++) {
-			same = some[i] == others[i];
+			same = sameValue(some[i], others[i]);
 		}
 		return same;
+	}
+
+	/** Objects are the same object. Numbers and the like, which reading a field wraps anew, are equal. */
+	private static boolean sameValue(Object one, Object other) {
+		return one == other || (one instanceof Number || one instanceof Boolean || one instanceof Character)
+				&& one.equals(other);
 	}
 }

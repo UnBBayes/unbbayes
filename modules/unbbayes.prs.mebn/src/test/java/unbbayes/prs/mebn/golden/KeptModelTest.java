@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,11 +39,15 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn;
 
 /**
- * Every node of every example is deleted and put back (#4820): the model then has the same content, saves the same file and
- * gives the same answer as before.
+ * Nodes of every example are deleted and put back (#4820): the model then has the same content, saves the same file and gives
+ * the same answer as before. A Build deletes every node of the examples in {@link #ALL_NODES} and one of each kind of the
+ * others; the nightly Build ({@code -Dunbbayes.test.full=true}) does all of it on every example.
  */
 @RunWith(Parameterized.class)
 public class KeptModelTest {
+
+	/** Small examples that together have every kind of node. */
+	private static final List<String> ALL_NODES = Arrays.asList("StarTrek", "VehicleIdentification", "WineAndPizza");
 
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
@@ -63,12 +68,23 @@ public class KeptModelTest {
 		File kb = example.isNull("kb") || !example.has("kb") ? null : new File(GoldenCases.REPO, example.getString("kb"));
 		HeadlessMebn.Model loaded = HeadlessMebn.load(new File(GoldenCases.REPO, example.getString("model")), kb);
 		MultiEntityBayesianNetwork model = loaded.getMebn();
+		model.startTrackingChanges();
+		ModelController controller = new ModelController(model);
+		if (!Boolean.getBoolean("unbbayes.test.full") && !ALL_NODES.contains(example.getString("id"))) {
+			for (Node node : oneOfEachKind(model)) {
+				KeptModel before = KeptModel.of(model);
+				controller.delete(node);
+				before.again();
+				before.restore();
+				assertFalse("content after Undo of " + node.getName(), model.hasUnsavedChanges());
+			}
+			return;
+		}
 		Map<String, List<String>> entities = GoldenCases.entities(example);
 		String[] question = GoldenCases.questions(model, kb, entities, 1, 1).get(0);
 		String answer = ask(loaded, entities, question);
 		Saved file = save(model); // from here on the model counts as saved, so hasUnsavedChanges compares its content with now
 		List<Object> nodes = nodes(model);
-		ModelController controller = new ModelController(model);
 
 		// each node by itself: delete, undo, redo, undo. Saving is slow, so the file is compared for one node of each kind
 		Set<Class<?>> saved = new HashSet<Class<?>>();
@@ -111,6 +127,14 @@ public class KeptModelTest {
 		assertEquals(nodes, nodes(model));
 		assertSameFile("file at the end", file, save(model));
 		assertEquals("the answer to " + Arrays.toString(question), answer, ask(loaded, entities, question));
+	}
+
+	private static List<Node> oneOfEachKind(MultiEntityBayesianNetwork model) {
+		Map<Class<?>, Node> out = new LinkedHashMap<Class<?>, Node>();
+		for (Node node : deletable(model)) {
+			out.putIfAbsent(node.getClass(), node);
+		}
+		return new ArrayList<Node>(out.values());
 	}
 
 	/** @return the nodes of each MFrag that a person can delete */
