@@ -1399,7 +1399,7 @@ public class OWLAPICompatiblePROWL2IO
 
 	/**
 	 * Names the classes and properties with statements from which the text mode's reasoner draws no facts: equivalent classes,
-	 * conditions below a class,
+	 * conditions below a class, disjoint unions, equivalent data properties,
 	 * sub properties, transitive properties and property chains. Domains and ranges are missed too, but nearly every ontology has
 	 * them, so only the documentation says so (#4994).
 	 */
@@ -1413,6 +1413,11 @@ public class OWLAPICompatiblePROWL2IO
 		ontology.axioms(AxiomType.SUBCLASS_OF, Imports.INCLUDED)
 				.filter(axiom -> axiom.getSubClass().isAnonymous() && !axiom.getSuperClass().isAnonymous())
 				.forEach(axiom -> concerned.add(axiom.getSuperClass().asOWLClass()));
+		ontology.axioms(AxiomType.DISJOINT_UNION, Imports.INCLUDED) // a definition too
+				.forEach(axiom -> concerned.add(axiom.getOWLClass()));
+		ontology.axioms(AxiomType.EQUIVALENT_DATA_PROPERTIES, Imports.INCLUDED) // those of object properties are used
+				.filter(axiom -> axiom.properties().distinct().count() > 1)
+				.forEach(axiom -> axiom.properties().forEach(property -> concerned.add(property.asOWLDataProperty())));
 		ontology.axioms(AxiomType.SUB_OBJECT_PROPERTY, Imports.INCLUDED)
 				.filter(axiom -> !axiom.getSubProperty().equals(axiom.getSuperProperty()) && !axiom.getSubProperty().isOWLBottomObjectProperty())
 				.forEach(axiom -> concerned.add(axiom.getSuperProperty().getNamedProperty()));
@@ -1423,7 +1428,8 @@ public class OWLAPICompatiblePROWL2IO
 				.forEach(axiom -> concerned.add(axiom.getProperty().getNamedProperty()));
 		ontology.axioms(AxiomType.SUB_PROPERTY_CHAIN_OF, Imports.INCLUDED)
 				.forEach(axiom -> concerned.add(axiom.getSuperProperty().getNamedProperty()));
-		Set<String> names = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+		// in alphabetical order, and Owner and owner are two names
+		Set<String> names = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.<String>naturalOrder()));
 		for (OWLEntity entity : concerned) {
 			String iri = entity.getIRI().getIRIString();
 			// not OWL's own, such as the top properties, nor what PR-OWL's ontologies (pr-owl.owl, pr-owl2-decision.owl) say

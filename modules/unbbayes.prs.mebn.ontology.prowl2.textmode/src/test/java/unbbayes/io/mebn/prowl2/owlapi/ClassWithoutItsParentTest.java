@@ -110,6 +110,21 @@ public class ClassWithoutItsParentTest {
 		assertTrue(message, message.contains(" about Auto, Car, Driver, in, Owner, s, uses."));
 	}
 
+	/** A disjoint union, equivalent data properties, and two names that differ only in case (#4994). */
+	@Test(timeout = TIME_LIMIT)
+	public void theOtherRulesAreNamedToo() throws Exception {
+		open(classes("Vehicle", "Car", "Bike", "Owner") + properties("owner")
+				+ "<DisjointUnion><Class IRI=\"#Vehicle\"/><Class IRI=\"#Car\"/><Class IRI=\"#Bike\"/></DisjointUnion>\n"
+				+ "<Declaration><DataProperty IRI=\"#n\"/></Declaration>\n<Declaration><DataProperty IRI=\"#m\"/></Declaration>\n"
+				+ "<EquivalentDataProperties><DataProperty IRI=\"#n\"/><DataProperty IRI=\"#m\"/></EquivalentDataProperties>\n"
+				+ "<TransitiveObjectProperty><ObjectProperty IRI=\"#owner\"/></TransitiveObjectProperty>\n"
+				+ "<EquivalentClasses><Class IRI=\"#Owner\"/><Class IRI=\"#Car\"/></EquivalentClasses>\n");
+		int at = codes().indexOf(ReadingWarnings.FACTS_NOT_USED);
+		assertTrue(codes().toString(), at >= 0);
+		String message = io.getLoadWarnings().get(at).getMessage();
+		assertTrue(message, message.contains(" about Car, m, n, Owner, owner, Vehicle."));
+	}
+
 	/** No warning for what is used, for OWL's top property, or for domains and ranges, which nearly every ontology states. */
 	@Test(timeout = TIME_LIMIT)
 	public void otherStatementsGiveNoWarning() throws Exception {
