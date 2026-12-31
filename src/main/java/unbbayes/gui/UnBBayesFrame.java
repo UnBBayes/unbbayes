@@ -1158,7 +1158,7 @@ public class UnBBayesFrame extends JFrame {
 				chosen -> replacedFiles(window, chosen, formats == null ? window == null ? null : window.getIO() : formats.getChosen()));
 		chooser.setMultiSelectionEnabled(false);
 		// a folder is never taken as the file, so that opening one keeps the name in the box (#5133)
-		chooser.setFileSelectionMode(writesIntoFolder(window, formats == null ? null : formats.getChosen(), chooser.getCurrentDirectory())
+		chooser.setFileSelectionMode(writesIntoFolder(window, formats == null ? null : formats.getChosen())
 				? JFileChooser.FILES_AND_DIRECTORIES : JFileChooser.FILES_ONLY);
 		// chooser.setDialogTitle(dialogueTitle);
 
@@ -1189,17 +1189,18 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
-	 * Whether the format writes its files into a folder, as the MSBN plug-in does, so that <i>Save as</i> lets the user
-	 * choose one. Such a format says that the files that it writes to a folder are inside it
-	 * ({@link BaseIO#getFilesWritten(File, Graph)}).
+	 * Whether the format writes its files into a folder, as the MSBN plug-in's do, so that <i>Save as</i> lets the user
+	 * choose one. Such a format names no ending to save with.
 	 *
 	 * @param chosen the format chosen in the list of formats, or null for the window's own
-	 * @param folder any folder
 	 */
-	static boolean writesIntoFolder(UnBBayesModule window, BaseIO chosen, File folder) {
+	static boolean writesIntoFolder(UnBBayesModule window, BaseIO chosen) {
 		BaseIO writer = chosen != null || window == null ? chosen : window.getIO();
-		return writer != null && window != null && writer.getFilesWritten(folder, window.getPersistingGraph()).stream()
-				.anyMatch(file -> folder.equals(file.getParentFile()));
+		if (writer == null) {
+			return false;
+		}
+		String[] endings = writer.getSupportedFileExtensions(false);
+		return endings == null || endings.length == 0;
 	}
 
 	/**

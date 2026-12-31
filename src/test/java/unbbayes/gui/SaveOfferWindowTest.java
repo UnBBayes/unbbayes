@@ -31,6 +31,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import java.awt.event.ActionEvent;
 import java.util.Collections;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.swing.JList;
 import javax.swing.JTable;
@@ -44,6 +45,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.MainController;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
@@ -220,32 +222,125 @@ public class SaveOfferWindowTest {
 		assertEquals("The ontology is replaced", dialogs.get(dialogs.size() - 1));
 	}
 
-	/** A click on a folder and opening it keep the typed name, and Save writes into that folder (#5133). */
+	/** The offered name stays when a folder is opened, and the window and Recent files name the file there (#5133). */
 	@Test
-	public void openingAFolderKeepsTheNameInTheBox() throws Exception {
+	public void theOfferedNameIsSavedInTheOpenedFolder() throws Exception {
 		File inside = folder.newFolder("inside");
-		// UnBBayes's own look: the file window of the system's look is another one
-		LookAndFeel before = UIManager.getLookAndFeel();
-		SwingUtilities.invokeAndWait(FlatLightLaf::setup);
-		final String[] box = new String[1];
-		answers.add((Predicate<SaveFileChooser>) chooser -> {
+		answers.add(openAndSave(inside, chooser -> chooser.setSelectedFile(new File(folder.getRoot(), "offered.net"))));
+		Runnable recentFiles = ConfigurationsController.getInstance().getConfigurations().rememberPreviewFiles();
+
+		assertEquals("saved", null, saveInOurLook());
+
+		File saved = new File(inside, "offered.net");
+		assertEquals(Arrays.asList("window: plain"), dialogs);
+		assertEquals("plain", text(saved));
+		assertFalse(new File(folder.getRoot(), "offered.net").exists());
+		assertEquals(saved, window.getFile());
+		assertTrue(ConfigurationsController.getInstance().getConfigurations().getPreviewOpenFiles().contains(saved.toString()));
+		recentFiles.run(); // back to what it held
+	}
+
+	@Test
+	public void theTypedNameIsSavedInTheOpenedFolder() throws Exception {
+		File inside = folder.newFolder("inside");
+		answers.add(openAndSave(inside, chooser -> chooser.setTypedName("typed.net")));
+
+		assertEquals("saved", null, saveInOurLook());
+
+		assertEquals("plain", text(new File(inside, "typed.net")));
+	}
+
+	/** After another folder, another format changes the ending and keeps the name. */
+	@Test
+	public void anotherFormatChangesOnlyTheEndingInTheOpenedFolder() throws Exception {
+		keeping.endings = new String[] { "kept" };
+		File inside = folder.newFolder("inside");
+		answers.add(openAndSave(inside, chooser -> chooser.setTypedName("typed.net"),
+				chooser -> button(chooser, "keeping").doClick(0)));
+
+		assertEquals("saved", null, saveInOurLook());
+
+		assertEquals("keeping", text(new File(inside, "typed.kept")));
+	}
+
+	/** The question before a file is replaced looks in the new folder, and Cancel leaves the file there as it was. */
+	@Test
+	public void aFileOfThatNameInTheOpenedFolderIsAskedAbout() throws Exception {
+		File inside = folder.newFolder("inside");
+		File theirs = new File(inside, "typed.net");
+		Files.write(theirs.toPath(), "theirs".getBytes(StandardCharsets.UTF_8));
+		answers.add(openAndSave(inside, chooser -> chooser.setTypedName("typed.net")));
+		answers.add(1 /* Cancel */);
+
+		assertEquals("", saveInOurLook());
+
+		assertEquals("theirs", text(theirs));
+		assertEquals(dialogs.toString(), 2, dialogs.size());
+		assertTrue(dialogs.get(1), dialogs.get(1).contains("typed.net"));
+	}
+
+	/** A format that writes into a folder names no ending to save with, as the MSBN plug-in's: it can be given one. */
+	@Test
+	public void aFolderCanBeChosenOnlyForAFormatThatWritesIntoIt() {
+		assertFalse(UnBBayesFrame.writesIntoFolder(window, null));
+		assertFalse(UnBBayesFrame.writesIntoFolder(window, plain));
+		plain.endings = new String[0];
+		assertTrue(UnBBayesFrame.writesIntoFolder(window, plain));
+	}
+
+	/**
+	 * What a user does in the file window: give the name, click the folder, press Save, which opens the folder, do what
+	 * else is wanted there, and press Save.
+	 */
+	@SafeVarargs
+	private final Predicate<SaveFileChooser> openAndSave(File inside, Consumer<SaveFileChooser> name,
+			Consumer<SaveFileChooser>... there) {
+		final int[] ticks = { 0 };
+		return chooser -> {
 			if (!folder.getRoot().equals(chooser.getCurrentDirectory())) {
 				chooser.setCurrentDirectory(folder.getRoot()); // the window starts in the folder used last
 			}
 			if (!shows(chooser, inside)) {
-				return false; // the list of files fills in the background; the test's time limit ends the wait
+				if (++ticks[0] < 50) { // the list of files fills in the background: 5 seconds at most
+					return false;
+				}
+				dialogs.add("the folder was never listed");
+				chooser.cancelSelection();
+				return true;
 			}
-			chooser.setTypedName("other.net");
+			name.accept(chooser);
+			final String typed = chooser.getTypedName();
 			click(chooser, inside);
-			chooser.setCurrentDirectory(inside); // what the second click does
-			box[0] = chooser.getTypedName();
-			SwingUtilities.invokeLater(() -> ((BasicFileChooserUI) chooser.getUI()).getApproveSelectionAction()
-					.actionPerformed(new ActionEvent(chooser, ActionEvent.ACTION_PERFORMED, "save")));
+			SwingUtilities.invokeLater(() -> {
+				press(chooser);
+				if (!inside.equals(chooser.getCurrentDirectory()) || !typed.equals(chooser.getTypedName())) {
+					dialogs.add("after opening: " + chooser.getCurrentDirectory() + " with " + chooser.getTypedName());
+				} else {
+					for (Consumer<SaveFileChooser> more : there) {
+						more.accept(chooser);
+					}
+					press(chooser);
+				}
+				if (chooser.isShowing()) {
+					chooser.cancelSelection(); // nothing was saved: close the window
+				}
+			});
 			return true;
-		});
+		};
+	}
 
+	/** The Save button, or Enter. */
+	private static void press(SaveFileChooser chooser) {
+		((BasicFileChooserUI) chooser.getUI()).getApproveSelectionAction()
+				.actionPerformed(new ActionEvent(chooser, ActionEvent.ACTION_PERFORMED, "save"));
+	}
+
+	/** Save as, with UnBBayes's own look: the file window of the system's look is another one. */
+	private String saveInOurLook() throws Exception {
+		LookAndFeel before = UIManager.getLookAndFeel();
+		SwingUtilities.invokeAndWait(FlatLightLaf::setup);
 		try {
-			assertEquals("saved", null, save(true));
+			return save(true);
 		} finally {
 			SwingUtilities.invokeAndWait(() -> {
 				try {
@@ -255,26 +350,8 @@ public class SaveOfferWindowTest {
 				}
 			});
 		}
-
-		assertEquals("other.net", box[0]);
-		assertEquals(Arrays.asList("window: plain"), dialogs);
-		assertEquals("plain", text(new File(inside, "other.net")));
 	}
 
-	/** A format that writes into a folder, as the MSBN plug-in's does, can still be given one. */
-	@Test
-	public void aFolderCanBeChosenOnlyForAFormatThatWritesIntoIt() {
-		File target = folder.getRoot();
-		assertFalse(UnBBayesFrame.writesIntoFolder(window, null, target));
-		assertTrue(UnBBayesFrame.writesIntoFolder(window, new Plain() {
-			@Override
-			public List<File> getFilesWritten(File output, Graph graph) {
-				return Collections.singletonList(new File(output, "section.net"));
-			}
-		}, target));
-	}
-
-	/** The files stand in a list, or in a table in the view with details. */
 	private static boolean shows(Container chooser, File file) {
 		JList<?> list = find(chooser, JList.class);
 		if (list != null) {
@@ -324,19 +401,7 @@ public class SaveOfferWindowTest {
 		tell.setAccessible(true);
 		final String[] problem = new String[1];
 		final List<Window> answered = new ArrayList<Window>();
-		final long limit = System.currentTimeMillis() + 30000;
-		final Timer user = new Timer(100, event -> {
-			if (System.currentTimeMillis() < limit) {
-				answer(answered);
-				return;
-			}
-			for (Window dialog : Window.getWindows()) {
-				if (dialog instanceof JDialog && dialog.isShowing()) {
-					dialogs.add("still open after the time limit: " + ((JDialog) dialog).getTitle());
-					dialog.dispose(); // fails the test instead of waiting forever (#5130)
-				}
-			}
-		});
+		final Timer user = new Timer(100, event -> answer(answered));
 		SwingUtilities.invokeAndWait(() -> {
 			user.start();
 			try {
@@ -456,6 +521,8 @@ public class SaveOfferWindowTest {
 			return question;
 		}
 
+		String[] endings = { "net", "extra" };
+
 		/** A second file of each model, as an ontology is. */
 		@Override
 		public List<File> getFilesWritten(File output, Graph graph) {
@@ -487,12 +554,12 @@ public class SaveOfferWindowTest {
 
 		@Override
 		public boolean supports(File file, boolean isLoadOnly) {
-			return file.getName().endsWith(".net") || file.getName().endsWith(".extra");
+			return Arrays.stream(endings).anyMatch(ending -> file.getName().endsWith("." + ending));
 		}
 
 		@Override
 		public String[] getSupportedFileExtensions(boolean isLoadOnly) {
-			return new String[] { "net", "extra" };
+			return endings;
 		}
 
 		@Override
