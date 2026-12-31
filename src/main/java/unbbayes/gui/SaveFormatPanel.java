@@ -200,6 +200,11 @@ class SaveFormatPanel extends JScrollPane {
 		return files.getText();
 	}
 
+	/** @return the sentence about the files, as a screen reader gets it */
+	String filesSaid() {
+		return files.getAccessibleContext().getAccessibleName();
+	}
+
 	/** Paints the chosen row and fits the sentence about the files and the box to the format. */
 	private void update(boolean byTheUser) {
 		BaseIO chosen = getChosen();
@@ -218,8 +223,11 @@ class SaveFormatPanel extends JScrollPane {
 		}
 		// HTML, so that a long sentence wraps as the box's does
 		files.setText(written.size() < 2 ? " " : "<html><body style='width:" + scaled(WIDTH * 2 / 3) + "px'>" + escape(text));
+		// a screen reader gets the sentence, not the markup
+		files.getAccessibleContext().setAccessibleName(text.trim());
 		String option = chosen.getSaveOption(graph);
 		box.setText(option == null ? " " : "<html><body style='width:" + scaled(WIDTH * 2 / 3) + "px'>" + escape(option));
+		box.getAccessibleContext().setAccessibleName(option == null ? "" : option);
 		box.setVisible(option != null);
 		repaint();
 		if (byTheUser) {

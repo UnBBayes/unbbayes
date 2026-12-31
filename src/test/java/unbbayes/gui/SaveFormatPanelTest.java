@@ -84,6 +84,7 @@ public class SaveFormatPanelTest {
 		};
 		String text = panel(delegator(three, three, other)).filesText();
 		assertTrue(text, text.contains(".ubf, .owl") && text.contains(".repository"));
+		assertTrue("no markup is read out", !panel(delegator(three, three, other)).filesSaid().contains("<"));
 		assertEquals("one file says nothing", " ", panel(delegator(one, one, other)).filesText());
 	}
 
