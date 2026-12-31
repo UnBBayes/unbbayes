@@ -99,7 +99,7 @@ public class FileEvidenceInWindowTest {
 				awaitLine(time);
 			}
 		} finally {
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 		}
 	}
 
