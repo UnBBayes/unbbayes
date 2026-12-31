@@ -134,9 +134,33 @@ public class LearningTabTest {
 
 			from.getHeadingAction(null).actionPerformed(null);
 
-			assertEquals("Learn the network", ((AbstractButton) find(module[0].getPage(), "act")).getText());
+			AbstractButton act = (AbstractButton) find(module[0].getPage(), "act");
+			assertEquals("Learn the network", act.getText());
+			assertNotNull("edited choices alone take no link away", from.getHeadingAction(null));
+			act.doClick();
+		});
+
+		PanelSection[] first = new PanelSection[1];
+		SwingUtilities.invokeAndWait(() -> first[0] = ((NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
+				.filter(window -> window instanceof NetworkWindow && name.equals(window.getTitle())).findFirst().get())
+						.getPanelSection());
+		boolean[] learned = new boolean[1];
+		for (long end = System.currentTimeMillis() + 20000; !learned[0] && System.currentTimeMillis() < end; Thread.sleep(50)) {
+			SwingUtilities.invokeAndWait(() -> {
+				AbstractButton act = (AbstractButton) find(module[0].getPage(), "act");
+				learned[0] = "Open the network".equals(act.getText());
+			});
+		}
+
+		SwingUtilities.invokeAndWait(() -> {
+			assertNull("it would lead to the choices of the newer network", first[0].getHeadingAction(null));
+			((AbstractButton) find(module[0].getPage(), "act")).doClick();
+			PanelSection second = ((NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
+					.filter(window -> window instanceof NetworkWindow && (name + " 2").equals(window.getTitle()))
+					.findFirst().get()).getPanelSection();
+			assertNotNull(second.getHeadingAction(null));
 			module[0].dispose();
-			assertNull("no steps to go back to", from.getHeadingAction(null));
+			assertNull("no steps to go back to", second.getHeadingAction(null));
 		});
 	}
 

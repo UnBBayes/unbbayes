@@ -59,8 +59,8 @@ public class LearnedFrom implements PanelSection {
 		content.add(line);
 	}
 
-	/** The steps with these choices are gone, so there is nothing to go back to. */
-	public void taskEnded() {
+	/** The choices that led to this network are gone, so there is nothing to go back to. */
+	public void linkGone() {
 		again = null;
 	}
 
