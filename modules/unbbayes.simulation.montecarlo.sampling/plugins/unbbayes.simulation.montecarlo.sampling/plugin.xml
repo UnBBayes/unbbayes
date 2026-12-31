@@ -4,7 +4,7 @@
 <plugin id="unbbayes.simulation.montecarlo.sampling" version="1.2.1">
     <requires>
         <!-- core 4.38.64 or later draws the .svg icon below (UnBBayesFrame loads it with SvgIcons.fromUrl; #1807) -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <runtime>
      	<library type="resources" path="icons/" id="icons">

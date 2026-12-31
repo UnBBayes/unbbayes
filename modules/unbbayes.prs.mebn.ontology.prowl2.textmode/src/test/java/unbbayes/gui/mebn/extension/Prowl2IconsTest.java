@@ -49,7 +49,7 @@ public class Prowl2IconsTest {
 			}
 		}
 		assertTrue("plugin.xml imports the core", core != null);
-		assertEquals("4.50.0", core.getAttribute("plugin-version"));
+		assertEquals("5.0.0", core.getAttribute("plugin-version"));
 		assertEquals("compatible", core.getAttribute("match"));
 	}
 

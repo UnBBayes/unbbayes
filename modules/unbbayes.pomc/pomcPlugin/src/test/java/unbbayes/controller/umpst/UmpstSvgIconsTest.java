@@ -88,7 +88,7 @@ public class UmpstSvgIconsTest {
 		assertTrue("drawn in currentColor", new String(Files.readAllBytes(svg.toPath()),
 				StandardCharsets.UTF_8).contains("stroke=\"currentColor\""));
 		// SvgIcons.fromUrl, SvgIcons.lucide and svgOrBitmap first shipped together in core 4.38.64
-		assertTrue(xml.contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"4.38.64\" match=\"greater-or-equal\"/>"));
+		assertTrue(xml.contains("<import plugin-id=\"unbbayes.util.extension.core\" plugin-version=\"5.0.0\" match=\"compatible\"/>"));
 	}
 
 	/**
