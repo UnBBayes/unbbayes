@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import unbbayes.controller.mebn.KeptElements;
+import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.mebn.NodeNumber;
 import java.io.File;
 import java.io.IOException;
@@ -1023,7 +1024,7 @@ public class MEBNEditor extends JPanel {
 				String said = withObservations(words.get("deleted", name), observationsOf(Collections.singleton(node)));
 				canvas.quietly(() -> {
 					MEBNEditor.this.open(node);
-					remove(Collections.singletonList(node), words.get("stepDeletion", name), said);
+					remove(Collections.singletonList(node), words.get("stepDeletion", shortName(node)), said);
 				});
 			}
 		}
@@ -1715,7 +1716,7 @@ public class MEBNEditor extends JPanel {
 				status.setText(said);
 				return;
 			}
-			String step = changed.size() == 1 ? words.get("stepColour", canvas.shortName(changed.get(0)))
+			String step = changed.size() == 1 ? words.get("stepColour", shortName(changed.get(0)))
 					: words.get("stepColours", changed.size());
 			canvas.addStep(new ChangeStep(step, said, changed, () -> paint(changed, before), () -> paint(changed, after), MEBNEditor.this::restored));
 			controller.editedByStep();
@@ -1813,7 +1814,7 @@ public class MEBNEditor extends JPanel {
 		flushDescription();
 		String before = descriptionOf(element);
 		String[] after = new String[1];
-		String name = element instanceof Node ? canvas.shortName((Node) element) : RenameField.nameOf(element);
+		String name = element instanceof Node ? shortName((Node) element) : RenameField.nameOf(element);
 		ChangeStep step = new ChangeStep(words.get("stepDescription", name), null, element,
 				() -> EditorController.setDescription(element, before), () -> EditorController.setDescription(element, after[0]),
 				this::restored);
@@ -2892,12 +2893,21 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** @return a node's name without arguments; a context node has only an internal one, so its text on the canvas */
+	private String shortName(Node node) {
+		Part part = Part.of(node);
+		String label = Part.label(node, words);
+		int arguments = label.indexOf('(');
+		return part == Part.RESIDENT || part == Part.INPUT ? arguments < 0 ? label : label.substring(0, arguments)
+				: part == Part.VARIABLE ? node.getName() : label;
+	}
+
 	/** Adds a node, which is one step of <i>Undo</i>. */
 	private Node insert(Part kind, double x, double y) throws MFragDoesNotExistException {
 		boolean forGood = controller.isEditedForGood();
 		Node added = create(kind, x, y);
 		String name = kind == Part.INPUT ? words.get("stepNewInput")
-				: kind == Part.CONTEXT ? words.get("stepNewContext") : words.get("stepNewNode", Part.label(added, words));
+				: kind == Part.CONTEXT ? words.get("stepNewContext") : words.get("stepNewNode", shortName(added));
 		addedStep(Collections.singletonList(added), name, addedText(kind, added), forGood);
 		return added;
 	}
@@ -3055,7 +3065,7 @@ public class MEBNEditor extends JPanel {
 		}
 		canvas.update();
 		String said = words.get("arcAdded", Part.label(from, words), Part.label(to, words));
-		addedStep(Collections.singletonList(arc), words.get("stepArc", Part.label(from, words), Part.label(to, words)), said, forGood);
+		addedStep(Collections.singletonList(arc), words.get("stepArc", shortName(from), shortName(to)), said, forGood);
 		selectOnCanvas(to); // the arc changes the child: its table has another parent
 		canvas.offerUndo(said);
 	}
@@ -3091,9 +3101,9 @@ public class MEBNEditor extends JPanel {
 		String step = cut ? cutName
 				: elements.size() > 1 ? words.get("stepDeletionMany", elements.size())
 						: elements.get(0) instanceof Edge ? words.get("stepDeletionArc",
-								Part.label(((Edge) elements.get(0)).getOriginNode(), words),
-								Part.label(((Edge) elements.get(0)).getDestinationNode(), words))
-								: words.get("stepDeletion", name);
+								shortName(((Edge) elements.get(0)).getOriginNode()),
+								shortName(((Edge) elements.get(0)).getDestinationNode()))
+								: words.get("stepDeletion", shortName((Node) elements.get(0)));
 		String said = cut ? cutSaid
 				: elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size());
 		remove(elements, step, withObservations(said, observationsOf(elements)));
@@ -3107,12 +3117,14 @@ public class MEBNEditor extends JPanel {
 	private String deletionQuestion(String opening, Collection<?> elements, boolean cut) {
 		String lost = lossOf(elements, cut);
 		String formulas = FormulaQuestion.about(elements); // arcs aren't in formulas
-		if (lost == null) {
+		// a plug-in's node always asks: it can't be put back, and the list of steps goes with it
+		Object plugin = elements.stream().filter(one -> one instanceof IPluginNode).findFirst().orElse(null);
+		if (lost == null && plugin == null) {
 			return formulas;
 		}
-		boolean step = KeptElements.keep(controller.getModel(), elements).isRestorable();
-		return opening + "\n" + lost + "\n" + words.get(step ? "undoBringsBack" : "cantUndo")
-				+ (formulas == null ? "" : "\n\n" + formulas);
+		String end = plugin == null ? words.get("undoBringsBack")
+				: words.get("cantUndoPlugin", Part.label((Node) plugin, words));
+		return opening + (lost == null ? "" : "\n" + lost) + "\n" + end + (formulas == null ? "" : "\n\n" + formulas);
 	}
 
 	/**
@@ -3218,7 +3230,7 @@ public class MEBNEditor extends JPanel {
 		NodeClipboard copied = new NodeClipboard(controller.getCurrentMFrag(), nodes, canvas::centreOf);
 		String said = nodes.size() == 1 ? words.get(cut ? "cut" : "copied", name)
 				: words.get(cut ? "cutMany" : "copiedMany", nodes.size());
-		String step = nodes.size() == 1 ? words.get("stepCut", name) : words.get("stepCutMany", nodes.size());
+		String step = nodes.size() == 1 ? words.get("stepCut", shortName(nodes.get(0))) : words.get("stepCutMany", nodes.size());
 		if (cut && !deleteFromCanvas(shapes, true, step, said)) {
 			return; // the user said no: the clipboard keeps what it had
 		}
@@ -4302,14 +4314,6 @@ public class MEBNEditor extends JPanel {
 			return words.get("moveOne", name.length() <= most ? name : name.substring(0, most - 1) + "\u2026");
 		}
 
-		/** @return a node's name without arguments; a context node has only an internal one, so its text on the canvas */
-		private String shortName(Node node) {
-			Part part = Part.of(node);
-			String label = Part.label(node, words);
-			int arguments = label.indexOf('(');
-			return part == Part.RESIDENT || part == Part.INPUT ? arguments < 0 ? label : label.substring(0, arguments)
-					: part == Part.VARIABLE ? node.getName() : label;
-		}
 
 		/** @return where every node of the MFrag is, on the canvas and in the model */
 		private Map<Node, Spot> spots() {

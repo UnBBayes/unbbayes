@@ -318,6 +318,23 @@ public class ChangeStepTest {
 		assertTrue(child.getResidentNodeFatherList().contains(parent));
 	}
 
+	/** A plug-in's node can't be put back: it asks even when nothing else is lost. */
+	@Test
+	public void aPlugInNodeAlwaysAsks() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		ResidentNode plugin = new DecisionModelOpensInClassicEditorTest.ClassicOnlyNode("Go", mfrag);
+		List<String> asked = new ArrayList<>();
+		on(() -> {
+			mfrag.addResidentNode(plugin);
+			editor.setConfirm(question -> !asked.add(question)); // Cancel: the stand-in can't be drawn
+			editor.getModelTree().getCommands().delete(plugin);
+		});
+		assertTrue(asked.toString(), asked.get(0).endsWith("This can't be undone, because Go() is a plug-in's node.")
+				|| asked.get(0).endsWith("This can't be undone, because Go is a plug-in's node."));
+		assertTrue(mfrag.getResidentNodeList().contains(plugin));
+	}
+
 	/** A step that fails half way leaves a model that no other step fits. */
 	@Test
 	public void aStepThatFailsEmptiesTheList() throws Exception {
@@ -331,7 +348,7 @@ public class ChangeStepTest {
 		on(() -> {
 		});
 		assertFalse(editor.getCanvas().canUndo() || editor.getCanvas().canRedo());
-		assertTrue(said(), said().startsWith("The change couldn't be taken back"));
+		assertTrue(said(), said().startsWith("The change was only partly undone or redone"));
 	}
 
 	/** A node with states, one with named states where there is one. */
