@@ -94,6 +94,21 @@ public class VariablesStepTest {
 	}
 
 	@Test
+	public void withMoreStatesThanThePanelListsTheSentenceStandsAboveThem() throws Exception {
+		StringBuilder file = new StringBuilder("many\n");
+		for (int i = 0; i < 13; i++) {
+			file.append("s").append(i).append('\n');
+		}
+		read(file.toString());
+		VariablesStep step = step();
+		sentence(step, 0); // selects the column
+
+		java.awt.Component note = find(step.component(), "variableNote");
+
+		assertEquals("right after the name", 1, note.getParent().getComponentZOrder(note));
+	}
+
+	@Test
 	public void aColumnThatCannotBeUsedIsOffAndSaysWhy() throws Exception {
 		read("empty,smoker\n?,yes\n?,no\n");
 		VariablesStep step = step();

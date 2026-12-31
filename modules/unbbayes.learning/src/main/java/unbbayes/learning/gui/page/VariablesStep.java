@@ -469,23 +469,19 @@ public class VariablesStep implements LearningStep {
 			name.putClientProperty("html.disable", Boolean.TRUE);
 			name.setFont(base.deriveFont(Font.BOLD, base.getSize2D() + 2f));
 			side.add(name);
+			// with more states than the panel lists, the sentence below them would be out of view
+			boolean above = column.states.size() > STATES_IN_PANEL;
+			if (above) {
+				addSentence(column);
+			}
 			for (int s = 0; s < Math.min(STATES_IN_PANEL, column.states.size()); s++) {
 				side.add(new StateLine(column, s));
 			}
 			if (column.states.size() > STATES_IN_PANEL) {
 				side.add(new JLabel(MessageFormat.format(words.getString("andMore"), column.states.size() - STATES_IN_PANEL)));
 			}
-			if (column.note != null) {
-				LearnStep.Text note = new LearnStep.Text();
-				note.setName("variableNote");
-				note.setText(column.note);
-				side.add(note);
-			}
-			if (column.next != null) {
-				LearnStep.Text next = new LearnStep.Text();
-				next.setText(column.next);
-				next.setForeground(CanvasPalette.current().mutedText());
-				side.add(next);
+			if (!above) {
+				addSentence(column);
 			}
 		}
 		Column selected = row >= 0 && row < columns.size() ? columns.get(row) : null;
@@ -494,6 +490,22 @@ public class VariablesStep implements LearningStep {
 		under.setVisible(!wide && !under.getText().isEmpty());
 		side.revalidate();
 		side.repaint();
+	}
+
+	/** The column's sentence in the panel, and what to do about it. */
+	private void addSentence(Column column) {
+		if (column.note != null) {
+			LearnStep.Text note = new LearnStep.Text();
+			note.setName("variableNote");
+			note.setText(column.note);
+			side.add(note);
+		}
+		if (column.next != null) {
+			LearnStep.Text next = new LearnStep.Text();
+			next.setText(column.next);
+			next.setForeground(CanvasPalette.current().mutedText());
+			side.add(next);
+		}
 	}
 
 	private void style() {
