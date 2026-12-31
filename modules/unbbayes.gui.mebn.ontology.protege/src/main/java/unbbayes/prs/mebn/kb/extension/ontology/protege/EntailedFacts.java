@@ -45,7 +45,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
  * <li>One test for each fact that is left: it follows only if the ontology together with its opposite contradicts itself.</li>
  * </ol>
  */
-final class EntailedFacts {
+public final class EntailedFacts {
 
 	/** What is known about each ontology that a reasoner has read. HermiT makes a new {@link DLOntology} when it reads changes. */
 	private static final Map<DLOntology, EntailedFacts> KNOWN = Collections.synchronizedMap(new WeakHashMap<DLOntology, EntailedFacts>());
@@ -66,7 +66,7 @@ final class EntailedFacts {
 	 * @return the named individuals that have to be members of the class, or null if this class can't say
 	 * @throws RuntimeException if the ontology contradicts itself; the caller then leaves its whole question to the reasoner
 	 */
-	static Set<OWLNamedIndividual> membersOf(OWLClass type, OWLReasoner reasoner) {
+	public static Set<OWLNamedIndividual> membersOf(OWLClass type, OWLReasoner reasoner) {
 		if (!(reasoner instanceof Reasoner) || type.isOWLThing() || type.isOWLNothing()) {
 			return null;
 		}
