@@ -701,20 +701,13 @@
 		    <!-- Using managed version from parent project -->
 	    </dependency>
 
-		<!-- Tools for statistical and machine learning applications -->
-		<!-- http://mvnrepository.com/artifact/cc.mallet/mallet -->
-		<!-- This is for supporting Dirichlet distribution in com.bbn.bn.inference.IterativeSecondOrderJunctionTreeAlgorithm -->
-		<!-- Note: IterativeSecondOrderJunctionTreeAlgorithm is a prototype version 
-		and it will eventually be migrated to different dependency (e.g. UnBBayes),
-		so this dependency will be eventually removed from this pom
-		(there's no need to declare a managed version in parent project) -->
+		<!-- The plug-in loader (org.java.plugin) logs with it. It came with Mallet until #5008; same version as then. -->
 		<dependency>
-		    <groupId>cc.mallet</groupId>
-		    <artifactId>mallet</artifactId>
-		    <version>2.0.8</version>
+		    <groupId>commons-logging</groupId>
+		    <artifactId>commons-logging</artifactId>
+		    <version>1.1.1</version>
 		</dependency>
-		
-		
+
 		<!-- read csv files -->
 		<dependency>
 		    <groupId>org.apache.commons</groupId>

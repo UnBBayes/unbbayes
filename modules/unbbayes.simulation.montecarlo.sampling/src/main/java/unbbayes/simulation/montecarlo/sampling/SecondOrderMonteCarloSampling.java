@@ -1,5 +1,7 @@
 package unbbayes.simulation.montecarlo.sampling;
 
+import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -243,6 +245,10 @@ public class SecondOrderMonteCarloSampling extends MatrixMonteCarloSampling {
 				
 				alphas[state] = (getInitialVirtualCounts() + countTable.getValue(coord)) * getVirtualCountsMultiplier();
 				
+			}
+			if (Arrays.stream(alphas).allMatch(alpha -> alpha == 0)) {
+				// every draw would give the states the same probability, and the answer would look certain (#5008)
+				throw new IllegalStateException(IterativeSecondOrderJunctionTreeAlgorithm.noCountsMessage(node.getName()));
 			}
 			
 			dirichlet = new DirichletSampler(alphas);

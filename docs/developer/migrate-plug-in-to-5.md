@@ -219,6 +219,10 @@ Old names that had a replacement also go. None of the plug-ins here used them; t
 | `unbbayes.util.XalanIndentNumberBugFixer` | nothing: Java's own XML transformer takes `indent-number` ([#5009](https://github.com/UnBBayes/unbbayes/issues/5009)) |
 | `DirichletSampler(double[], boolean)`, `getDirichlet`, `setDirichlet`, which used Mallet's `Dirichlet` | `new DirichletSampler(alphas)`; `sample(random)` draws with a generator of yours ([#5008](https://github.com/UnBBayes/unbbayes/issues/5008)) |
 
+**The core brings no Mallet any more,** nor the jars that came with it (BeanShell, JGraphT, JWNL, Trove, MTJ, JDOM,
+netlib-java, ARPACK and JUnit 4.10). If your plug-in uses one of them, declare it in your own `pom.xml`
+([#5008](https://github.com/UnBBayes/unbbayes/issues/5008)).
+
 **The core brings no Xalan any more.** If your plug-in uses `org.apache.xalan` or `org.apache.xpath`, declare Xalan in your
 own `pom.xml` and pack it with the plug-in.
 

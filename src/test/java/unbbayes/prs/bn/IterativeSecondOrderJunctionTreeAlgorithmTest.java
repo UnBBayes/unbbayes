@@ -1,5 +1,6 @@
 package unbbayes.prs.bn;
 
+import static org.junit.Assert.fail;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -19,6 +20,8 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.prs.bn.resources.BnResources;
+import unbbayes.util.ResourceController;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
@@ -61,6 +64,54 @@ public class IterativeSecondOrderJunctionTreeAlgorithmTest {
 	 */
 	@After
 	public void tearDown() throws Exception {
+	}
+
+	/** A &rarr; nothing: one node with these counts, propagated without virtual counts. */
+	private static IterativeSecondOrderJunctionTreeAlgorithm withCounts(float yes, float no) {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("one");
+		ProbabilisticNode a = new ProbabilisticNode();
+		a.setName("A");
+		a.appendState("yes");
+		a.appendState("no");
+		a.getProbabilityFunction().addVariable(a);
+		a.getProbabilityFunction().setValues(new float[] { .5f, .5f });
+		a.initMarginalList();
+		net.addNode(a);
+		PotentialTable counts = (PotentialTable) a.getProbabilityFunction().clone();
+		counts.setValues(new float[] { yes, no });
+		net.addProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + "A", counts);
+		IterativeSecondOrderJunctionTreeAlgorithm algorithm = new IterativeSecondOrderJunctionTreeAlgorithm();
+		algorithm.setNet(net);
+		algorithm.setInitialVirtualCounts(0);
+		return algorithm;
+	}
+
+	/** With virtual counts of 0, a column without counts says nothing: no result instead of one that looks certain. */
+	@Test
+	public void aColumnWithoutCountsIsRefused() {
+		try {
+			IterativeSecondOrderJunctionTreeAlgorithm algorithm = withCounts(0, 0);
+			algorithm.run();
+			algorithm.propagate();
+			fail("nothing says how likely the states are");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("\"A\""));
+		}
+	}
+
+	/** A finding on a state that was never counted: no table allows it, so there are no means to show. */
+	@Test
+	public void evidenceThatNoSampleAllowsIsRefused() {
+		IterativeSecondOrderJunctionTreeAlgorithm algorithm = withCounts(5, 0);
+		algorithm.run();
+		((ProbabilisticNode) ((ProbabilisticNetwork) algorithm.getNet()).getNode("A")).addFinding(1);
+		try {
+			algorithm.propagate();
+			fail("no sample allows the evidence");
+		} catch (IllegalStateException e) {
+			assertEquals(ResourceController.newInstance().getBundle(BnResources.class.getName())
+					.getString("secondOrderNoSample"), e.getMessage());
+		}
 	}
 
 	/**
