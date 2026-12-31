@@ -137,8 +137,12 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		mebn.getDomainResidentNodes().forEach(node -> node.getRandomVariableFindingList()
 				.removeIf(one -> Arrays.stream(one.getArguments())
 						.anyMatch(argument -> deleted.contains(argument) && !argument.getInstanceOf().getInstanceList().contains(argument))));
-		reasoner.flush();
 		setDefaultMEBN(mebn);
+		if (!deleted.isEmpty()) {
+			// Undo may have brought one back: write the observations before the flush, so that the next question sees them all
+			mebn.getDomainResidentNodes().forEach(node -> node.getRandomVariableFindingList().forEach(this::insertRandomVariableFinding));
+		}
+		reasoner.flush();
 		setIsToResetCache(true); // or a renamed or deleted individual is still found in what was read before
 		resetCache();
 	}
