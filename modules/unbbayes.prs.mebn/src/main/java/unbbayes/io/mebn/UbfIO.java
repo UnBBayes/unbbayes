@@ -915,8 +915,9 @@ public class UbfIO implements MebnIO {
 	public static void refuseNumbers(MultiEntityBayesianNetwork mebn) throws IOException {
 		List<String> names = NumberLines.numbers(mebn);
 		if (!names.isEmpty()) {
-			throw new IOException(MessageFormat.format(unbbayes.util.ResourceController.newInstance().getBundle(
-					unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("NumbersNotSaved"), String.join(", ", names)));
+			throw new unbbayes.io.SaveRefusedException(MessageFormat.format(unbbayes.util.ResourceController.newInstance().getBundle(
+					unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("NumbersNotSaved"), String.join(", ", names)),
+					UbfIO.class);
 		}
 	}
 

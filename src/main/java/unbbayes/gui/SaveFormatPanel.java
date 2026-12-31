@@ -145,6 +145,17 @@ class SaveFormatPanel extends JScrollPane {
 		update(false);
 	}
 
+	/** Chooses the format of this class, if it is listed. */
+	void choose(Class<? extends BaseIO> format) {
+		for (int i = 0; i < formats.size(); i++) {
+			if (formats.get(i).getClass() == format) {
+				buttons.get(i).setSelected(true);
+				update(false);
+				return;
+			}
+		}
+	}
+
 	/** As wide as the panel, so that lines wrap, and as tall as it needs, so that the panel scrolls. */
 	private static class Body extends JPanel implements Scrollable {
 
