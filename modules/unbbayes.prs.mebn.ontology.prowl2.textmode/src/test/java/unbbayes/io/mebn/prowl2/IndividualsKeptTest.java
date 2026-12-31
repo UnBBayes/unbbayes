@@ -6,6 +6,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
 import java.util.Set;
@@ -167,6 +168,17 @@ public class IndividualsKeptTest {
 						after.stream().noneMatch(one -> one.endsWith(": Rpt1")));
 			}
 		}
+	}
+
+	@Test
+	public void anAnswerThatNamesOnlyWhatIsThereIsStillSaved() throws Exception {
+		File owl = new File(ubf.getParentFile(), "VehicleIdentification.owl");
+		assertTrue(!new String(Files.readAllBytes(owl.toPath()), StandardCharsets.UTF_8).contains("SSBN_ObjectType__Obj1"));
+		ask();
+
+		UbfIO2Simple.getInstance().saveMebn(ubf, model);
+
+		assertTrue(new String(Files.readAllBytes(owl.toPath()), StandardCharsets.UTF_8).contains("SSBN_ObjectType__Obj1"));
 	}
 
 	/** Renaming an entity, an MFrag and a node is there after opening, too. */
