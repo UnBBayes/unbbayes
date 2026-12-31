@@ -82,6 +82,63 @@ public class WriterByNetworkTest {
 		}
 	}
 
+	@Test
+	public void saveKeepsTheFormatThatTheUserChose() throws IOException {
+		Writer other = new Writer(false, false);
+		FileExtensionIODelegator two = new FileExtensionIODelegator() {
+			{
+				setDelegators(new ArrayList<BaseIO>(Arrays.asList(usual, other)));
+			}
+		};
+		File chosen = new File("chosen.net");
+		two.savedBy(chosen, other); // as after the list Format
+		assertEquals(other, two.getPresentFormat(chosen));
+		two.setKeepingFormat(true); // a plain Save
+		two.save(chosen, plain);
+		assertEquals("no question", Arrays.asList((Graph) plain), other.saved);
+		assertTrue(usual.saved.isEmpty());
+		two.setKeepingFormat(false); // a file was chosen, the same one or another
+		try {
+			two.save(chosen, plain);
+			throw new AssertionError("saved without asking");
+		} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException asked) {
+			assertEquals(2, asked.getIOs().size());
+		}
+	}
+
+	/** A file that was opened in this run is saved in the format that read it. */
+	@Test
+	public void theFormatThatReadTheFileIsThePresentOne() {
+		File opened = new File("opened.net");
+		ReaderChoices.used(opened, tree.getReaderId());
+		assertEquals(tree, delegator.getPresentFormat(opened));
+	}
+
+	/** A reader that was picked by the file's content is recorded by the delegator alone. */
+	@Test
+	public void theFormatPickedByContentIsThePresentOneToo() throws Exception {
+		File read = File.createTempFile("content", ".net");
+		read.deleteOnExit();
+		final Writer knows = new Writer(false, false) {
+			@Override
+			public boolean recognises(File file) {
+				return true;
+			}
+
+			@Override
+			public Graph load(File input) {
+				return plain;
+			}
+		};
+		FileExtensionIODelegator two = new FileExtensionIODelegator() {
+			{
+				setDelegators(new ArrayList<BaseIO>(Arrays.asList(usual, knows)));
+			}
+		};
+		two.load(read);
+		assertEquals(knows, two.getPresentFormat(read));
+	}
+
 	private static class Writer extends NetIO {
 		final List<Graph> saved = new ArrayList<Graph>();
 		private final boolean keeps;
