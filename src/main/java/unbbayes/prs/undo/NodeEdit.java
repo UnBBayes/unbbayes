@@ -184,7 +184,11 @@ public class NodeEdit extends AbstractUndoableEdit {
 				}
 			}
 			// now every table has the saved size again: put the saved values back
-			tables.restore();
+			tables.restoreTables();
+			if (countBefore != states.size()) {
+				// only then were the continuous children started again (#4974)
+				tables.restoreDistributions();
+			}
 		}
 	}
 

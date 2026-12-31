@@ -184,6 +184,77 @@ public class ContinuousUndoTest {
 		}
 	}
 
+	/** A typed number is no step yet, so undoing and redoing another edit of a node leaves it. */
+	@Test
+	public void anotherEditOfAParentLeavesTypedNumbers() {
+		Node parent = parents.get(0);
+		NodeEdit.State state = NodeEdit.capture(net, parent);
+		parent.setDescription("changed");
+		NodeEdit edit = NodeEdit.between(state, "description", null, () -> { });
+		child.getCnNormalDistribution().setMean(42, 0);
+		String typed = numbers(child);
+		edit.undo();
+		assertEquals(typed, numbers(child));
+		edit.redo();
+		assertEquals(typed, numbers(child));
+	}
+
+	/** Nor does removing a node that was added, and adding it again. */
+	@Test
+	public void anAddedNodeKeepsTypedNumbers() {
+		ContinuousNode added = new ContinuousNode();
+		added.setName("Z");
+		net.addNode(added);
+		NodeGroupEdit edit = new NodeGroupEdit(
+				NodeGroupSnapshot.capture(net, Collections.<Node>singletonList(added), Collections.<Edge>emptyList()), net, false,
+				"add", () -> { });
+		added.getCnNormalDistribution().setMean(42, 0);
+		String typed = numbers(added);
+		edit.undo();
+		edit.redo();
+		assertEquals(typed, numbers(added));
+	}
+
+	/** A rename changes the order of the parents' names: each number stays with its states, and each constant with its parent. */
+	@Test
+	public void aRenamedParent() throws Exception {
+		for (Node renamed : parents) {
+			String name = renamed.getName();
+			renamed.setName("Z" + name);
+			number(child);
+			List<String> before = byState();
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>singletonList(child),
+					Collections.<Edge>emptyList());
+			NodeGroupEdit edit = new NodeGroupEdit(snapshot, net, true, "delete", () -> { });
+			snapshot.removeFrom(net);
+			edit.undo();
+			assertEquals("renamed " + name, before, byState());
+		}
+	}
+
+	/** Each combination of parent states, told by the parents themselves, with its numbers. */
+	private List<String> byState() {
+		CNNormalDistribution distribution = child.getCnNormalDistribution();
+		List<String> all = new ArrayList<String>();
+		for (int i = 0; i < distribution.functionSize(); i++) {
+			int rest = i;
+			List<String> where = new ArrayList<String>();
+			for (Node parent : distribution.getDiscreteParentList()) {
+				where.add(System.identityHashCode(parent) + "=" + rest % parent.getStatesSize());
+				rest /= parent.getStatesSize();
+			}
+			Collections.sort(where);
+			List<String> constants = new ArrayList<String>();
+			for (int j = 0; j < distribution.getConstantListSize(); j++) {
+				constants.add(System.identityHashCode(distribution.getContinuousParentList().get(j)) + ":" + distribution.getConstantAt(j, i));
+			}
+			Collections.sort(constants);
+			all.add(where + " " + distribution.getMean(i) + " " + distribution.getVariance(i) + " " + constants);
+		}
+		Collections.sort(all);
+		return all;
+	}
+
 	@Test
 	public void savedAndOpenedAgainAfterUndo() throws Exception {
 		String before = numbers(child);

@@ -243,14 +243,25 @@ public class CNNormalDistribution {
 	/** The normal distributions of all combinations of the parents' states, to put back later (issues #3483 and #4974). */
 	public static final class Functions {
 		private final NormalDistributionFunction[] list;
+		/** The parents in the order by which {@link #list} is laid out, and the number of states of the discrete ones. */
+		private final List<Node> discrete;
+		private final List<Node> continuous;
+		private final int[] states;
 
-		private Functions(NormalDistributionFunction[] list) {
+		private Functions(NormalDistributionFunction[] list, List<Node> discrete, List<Node> continuous) {
 			this.list = list;
+			this.discrete = new ArrayList<Node>(discrete);
+			this.continuous = new ArrayList<Node>(continuous);
+			this.states = new int[discrete.size()];
+			for (int i = 0; i < states.length; i++) {
+				states[i] = discrete.get(i).getStatesSize();
+			}
 		}
 
-		/** @return whether both hold the same means, variances and constants */
+		/** @return whether both hold the same means, variances and constants, for the same parents */
 		public boolean sameAs(Functions other) {
-			if (other == null || other.list.length != list.length) {
+			if (other == null || other.list.length != list.length || !discrete.equals(other.discrete)
+					|| !continuous.equals(other.continuous) || !Arrays.equals(states, other.states)) {
 				return false;
 			}
 			for (int i = 0; i < list.length; i++) {
@@ -267,26 +278,62 @@ public class CNNormalDistribution {
 
 	/** @return a copy of the functions as they are now, which later changes of this distribution don't touch */
 	public Functions getFunctions() {
-		return new Functions(copy(ndfList));
+		NormalDistributionFunction[] copies = new NormalDistributionFunction[ndfList.length];
+		for (int i = 0; i < copies.length; i++) {
+			copies[i] = new NormalDistributionFunction();
+			copy(ndfList[i], copies[i]);
+			copies[i].constantList = ndfList[i].constantList.clone();
+		}
+		return new Functions(copies, discreteParentList, continuousParentList);
 	}
 
 	/**
-	 * Puts functions back that a change of the parents had replaced.
-	 * @param functions from {@link #getFunctions()}, when the node had the parents, with as many states, that it has now
+	 * Puts functions back that a change of the parents had replaced. Each number goes to the same combination of parent states, and
+	 * each constant to the same parent, also if a parent was renamed, which changes the order in which they are laid out. Nothing is
+	 * written if the node has other parents now, or one of them another number of states: better the numbers of a new distribution
+	 * than numbers in the wrong places.
+	 * @param functions from {@link #getFunctions()}
 	 */
 	public void setFunctions(Functions functions) {
-		ndfList = copy(functions.list);
+		if (!sameNodes(discreteParentList, functions.discrete) || !sameNodes(continuousParentList, functions.continuous)) {
+			return;
+		}
+		for (int i = 0; i < functions.states.length; i++) {
+			if (functions.discrete.get(i).getStatesSize() != functions.states[i]) {
+				return;
+			}
+		}
+		for (int index = 0; index < ndfList.length; index++) {
+			// the same states of the same parents, in the order the saved ones were laid out
+			int rest = index;
+			int[] states = new int[discreteParentList.size()];
+			for (int i = 0; i < states.length; i++) {
+				int count = discreteParentList.get(i).getStatesSize();
+				states[i] = rest % count;
+				rest /= count;
+			}
+			int from = 0;
+			int factor = 1;
+			for (int i = 0; i < functions.states.length; i++) {
+				from += factor * states[discreteParentList.indexOf(functions.discrete.get(i))];
+				factor *= functions.states[i];
+			}
+			NormalDistributionFunction saved = functions.list[from];
+			copy(saved, ndfList[index]);
+			for (int i = 0; i < continuousParentList.size(); i++) {
+				ndfList[index].constantList[i] = saved.constantList[functions.continuous.indexOf(continuousParentList.get(i))];
+			}
+		}
 	}
 
-	private NormalDistributionFunction[] copy(NormalDistributionFunction[] functions) {
-		NormalDistributionFunction[] copies = new NormalDistributionFunction[functions.length];
-		for (int i = 0; i < functions.length; i++) {
-			copies[i] = new NormalDistributionFunction();
-			copies[i].constantList = functions[i].constantList.clone();
-			copies[i].setMean(functions[i].getMean());
-			copies[i].setVariance(functions[i].getVariance());
-		}
-		return copies;
+	private static boolean sameNodes(List<Node> now, List<Node> saved) {
+		return now.size() == saved.size() && now.containsAll(saved);
+	}
+
+	/** Copies the mean and the variance. */
+	private static void copy(NormalDistributionFunction from, NormalDistributionFunction to) {
+		to.setMean(from.getMean());
+		to.setVariance(from.getVariance());
 	}
 
 	/**
