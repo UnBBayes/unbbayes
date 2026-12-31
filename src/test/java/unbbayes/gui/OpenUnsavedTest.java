@@ -9,6 +9,9 @@ import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
@@ -61,19 +64,10 @@ public class OpenUnsavedTest {
 
 	@Test
 	public void itShowsItsBeliefsAndCountsAsUnsavedUntilItIsSaved() throws Throwable {
-		ProbabilisticNetwork network = new ProbabilisticNetwork("learned");
-		ProbabilisticNode node = new ProbabilisticNode();
-		node.setName("smoker");
-		node.appendState("yes");
-		node.appendState("no");
-		node.getProbabilityFunction().addVariable(node);
-		node.getProbabilityFunction().setValue(0, 0.5f);
-		node.getProbabilityFunction().setValue(1, 0.5f);
-		network.addNode(node);
 		File file = new File(folder.getRoot(), "clinic.net");
 		NetworkWindow[] window = new NetworkWindow[1];
 
-		EdtTestSupport.runOnEdt(() -> window[0] = frame.openUnsaved(network, "clinic", folder.getRoot()));
+		EdtTestSupport.runOnEdt(() -> window[0] = frame.openUnsaved(network(), "clinic", folder.getRoot()));
 		await(() -> window[0].isCompiled());
 
 		EdtTestSupport.runOnEdt(() -> {
@@ -92,6 +86,20 @@ public class OpenUnsavedTest {
 
 		await(() -> file.length() > 0 && !window[0].hasUnsavedChanges());
 		assertFalse(window[0].hasUnsavedChanges());
+	}
+
+	/** Two tabs without a file must be told apart, also in the question of closing them. */
+	@Test
+	public void aNameThatATabHasGetsANumber() throws Throwable {
+		List<String> titles = new ArrayList<String>();
+		EdtTestSupport.runOnEdt(() -> {
+			for (int i = 0; i < 3; i++) {
+				NetworkWindow window = frame.openUnsaved(network(), "clinic", null);
+				titles.add(window.getTitle());
+				assertEquals(window.getTitle(), window.getNet().getName());
+			}
+		});
+		assertEquals(Arrays.asList("clinic", "clinic 2", "clinic 3"), titles);
 	}
 
 	private static JFileChooser chooser() {
@@ -117,6 +125,19 @@ public class OpenUnsavedTest {
 			}
 		}
 		return null;
+	}
+
+	private static ProbabilisticNetwork network() {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("learned");
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName("smoker");
+		node.appendState("yes");
+		node.appendState("no");
+		node.getProbabilityFunction().addVariable(node);
+		node.getProbabilityFunction().setValue(0, 0.5f);
+		node.getProbabilityFunction().setValue(1, 0.5f);
+		network.addNode(node);
+		return network;
 	}
 
 	private static void await(java.util.function.BooleanSupplier done) throws Throwable {

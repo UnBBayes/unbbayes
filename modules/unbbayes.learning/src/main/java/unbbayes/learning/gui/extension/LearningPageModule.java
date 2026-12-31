@@ -109,7 +109,6 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				MessageFormat.format(words.getString("readyElsewhere"), name)));
 		learn.onOpen(network -> {
 			try {
-				network.setName(name); // the panel of the network shows it
 				getUnbbayesFrame().openUnsaved(network, name, data.getAbsoluteFile().getParentFile());
 			} catch (Throwable t) {
 				showError(t);

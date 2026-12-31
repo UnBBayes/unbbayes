@@ -1439,14 +1439,20 @@ public class UnBBayesFrame extends JFrame {
 	 * It counts as unsaved until it is saved, so closing it asks.
 	 *
 	 * @param network the network, with its probabilities and positions; no other window may hold it
-	 * @param name    the name for the tab, which <i>Save</i> offers as the file's
+	 * @param name    the name for the network and its tab, which <i>Save</i> offers as the file's; where a tab has it
+	 *                already, a number follows: <i>clinic 2</i>
 	 * @param folder  where <i>Save</i> starts, or null for the current one
 	 * @return the window of the network
 	 */
 	public NetworkWindow openUnsaved(ProbabilisticNetwork network, String name, File folder) {
+		String title = name;
+		for (int i = 2; hasWindow(title); i++) {
+			title = name + " " + i;
+		}
+		network.setName(title); // the panel of the network shows it
 		NetworkWindow window = new NetworkWindow(network);
-		window.putClientProperty(EXAMPLE_TITLE, name);
-		window.putClientProperty(EXAMPLE_FILE_NAME, name.replaceAll("[\\\\/:]", "_") + ".net");
+		window.putClientProperty(EXAMPLE_TITLE, title);
+		window.putClientProperty(EXAMPLE_FILE_NAME, title.replaceAll("[\\\\/:]", "_") + ".net");
 		window.putClientProperty(COPY_FOLDER, folder);
 		window.updateTitle();
 		addWindow(window);
