@@ -886,11 +886,8 @@ public class GraphPane extends UCanvas {
 					toolListener.toolUsed();
 				}
 				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
-					javax.swing.JTextField name = controller.getScreen().getTxtName();
-					SwingUtilities.invokeLater(() -> {
-						name.requestFocusInWindow();
-						name.selectAll();
-					});
+					PNEditionPane editor = controller.getScreen().getNetWindowEdition();
+					SwingUtilities.invokeLater(editor::startNaming);
 				}
 			}
 		}
@@ -3040,7 +3037,7 @@ public class GraphPane extends UCanvas {
 	/** In the new window, <i>Colour…</i> in the canvas menu is one step of <i>Undo</i>, as the node's panel is (#2986). */
 	@Override
 	public void onShapeColorChanged(Color color) {
-		if (WindowStyle.current() != WindowStyle.NEW || !isStructureEditable()) {
+		if (!isStructureEditable()) {
 			super.onShapeColorChanged(color);
 			return;
 		}
@@ -3058,6 +3055,9 @@ public class GraphPane extends UCanvas {
 			}
 		}
 		step.end();
+		if (WindowStyle.current() != WindowStyle.NEW) {
+			super.onShapeColorChanged(color); // the classic window also colours a chosen shape that has no node
+		}
 		if (step.canUndo() && step.isSignificant()) {
 			undoManager.addEdit(step);
 			showColours();

@@ -79,6 +79,8 @@ import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.gui.table.TableKeys;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.SplitToggleButton;
+import unbbayes.prs.Graph;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticTable;
@@ -142,6 +144,8 @@ public class PNEditionPane extends JPanel {
 	private final JLabel lblName;
 
 	private final JLabel lblValues;
+	/** Whether the new window's panel has the name field for what is selected, also while the row is there (#4851). */
+	private boolean panelNamesSelection;
 
 	private final Component gapAfterValues = javax.swing.Box.createHorizontalStrut(16);
 
@@ -354,10 +358,18 @@ public class PNEditionPane extends JPanel {
 
 		lblValues = new JLabel(resource.getString("valuesLabel") + " ");
 		lblValues.setLabelFor(numbers.getValues());
-		jtbState.add(lblValues);
-		jtbState.add(numbers.getValues());
-		jtbState.add(gapAfterValues);
+		if (modelTools == null) { // the new window has it in the node's panel (#4851)
+			jtbState.add(lblValues);
+			jtbState.add(numbers.getValues());
+			jtbState.add(gapAfterValues);
+		}
+		if (modelTools != null) {
+			jtbState.add(numbers.getValues()); // only to be measured: the row must not grow when a press brings the choice
+		}
 		jtbState.getPreferredSize(); // with the choice in it
+		if (modelTools != null) {
+			jtbState.remove(numbers.getValues());
+		}
 		setNodeOfNumbers(null); // no node is shown yet
 
 		jtbState.add(btnAddState);
@@ -370,6 +382,14 @@ public class PNEditionPane extends JPanel {
 		jtbState.add(txtDescription);
 
 		topPanel.add(jtbState);
+		// The new window's panel does all of this (#4851). The row stays in the window, unseen, for the code that reads its
+		// fields; showCanvas shows it for a canvas whose nodes the panel has no fields for
+		jtbState.setVisible(modelTools == null);
+		if (modelTools != null) {
+			topPanel.setLayout(new BorderLayout()); // a grid keeps a place for the unseen row
+			topPanel.add(modelHeader, BorderLayout.CENTER);
+			topPanel.add(jtbState, BorderLayout.SOUTH);
+		}
 
 		// setar o preferred size do jspTable para ser usado pelo SplitPanel
 		table.getTopComponent().setPreferredSize(new Dimension(150, 50));
@@ -411,6 +431,19 @@ public class PNEditionPane extends JPanel {
 		this.add(bottomPanel, BorderLayout.SOUTH);
 		setVisible(true);
 
+	}
+
+	/** Puts the cursor in the name of the node that was just placed: in the node's panel, or without one in the row (#4851). */
+	public void startNaming() {
+		if (modelColumns != null) {
+			modelColumns.lookNow(); // the selection, as it is now
+		}
+		if (modelColumns != null && panelNamesSelection) {
+			modelColumns.startNaming();
+		} else {
+			txtName.requestFocusInWindow();
+			txtName.selectAll();
+		}
 	}
 
 	/**
@@ -2193,12 +2226,44 @@ public class PNEditionPane extends JPanel {
 		return shape == null ? null : CanvasZoom.toView(shape.getBounds(), netWindow.getGraphPane().getZoom());
 	}
 
+	/**
+	 * In the window of Core 5.0 the row shows only for what the panel has no fields for (#4851): a node of a kind the panel
+	 * doesn't edit, such as a learned one or Noisy-Max, and the nodes of an editor with a canvas of its own, as OOBN's.
+	 */
+	private void showRowFor(Node selected) {
+		GraphPane canvas = netWindow.getGraphPane();
+		boolean ordinary = canvas.getClass() == GraphPane.class;
+		panelNamesSelection = ordinary && (selected == null || NodePanel.editsAllOf(selected));
+		// by the network, not by the selection: a row that came with a press would move the canvas under the pointer
+		Graph graph = netWindow.getController() == null ? null : netWindow.getController().getGraph();
+		boolean row = !ordinary || graph instanceof Network
+				&& ((Network) graph).getNodes().stream().anyMatch(node -> !NodePanel.editsAllOf(node));
+		if (row != jtbState.isVisible()) {
+			jtbState.setVisible(row);
+			topPanel.revalidate();
+		}
+		if (modelColumns == null) {
+			return;
+		}
+		// the panel does not show such a node, so its Values choice goes with the row
+		Component values = numbers.getValues();
+		if (selected != null && !NodePanel.editsAllOf(selected)) {
+			if (values.getParent() != jtbState) {
+				jtbState.add(values, jtbState.getComponentIndex(btnAddState)); // where the classic window has it
+				jtbState.revalidate();
+			}
+		} else {
+			modelColumns.getAboutNode().takeValuesBack();
+		}
+	}
+
 	/** Puts the canvas in this pane, in the window of Core 5.0 with its tools above it. */
 	void showCanvas(Component canvas) {
 		if (modelTools == null) {
 			centerPanel.setBottomComponent(canvas);
 			return;
 		}
+		showRowFor(null);
 		if (canvasPlace == null) {
 			canvasPlace = new JPanel(new BorderLayout());
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
@@ -2224,6 +2289,12 @@ public class PNEditionPane extends JPanel {
 			});
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
+			modelColumns.getAboutNode().setValuesLine(lblValues, numbers.getValues());
+			modelColumns.setWhenSelected(one -> {
+				showRowFor(one);
+				numbers.showValuesFor(one);
+				lblValues.setVisible(numbers.getValues().isVisible());
+			});
 			modelColumns.getAboutNode().setTableOpener(netWindow::openTable);
 			modelColumns.setSection(netWindow.getPanelSection());
 			ModelColumns columns = modelColumns;

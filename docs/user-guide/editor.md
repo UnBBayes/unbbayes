@@ -206,6 +206,14 @@ per combination of its parents' states, so when a parent goes away its columns h
   (`undoAfterACutRestoresTheWholeNetwork`, `undoAfterADeleteRestoresTheWholeNetwork`). If you delete
   something and then see that a table changed, use Undo to get the old tables back.
 
+### What Undo covers
+
+In edit mode, each change you make to the network is one step of **Undo** (Ctrl+Z), and **Redo** (Ctrl+Shift+Z) does
+it again: adding, deleting, pasting and moving nodes and arcs, resizing, aligning and spreading them, their colour,
+their properties and explanation phrases, their tables, their notes, and what you do in **Groups of nodes**.
+
+Undo does not cover how the network is shown, such as line width and style, or the **Global options**.
+
 ### Global options
 
 **Global Option** opens a dialog with two tabs, and **Confirm**, **Reset** and **Cancel** buttons:

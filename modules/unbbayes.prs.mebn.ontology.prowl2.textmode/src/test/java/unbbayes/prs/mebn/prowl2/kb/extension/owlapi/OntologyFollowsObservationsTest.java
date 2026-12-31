@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -313,6 +314,34 @@ public class OntologyFollowsObservationsTest {
 		assertSame(PROWL2KnowledgeBase.writerFor(model), PROWL2KnowledgeBase.writerFor(model));
 	}
 
+	/** A fact that the user puts back into the ontology by hand, after it was taken out, is theirs: File, Save keeps it. */
+	@Test
+	public void fileSaveKeepsAFactPutBackByHand() throws Exception {
+		answer();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		answer();
+		ontology().getOWLOntologyManager().addAxiom(ontology(), stated);
+		knowledgeBase.getDefaultOWLReasoner().flush();
+		fileSave();
+		assertTrue("in memory", ontology().containsAxiom(stated));
+		reopen();
+		assertTrue("in the file", ontology().containsAxiom(stated));
+	}
+
+	/** File, Save takes out too what no question has taken out, and counts it as done: what is put back afterwards stays. */
+	@Test
+	public void fileSaveKeepsAFactPutBackByHandAfterAnEarlierSave() throws Exception {
+		answer();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		fileSave();
+		assertFalse("taken out", ontology().containsAxiom(stated));
+		ontology().getOWLOntologyManager().addAxiom(ontology(), stated);
+		fileSave();
+		assertTrue("kept", ontology().containsAxiom(stated));
+	}
+
 	private void fileSave() throws Exception {
 		UbfIO2Simple.getInstance().saveMebn(ubf, model);
 	}
@@ -588,9 +617,30 @@ public class OntologyFollowsObservationsTest {
 		assertSaidToCount();
 	}
 
+	/** File, Save asks no reasoner, so the question after it still has to say so. */
+	@Test
+	public void anObservationThatStillFollowsIsSaidToCountAfterFileSave() throws Exception {
+		answer();
+		OWLOntology ontology = ontology();
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		OWLObjectProperty seen = factory.getOWLObjectProperty(IRI.create(ontology.getOntologyID().getOntologyIRI() + "#isTerrainOf"));
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				factory.getOWLInverseObjectPropertiesAxiom(seen, stated.getProperty()));
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				factory.getOWLObjectPropertyAssertionAxiom(seen, stated.getObject(), stated.getSubject()));
+		knowledgeBase.getDefaultOWLReasoner().flush();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		fileSave();
+		assertQuestionSaysItCounts();
+	}
+
 	private void assertSaidToCount() throws Exception {
-		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
-		controller().removeFinding(terrain);
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		assertQuestionSaysItCounts();
+	}
+
+	private void assertQuestionSaysItCounts() throws Exception {
 		try {
 			answer();
 			fail("the observation still holds");

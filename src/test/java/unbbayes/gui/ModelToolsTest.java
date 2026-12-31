@@ -177,6 +177,26 @@ public class ModelToolsTest {
 		check(GraphAction.NONE, 3);
 	}
 
+	/** The text field of the node's panel that has this name. */
+	private javax.swing.JTextField field(String name) {
+		javax.swing.JTextField found = field(window, name);
+		assertNotNull(name, found);
+		return found;
+	}
+
+	private static javax.swing.JTextField field(java.awt.Container in, String name) {
+		for (Component part : in.getComponents()) {
+			if (part instanceof javax.swing.JTextField && name.equals(part.getName())) {
+				return (javax.swing.JTextField) part;
+			}
+			javax.swing.JTextField found = part instanceof java.awt.Container ? field((java.awt.Container) part, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	private void enter(Component to) {
 		key(to, java.awt.event.KeyEvent.VK_ENTER, '\n');
 	}
@@ -367,9 +387,10 @@ public class ModelToolsTest {
 			});
 			check(GraphAction.NONE, i + 1);
 			EdtTestSupport.runOnEdt(() -> {
-				assertEquals("ready to type", network.getNodeAt(which).getName(), window.getTxtName().getSelectedText());
-				window.getTxtName().setText(names[which][0]);
-				enter(window.getTxtName());
+				assertEquals("ready to type", unbbayes.draw.NamesPreference.fullNameOf(network.getNodeAt(which)),
+						field("nodeName").getSelectedText());
+				field("nodeName").setText(names[which][0]);
+				field("nodeName").postActionEvent();
 				assertEquals(names[which][1], network.getNodeAt(which).getName());
 				assertEquals(names[which][0], network.getNodeAt(which).getDescription());
 				assertFalse("now it has a name of its own", window.getController().nameNewNode(network.getNodeAt(which), "Other?"));

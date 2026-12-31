@@ -46,6 +46,9 @@ final class ModelHeader extends JPanel {
 	/** Opens and closes the list of the nodes; it shows only while the window is too narrow for the list. */
 	private final JToggleButton list;
 	private final Component afterList = Box.createHorizontalStrut(UIScale.scale(10));
+	/** Opens and closes the panel; it shows only while the window is too narrow for it, as in Beliefs (#4851). */
+	private final JToggleButton details;
+	private final Component afterDetails = Box.createHorizontalStrut(UIScale.scale(10));
 	private final ViewSwitch views;
 	private final JButton more;
 	/** The look of a default button, for a button that isn't the real one. */
@@ -69,6 +72,12 @@ final class ModelHeader extends JPanel {
 		list.setToolTipText(words.getString("modelListHint"));
 		list.setVisible(false);
 		afterList.setVisible(false);
+
+		details = new JToggleButton(words.getString("columnsDetails"));
+		details.setName("modelDetails");
+		details.setToolTipText(words.getString("columnsDetailsHint"));
+		details.setVisible(false);
+		afterDetails.setVisible(false);
 
 		views = new ViewSwitch(words.getString("modelView"), words.getString("viewModel"), words.getString("viewBeliefs"));
 		views.setNameAt(MODEL, "viewModel");
@@ -102,6 +111,8 @@ final class ModelHeader extends JPanel {
 		add(afterList);
 		add(views);
 		add(Box.createHorizontalGlue());
+		add(details);
+		add(afterDetails);
 		add(more);
 		add(Box.createHorizontalStrut(UIScale.scale(10)));
 		add(seeBeliefs);
@@ -121,14 +132,23 @@ final class ModelHeader extends JPanel {
 		follow.run();
 	}
 
-	/** Makes the button <i>List</i> open the list of these columns when there is no room for it beside the canvas. */
+	/**
+	 * Makes the buttons <i>List</i> and <i>Details</i> open the list and the panel of these columns when there is no room
+	 * for them beside the canvas.
+	 */
 	void follow(EditorColumns columns) {
 		list.addActionListener(e -> columns.setListOpen(list.isSelected()));
-		columns.addChangeListener(e -> {
+		details.addActionListener(e -> columns.setPanelOpen(details.isSelected()));
+		Runnable follow = () -> {
 			list.setVisible(columns.isListFolded());
 			afterList.setVisible(columns.isListFolded());
 			list.setSelected(columns.isListOpen());
-		});
+			details.setVisible(columns.isPanelFolded());
+			afterDetails.setVisible(columns.isPanelFolded());
+			details.setSelected(columns.isPanelOpen());
+		};
+		columns.addChangeListener(e -> follow.run());
+		follow.run();
 	}
 
 	/** Makes <i>See beliefs</i> the main choice, or not: not while a line says why it would end the same way. */

@@ -506,6 +506,16 @@ public final class FindingsLoad {
 		checkWhatWasRead(base, nodes);
 	}
 
+	/**
+	 * Loads the file into a knowledge base without the lines that this reading left out, for a file that the knowledge base can't
+	 * load as it is (#4948).
+	 *
+	 * @param base filled from the model
+	 */
+	public void loadWhatCanBeRead(KnowledgeBase base) throws UBIOException {
+		loadRest(base, source);
+	}
+
 	private void loadRest(KnowledgeBase base, FindingsFile source) throws UBIOException {
 		File rest = null;
 		try {

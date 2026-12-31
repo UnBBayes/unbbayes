@@ -336,6 +336,16 @@ public class LearnStepTest {
 		assertEquals("Ready to learn from 1 row.", stepOnCounts("x y 1").status());
 	}
 
+	/** Another data file asks before it takes a chosen method away (#3137). */
+	@Test
+	public void aChosenMethodIsAChangeThatWouldBeLost() throws Exception {
+		LearnStep step = step();
+		step.shown();
+		assertFalse(step.hasChanges());
+		click(step, "method.AVERAGED_TABU");
+		assertTrue(step.hasChanges());
+	}
+
 	private static LearnStep stepOnCounts(String... lines) throws IOException {
 		File file = File.createTempFile("counts", ".txt");
 		file.deleteOnExit();

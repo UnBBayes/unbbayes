@@ -88,15 +88,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	/** Asks for a data file and starts <i>Learn a network</i> with it. */
 	private void chooseData() {
-		if (page.hasChanges()) {
-			Object[] answers = { words.getString("chooseAnother"),
-					unbbayes.util.ResourceController.newInstance()
-							.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("closeCancel") };
-			if (JOptionPane.showOptionDialog(getUnbbayesFrame(),
-					MessageFormat.format(words.getString("otherFileText"), fileName), words.getString("otherFileTitle"),
-					JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) != 0) {
-				return;
-			}
+		if (!mayLeaveTask(null)) {
+			return;
 		}
 		FileHistoryController history = FileHistoryController.getInstance();
 		JFileChooser chooser = new JFileChooser(history.getCurrentDirectory());
@@ -107,10 +100,39 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		}
 	}
 
+	/** Starts with a data file that was opened or dropped, after the question of <i>Choose a data file…</i>. */
+	void openData(File data) {
+		if (mayLeaveTask(data)) {
+			open(data);
+		}
+	}
+
+	/**
+	 * @param next the data file that was already chosen, or null when one is still to be chosen
+	 * @return whether nothing would be lost by another file, or the person says so
+	 */
+	private boolean mayLeaveTask(File next) {
+		if (page.hasChanges()) {
+			String text = next == null ? MessageFormat.format(words.getString("otherFileText"), fileName)
+					: MessageFormat.format(words.getString("openedFileText"), fileName, next.getName());
+			Object[] answers = { words.getString(next == null ? "chooseAnother" : "useOpenedFile"),
+					unbbayes.util.ResourceController.newInstance()
+							.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("closeCancel") };
+			if (JOptionPane.showOptionDialog(getUnbbayesFrame(),
+					text, words.getString("otherFileTitle"),
+					JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) != 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** Starts <i>Learn a network</i> with a data file. */
 	public void open(File data) {
 		fileName = data.getName();
-		DataStep read = new DataStep(words, data, this::chooseData);
+		DataStep[] made = new DataStep[1];
+		DataStep.waiting(getUnbbayesFrame(), () -> made[0] = new DataStep(words, data, this::chooseData));
+		DataStep read = made[0];
 		VariablesStep variables = new VariablesStep(words, read::data, read::request);
 		LearnStep learn = new LearnStep(words, variables::request);
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");

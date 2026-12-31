@@ -131,6 +131,14 @@ class NumberEditing {
 		});
 	}
 
+	/**
+	 * Shows <i>Values</i> only while the node it belongs to is the one that is shown: a frame drawn around another node
+	 * selects that one without telling this class, and the choice would change the node before (#4851).
+	 */
+	void showValuesFor(Node shown) {
+		values.setVisible(shown != null && shown == node && isFor(node));
+	}
+
 	/** @return the choice <i>States</i> or <i>A number</i>, for the bar with the node's name */
 	ViewSwitch getValues() {
 		return values;
