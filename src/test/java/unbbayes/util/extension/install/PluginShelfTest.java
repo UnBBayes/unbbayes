@@ -187,6 +187,40 @@ public class PluginShelfTest {
 		assertEquals("base 2.0.0", folder.installed());
 	}
 
+	/** @return the manifest of a plug-in that names its UnBBayes with <code>match="greater-or-equal"</code>, as many of UnBBayes 4 do */
+	private static String orNewer(String id, String core) {
+		return Folder.manifest(id, "1.0.0", core).replace("plugin-version=\"" + core + "\"", "plugin-version=\"" + core + "\" match=\"greater-or-equal\"");
+	}
+
+	/**
+	 * #5116: the loader refuses a plug-in made for another major version of UnBBayes, also one that says it is good for that version or a
+	 * newer one, so the manager must say so: one of ours or added by hand, with the list, without it and without internet.
+	 */
+	@Test
+	public void oneThatSaysUnBBayes4OrNewerIsOneOfUnBBayes4() throws Exception {
+		Folder.unzip(folder.plugins, "mine-1.0.0", orNewer("org.mine", "4.0.0"));
+		Folder.unzip(folder.plugins, "alone-1.0.0", orNewer("alone", "4.0.0"));
+		for (String when : new String[] { "before the list is read", "with the list", "without internet" }) {
+			shelf = new Shelf(folder, null, when.startsWith("without"), "alone, 2.0.0");
+			if (!when.startsWith("before")) {
+				shelf.check();
+			}
+			for (String name : new String[] { "org.mine", "alone" }) {
+				assertEquals(when + ", " + name, Problem.MADE_FOR_OLDER, shelf.get(name).getProblem());
+				assertEquals("4", shelf.get(name).getProblemVersion());
+			}
+			shelf.shelf.close();
+			shelf = null;
+		}
+	}
+
+	@Test
+	public void oneThatSaysThisUnBBayesOrNewerIsInUse() throws Exception {
+		Folder.unzip(folder.plugins, "mine-1.0.0", orNewer("org.mine", "5.0.0"));
+		open("base, 2.0.0");
+		assertNull(shelf.get("org.mine").getProblem());
+	}
+
 	@Test
 	public void byHandCanBeRemovedAndTakenBack() throws Exception {
 		Folder.unzip(folder.plugins, "river-1.0.2", Folder.manifest("org.river", "1.0.2", "4.0.0"));
