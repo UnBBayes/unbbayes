@@ -34,7 +34,13 @@ public class TypesOfAnIndividualTest {
 
 		for (int k = 0; k < 2; k++) {
 			assertFalse("i" + k, io.isOfType(i[k], type));
+			assertTrue("i" + k, io.isOfNoClass(i[k]));
 		}
 		assertTrue(io.isOfType(i[2], type));
+		assertTrue("one class only, as before the types were tested", io.isOfNoClass(i[2]));
+		OWLClass other = factory.getOWLClass(IRI.create("urn:t#D"));
+		manager.addAxiom(ontology, factory.getOWLClassAssertionAxiom(other, i[2]));
+		io.setLastOWLReasoner(new Reasoner(ontology));
+		assertFalse("two classes", io.isOfNoClass(i[2]));
 	}
 }

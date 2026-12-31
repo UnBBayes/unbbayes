@@ -5415,14 +5415,27 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		return this.getLastOWLReasoner().getTypes(individual, false).containsEntity(type);
 	}
 
-	/** @return whether owl:Thing is the only class that the individual has to be a member of */
-	private boolean isOfNoClass(OWLNamedIndividual individual) {
+	/**
+	 * Direct types are those with no subclass among the types, counting only the classes that the individual has to be a member
+	 * of. They are worked out here because HermiT can fail when asked for the direct ones of an individual that may be another.
+	 *
+	 * @return whether the individual has at most one direct type: such an individual becomes an instance of the owl:Thing
+	 *         entity, unless it is already an instance of another one
+	 */
+	boolean isOfNoClass(OWLNamedIndividual individual) {
+		Set<OWLClass> types = new HashSet<OWLClass>();
 		for (OWLClass type : this.getLastOWLReasoner().getTypes(individual, false).getFlattened()) {
 			if (!type.isOWLThing() && isOfType(individual, type)) {
-				return false;
+				types.add(type);
 			}
 		}
-		return true;
+		int direct = 0;
+		for (OWLClass type : types) {
+			if (Collections.disjoint(types, this.getLastOWLReasoner().getSubClasses(type, false).getFlattened())) {
+				direct++;
+			}
+		}
+		return direct <= 1;
 	}
 
 }
