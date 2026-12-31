@@ -226,8 +226,8 @@ jobs:
           tools/ci/unzip-any.sh packages/unbbayes-mcp-*-${{ matrix.platform }}.zip bundle
           tools/release/mcp/smoke-test.sh bundle/unbbayes-mcp-* --no-system-java
 
-      # The server is made for Java 17, but main's core needs 21 since #1327. So the zip is checked with 17 when it has a
-      # released core, as every MCP release does, and with 21 when it has main's.
+      # The server is made for Java 17, but the core needs 21 since #1327 (main, then 5.0.0). So the zip is checked with 17
+      # when it has a released 4.x core, as every MCP release so far does, and with 21 when it has a newer one.
       - name: Unzip the one that needs Java, and pick the Java for it
         id: plain
         run: |
@@ -237,7 +237,8 @@ jobs:
           core=$(ls plain/unbbayes-mcp-*/lib | grep -E '^unbbayes-[0-9].*[.]jar$')
           case "$core" in
           *-SNAPSHOT.jar) java=21 ;;
-          *) java=17 ;;
+          unbbayes-4.*) java=17 ;;
+          *) java=21 ;;
           esac
           echo "$core: Java $java"
           echo "java=$java" >> "$GITHUB_OUTPUT"
