@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -131,9 +132,10 @@ public final class PowerLoomNames {
 	 *
 	 * @param text a file of assertions
 	 * @param conceptIsClass whether a bare Concept stands for Class, because the model has the name Class and no name Concept
+	 * @param spellings where an operator's name is put as the file has it, by the name in small letters, to be read back so
 	 * @return the text, so that each name is the one that a command gives it
 	 */
-	static String withOtherWords(String text, boolean conceptIsClass) {
+	static String withOtherWords(String text, boolean conceptIsClass, Map<String, String> spellings) {
 		int first = text.toUpperCase(Locale.ROOT).indexOf("(ASSERT");
 		if (first < 0) {
 			return text;
@@ -145,6 +147,9 @@ public final class PowerLoomNames {
 			String instead = OTHER_WORDS.contains(word) || OPERATORS.contains(word) && !word.equals("NOT") && !followsParenthesis(changed, found, text, first)
 					? value(found.group())
 					: word.equals("CONCEPT") && conceptIsClass ? value("Class") : found.group();
+			if (OPERATORS.contains(word) && !instead.equals(found.group())) {
+				spellings.putIfAbsent(word.toLowerCase(Locale.ROOT), found.group());
+			}
 			found.appendReplacement(changed, Matcher.quoteReplacement(instead));
 		}
 		return found.appendTail(changed).toString();

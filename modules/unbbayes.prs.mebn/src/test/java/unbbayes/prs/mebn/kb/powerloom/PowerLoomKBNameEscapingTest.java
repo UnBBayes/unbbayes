@@ -177,7 +177,8 @@ public class PowerLoomKBNameEscapingTest {
 			file.deleteOnExit();
 			kb.saveFindings(mebn, file);
 			String now = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
-			String old = now.replaceAll("~U00[0-9A-F]{2}~" + name.substring(1).toUpperCase(), name.toUpperCase())
+			String old = now.replaceAll("~U00[0-9A-F]{2}~" + name.substring(1).toUpperCase(), name)
+					.replaceAll("(?m)^;.*$", "") // a file from before has no spelling comment
 					+ System.lineSeparator() + "( ASSERT ( not (= (|rn x| " + name + ") HIGH)))";
 			assertTrue(now, !old.startsWith(now));
 			Files.write(file.toPath(), old.getBytes(StandardCharsets.ISO_8859_1));

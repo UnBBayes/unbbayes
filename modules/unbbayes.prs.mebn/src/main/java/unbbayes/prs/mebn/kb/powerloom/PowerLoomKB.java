@@ -376,7 +376,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			// as text: PLI.load takes each byte of the file for a character, which broke names with an accent (#3498)
 			String text = new String(Files.readAllBytes(tempFile.toPath()), Charset.defaultCharset());
 			spellings.putAll(spellingsIn(text));
-			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withPoints(PowerLoomNames.withCodes(PowerLoomNames.withOtherWords(text, conceptIsClass())))), environment);
+			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withPoints(PowerLoomNames.withCodes(PowerLoomNames.withOtherWords(text, conceptIsClass(), spellings)))), environment);
 		} catch (IOException e) {
 			throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
 		} finally {
