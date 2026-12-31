@@ -2,13 +2,17 @@ package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
@@ -21,6 +25,8 @@ import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.prowl2.owlapi.ManchesterOWLExpressionParserFacade;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
@@ -62,6 +68,10 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 * {@link #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)}, so they are copied once.
 	 */
 	private MultiEntityBayesianNetwork mtheoryWithOntologyFindings;
+	/** Takes out of the ontology the observations that the user removed (#4947). */
+	private final OntologyObservations observations = new OntologyObservations();
+	/** Collects what would be written for a finding, while not null; nothing is written then. */
+	private Set<OWLAxiom> collected;
 
 	/**
 	 * Loads the generative MTheory, then, the first time for a given MTheory, copies the findings its
@@ -84,6 +94,8 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			return;
 		}
 		mtheoryWithOntologyFindings = mebn;
+		// what the user removed isn't read again; a load that the user asks for reads it
+		List<RandomVariableFinding> removed = RemovedObservations.of(mebn).get();
 		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
 			try {
 				fillFindings(resident);
@@ -91,6 +103,59 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 				// one node whose findings cannot be read must not stop the others (as in TextModeRunner)
 				Debug.println(getClass(), "Could not read the findings of " + resident + " from the ontology", e);
 			}
+		}
+		removed.forEach(one -> one.getNode().getRandomVariableFindingList().removeIf(one::equals));
+	}
+
+	/** A fact about an entity that the model doesn't have, such as after Clear, gives no observation. */
+	@Override
+	public void fillFindings(ResidentNode resident) {
+		super.fillFindings(resident);
+		resident.getRandomVariableFindingList()
+				.removeIf(one -> one.getState() == null || Arrays.asList(one.getArguments()).contains(null));
+	}
+
+	@Override
+	public void takeOutRemovedFindings(MultiEntityBayesianNetwork mebn, List<RandomVariableFinding> removed) {
+		setDefaultMEBN(mebn); // also before the first question
+		observations.takeOut(mebn, removed, RemovedObservations.of(mebn)::original, this::axiomsOf, getDefaultOWLReasoner(), () -> {
+			setIsToResetCache(true); // or a removed observation is still found in what was read before
+			resetCache();
+		});
+	}
+
+	private Set<OWLAxiom> axiomsOf(RandomVariableFinding finding) {
+		Set<OWLAxiom> axioms = new HashSet<OWLAxiom>();
+		collected = axioms;
+		try {
+			insertRandomVariableFinding(finding);
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Nothing is written for " + finding, e);
+		} finally {
+			collected = null;
+		}
+		return axioms;
+	}
+
+	@Override
+	protected void addFindingAxioms(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
+		if (collected != null) {
+			collected.addAll(axioms);
+			return;
+		}
+		for (OWLOntology ontology : getDefaultOWLReasoner().getRootOntology().getImportsClosure()) {
+			if (!observations.statements.of(ontology, axioms).isEmpty()) {
+				return; // it is stated already, maybe by an individual with another name
+			}
+		}
+		super.addFindingAxioms(finding, axioms);
+	}
+
+	/** A type is written directly, so a removed one stays (#4947). */
+	@Override
+	public void insertTypeRandomVariableFinding(RandomVariableFinding finding, IRI type) {
+		if (collected == null) {
+			super.insertTypeRandomVariableFinding(finding, type);
 		}
 	}
 
@@ -194,6 +259,9 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 * @see #setLastLoadedOntology(MultiEntityBayesianNetwork)
 	 */
 	public void loadModule(File file, boolean findingModule) throws UBIOException {
+		// a load that the user asks for reads the facts again, or what was removed since the last one stays away (#4947)
+		setIsToResetCache(true);
+		resetCache();
 		if (file == null) {
 			super.loadModule(file, findingModule);
 			return;
@@ -231,8 +299,13 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			
 			// check if we are loading same ontology. If so, reuse reasoner and all other references
 			MultiEntityBayesianNetwork findingMEBN = getLastLoadedOntology();
-			if (!isSameReference(findingMEBN, file)) {
+			// but not once facts were taken out of the one in memory, which the user now asks to read again. The mappers of a folder
+			// may also name any of two files with one IRI, so the ontology in memory has to come from this file (#4947).
+			OWLOntology inMemory = getDefaultOWLReasoner().getRootOntology();
+			if (!isSameReference(findingMEBN, file) || observations.hasTakenOut()
+					|| !IRI.create(file).equals(inMemory.getOWLOntologyManager().getOntologyDocumentIRI(inMemory))) {
 				findingMEBN = io.loadMebn(file);
+				observations.readAnew(); // what the file states of a removed observation has to come out again
 			}
 			
 			// other methods in this class will start referencing the new MEBN object instead of the MTheory currently being edited
@@ -393,6 +466,16 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		
 	}
 	
+	/**
+	 * Empties the caches at each question, whatever happened before: nothing is written for observations that the ontology states
+	 * already, so a change since the last question may not show in the ontology, and the question before would answer (#4947).
+	 */
+	@Override
+	public void clearKnowledgeBase() {
+		setIsToResetCache(true);
+		super.clearKnowledgeBase();
+	}
+
 	/**
 	 * Determines if the provided file is actually a reference to same MTheory
 	 * @param file : this file will be checked agains
