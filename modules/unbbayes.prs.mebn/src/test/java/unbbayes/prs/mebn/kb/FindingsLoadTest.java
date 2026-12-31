@@ -26,6 +26,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
@@ -328,6 +329,24 @@ public class FindingsLoadTest {
 		assertTrue(of(model, "IsOwnStarship").toString(), of(model, "IsOwnStarship").isEmpty());
 		assertTrue(controller.describeNotRead() + controller.describeLeftOut(),
 				controller.describeNotRead().contains("IsOwnStarship(ST5)"));
+	}
+
+	/** The whole message of the old editor, and a file with a bracket missing, which loads nothing (#4948). */
+	@Test
+	public void theOldLoadsMessageSaysThatTheRestWasLoadedOrThatNothingWas() throws Exception {
+		assertTrue(controller.loadFindings(situation(folder)));
+		assertEquals("", controller.describeLoadProblems("Loaded, but."));
+		assertTrue(controller.loadFindings(file("(ASSERT (NOSUCHNODE ST5))")));
+		assertEquals("Loaded, but.\n" + controller.describeNotRead(), controller.describeLoadProblems("Loaded, but."));
+		String before = content(model);
+		File broken = file("(ASSERT (STARSHIP_LABEL ST5))", "(ASSERT (STARSHIP_LABEL ST6)");
+		try {
+			controller.loadFindings(broken);
+			throw new AssertionError("it was loaded");
+		} catch (MEBNException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(broken.getName()) && e.getMessage().contains("2"));
+		}
+		assertEquals(before, content(model));
 	}
 
 	@Test

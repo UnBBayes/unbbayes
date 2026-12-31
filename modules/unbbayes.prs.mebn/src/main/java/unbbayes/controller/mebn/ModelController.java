@@ -299,16 +299,17 @@ public class ModelController {
 
 	/**
 	 * @return the file as {@link #readFindings(File)} reads it, to tell what {@link #loadFindings(File)} can't; null if it can't be read
-	 *         that way. A file that stops making sense is noted in {@link #notRead}; it is loaded all the same, as always
+	 *         that way
+	 * @throws MEBNException with a sentence for the user if the file stops making sense: nothing is loaded from it
 	 */
-	private FindingsLoad readingOf(File file) {
+	private FindingsLoad readingOf(File file) throws MEBNException {
 		if (file == null) {
 			return null;
 		}
 		try {
 			return FindingsLoad.read(model, getKnowledgeBase(), file);
 		} catch (FindingsFile.UnreadableException e) {
-			notRead.add(say("findingsStopMakingSense", e.getLine()));
+			throw new MEBNException(say("findingsStopMakingSense", file.getName(), String.valueOf(e.getLine())));
 		} catch (UBIOException | RuntimeException e) {
 			Debug.println(getClass(), "Can't tell which lines of the file can't be read", e);
 		}
@@ -349,6 +350,23 @@ public class ModelController {
 	 */
 	public List<String> getNotRead() {
 		return Collections.unmodifiableList(new ArrayList<String>(notRead));
+	}
+
+	/**
+	 * @param header the sentence that says that the file was loaded, but not all of it
+	 * @return what the last {@link #loadFindings(File)} has to tell the user, one sentence per line; empty if nothing
+	 */
+	public String describeLoadProblems(String header) {
+		List<String> lines = new ArrayList<String>();
+		if (!leftOut.isEmpty() || !notRead.isEmpty()) {
+			lines.add(header);
+		}
+		for (String part : new String[] { describeLeftOut(), describeNotRead(), describeUnusableNames() }) {
+			if (!part.isEmpty()) {
+				lines.add(part);
+			}
+		}
+		return String.join("\n", lines);
 	}
 
 	/** @return what {@link #getNotRead()} says, for a message: at most ten lines, and how many more there are; empty if nothing */

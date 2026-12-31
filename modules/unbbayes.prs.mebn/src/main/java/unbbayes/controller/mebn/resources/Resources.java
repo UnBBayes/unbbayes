@@ -61,7 +61,7 @@ public class Resources extends ControllerResources {
 		{"findingsLeftOutMore", "... and {0} more."},
 		{"findingsTwoValuesNotLoaded", "{0}: the file has two values for it, so it wasn''t loaded."},
 		{"findingsLineNotLoaded", "Line {0}: {1} wasn''t loaded."},
-		{"findingsStopMakingSense", "The file stops making sense at line {0}, so observations may be missing."},
+		{"findingsStopMakingSense", "{0} couldn''t be read: it stops making sense at line {1}. Nothing was loaded."},
 		{"loadedButLeftOut", "The file was loaded, but not all of its findings."},
 		{"nameCantBeAsked", "{0}: loaded, but a question that reaches it fails. Give it another name."},
 		{"nameNotLoaded", "{0}: the knowledge base can''t store this name, so it and its findings weren''t loaded."},
