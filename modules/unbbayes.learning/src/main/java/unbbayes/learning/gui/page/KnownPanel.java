@@ -101,6 +101,11 @@ class KnownPanel extends JPanel {
 		repaint();
 	}
 
+	/** Sets the colours again, for a new theme. */
+	void restyle() {
+		mark();
+	}
+
 	/** Says whether the lines can all hold, and marks those that can't. */
 	private void mark() {
 		boolean empty = false;
