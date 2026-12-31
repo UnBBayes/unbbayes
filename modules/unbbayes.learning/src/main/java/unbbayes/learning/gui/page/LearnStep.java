@@ -127,7 +127,7 @@ public class LearnStep implements LearningStep {
 			knownCounts = { new JLabel(), new JLabel(), new JLabel() };
 	private final Text knownAbout = new Text(), knownLine = new Text();
 	private final JLabel knownTitle = new JLabel();
-	private KnownPanel knownPanel;
+	KnownPanel knownPanel;
 	private boolean showOthers, showMore, updating, knowing;
 	private String selected;
 	private RunningView view;

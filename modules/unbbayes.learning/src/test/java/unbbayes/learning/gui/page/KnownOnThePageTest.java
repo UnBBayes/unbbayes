@@ -148,6 +148,22 @@ public class KnownOnThePageTest {
 		assertFalse(page.hasChanges());
 	}
 
+	@Test
+	public void thePictureSaysTheRowsInTheirWords() {
+		button("addKnown").doClick();
+		choose("firstVariable1", "a");
+		choose("secondVariable1", "b");
+		KnownPicture picture = step.knownPanel.picture;
+		assertEquals("a must point to b. ", picture.getAccessibleContext().getAccessibleDescription());
+
+		button("addLine").doClick();
+		choose("firstVariable2", "b");
+		choose("secondVariable2", "a");
+		assertTrue("both arrows are marked", picture.placed().arrows.stream().allMatch(arrow -> arrow.wrong));
+		String said = picture.getAccessibleContext().getAccessibleDescription();
+		assertTrue(said, said.contains("b must point to a (These lines"));
+	}
+
 	/** Set {@code -Dlearning.pictures=<folder>} to look at the card and the page. */
 	@Test
 	public void pictures() throws Exception {
@@ -185,6 +201,24 @@ public class KnownOnThePageTest {
 		learn.choices.known.lines.add(new KnownLines.Line("Tuberculosis", KnownLines.Kind.MUST, "Asia"));
 		learn.reload();
 		write(shown, new File(folder, "known-circle" + end));
+
+		// the eight variables of the example: the reviewed five lines, and one about all the others
+		for (boolean others : new boolean[] { false, true }) {
+			LearnStep clinic = new LearnStep(words, () -> LearningRequest
+					.of(data("Asia", "Tuberculose", "Fumante", "Cance", "Bronquite", "TbOrca", "XRay", "Dispneia")));
+			LearningPage eight = started(words, clinic);
+			for (String[] line : others ? new String[][] { { "Asia", "CANT", KnownLines.EVERY_OTHER } }
+					: new String[][] { { "Asia", "MUST", "Tuberculose" }, { "Asia", "BEFORE", "Fumante" },
+							{ "Tuberculose", "MUST", "Fumante" }, { "Cance", "BEFORE", "TbOrca" },
+							{ "Cance", "BEFORE", "XRay" } }) {
+				clinic.choices.known.lines.add(new KnownLines.Line(line[0], KnownLines.Kind.valueOf(line[1]), line[2]));
+			}
+			clinic.reload();
+			((AbstractButton) find(eight, "addKnown")).doClick();
+			tall = 900; // the whole picture
+			write(eight, new File(folder, (others ? "known-others" : "known-five") + end));
+			tall = 720;
+		}
 
 		// the four steps with Back, a narrow window and can't point to all the others
 		LearnStep last = new LearnStep(words,
@@ -224,6 +258,8 @@ public class KnownOnThePageTest {
 		};
 	}
 
+	private static int tall = 720;
+
 	private static void write(LearningPage shown, File file) throws Exception {
 		write(shown, file, 1190);
 	}
@@ -231,11 +267,11 @@ public class KnownOnThePageTest {
 	private static void write(LearningPage shown, File file, int width) throws Exception {
 		JPanel window = new JPanel(new BorderLayout());
 		window.add(shown);
-		window.setSize(width, 720);
+		window.setSize(width, tall);
 		for (int pass = 0; pass < 4; pass++) {
 			layout(window);
 		}
-		BufferedImage image = new BufferedImage(width, 720, BufferedImage.TYPE_INT_RGB);
+		BufferedImage image = new BufferedImage(width, tall, BufferedImage.TYPE_INT_RGB);
 		java.awt.Graphics2D g = image.createGraphics();
 		window.printAll(g);
 		g.dispose();
