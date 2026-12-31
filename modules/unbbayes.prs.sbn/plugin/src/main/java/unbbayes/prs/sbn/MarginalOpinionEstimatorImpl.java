@@ -222,9 +222,7 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 
 	/**
 	 * Current version only works with binomial opinions. For multinomial variables,
-	 * we should use Mallet (e.g.,
-	 * {@link cc.mallet.types.Dirichlet#learnParametersWithDigamma(Object[])}).
-	 * 
+	 * the Dirichlet parameters would have to be fitted to the samples.
 	 */
 	@Override
 	public IOpinionDTO getOpinion(INode node, List<StatisticalSummary> marginalStats) {
