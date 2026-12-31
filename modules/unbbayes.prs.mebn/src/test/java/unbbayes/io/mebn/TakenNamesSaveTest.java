@@ -49,6 +49,7 @@ public class TakenNamesSaveTest {
 		resident.addArgument(variable, true);
 		edits.addPossibleValue(resident, "Connection"); // the name of an entity type
 		edits.addPossibleValue(resident, "Rgn1");
+		edits.addPossibleValue(resident, "Connection__2"); // the name that the first one would get in the file
 		instance(connection, "Rgn1"); // the name of a state
 		instance(connection, "both");
 		link.addInstance("both"); // as the loader leaves it: in the list of both entities, one of them in the container

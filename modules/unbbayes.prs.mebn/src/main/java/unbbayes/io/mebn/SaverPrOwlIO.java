@@ -458,7 +458,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 			// check if individual exists
 			RDFResource taken = owlModel.getRDFResource(entity.getName());
 			OWLIndividual categoricalStateIndividual = taken instanceof OWLIndividual
-					&& ((OWLIndividual) taken).hasRDFType(categoricalStateClass) ? (OWLIndividual) taken : null;
+					&& ((OWLIndividual) taken).hasRDFType(categoricalStateClass)
+					&& !mapCategoricalStates.containsValue(taken) // another state got this name, for one that was taken
+					? (OWLIndividual) taken : null;
 			if (categoricalStateIndividual == null && taken != null) {
 				// a class or something else has this name in the file: the state gets another one there, and keeps its own
 				categoricalStateIndividual = categoricalStateClass.createOWLIndividual(unusedName(individualName(entity.getName()), TAKEN_SEPARATOR));

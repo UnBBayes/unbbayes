@@ -1312,18 +1312,20 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 								} else {
 									/* case 3: categorical states */
 									state = mapCategoricalStates.get(individualTwo.getBrowserText());
-									StateLink link = domainResidentNode
-											.addPossibleValueLink(state);
+									if (state != null) { // a value that no state of the file has is left out
+										StateLink link = domainResidentNode
+												.addPossibleValueLink(state);
 
-									List<String> globallyObjects = mapCategoricalStateGloballyObjects
-											.get(state.getName());
-									if (globallyObjects.contains(nameInFile)) {
-										link.setGloballyExclusive(true);
-									} else {
-										link.setGloballyExclusive(false);
+										List<String> globallyObjects = mapCategoricalStateGloballyObjects
+												.get(state.getName());
+										if (globallyObjects.contains(nameInFile)) {
+											link.setGloballyExclusive(true);
+										} else {
+											link.setGloballyExclusive(false);
+										}
+										domainResidentNode
+												.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
 									}
-									domainResidentNode
-											.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
 								}
 
 							}
