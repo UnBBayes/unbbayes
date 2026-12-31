@@ -86,6 +86,7 @@ import unbbayes.controller.FileHistoryController;
 import unbbayes.util.ApplicationDirectory;
 import unbbayes.controller.IconController;
 import unbbayes.controller.LongPropagation;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
@@ -1431,6 +1432,28 @@ public class UnBBayesFrame extends JFrame {
 		}
 		fileChanged();
 		return copy;
+	}
+
+	/**
+	 * Opens a network that was just made and has no file, such as a learned one (#3137): the new window shows its beliefs.
+	 * It counts as unsaved until it is saved, so closing it asks.
+	 *
+	 * @param network the network, with its probabilities and positions; no other window may hold it
+	 * @param name    the name for the tab, which <i>Save</i> offers as the file's
+	 * @param folder  where <i>Save</i> starts, or null for the current one
+	 * @return the window of the network
+	 */
+	public NetworkWindow openUnsaved(ProbabilisticNetwork network, String name, File folder) {
+		NetworkWindow window = new NetworkWindow(network);
+		window.putClientProperty(EXAMPLE_TITLE, name);
+		window.putClientProperty(EXAMPLE_FILE_NAME, name.replaceAll("[\\\\/:]", "_") + ".net");
+		window.putClientProperty(COPY_FOLDER, folder);
+		window.updateTitle();
+		addWindow(window);
+		window.markUnsavedCopy();
+		showAnswers(window);
+		fileChanged();
+		return window;
 	}
 
 	/** @return "asia" for asia.net, and for the copies of it, also after they were saved under the name that Save offered */
