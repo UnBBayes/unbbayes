@@ -35,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 import javax.accessibility.Accessible;
@@ -124,6 +125,12 @@ class WindowTabs extends JPanel {
 	private final Function<JInternalFrame, String> nameOf;
 	private final Function<JInternalFrame, File> fileOf;
 	private final Function<JInternalFrame, Boolean> hasUnsavedChanges;
+	/** Says a sentence in a frame's status line, where it has one. */
+	BiConsumer<JInternalFrame, String> tell = (frame, sentence) -> {
+		if (frame instanceof NetworkWindow) {
+			((NetworkWindow) frame).setStatus(sentence);
+		}
+	};
 	private final ResourceBundle words;
 	private final List<Tab> tabs = new ArrayList<Tab>();
 	private final Row row = new Row();
@@ -596,11 +603,39 @@ class WindowTabs extends JPanel {
 			}
 			if ("UI".equals(what) && tabOf(frame) != null) {
 				place(tabOf(frame)); // a change of theme made a new title bar
-			} else if (JInternalFrame.TITLE_PROPERTY.equals(what) || JInternalFrame.IS_SELECTED_PROPERTY.equals(what)
+			} else if (PageWindow.READY.equals(what)) {
+				ready(frame);
+				return;
+			}
+			if (JInternalFrame.IS_SELECTED_PROPERTY.equals(what) && Boolean.TRUE.equals(e.getNewValue())) {
+				frame.putClientProperty(PageWindow.READY, null); // its tab is in front: it was seen
+			}
+			if (JInternalFrame.TITLE_PROPERTY.equals(what) || JInternalFrame.IS_SELECTED_PROPERTY.equals(what)
 					|| JInternalFrame.IS_CLOSED_PROPERTY.equals(what) || JInternalFrame.IS_ICON_PROPERTY.equals(what)
 					|| JInternalFrame.IS_MAXIMUM_PROPERTY.equals(what) || "closable".equals(what)) {
 				syncLater();
 			}
+		}
+	}
+
+	/** A page has something ready, or it was seen: see {@link PageWindow#READY}. */
+	private void ready(JInternalFrame frame) {
+		Tab tab = tabOf(frame);
+		if (tab == null) {
+			return;
+		}
+		String sentence = (String) frame.getClientProperty(PageWindow.READY);
+		Tab front = shown();
+		if (sentence != null && front == tab) {
+			frame.putClientProperty(PageWindow.READY, null);
+			return;
+		}
+		tab.ready = sentence;
+		tab.update();
+		row.revalidate();
+		row.repaint();
+		if (sentence != null && front != null) {
+			tell.accept(front.frame, sentence);
 		}
 	}
 
@@ -959,6 +994,7 @@ class WindowTabs extends JPanel {
 		private String folder;
 		private String fullName = "";
 		private boolean unsaved;
+		private String ready;
 
 		Tab(JInternalFrame frame) {
 			super("", null, 12.5f, SIDE, 7, AccessibleRole.PAGE_TAB);
@@ -974,10 +1010,11 @@ class WindowTabs extends JPanel {
 			fullName = folder == null ? name : name + dash + folder;
 			String text = shorten(name, LONGEST_NAME) + (folder == null ? "" : dash + shorten(folder, LONGEST_FOLDER));
 			setText(text);
-			setToolTipText(text.equals(fullName) ? null : fullName);
-			setIcon(unsaved ? new Dot() : null);
-			getAccessibleContext().setAccessibleName(unsaved
-					? MessageFormat.format(words.getString("windowTabUnsaved"), fullName) : fullName);
+			// what is ready is said here too: not every page in front has a status line
+			setToolTipText(ready != null ? ready : text.equals(fullName) ? null : fullName);
+			setIcon(unsaved || ready != null ? new Dot() : null);
+			String said = unsaved ? MessageFormat.format(words.getString("windowTabUnsaved"), fullName) : fullName;
+			getAccessibleContext().setAccessibleName(ready == null ? said : said + ". " + ready);
 			String closes = MessageFormat.format(words.getString("windowTabClose"), fullName);
 			for (Close button : Arrays.asList(close, title.close)) {
 				button.setToolTipText(closes);

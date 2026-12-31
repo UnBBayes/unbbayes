@@ -103,8 +103,11 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		fileName = data.getName();
 		DataStep read = new DataStep(words, data, this::chooseData);
 		VariablesStep variables = new VariablesStep(words, read::data, read::request);
-		page.start(words.getString("learnNetworkTitle"),
-				Arrays.asList(read, variables, new LearnStep(words, variables::request)), data.getName());
+		LearnStep learn = new LearnStep(words, variables::request);
+		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
+		learn.whenLearned(() -> putClientProperty(PageWindow.READY,
+				MessageFormat.format(words.getString("readyElsewhere"), name)));
+		page.start(words.getString("learnNetworkTitle"), Arrays.asList(read, variables, learn), data.getName());
 	}
 
 	@Override

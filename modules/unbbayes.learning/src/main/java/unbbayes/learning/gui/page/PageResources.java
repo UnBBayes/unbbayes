@@ -234,6 +234,7 @@ public class PageResources extends ListResourceBundle {
 				{ "running.note.stopAveraged", "Stop here finds the arcs from the {0,number,integer} resamples that are done. Cancel keeps only your choices." },
 				{ "running.under", "under 0.1 s" },
 				{ "takesNoSeparatorAtAll", "Write thousands without a comma or a point." },
+				{ "readyElsewhere", "Learning: {0} is ready." },
 		};
 	}
 }
