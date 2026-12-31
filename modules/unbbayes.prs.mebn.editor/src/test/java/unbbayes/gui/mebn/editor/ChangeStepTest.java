@@ -301,6 +301,23 @@ public class ChangeStepTest {
 		assertEquals(before, content());
 	}
 
+	@Test
+	public void anArcIsAStep() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		ResidentNode parent = editor.getController().residents().get(0);
+		on(() -> editor.getModelTree().getCommands().addNode(Part.RESIDENT, parent.getMFrag()));
+		ResidentNode child = parent.getMFrag().getResidentNodeList().get(parent.getMFrag().getResidentNodeList().size() - 1);
+		String before = content();
+
+		on(() -> editor.getPartHost().addParent(parent, child));
+		assertTrue(child.getResidentNodeFatherList().contains(parent));
+		on(() -> editor.getCanvas().undo());
+		assertFalse(child.getResidentNodeFatherList().contains(parent));
+		assertEquals(before, content());
+		on(() -> editor.getCanvas().redo());
+		assertTrue(child.getResidentNodeFatherList().contains(parent));
+	}
+
 	/** A step that fails half way leaves a model that no other step fits. */
 	@Test
 	public void aStepThatFailsEmptiesTheList() throws Exception {
