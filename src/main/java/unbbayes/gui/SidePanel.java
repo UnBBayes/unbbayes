@@ -17,6 +17,7 @@ import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.awt.geom.Line2D;
 import java.util.ResourceBundle;
 
@@ -64,6 +65,12 @@ public class SidePanel extends JPanel {
 	/** Watches for the focus reaching a control below the title, while the panel is on screen. */
 	private final AWTEventListener follow = this::follow;
 
+	/** Whether a mouse button is down. */
+	private boolean pressing;
+
+	/** What the mouse last pressed, until a key is pressed or what the release started has begun. */
+	private Object pressed;
+
 	/** An empty panel. */
 	public SidePanel() {
 		this(unbbayes.util.ResourceController.newInstance()
@@ -98,7 +105,8 @@ public class SidePanel extends JPanel {
 	@Override
 	public void addNotify() {
 		super.addNotify();
-		Toolkit.getDefaultToolkit().addAWTEventListener(follow, AWTEvent.FOCUS_EVENT_MASK);
+		Toolkit.getDefaultToolkit().addAWTEventListener(follow,
+				AWTEvent.FOCUS_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
 	}
 
 	@Override
@@ -108,12 +116,24 @@ public class SidePanel extends JPanel {
 	}
 
 	private void follow(AWTEvent event) {
+		if (event.getID() == MouseEvent.MOUSE_PRESSED) {
+			pressing = true;
+			pressed = event.getSource();
+		} else if (event.getID() == MouseEvent.MOUSE_RELEASED) {
+			pressing = false;
+			Object released = pressed; // a list or a tree asks for the focus on the press, which can arrive after this
+			SwingUtilities.invokeLater(() -> pressed = pressed == released ? null : pressed);
+		} else if (event.getID() == KeyEvent.KEY_PRESSED) {
+			pressing = false;
+			pressed = null;
+		}
 		if (event.getID() != FocusEvent.FOCUS_GAINED || !(event.getSource() instanceof Component)) {
 			return;
 		}
 		FocusEvent.Cause cause = ((FocusEvent) event).getCause();
 		Component focused = (Component) event.getSource();
-		if (cause != FocusEvent.Cause.MOUSE_EVENT && cause != FocusEvent.Cause.ACTIVATION
+		boolean mouse = pressing || focused == pressed; // lists and trees don't say that the mouse asked
+		if (!mouse && cause != FocusEvent.Cause.MOUSE_EVENT && cause != FocusEvent.Cause.ACTIVATION
 				&& SwingUtilities.isDescendingFrom(focused, body)) {
 			SwingUtilities.invokeLater(() -> reveal(focused)); // what was just shown has no place before the layout
 		}
