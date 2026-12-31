@@ -592,6 +592,15 @@ public class GraphPane extends UCanvas {
 		return selectedShape;
 	}
 
+	/** Draws one node again, as after its name changed; the selection stays as it is. */
+	void redraw(Node node) {
+		UShape shape = getNodeUShape(node);
+		if (shape != null) {
+			shape.update();
+		}
+		repaint();
+	}
+
 	public void updateSelectedNode() {
 		getSelectedShape().update();
 	}
@@ -735,6 +744,10 @@ public class GraphPane extends UCanvas {
 			// the if below fixes the problem that selecting ContinuousNode was
 			// not updating name and description text field
 			if (this.controller.getScreen() != null) {
+				PNEditionPane row = this.controller.getScreen().getNetWindowEdition();
+				if (row != null) {
+					row.commitRow(); // before its fields are filled for this node (#5054)
+				}
 				if (this.controller.getScreen().getTxtName() != null) {
 					this.controller.getScreen().getTxtName()
 							.setText(newNode.getName());
@@ -742,6 +755,9 @@ public class GraphPane extends UCanvas {
 				if (this.controller.getScreen().getTxtDescription() != null) {
 					this.controller.getScreen().getTxtDescription()
 							.setText(newNode.getDescription());
+				}
+				if (row != null) {
+					row.rowShows(newNode);
 				}
 			}
 			if (controller.getGraph() instanceof SingleEntityNetwork) {

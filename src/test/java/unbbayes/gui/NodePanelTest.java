@@ -85,6 +85,52 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("Network", columns().getNodePanel().getTitle()));
 	}
 
+	/** The row stays above the canvas for a network with a node the panel doesn't edit, such as a learned one (#5054). */
+	@Test
+	public void theRowTakesNoTypingWithoutOneNodeAndKeepsWhatWasTypedForItsNode() throws Throwable {
+		Node first = net.getNodes().get(0), second = net.getNodes().get(1);
+		EdtTestSupport.runOnEdt(() -> {
+			Node learned = new ProbabilisticNode() {
+				private static final long serialVersionUID = 1L;
+			};
+			learned.setName("Learned");
+			net.addNode(learned);
+		});
+		select(first);
+		JTextField description = window.getNetWindowEdition().getTxtDescription();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("the row shows", description.isShowing());
+			description.requestFocusInWindow();
+		});
+		long deadline = System.currentTimeMillis() + 10000;
+		while (!description.isFocusOwner()) {
+			assertTrue("the field takes the keyboard", System.currentTimeMillis() < deadline);
+			Thread.sleep(10);
+		}
+		EdtTestSupport.runOnEdt(() -> description.setText("Typed and not confirmed"));
+		select(second);
+		assertEquals("Typed and not confirmed", first.getDescription());
+		assertEquals("what was clicked stays selected", Collections.singletonList(second), window.getGraphPane().getSelectedGroup());
+		EdtTestSupport.runOnEdt(() -> assertEquals(second.getDescription(), description.getText()));
+		EdtTestSupport.runOnEdt(() -> description.setText("Left for the empty canvas"));
+		select();
+		assertEquals("Left for the empty canvas", second.getDescription());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("", description.getText());
+			assertFalse(description.isEnabled());
+			assertFalse(window.getNetWindowEdition().getTxtName().isEnabled());
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().selectAllNodes();
+			window.getGraphPane().onSelectionChanged();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("", window.getNetWindowEdition().getTxtName().getText());
+			assertFalse(window.getNetWindowEdition().getTxtName().isEnabled());
+		});
+	}
+
 	@Test
 	public void theNameAndTheShortNameAreChangedHereEachAsOneStep() throws Throwable {
 		Node node = net.getNodes().get(0);
