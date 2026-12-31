@@ -167,7 +167,7 @@ workflow made the draft, Rommel published it).
 
     ```bash
     gcloud run services describe unbbayes-web --region us-east4 --project unbbayes --format='value(status.traffic)'
-    gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --remove-tags v110,v120
+    gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --remove-tags v100,v110
     ```
 
     **Direct mode** is for the first deploy or a change to `service.yaml`: without `PREVIEW` or `PROMOTE`, the
