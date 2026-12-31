@@ -87,6 +87,27 @@ public class VariablesStepTest {
 		assertEquals("yes 8.3%, no 91.7%", table.getValueAt(3, 3).toString());
 	}
 
+	@Test(timeout = 20000)
+	public void aWideFileIsReadInTimeThatGrowsWithItsCells() throws Exception {
+		int wide = 3000;
+		StringBuilder line = new StringBuilder("a"), names = new StringBuilder("v0");
+		for (int c = 1; c < wide; c++) {
+			line.append(",a");
+			names.append(",v").append(c);
+		}
+		StringBuilder text = names.append('\n');
+		for (int row = 0; row < 2000; row++) {
+			text.append(line).append('\n');
+		}
+		read(text.toString());
+
+		long start = System.nanoTime();
+		step();
+
+		// it took more than 5 s when each cell looked its column's name up
+		assertEquals(true, System.nanoTime() - start < 3000000000L);
+	}
+
 	@Test
 	public void theRequestHasTheTickedColumns() throws Exception {
 		read("A,B,C\nyes,no,u\nno,yes,v\n");

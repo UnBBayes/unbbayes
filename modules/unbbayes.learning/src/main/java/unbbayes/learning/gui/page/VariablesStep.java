@@ -226,21 +226,12 @@ public class VariablesStep implements LearningStep {
 			Column column = new Column();
 			column.name = name;
 			column.states = data.getStates(name);
-			column.cases = new long[column.states.size()];
 			read.add(column);
 		}
-		for (int c = 0; c < read.size(); c++) {
-			Column column = read.get(c);
-			Map<String, Integer> at = new HashMap<String, Integer>();
-			for (int s = 0; s < column.states.size(); s++) {
-				at.put(column.states.get(s), s);
-			}
-			for (int r = 0; r < data.getRowCount(); r++) {
-				String value = data.getValue(r, column.name).orElse(null);
-				if (value != null) {
-					column.cases[at.get(value)] += data.getCount(r);
-					column.total += data.getCount(r);
-				}
+		for (Column column : read) {
+			column.cases = data.getStateCounts(column.name);
+			for (long cases : column.cases) {
+				column.total += cases;
 			}
 			for (int s = 1; s < column.cases.length; s++) {
 				column.common = column.cases[s] > column.cases[column.common] ? s : column.common;
