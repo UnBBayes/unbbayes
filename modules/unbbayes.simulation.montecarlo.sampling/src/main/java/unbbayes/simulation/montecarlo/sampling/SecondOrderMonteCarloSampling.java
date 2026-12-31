@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.math3.random.RandomGeneratorFactory;
+
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -267,7 +269,8 @@ public class SecondOrderMonteCarloSampling extends MatrixMonteCarloSampling {
 //		}	// end of iteration for each combination of states of parent nodes
 		
 		// update cpt with sample of dirichlet
-		double[] sampleConditionalProb = dirichlet.sample();
+		// from the generator of this sampling, so that a seed repeats the tables too
+		double[] sampleConditionalProb = dirichlet.sample(RandomGeneratorFactory.createRandomGenerator(getRandom()));
 		for (int state = 0; state < sampleConditionalProb.length; state++) {
 			// index zero of coord represents the node itself. 
 			// Other indexes were set with values of parents in sample
