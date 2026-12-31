@@ -48,6 +48,8 @@ public class IoMebnResources_pt extends ListResourceBundle {
 		{"ErrorReadingFile", "Ocorreu erro ao tentar ler o arquivo"}, 
 		{"BuiltInDontImplemented", "Built-In não é implementada no UnBBayes"},
 		{"DeletedNodeInFormula", "O modelo não foi salvo, porque uma fórmula cita algo que foi excluído. MFrag: {0}. Nó de contexto: {1}. Excluído: {2}. Mude a fórmula ou exclua o nó de contexto, e salve de novo. Os arquivos salvos antes continuam como estavam."},
+		{"VariableTypeNotWritten", "O modelo não foi salvo, porque a variável {0} da MFrag {1} tem o tipo Thing, que este formato não consegue guardar. Dê outro tipo à variável e salve de novo. Os arquivos salvos antes continuam como estavam."},
+		{"EntityNotWritten", "O modelo não foi salvo, porque uma condição cita uma entidade cujo único tipo é Thing, que este formato não consegue guardar. MFrag: {0}. Nó de contexto: {1}. Entidade: {2}. Dê outro tipo à entidade ou exclua o nó de contexto, e salve de novo. Os arquivos salvos antes continuam como estavam."},
 		{"ConditionNotWritten", "O modelo não foi salvo, porque uma parte de uma condição não pode ser gravada no arquivo. MFrag: {0}. Nó de contexto: {1}. Parte: {2}. Mude a condição ou exclua o nó de contexto e salve de novo. Os arquivos salvos antes continuam como estavam."},
 		{"FileNotWritten", "O modelo não foi salvo: {0} não pôde ser gravado. O sistema informa: {1}. Resolva isso e salve de novo, ou salve em outro lugar. Os arquivos antigos continuam como estavam."},
 		{"FileNotWrittenNoReason", "O modelo não foi salvo: {0} não pôde ser gravado. Libere espaço ou verifique o disco e salve de novo, ou salve em outro lugar. Os arquivos antigos continuam como estavam."},

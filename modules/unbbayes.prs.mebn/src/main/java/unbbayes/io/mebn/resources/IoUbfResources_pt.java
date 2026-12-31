@@ -61,6 +61,6 @@ public class IoUbfResources_pt extends ListResourceBundle {
 		{"SaveOverOwl", "Salvar no formato do próprio MEBN substitui a ontologia PR-OWL 2 deste modelo. As propriedades OWL e os fatos se perdem."},
 		{"SaveSummaryOwl", "A ontologia contém o modelo."},
 		{"UbfIncompleteTitle", "Arquivo incompleto"},
-		{"UnknownPrOWLError", "Erro ao manipular pr-owl file (.owl)"}
+		{"UnknownPrOWLError", "N\u00e3o foi poss\u00edvel salvar o modelo como .ubf, porque parte dele n\u00e3o pode ser gravada nesse formato. Os arquivos salvos antes continuam como estavam."}
 	};
 }
