@@ -1790,8 +1790,11 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		// the engine first: when it is busy, the status stays as it is
 		try (EngineLock.Hold hold = modelController.holdForKnowledgeBase()) {
 			mebnEditionPane.setStatus(resource.getString("statusLoadingKB"));
-			allRead = modelController.loadFindings(file);
-			mebnEditionPane.setStatus(resource.getString("statusReady"));
+			try {
+				allRead = modelController.loadFindings(file);
+			} finally {
+				mebnEditionPane.setStatus(resource.getString("statusReady")); // also after a file that can't be read
+			}
 		}
 		if (!allRead) {
 			// PowerLoom gives a stack trace as its message, so the user gets a plain one
