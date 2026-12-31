@@ -30,6 +30,9 @@ import unbbayes.learning.api.LearningProblem.Kind;
  */
 public final class LearningRequest {
 
+	/** The most cells a table may get from required arcs alone: its states times those of its required parents. */
+	public static final int MOST_CELLS = 1 << 20;
+
 	private final LearningData data;
 	private final List<String> variables;
 	private final LearningMethod method;
@@ -267,6 +270,20 @@ public final class LearningRequest {
 		}
 	}
 
+	/** Whether the parents that are required give the variable a table of more than {@link #MOST_CELLS}. */
+	private boolean tooLarge(String variable) {
+		long cells = 0;
+		for (String[] arc : knowledge.getRequiredArcs()) {
+			if (arc[1].equals(variable) && variables.contains(arc[0]) && variables.contains(variable)) {
+				cells = (cells == 0 ? data.getStates(variable).size() : cells) * data.getStates(arc[0]).size();
+				if (cells > MOST_CELLS) {
+					return true; // before the product can grow past what a long holds
+				}
+			}
+		}
+		return false;
+	}
+
 	private void checkKnowledge(List<LearningProblem> problems) {
 		Set<String> mentioned = new LinkedHashSet<String>();
 		for (List<String> tier : knowledge.getTiers()) {
@@ -279,6 +296,11 @@ public final class LearningRequest {
 			mentioned.addAll(Arrays.asList(arc));
 			if (!knowledge.isAllowed(arc[0], arc[1])) {
 				report(problems, Kind.REQUIRED_AND_FORBIDDEN, arc);
+			}
+		}
+		for (String variable : variables) {
+			if (tooLarge(variable)) {
+				report(problems, Kind.TABLE_TOO_LARGE, variable);
 			}
 		}
 		mentioned.removeAll(variables);

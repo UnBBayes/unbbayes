@@ -199,8 +199,15 @@ public class LearnStep implements LearningStep {
 		if (problem == null) {
 			return null;
 		}
-		return MessageFormat.format(words.getString("problem." + problem.getKind().name()),
-				String.join(", ", problem.getVariables()));
+		int parents = 0;
+		for (String[] arc : request.getKnowledge().getRequiredArcs()) {
+			if (problem.getVariables().contains(arc[1])) {
+				parents++;
+			}
+		}
+		String one = parents == 1 && problem.getKind() == LearningProblem.Kind.TABLE_TOO_LARGE ? ".one" : "";
+		return MessageFormat.format(words.getString("problem." + problem.getKind().name() + one),
+				String.join(", ", problem.getVariables()), parents);
 	}
 
 	@Override

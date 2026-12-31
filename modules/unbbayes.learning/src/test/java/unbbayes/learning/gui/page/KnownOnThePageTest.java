@@ -126,6 +126,21 @@ public class KnownOnThePageTest {
 	}
 
 	@Test
+	public void oneArcThatMakesATableTooLargeIsNamedInTheSingular() {
+		List<String[]> rows = new ArrayList<String[]>();
+		for (int i = 0; i < 1500; i++) {
+			rows.add(new String[] { "s" + i, "s" + i });
+		}
+		LearningData data = LearningData.of(new DataTable("t", Arrays.asList("a", "b"), rows), false);
+		LearnStep large = new LearnStep(WORDS, () -> LearningRequest.of(data));
+		started(WORDS, large);
+		large.choices.known.lines.add(new KnownLines.Line("a", KnownLines.Kind.MUST, "b"));
+		large.reload();
+
+		assertEquals("The arc that must point to b would make its table too large to learn.", large.problem());
+	}
+
+	@Test
 	public void aLineAboutAVariableThatIsLeftOutStopsTheRunAndSaysSo() {
 		step.choices.known.lines.add(new KnownLines.Line("a", KnownLines.Kind.MUST, "gone"));
 		step.reload();
