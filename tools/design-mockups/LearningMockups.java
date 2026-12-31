@@ -65,10 +65,10 @@ public final class LearningMockups {
 		PlugInKit.run(a, s -> {
 			s.put("01-start", () -> unsaved(LearningMockups::start));
 			s.put("02-data", () -> own(0, data(), t("1,000 rows, 8 variables. Nothing to fix.", "1.000 linhas, 8 variáveis. Nada a corrigir."), next(t("Continue to Variables", "Continuar para Variáveis"))));
-			s.put("03-gaps", () -> unsaved(() -> PlugInKit.steps(t("Learning: contact-lenses_missing", "Aprendizado: contact-lenses_missing"), t("Learn a network", "Aprender uma rede"), "contact-lenses_missing.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 0, gaps(),
-					t("12 of 120 values are missing, in 10 rows.", "Faltam 12 de 120 valores, em 10 linhas."), next(t("Continue to Variables", "Continuar para Variáveis")))));
+			s.put("03-gaps", () -> unsaved(() -> PlugInKit.steps(t("Learning: contact-lenses_missing", "Aprendizagem: contact-lenses_missing"), t("Learn a network", "Aprender uma rede"), "contact-lenses_missing.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 0, gaps(),
+					t("12 values are missing, in 5 columns.", "12 valores estão faltando, em 5 colunas."), next(t("Continue to Variables", "Continuar para Variáveis")))));
 			s.put("04-variables", () -> own(1, variables(), t("8 of 8 variables will be learned.", "8 de 8 variáveis serão aprendidas."), next(t("Continue to Learn", "Continuar para Aprender"))));
-			s.put("05-learn", () -> own(2, learn(0), t("Ready to learn from 1,000 rows.", "Pronto para aprender de 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("05-learn", () -> own(2, learn(0), t("Ready to learn from 1,000 rows.", "Pronto para aprender com 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("06-known", () -> own(2, known(), t("1 arc required, 2 rules about order.", "1 arco exigido, 2 regras de ordem."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("07-order", () -> own(2, learn(2), t("K2 needs an order. Yours is the order of the file.", "O K2 precisa de uma ordem. A sua é a ordem do arquivo."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("08-running", () -> own(2, running(), t("You can keep working in the other tabs.", "Você pode continuar trabalhando nas outras abas."), DesignKit.button(t("Cancel", "Cancelar"))));
@@ -79,9 +79,9 @@ public final class LearningMockups {
 			s.put("13-learned", LearningMockups::learned);
 			s.put("14-update", () -> update(0, updateData(), t("500 new rows, the same 8 columns.", "500 linhas novas, as mesmas 8 colunas."), DesignKit.primary(t("Update the network", "Atualizar a rede"))));
 			s.put("15-update-review", () -> update(1, updateReview(), t("2 arcs added, none removed.", "2 arcos adicionados, nenhum removido."), DesignKit.button(t("Back", "Voltar")), DesignKit.button(t("Discard", "Descartar")), DesignKit.primary(t("Save as…", "Salvar como…"))));
-			s.put("19-more-settings", () -> own(2, learn(4), t("Ready to learn from 1,000 rows.", "Pronto para aprender de 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
-			s.put("18-from-settings", () -> fromFile(fromSettings(), t("Ready to learn from 1,012 rows.", "Pronto para aprender de 1.012 linhas."), next(t("Learn the network", "Aprender a rede"))));
-			s.put("16-classifier", () -> unsaved(() -> PlugInKit.steps(t("Learning: contact-lenses", "Aprendizado: contact-lenses"), t("Learn a classifier", "Aprender um classificador"), "contact-lenses.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 1, classifier(), t("4 clues, 1 variable to predict.", "4 pistas, 1 variável a prever."), DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Continue to Learn", "Continuar para Aprender")))));
+			s.put("19-more-settings", () -> own(2, learn(4), t("Ready to learn from 1,000 rows.", "Pronto para aprender com 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("18-from-settings", () -> fromFile(fromSettings(), t("Ready to learn from 1,012 rows.", "Pronto para aprender com 1.012 linhas."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("16-classifier", () -> unsaved(() -> PlugInKit.steps(t("Learning: contact-lenses", "Aprendizagem: contact-lenses"), t("Learn a classifier", "Aprender um classificador"), "contact-lenses.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 1, classifier(), t("4 clues, 1 variable to predict.", "4 pistas, 1 variável a prever."), DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Continue to Learn", "Continuar para Aprender")))));
 			s.put("17-review-pt", () -> { // the page shows it as the Portuguese window, so it is that in every run; the last one, because the language stays
 				DesignKit.pt = true;
 				return own(3, review(0), "7 arcos aprendidos com GES e BIC.", DesignKit.primary("Abrir a rede"));
@@ -105,16 +105,16 @@ public final class LearningMockups {
 			System.arraycopy(b, 0, all, 1, b.length);
 		}
 		JComponent[] buttons = all;
-		return unsaved(() -> PlugInKit.steps(t("Learning: ", "Aprendizado: ") + example(), t("Learn a network", "Aprender uma rede"), example() + ".txt", STEPS, lines(t("1,000 rows, 8 variables", "1.000 linhas, 8 variáveis")), step, page, status, buttons));
+		return unsaved(() -> PlugInKit.steps(t("Learning: ", "Aprendizagem: ") + example(), t("Learn a network", "Aprender uma rede"), example() + ".txt", STEPS, lines(t("1,000 rows, 8 variables", "1.000 linhas, 8 variáveis")), step, page, status, buttons));
 	}
 
 	/** Step 3 with the 1,012 rows of picture 18. */
 	static JComponent fromFile(JComponent page, String status, JButton next) {
-		return unsaved(() -> PlugInKit.steps(t("Learning: ", "Aprendizado: ") + example(), t("Learn a network", "Aprender uma rede"), example() + ".txt", STEPS, lines(t("1,012 rows, 8 variables", "1.012 linhas, 8 variáveis")), 2, page, status, DesignKit.button(t("Back", "Voltar")), next));
+		return unsaved(() -> PlugInKit.steps(t("Learning: ", "Aprendizagem: ") + example(), t("Learn a network", "Aprender uma rede"), example() + ".txt", STEPS, lines(t("1,012 rows, 8 variables", "1.012 linhas, 8 variáveis")), 2, page, status, DesignKit.button(t("Back", "Voltar")), next));
 	}
 
 	static JComponent update(int step, JComponent page, String status, JComponent... b) {
-		return unsaved(() -> PlugInKit.steps(t("Learning: clinic.net", "Aprendizado: clinic.net"), t("Update a network with new data", "Atualizar uma rede com dados novos"), "clinic.net", UPDATE, new String[][] { { "500 new rows", "500 linhas novas" }, { "What changed", "O que mudou" } }, step, page, status, b));
+		return unsaved(() -> PlugInKit.steps(t("Learning: clinic.net", "Aprendizagem: clinic.net"), t("Update a network with new data", "Atualizar uma rede com dados novos"), "clinic.net", UPDATE, new String[][] { { "500 new rows", "500 linhas novas" }, { "What changed", "O que mudou" } }, step, page, status, b));
 	}
 
 	static JComponent page(String title, String sub, JComponent c) {
@@ -140,7 +140,7 @@ public final class LearningMockups {
 		x.add(DesignKit.text(t("What do you want to learn?", "O que você quer aprender?"), Font.BOLD, 22f, DesignKit.p.text()), BorderLayout.NORTH);
 		x.add(grid);
 		x.add(recent, BorderLayout.SOUTH);
-		return PlugInKit.app(false, t("Learning", "Aprendizado"), DesignKit.pad(x, 22, 34, 22, 34), t("Ready.", "Pronto."), null);
+		return PlugInKit.app(false, t("Learning", "Aprendizagem"), DesignKit.pad(x, 22, 34, 22, 34), t("Ready.", "Pronto."), null);
 	}
 
 	static JComponent task(String title, String line, DesignKit.Draw d, JButton b, String link) {
@@ -278,21 +278,21 @@ public final class LearningMockups {
 
 	static JComponent reading(String counted) {
 		return MebnLearningMockups.card(DesignKit.section(t("How it was read", "Como foi lido")), g(10), DesignKit.caption(t("Columns are separated by", "As colunas são separadas por")), g(3), DesignKit.combo(t("Spaces or tabs", "Espaços ou tabulações")), g(10),
-				CoreMockups.box(t("The first row has the names", "A primeira linha tem os nomes"), true), g(4), CoreMockups.box(t("One column counts repeated rows", "Uma coluna conta linhas repetidas"), false), g(12), DesignKit.caption(t("Values that mean “missing”", "Valores que significam “faltando”")), g(3), DesignKit.field("?", ""), g(4), PlugInKit.quiet(counted, 235));
+				CoreMockups.box(t("The first row has the names", "A primeira linha tem os nomes"), true), g(4), CoreMockups.box(t("One column counts repeated rows", "Uma coluna conta linhas repetidas"), false), g(12), DesignKit.caption(t("Other values that mean “missing”", "Outros valores que significam “faltando”")), g(3), DesignKit.field("", ""), g(4), PlugInKit.quiet(counted, 235));
 	}
 
 	static JComponent data() {
-		JComponent table = DesignKit.column(source(example() + ".txt", t("1,000 rows · 8 columns", "1.000 linhas · 8 colunas")), g(12), grid(94, names(), ROWS, ""), g(8), DesignKit.caption(t("The first 12 of 1,000 rows", "As primeiras 12 de 1.000 linhas")));
-		return page(t("Your data", "Seus dados"), t("Check that the columns came out right.", "Confira se as colunas foram lidas direito."), MebnLearningMockups.beside(PlugInKit.north(table), PlugInKit.north(reading(t("None found. An empty cell counts too, and so does a code you add here, such as -99.", "Nenhum encontrado. Uma célula vazia também conta, e um código que você indicar aqui, como -99."))), 280));
+		JComponent table = DesignKit.column(source(example() + ".txt", t("1,000 rows, 8 columns", "1.000 linhas, 8 colunas")), g(12), grid(94, names(), ROWS, ""), g(8), DesignKit.caption(t("The first 12 of 1,000 rows", "As primeiras 12 de 1.000 linhas")));
+		return page(t("Your data", "Seus dados"), t("Check that the columns came out right.", "Confira se as colunas saíram certas."), MebnLearningMockups.beside(PlugInKit.north(table), PlugInKit.north(reading(t("? and an empty cell count already. Add codes such as -99, with commas between them.", "? e uma célula vazia já contam. Acrescente códigos como -99, separados por vírgulas."))), 280));
 	}
 
 	static JComponent gaps() {
 		String[][] r = { "young myope ? reduced ?".split(" "), "young myope no normal soft".split(" "), "young ? yes reduced none".split(" "), "young myope yes normal hard".split(" "), "young hypermetrope no reduced none".split(" "), "? hypermetrope no normal soft".split(" "), "young hypermetrope ? reduced none".split(" "), "young hypermetrope yes normal hard".split(" "), "? myope no reduced none".split(" "), "pre-presbyopic myope no normal soft".split(" "), "pre-presbyopic myope yes reduced none".split(" "), "pre-presbyopic ? yes normal hard".split(" ") };
-		JComponent table = DesignKit.column(source("contact-lenses_missing.txt", t("24 rows · 5 columns", "24 linhas · 5 colunas")), g(12), grid(150, new String[] { "age", "spectacle", "astigmatism", "tear", "contact" }, r, t("missing", "faltando")), g(8), DesignKit.caption(t("The first 12 of 24 rows", "As primeiras 12 de 24 linhas")));
+		JComponent table = DesignKit.column(source("contact-lenses_missing.txt", t("24 rows, 5 columns", "24 linhas, 5 colunas")), g(12), grid(150, new String[] { "age", "spectacle", "astigmatism", "tear", "contact" }, r, t("missing", "faltando")), g(8), DesignKit.caption(t("The first 12 of 24 rows", "As primeiras 12 de 24 linhas")));
 		JComponent by = MebnLearningMockups.table(new int[] { 150 }, 26, -1, new String[] { t("Column", "Coluna"), t("Missing", "Faltando") }, new Object[] { "age", GAPS[0] }, new Object[] { "spectacle", GAPS[1] }, new Object[] { "astigmatism", GAPS[2] }, new Object[] { "tear", GAPS[3] }, new Object[] { "contact", GAPS[4] });
-		JComponent side = DesignKit.column(MebnLearningMockups.card(DesignKit.section(t("Missing values", "Valores faltando")), g(8), by, g(12), DesignKit.caption(t("Values that mean “missing”", "Valores que significam “faltando”")), g(3), DesignKit.field("?", ""), g(12),
-				PlugInKit.say(t("<b>The recommended method still uses every row.</b> A row with a gap counts by what its other values say.", "<b>O método recomendado ainda usa todas as linhas.</b> Uma linha com falhas conta pelo que os outros valores dizem."), 235), g(8), PlugInKit.quiet(t("How often each arc comes back can't be checked: that needs complete rows.", "Não dá para conferir quantas vezes cada arco se repete: isso precisa de linhas completas."), 235)));
-		return page(t("Your data", "Seus dados"), t("Some values are missing. Check that they really are.", "Alguns valores estão faltando. Confira se estão mesmo."), MebnLearningMockups.beside(PlugInKit.north(table), PlugInKit.north(side), 280));
+		JComponent side = DesignKit.column(MebnLearningMockups.card(DesignKit.section(t("Missing values", "Valores faltando")), g(8), by, g(12), DesignKit.caption(t("Other values that mean “missing”", "Outros valores que significam “faltando”")), g(3), DesignKit.field("", ""), g(4), PlugInKit.quiet(t("? and an empty cell count already. Add codes such as -99, with commas between them.", "? e uma célula vazia já contam. Acrescente códigos como -99, separados por vírgulas."), 235), g(12),
+				PlugInKit.say(t("The recommended method still uses every row. How often each arc comes back can't be checked: that needs complete rows.", "O método recomendado ainda usa todas as linhas. Não dá para conferir quantas vezes cada arco se repete: para isso, as linhas precisam estar completas."), 235)));
+		return page(t("Your data", "Seus dados"), t("Some values are missing. Check that they really are.", "Alguns valores estão faltando. Confira se faltam mesmo."), MebnLearningMockups.beside(PlugInKit.north(table), PlugInKit.north(side), 280));
 	}
 
 	/** Missing values in each column of contact-lenses_missing.txt. */
