@@ -23,6 +23,8 @@ import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.draw.CanvasPalette;
+import unbbayes.gui.ZoomBox;
 import unbbayes.learning.api.LearnedArc;
 import unbbayes.learning.api.LearningResult;
 
@@ -56,7 +58,8 @@ public class ReviewStep implements LearningStep {
 		dashedLegend.setText(words.getString("reviewDashedLegend"));
 		dashedLegend.setIconTextGap(UIScale.scale(8));
 		dashedLegend.setHorizontalAlignment(JLabel.LEADING);
-		JPanel top = new JPanel(new BorderLayout(0, UIScale.scale(8)));
+		root.setOpaque(false); // the page's background
+		JPanel top = new JPanel(new BorderLayout(0, UIScale.scale(4)));
 		top.setOpaque(false);
 		top.add(title, BorderLayout.NORTH);
 		top.add(sentence, BorderLayout.SOUTH);
@@ -69,7 +72,7 @@ public class ReviewStep implements LearningStep {
 		side.setPreferredSize(new Dimension(UIScale.scale(260), 0));
 		JScrollPane scroll = new JScrollPane(picture);
 		root.add(top, BorderLayout.NORTH);
-		root.add(scroll, BorderLayout.CENTER);
+		root.add(zoomed(scroll), BorderLayout.CENTER);
 		root.add(side, BorderLayout.EAST);
 		JPanel below = new JPanel(new BorderLayout(0, UIScale.scale(4)));
 		below.setOpaque(false);
@@ -77,6 +80,31 @@ public class ReviewStep implements LearningStep {
 		below.add(dashedLegend, BorderLayout.SOUTH);
 		root.add(below, BorderLayout.SOUTH);
 		describe();
+	}
+
+	/** The canvas with Core's zoom box (−, +, Fit) over its lower right corner. */
+	private JComponent zoomed(JScrollPane scroll) {
+		ZoomBox zoom = new ZoomBox(picture);
+		JPanel over = new JPanel(null) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void doLayout() {
+				scroll.setBounds(0, 0, getWidth(), getHeight());
+				Dimension size = zoom.getPreferredSize();
+				int room = UIScale.scale(18); // clear of the scroll bars
+				zoom.setBounds(getWidth() - size.width - room, getHeight() - size.height - room, size.width,
+						size.height);
+			}
+
+			@Override
+			public boolean isOptimizedDrawingEnabled() {
+				return false; // the box lies over the canvas
+			}
+		};
+		over.add(zoom);
+		over.add(scroll);
+		return over;
 	}
 
 	@Override
@@ -91,7 +119,7 @@ public class ReviewStep implements LearningStep {
 
 	@Override
 	public String line() {
-		return null;
+		return words.getString("reviewLine");
 	}
 
 	@Override
@@ -110,7 +138,12 @@ public class ReviewStep implements LearningStep {
 	@Override
 	public void shown() {
 		SwingUtilities.updateComponentTreeUI(root); // the theme may have changed while the page was away
+		CanvasPalette palette = CanvasPalette.current();
 		title.setFont(LearnStep.font(Font.BOLD, 6f));
+		title.setForeground(palette.text());
+		sentence.setForeground(palette.mutedText());
+		legend.setForeground(palette.mutedText());
+		dashedLegend.setForeground(palette.mutedText());
 		arcTitle.setFont(LearnStep.font(Font.BOLD, 0f));
 		LearningResult result = learn.result();
 		if (result == shown) {
@@ -164,7 +197,10 @@ public class ReviewStep implements LearningStep {
 			g2.setColor(c.getForeground());
 			g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
 					new float[] { UIScale.scale(6), UIScale.scale(4) }, 0));
-			g2.drawLine(x, y + getIconHeight() / 2, x + getIconWidth(), y + getIconHeight() / 2);
+			int middle = y + getIconHeight() / 2, tip = x + getIconWidth(), head = UIScale.scale(7);
+			g2.drawLine(x, middle, tip - head, middle);
+			g2.fillPolygon(new int[] { tip, tip - head, tip - head },
+					new int[] { middle, y, y + getIconHeight() }, 3);
 			g2.dispose();
 		}
 
@@ -188,6 +224,12 @@ public class ReviewStep implements LearningStep {
 		return arc.isRequired() ? text + "; " + words.getString("reviewRequired") : text;
 	}
 
+	/** How often the two ends were connected, in words. */
+	private String connected(double share, int resamples) {
+		String key = share == 1 ? "reviewConnectedAll" : share > 0.99 ? "reviewConnectedMost" : "reviewConnected";
+		return MessageFormat.format(words.getString(key), share(share), resamples);
+	}
+
 	/** A share that isn't all of them never reads 100%, and one that isn't none never reads 0%. */
 	static String share(double share) {
 		if (share > 0.99 && share < 1) {
@@ -208,8 +250,7 @@ public class ReviewStep implements LearningStep {
 					: arc.getFrom() + " \u2192 " + arc.getTo();
 			text = arc.isRequired() ? words.getString("reviewRequired")
 					: arc.getStrength().isPresent()
-							? MessageFormat.format(words.getString("reviewConnected"),
-									share(arc.getStrength().getAsDouble()), result.getResamplesUsed())
+							? connected(arc.getStrength().getAsDouble(), result.getResamplesUsed())
 							: "";
 			if (arc.isOpen()) {
 				text = (text + " " + words.getString("reviewDashed")).trim();
