@@ -390,6 +390,8 @@ public class Resources extends ListResourceBundle {
 			{"stepSteps", "steps of {0}"},
 			{"stepEnds", "ends of the steps of {0}"},
 			{"stepDistribution", "distribution of {0}"},
+			{"stepTable", "table of {0}"},
+			{"oldNameRefused", "The old name can't come back: {1} It stays {0}, and there is nothing left to undo."},
 			{"openHome", "Open in {0}"},
 			{"contextUnset", "Condition not written yet"},
 			{"name", "Name"},

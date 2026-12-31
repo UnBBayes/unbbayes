@@ -1055,6 +1055,11 @@ public class MEBNEditor extends JPanel {
 				status.setText(said);
 				return null;
 			}
+			if (!after.equals(name) && controller.getModelController().isPolymorphismEnabled()) {
+				canvas.forgetSteps(); // the name was taken, so the node is an alias of that one now, which no step takes back
+				status.setText(said);
+				return null;
+			}
 			Map<ResidentNode, String> tablesAfter = scripts();
 			String textAfter = element instanceof Node ? ((Node) element).getDescription() : null;
 			canvas.addStep(new ChangeStep(words.get("stepRename", before, after), said, element,
@@ -1202,21 +1207,9 @@ public class MEBNEditor extends JPanel {
 			String[] problem = {null};
 			Supplier<String> said = () -> problem[0] != null ? null : evidence.say(node.getRandomVariableFindingList()
 					.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded");
-			if (NodeEdits.isNumber(node)) {
-				changeNode(node, words.get("stepObservation", node.getName()), () -> problem[0] = evidence.add(node, arguments, value), said);
-				if (problem[0] == null && (toAskAgain == node || changeAsksAgain == node)) {
-					offerToAskAgain(said.get()); // Edit > Undo takes it back
-				}
-			} else {
-				problem[0] = evidence.add(node, arguments, value);
-				if (problem[0] == null) {
-					controller.editedElsewhere();
-					if (changeAsksAgain == node) {
-						offerToAskAgain(said.get());
-					} else {
-						status.setText(said.get());
-					}
-				}
+			changeNode(node, words.get("stepObservation", node.getName()), () -> problem[0] = evidence.add(node, arguments, value), said);
+			if (problem[0] == null && (toAskAgain == node && NodeEdits.isNumber(node) || changeAsksAgain == node)) {
+				offerToAskAgain(said.get()); // Edit > Undo takes it back
 			}
 			return problem[0];
 		}
@@ -1228,13 +1221,7 @@ public class MEBNEditor extends JPanel {
 			}
 			ResidentNode node = observation.getNode();
 			String said = evidence.say(observation, "uncertainRemoved", "observationRemoved");
-			if (NodeEdits.isNumber(node)) {
-				changeNode(node, words.get("stepObservation", node.getName()), () -> evidence.remove(observation), () -> said);
-			} else {
-				evidence.remove(observation);
-				controller.editedElsewhere();
-				status.setText(said);
-			}
+			changeNode(node, words.get("stepObservation", node.getName()), () -> evidence.remove(observation), () -> said);
 			if (changeAsksAgain == node) {
 				offerToAskAgain(said);
 			}
@@ -1682,6 +1669,17 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public boolean editStates(ResidentNode node, String question, String action, Runnable change, Supplier<String> said) {
+			Ask ask = question == null ? null
+					: new Ask(question + "\n" + words.get("undoBringsBack"), action, words.get("cancel"));
+			if (!mayEdit(null, null) || ask != null && !(confirm == null ? askUser(ask) : confirm.test(ask.text))) {
+				return false;
+			}
+			changeNode(node, words.get("stepValues", node.getName()), change, said);
+			return true;
+		}
+
+		@Override
 		public void describe(Object element, String text) {
 			if (describing != element) {
 				startDescription(element); // before the letter goes into the model
@@ -1749,6 +1747,11 @@ public class MEBNEditor extends JPanel {
 
 	private final transient PartHost partHost = new PartCommands();
 	private final transient EvidenceCommands evidenceCommands = new EvidenceCommands();
+
+	/** @return the changes of a node that the inspector's pages make */
+	NodeEdits getNodeEdits() {
+		return nodeEdits;
+	}
 
 	PartHost getPartHost() {
 		return partHost;
@@ -1919,9 +1922,19 @@ public class MEBNEditor extends JPanel {
 
 	/** Gives back a name that the element had, with the tables and the text as they were written then. */
 	private void renameAgain(Object element, String name, Map<ResidentNode, String> tables, String text) {
-		Renamed renamed = renameTo(element, name, false);
-		if (renamed.problem != null) {
-			throw new IllegalStateException(renamed.problem); // the name was the element's, so nothing else can have it
+		if (!name.equals(RenameField.nameOf(element))) {
+			// a file can have a name that nobody may give: one used twice, or a reserved word
+			boolean alias = element instanceof ResidentNode && controller.getModelController().isPolymorphismEnabled()
+					&& controller.getModel().getDomainResidentNode(name) != null;
+			String problem = alias ? words.get("nameTaken", name) : renameTo(element, name, false).problem;
+			if (problem != null) {
+				// later, over what the step says. The older steps have the old name in their tables, so they go too
+				SwingUtilities.invokeLater(() -> {
+					canvas.forgetSteps();
+					status.setText(words.get("oldNameRefused", RenameField.nameOf(element), problem));
+				});
+				return;
+			}
 		}
 		tables.forEach((node, script) -> node.setTableFunction(script));
 		if (element instanceof Node) {
@@ -3446,8 +3459,8 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public boolean edit(Runnable change, String said) {
 			ResidentNode node = dock.getTable().getNode();
-			return NodeEdits.isNumber(node) ? partHost.editNode(node, words.get("stepDistribution", node.getName()), null, change, said)
-					: partHost.edit(null, null, change, said);
+			String step = words.get(NodeEdits.isNumber(node) ? "stepDistribution" : "stepTable", node.getName());
+			return partHost.editNode(node, step, null, change, said);
 		}
 
 		@Override

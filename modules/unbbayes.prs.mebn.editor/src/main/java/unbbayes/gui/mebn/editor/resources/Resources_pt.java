@@ -390,6 +390,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"stepSteps", "passos de {0}"},
 			{"stepEnds", "fins dos passos de {0}"},
 			{"stepDistribution", "distribui\u00e7\u00e3o de {0}"},
+			{"stepTable", "tabela de {0}"},
+			{"oldNameRefused", "O nome antigo n\u00e3o pode voltar: {1} Continua {0}, e n\u00e3o h\u00e1 mais nada a desfazer."},
 			{"openHome", "Abrir em {0}"},
 			{"contextUnset", "Condi\u00e7\u00e3o ainda n\u00e3o escrita"},
 			{"name", "Nome"},

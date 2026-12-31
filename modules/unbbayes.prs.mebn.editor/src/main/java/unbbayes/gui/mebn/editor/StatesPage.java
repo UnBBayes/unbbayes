@@ -159,8 +159,8 @@ class StatesPage extends PartPanel {
 		if (canRemove) {
 			JButton remove = Look.link("removeState", words.get("remove"));
 			remove.getAccessibleContext().setAccessibleName(words.get("removeSpoken", name));
-			remove.addActionListener(e -> host.edit(edits.questionBeforeRemoving(node, state), words.get("remove"),
-					() -> edits.removeState(node, state), words.get("stateRemoved", name, node.getName())));
+			remove.addActionListener(e -> host.editStates(node, edits.questionBeforeRemoving(node, state), words.get("remove"),
+					() -> edits.removeState(node, state), () -> words.get("stateRemoved", name, node.getName())));
 			head.add(remove, BorderLayout.EAST);
 		}
 		box.add(head, BorderLayout.NORTH);
@@ -171,7 +171,8 @@ class StatesPage extends PartPanel {
 			exclusive.getAccessibleContext().setAccessibleDescription(words.get("exclusiveLine"));
 			exclusive.addActionListener(e -> {
 				boolean on = exclusive.isSelected();
-				if (!host.edit(null, null, () -> state.setGloballyExclusive(on), words.get(on ? "exclusiveOn" : "exclusiveOff", name))) {
+				if (!host.editStates(node, null, null, () -> state.setGloballyExclusive(on),
+						() -> words.get(on ? "exclusiveOn" : "exclusiveOff", name))) {
 					refresh();
 				}
 			});
@@ -214,8 +215,8 @@ class StatesPage extends PartPanel {
 			return host.editNode(node, words.get("stepValues", node.getName()), edits.getNumbers().questionBeforeStates(node),
 					() -> edits.setValues(node, kind, chosen), nowHas(kind, chosen));
 		}
-		return host.edit(edits.questionBeforeChanging(node), words.get("change"), () -> edits.setValues(node, kind, chosen),
-				nowHas(kind, chosen));
+		return host.editStates(node, edits.questionBeforeChanging(node), words.get("change"), () -> edits.setValues(node, kind, chosen),
+				() -> nowHas(kind, chosen));
 	}
 
 	private String nowHas(Values kind, ObjectEntity chosen) {
@@ -225,8 +226,8 @@ class StatesPage extends PartPanel {
 
 	private void addExisting() {
 		CategoricalStateEntity chosen = others.getChosen();
-		if (chosen != null && !host.edit(null, null, () -> edits.addState(node, chosen),
-				words.get("stateAdded", chosen.getName(), node.getName()))) {
+		if (chosen != null && !host.editStates(node, null, null, () -> edits.addState(node, chosen),
+				() -> words.get("stateAdded", chosen.getName(), node.getName()))) {
 			refresh();
 		}
 	}
@@ -234,9 +235,9 @@ class StatesPage extends PartPanel {
 	/** Adds a state, and empties the field for the next one. */
 	private String addState(String name) {
 		String[] problem = {null};
-		if (host.edit(null, null, () -> problem[0] = edits.addState(node, name), null) && problem[0] == null) {
+		if (host.editStates(node, null, null, () -> problem[0] = edits.addState(node, name),
+				() -> problem[0] == null ? words.get("stateAdded", name, node.getName()) : null) && problem[0] == null) {
 			field.setShown("");
-			host.edit(null, null, () -> { }, words.get("stateAdded", name, node.getName()));
 		}
 		return problem[0];
 	}

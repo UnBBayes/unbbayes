@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.function.Supplier;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ResidentNode;
 
@@ -38,6 +39,15 @@ interface PartHost extends Appearance.Commands {
 	 * @param question what goes away; null to change it without asking
 	 */
 	boolean editNode(ResidentNode node, String step, Ask question, Runnable change, String said);
+
+	/**
+	 * Changes a node's states as a step of <i>Undo</i>, as {@link #editNode} does.
+	 *
+	 * @param question what goes away, without its last line; null to change it without asking
+	 * @param action   the word on the button that says yes to the question
+	 * @param said     gives what the status line says, after the change; or null for nothing
+	 */
+	boolean editStates(ResidentNode node, String question, String action, Runnable change, Supplier<String> said);
 
 	/** A letter of a description was typed or removed: puts the text in the model. */
 	void describe(Object element, String text);
