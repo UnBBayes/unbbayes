@@ -179,6 +179,12 @@ public class KnownOnThePageTest {
 		assertEquals("a", step.knownPanel.shown.get(0).first.getSelectedItem());
 		assertEquals("b", step.knownPanel.shown.get(0).second.getSelectedItem());
 		assertEquals(1, picture.placed().arrows.size());
+		assertEquals(step.knownPanel.shown.get(0).first, step.knownPanel.focused);
+
+		a = middle(picture, "a"); // the line moved the boxes
+		b = middle(picture, "b");
+		((javax.swing.JMenuItem) picture.menu(a, b).getComponent(0)).doClick();
+		assertEquals("the same line is not added twice", 1, step.knownPanel.shown.size());
 	}
 
 	private static java.awt.Point middle(KnownPicture picture, String name) {
@@ -264,6 +270,28 @@ public class KnownOnThePageTest {
 			tall = 900; // the whole picture
 			write(eight, new File(folder, (others ? "known-others" : "known-five") + end));
 			tall = 720;
+		}
+
+		// the middle of a drag, and more variables than are drawn
+		for (int variables : new int[] { 4, 61 }) {
+			String[] names = new String[variables];
+			for (int i = 0; i < variables; i++) {
+				names[i] = i < 4 ? new String[] { "Asia", "Tuberculosis", "Smoking", "Cancer" }[i] : "v" + i;
+			}
+			LearnStep drag = new LearnStep(words, () -> LearningRequest.of(data(names)));
+			LearningPage dragged = started(words, drag);
+			((AbstractButton) find(dragged, "addKnown")).doClick();
+			File file = new File(folder, (variables > 4 ? "known-many" : "known-drag") + end);
+			write(dragged, file);
+			if (variables == 4) {
+				KnownPicture picture = drag.knownPanel.picture;
+				java.awt.Point a = middle(picture, "Asia"), b = middle(picture, "Cancer");
+				picture.dispatchEvent(new java.awt.event.MouseEvent(picture, java.awt.event.MouseEvent.MOUSE_PRESSED, 0,
+						java.awt.event.InputEvent.BUTTON1_DOWN_MASK, a.x, a.y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+				picture.dispatchEvent(new java.awt.event.MouseEvent(picture, java.awt.event.MouseEvent.MOUSE_DRAGGED, 0,
+						java.awt.event.InputEvent.BUTTON1_DOWN_MASK, b.x, b.y, 0, false));
+				write(dragged, file);
+			}
 		}
 
 		// the four steps with Back, a narrow window and can't point to all the others

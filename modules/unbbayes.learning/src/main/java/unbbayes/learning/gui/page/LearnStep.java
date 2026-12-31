@@ -407,7 +407,6 @@ public class LearnStep implements LearningStep {
 		}, this::refresh);
 		knownTitle.setName("knownQuestion");
 		knownTitle.setText(words.getString("knownQuestion"));
-		knownLine.setText(words.getString("knownLine"));
 		knownCard.setName("knownCard");
 		knownCard.add(heading(words.getString("knownTitle")));
 		knownAbout.setText(words.getString("knownAbout"));
@@ -431,6 +430,9 @@ public class LearnStep implements LearningStep {
 	private void showCard(List<String> variables, CanvasPalette palette) {
 		knownTitle.setFont(font(Font.BOLD, 6f));
 		knownTitle.setForeground(palette.text());
+		LearningRequest learned = request();
+		boolean drawable = learned != null && learned.getVariables().size() <= KnownPicture.MOST_VARIABLES;
+		knownLine.setText(words.getString("knownLine") + (drawable ? " " + words.getString("knownDraw") : ""));
 		knownLine.setForeground(palette.mutedText());
 		knownAbout.setForeground(palette.mutedText());
 		boolean any = false;
