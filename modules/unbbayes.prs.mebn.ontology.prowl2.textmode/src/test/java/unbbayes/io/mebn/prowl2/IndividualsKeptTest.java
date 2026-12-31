@@ -146,7 +146,9 @@ public class IndividualsKeptTest {
 		ask();
 		new ModelController(model).removeEntityInstance(individual("Rpt1"));
 		ask();
-		new ModelController(model).createEntityInstance(model.getObjectEntityContainer().getObjectEntityByName(entity.getName()), "Rpt1");
+		// as Undo does it, which doesn't go through the controller's adding
+		model.getObjectEntityContainer().addEntityInstance(
+				model.getObjectEntityContainer().getObjectEntityByName(entity.getName()).addInstance("Rpt1"));
 		ask();
 		saveAndOpen();
 		Set<String> got = facts();
@@ -154,6 +156,26 @@ public class IndividualsKeptTest {
 		lost.removeAll(got);
 		got.removeAll(facts);
 		assertEquals("", (lost + " " + got).replaceAll("http[^#]*#", "").replace("[] []", ""));
+	}
+
+	/** An individual that the user adds under a deleted one's name is a new one, with none of its facts (#5107). */
+	@Test
+	public void aNewIndividualUnderADeletedNameHasNoneOfItsFacts() throws Exception {
+		for (boolean saveFirst : new boolean[] { false, true }) {
+			open();
+			String entity = individual("Rpt1").getInstanceOf().getName();
+			new ModelController(model).removeEntityInstance(individual("Rpt1"));
+			ask();
+			if (saveFirst) {
+				saveAndOpen();
+			}
+			new ModelController(model).createEntityInstance(model.getObjectEntityContainer().getObjectEntityByName(entity),
+					"Rpt1");
+			ask();
+			saveAndOpen();
+
+			assertTrue(saveFirst + " " + facts(), facts().stream().noneMatch(fact -> fact.matches(".*#Rpt1>.*")));
+		}
 	}
 
 	/** What an imported ontology says can't be changed from the model, so the save says so and writes nothing. */

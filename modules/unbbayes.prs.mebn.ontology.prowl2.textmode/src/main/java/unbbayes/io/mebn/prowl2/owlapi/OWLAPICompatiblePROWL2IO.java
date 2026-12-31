@@ -4527,7 +4527,7 @@ public class OWLAPICompatiblePROWL2IO
 			Map.Entry<IRI, Set<OWLAxiom>> entry = it.next();
 			String name = this.extractName(manager.getOWLDataFactory().getOWLNamedIndividual(entry.getKey()));
 			for (ObjectEntityInstance instance : present) {
-				if (instance.getName().equals(name) && (iriMap.get(instance) == null || iriMap.get(instance).equals(entry.getKey()))) {
+				if (!RemovedObservations.of(mebn).isNew(instance) && instance.getName().equals(name) && (iriMap.get(instance) == null || iriMap.get(instance).equals(entry.getKey()))) {
 					manager.addAxioms(ontology, entry.getValue());
 					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, instance, entry.getKey());
 					it.remove();
