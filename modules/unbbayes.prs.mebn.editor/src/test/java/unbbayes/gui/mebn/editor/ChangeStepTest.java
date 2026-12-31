@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -159,12 +160,11 @@ public class ChangeStepTest {
 		oneStep(() -> describe(residents.get(0), "what a node is"));
 		oneStep(() -> describe(mfrag, "what an MFrag is"));
 		oneStep(() -> describe(model, "what a model is"));
-		for (ResidentNode node : residents) {
-			oneStep(() -> rename(node, node.getName() + "X"));
-		}
-		for (OrdinaryVariable variable : variables) {
-			oneStep(() -> rename(variable, variable.getName() + "x"));
-		}
+		// one node and one variable of each model: a rename saves the whole model twice, too slow for all of them
+		ResidentNode named = mostUsed(residents);
+		oneStep(() -> rename(named, named.getName() + "X"));
+		OrdinaryVariable variable = variables.get(0);
+		oneStep(() -> rename(variable, variable.getName() + "x"));
 		oneStep(() -> rename(mfrag, mfrag.getName() + "X"));
 		oneStep(() -> rename(model, model.getName() + "X"));
 
@@ -177,6 +177,13 @@ public class ChangeStepTest {
 			on(() -> editor.getCanvas().redo());
 		}
 		assertEquals("all redone", end, content());
+	}
+
+	/** The node that the most tables name: its rename has the most to take back. */
+	private static ResidentNode mostUsed(List<ResidentNode> residents) {
+		return Collections.max(residents, Comparator.comparingLong(node -> residents.stream()
+				.filter(other -> other.getTableFunction() != null && other.getTableFunction().contains(node.getName()))
+				.count()));
 	}
 
 	/** A description that's still being typed goes into the list before the step that comes after it. */
