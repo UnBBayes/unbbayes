@@ -203,6 +203,16 @@ public final class KeptModel {
 			}
 		} else if (same(object, values, now)) {
 			return;
+		} else if (object instanceof List) {
+			// not with add: the parents of a node refuse one that equals another, as two input nodes can while half restored
+			List<Object> list = (List<Object>) object;
+			list.clear();
+			for (int i = 0; i < values.length; i++) {
+				list.add(new Object());
+			}
+			for (int i = 0; i < values.length; i++) {
+				list.set(i, values[i]);
+			}
 		} else if (object instanceof Collection) {
 			((Collection<Object>) object).clear();
 			Collections.addAll((Collection<Object>) object, values);
