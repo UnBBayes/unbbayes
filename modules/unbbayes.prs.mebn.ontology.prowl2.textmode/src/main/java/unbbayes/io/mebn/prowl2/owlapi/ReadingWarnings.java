@@ -56,6 +56,9 @@ public final class ReadingWarnings {
 	/** {@link LoadWarning#getCode()}: one individual has several names, and each is read as an entity (#4267). */
 	public static final String SEVERAL_NAMES = "IndividualWithSeveralNames";
 
+	/** The classes and properties from whose statements the text mode draws no facts (#4994). */
+	public static final String FACTS_NOT_USED = "FactsNotUsed";
+
 	static final String NAMES_MORE = "UbfNamesMore";
 
 	/** So many names are shown in a list at most. */

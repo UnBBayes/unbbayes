@@ -47,7 +47,8 @@ public class ReadingNotes implements ModelNotes {
 			} else if (names != null && ReadingWarnings.DECISION_NODES.equals(warning.getCode())) {
 				one = !String.valueOf(names[0]).contains(", ");
 			}
-			boolean look = ReadingWarnings.SEVERAL_NAMES.equals(warning.getCode());
+			boolean look = ReadingWarnings.SEVERAL_NAMES.equals(warning.getCode())
+					|| ReadingWarnings.FACTS_NOT_USED.equals(warning.getCode());
 			ModelNote note = new ModelNote(ReadingWarnings.text(look ? "noteHeading.look" : "noteHeading"),
 					names == null ? warning.getMessage() : ReadingWarnings.text(one ? key + ".one" : key, names)).asWarning();
 			if (order) {

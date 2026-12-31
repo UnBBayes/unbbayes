@@ -620,6 +620,7 @@ public class OWLAPICompatiblePROWL2IO
 			
 			this.warnAboutDecisionNodes(ontology);
 			this.warnAboutSeveralNames(ontology, mebn);
+			this.warnAboutFactsNotUsed(ontology);
 
 			// sort the arguments of resident nodes if flag is set
 			if (isForceDeterministicArgumentOrder()) {
@@ -1394,6 +1395,40 @@ public class OWLAPICompatiblePROWL2IO
 	@Override
 	public List<LoadWarning> getLoadWarnings() {
 		return this.readingWarnings.getAll();
+	}
+
+	/**
+	 * Names the classes and properties with statements from which the text mode's reasoner draws no facts: equivalent classes,
+	 * sub properties, transitive properties and property chains. Domains and ranges are missed too, but nearly every ontology has
+	 * them, so only the documentation says so (#4994).
+	 */
+	private void warnAboutFactsNotUsed(OWLOntology ontology) {
+		Set<OWLEntity> concerned = new HashSet<OWLEntity>();
+		ontology.axioms(AxiomType.EQUIVALENT_CLASSES, Imports.INCLUDED)
+				.filter(axiom -> axiom.classExpressions().distinct().count() > 1)
+				.forEach(axiom -> axiom.classExpressions().filter(expression -> !expression.isAnonymous())
+						.forEach(expression -> concerned.add(expression.asOWLClass())));
+		ontology.axioms(AxiomType.SUB_OBJECT_PROPERTY, Imports.INCLUDED)
+				.filter(axiom -> !axiom.getSubProperty().equals(axiom.getSuperProperty()) && !axiom.getSubProperty().isOWLBottomObjectProperty())
+				.forEach(axiom -> concerned.add(axiom.getSuperProperty().getNamedProperty()));
+		ontology.axioms(AxiomType.SUB_DATA_PROPERTY, Imports.INCLUDED)
+				.filter(axiom -> !axiom.getSubProperty().equals(axiom.getSuperProperty()) && !axiom.getSubProperty().isOWLBottomDataProperty())
+				.forEach(axiom -> concerned.add(axiom.getSuperProperty().asOWLDataProperty()));
+		ontology.axioms(AxiomType.TRANSITIVE_OBJECT_PROPERTY, Imports.INCLUDED)
+				.forEach(axiom -> concerned.add(axiom.getProperty().getNamedProperty()));
+		ontology.axioms(AxiomType.SUB_PROPERTY_CHAIN_OF, Imports.INCLUDED)
+				.forEach(axiom -> concerned.add(axiom.getSuperProperty().getNamedProperty()));
+		Set<String> names = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+		for (OWLEntity entity : concerned) {
+			String iri = entity.getIRI().getIRIString();
+			// not OWL's own, such as the top properties, nor what PR-OWL's ontologies (pr-owl.owl, pr-owl2-decision.owl) say
+			if (!entity.getIRI().isReservedVocabulary() && !iri.startsWith("http://www.pr-owl.org/pr-owl")) {
+				names.add(this.extractName(ontology, entity));
+			}
+		}
+		if (!names.isEmpty()) {
+			this.readingWarnings.add(ReadingWarnings.FACTS_NOT_USED, ReadingWarnings.list(names));
+		}
 	}
 
 	/**
