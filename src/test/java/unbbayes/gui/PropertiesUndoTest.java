@@ -58,7 +58,7 @@ public class PropertiesUndoTest {
 			node.setInformationType(Node.EXPLANATION_TYPE); // only these have their phrases saved
 			ExplanationProperties properties = open(window, net, node);
 			all(properties, JTextArea.class).forEach(area -> area.setText("Because"));
-			button(properties, "Trigger", null).doClick(0);
+			button(properties, WORDS.getString("phraseKindTrigger"), null).doClick(0);
 			button(properties, "OK", null).doClick(0);
 			assertTrue(phrases(node).contains("Because"));
 			window.getGraphPane().undo();
@@ -75,7 +75,7 @@ public class PropertiesUndoTest {
 			oneStep(window, net, () -> {
 				ExplanationProperties properties = open(window, net, node);
 				all(properties, JTextArea.class).forEach(area -> area.setText("Because"));
-				button(properties, "Trigger", null).doClick(0);
+				button(properties, WORDS.getString("phraseKindTrigger"), null).doClick(0);
 				button(properties, "OK", null).doClick(0);
 			});
 		});
@@ -95,7 +95,7 @@ public class PropertiesUndoTest {
 				ExplanationProperties phrases = open(window, net, node);
 				assertEquals("the phrase alone", 1, all(phrases, JTextArea.class).size());
 				all(phrases, JTextArea.class).get(0).setText("Because");
-				button(phrases, "Trigger", null).doClick(0);
+				button(phrases, WORDS.getString("phraseKindTrigger"), null).doClick(0);
 				button(phrases, "OK", null).doClick(0);
 			});
 		});
@@ -124,20 +124,50 @@ public class PropertiesUndoTest {
 			inAsia(windowStyle, (window, net) -> {
 				ProbabilisticNode node = (ProbabilisticNode) net.getNodes().get(0);
 				String before = picture(net);
-				for (int way = 0; way < 2; way++) {
+				for (int way = 0; way < 3; way++) {
 					ExplanationProperties properties = open(window, net, node);
 					assertTrue("nothing else can change the node meanwhile", properties.isModal());
 					all(properties, JTextArea.class).forEach(area -> area.setText("Never mind"));
-					button(properties, "Trigger", null).doClick(0); // writes the phrase to the node at once
+					button(properties, WORDS.getString("phraseKindTrigger"), null).doClick(0); // writes the phrase to the node at once
 					assertNotEquals(before, picture(net));
 					if (way == 0) {
 						button(properties, WORDS.getString("cancelLabel"), null).doClick(0);
+					} else if (way == 2) { // Esc
+						properties.getRootPane()
+								.getActionForKeyStroke(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0))
+								.actionPerformed(new java.awt.event.ActionEvent(properties, 0, "esc"));
 					} else {
 						properties.dispatchEvent(new java.awt.event.WindowEvent(properties, java.awt.event.WindowEvent.WINDOW_CLOSING));
 					}
 					assertEquals(before, picture(net));
 					assertFalse(window.getGraphPane().canUndo());
 				}
+			});
+		}
+	}
+
+	/** The window can't be resized, so each kind of evidence must fit, also the longer Portuguese words, on both windows (#5029). */
+	@Test
+	public void noKindOfEvidenceIsCut() throws Throwable {
+		java.util.ResourceBundle portuguese = java.util.ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(),
+				new java.util.Locale("pt"));
+		for (String windowStyle : new String[] { "classic", "new" }) {
+			inAsia(windowStyle, (window, net) -> {
+				ExplanationProperties properties = open(window, net, (ProbabilisticNode) net.getNodes().get(0));
+				for (javax.swing.JTabbedPane tabs : all(properties, javax.swing.JTabbedPane.class)) {
+					tabs.setSelectedIndex(1);
+				}
+				for (String kind : new String[] { "Trigger", "Essential", "Complementary", "Excluding", "None" }) {
+					button(properties, WORDS.getString("phraseKind" + kind), null).setText(portuguese.getString("phraseKind" + kind));
+				}
+				properties.fitKindsOfEvidence(); // the program does it with the words of its own language
+				properties.addNotify();
+				properties.validate();
+				for (javax.swing.JRadioButton radio : all(properties, javax.swing.JRadioButton.class)) {
+					assertTrue(radio.getText() + " in " + windowStyle + ": " + radio.getWidth() + " of " + radio.getPreferredSize().width,
+							radio.getWidth() >= radio.getPreferredSize().width + 8); // room for wider window borders and fonts
+				}
+				properties.dispose();
 			});
 		}
 	}
