@@ -6,8 +6,10 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -17,11 +19,13 @@ import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import unbbayes.controller.FileHistoryController;
+import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.PageWindow;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.BaseIO;
 import unbbayes.learning.gui.page.DataStep;
 import unbbayes.learning.gui.page.LearnStep;
+import unbbayes.learning.gui.page.LearnedFrom;
 import unbbayes.learning.gui.page.LearningPage;
 import unbbayes.learning.gui.page.PageResources;
 import unbbayes.learning.gui.page.VariablesStep;
@@ -42,6 +46,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	private LearningPage page;
 	private String fileName;
+	/** What ends with the task: the links of the networks it opened back to its steps. */
+	private final List<Runnable> taskEnd = new ArrayList<Runnable>();
 
 	LearningPageModule(String name) {
 		setName(name);
@@ -107,14 +113,40 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
 		learn.whenLearned(() -> putClientProperty(PageWindow.READY,
 				MessageFormat.format(words.getString("readyElsewhere"), name)));
-		learn.onOpen(network -> {
+		endTask();
+		learn.onOpen((network, request) -> {
 			try {
-				getUnbbayesFrame().openUnsaved(network, name, data.getAbsoluteFile().getParentFile());
+				NetworkWindow window = getUnbbayesFrame().openUnsaved(network, name,
+						data.getAbsoluteFile().getParentFile());
+				LearnedFrom from = new LearnedFrom(words, data.getName(), request, () -> learnAgain(learn));
+				window.setPanelSection(from);
+				taskEnd.add(() -> {
+					from.taskEnded();
+					window.setPanelSection(from);
+				});
 			} catch (Throwable t) {
 				showError(t);
 			}
 		});
 		page.start(words.getString("learnNetworkTitle"), Arrays.asList(read, variables, learn), data.getName());
+	}
+
+	/** Shows step 3 of the task in this tab, with its choices. */
+	private void learnAgain(LearnStep learn) {
+		try {
+			setIcon(false);
+			setSelected(true);
+		} catch (java.beans.PropertyVetoException e) {
+			// another window keeps the focus
+		}
+		moveToFront();
+		page.open(2);
+		learn.learnAgain();
+	}
+
+	private void endTask() {
+		taskEnd.forEach(Runnable::run);
+		taskEnd.clear();
 	}
 
 	@Override
@@ -131,6 +163,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		if (page != null) {
 			page.close();
 		}
+		endTask();
 		super.dispose();
 	}
 

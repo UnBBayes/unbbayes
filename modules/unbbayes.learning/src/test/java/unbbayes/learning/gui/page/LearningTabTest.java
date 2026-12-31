@@ -13,6 +13,7 @@ import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.util.Locale;
 
+import javax.swing.JLabel;
 import javax.swing.AbstractButton;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
@@ -23,6 +24,7 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.gui.PanelSection;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.controller.MainController;
 import unbbayes.gui.PageWindow;
@@ -121,6 +123,20 @@ public class LearningTabTest {
 		SwingUtilities.invokeAndWait(() -> {
 			assertTrue(Arrays.stream(frame.getDesktop().getAllFrames())
 					.anyMatch(window -> window instanceof NetworkWindow && name.equals(window.getTitle())));
+		});
+
+		SwingUtilities.invokeAndWait(() -> {
+			NetworkWindow network = (NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
+					.filter(window -> window instanceof NetworkWindow && name.equals(window.getTitle())).findFirst().get();
+			PanelSection from = network.getPanelSection();
+			assertEquals("Learned from", from.getTitle());
+			assertEquals(data.getName(), ((JLabel) ((Container) from.getContent(null)).getComponent(0)).getText());
+
+			from.getHeadingAction(null).actionPerformed(null);
+
+			assertEquals("Learn the network", ((AbstractButton) find(module[0].getPage(), "act")).getText());
+			module[0].dispose();
+			assertNull("no steps to go back to", from.getHeadingAction(null));
 		});
 	}
 
