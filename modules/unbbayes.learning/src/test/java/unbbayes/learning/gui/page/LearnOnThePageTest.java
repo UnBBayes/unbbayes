@@ -82,6 +82,21 @@ public class LearnOnThePageTest {
 	}
 
 	@Test
+	public void shownAgainAfterARunItCanLearnAgain() {
+		button("act").doClick();
+		work.remove(0).run();
+
+		page.open(0);
+
+		assertEquals("Learn the network", button("act").getText());
+		assertTrue(button("act").isVisible());
+		assertEquals("Ready to learn from 20 rows.", step.status());
+		assertFalse(step.hasChanges());
+		button("act").doClick();
+		assertTrue(step.busy());
+	}
+
+	@Test
 	public void cancelGoesBackToTheChoices() {
 		button("act").doClick();
 

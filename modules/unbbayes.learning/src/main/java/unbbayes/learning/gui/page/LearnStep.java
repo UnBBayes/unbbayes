@@ -183,9 +183,14 @@ public class LearnStep implements LearningStep {
 		refresh();
 	}
 
+	/**
+	 * After a run that ended, the choices come back: the data or a choice may have changed, and it can be learned again.
+	 */
 	@Override
 	public void shown() {
-		if (!busy()) {
+		if (result != null) {
+			showChoices();
+		} else if (view == null) {
 			reload();
 		}
 	}
