@@ -1,10 +1,12 @@
 package unbbayes.prs.mebn.kb.extension.ontology.protege;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -63,6 +65,50 @@ public class OntologyFollowsObservationsTest {
 		}
 		ubf = new File(folder, "VehicleIdentification.ubf");
 		reopen();
+	}
+
+	/** File, Save, with no question in between: what was removed isn't back on opening, and what the model says is in the file. */
+	@Test
+	public void fileSaveWritesWhatTheModelSays() throws Exception {
+		answer();
+		Set<String> facts = observed();
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		controller().removeFinding(terrain);
+		fileSave();
+		assertEquals("removed, in memory too", facts.size() - 1, observed().size());
+
+		controller().addFinding(terrain.getNode(), terrain.getArguments(), terrain.getState());
+		fileSave();
+		reopen();
+		assertEquals("added back after a save", facts, observed());
+
+		answer();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		fileSave();
+		reopen();
+		assertEquals("removed, in the file", facts.size() - 1, observed().size());
+
+		answer();
+		RandomVariableFinding was = finding("MTI", "Rpt1", "T0");
+		Entity fast = was.getNode().getPossibleValueListIncludingEntityInstances().stream()
+				.filter(state -> state.getName().equals("Fast")).findFirst().get();
+		controller().removeFinding(was);
+		controller().addFinding(was.getNode(), was.getArguments(), fast);
+		fileSave();
+		reopen();
+		answer();
+		assertEquals("Fast", finding("MTI", "Rpt1", "T0").getState().getName());
+	}
+
+	/** The statements about individuals of the model; PR-OWL's own are written anew by each File, Save. */
+	private Set<String> observed() {
+		Set<String> observed = facts();
+		observed.removeIf(fact -> fact.contains("<http://www.pr-owl.org/pr-owl"));
+		return observed;
+	}
+
+	private void fileSave() throws Exception {
+		UbfIO2.getInstance().saveMebn(ubf, model);
 	}
 
 	private void reopen() throws Exception {
@@ -178,6 +224,22 @@ public class OntologyFollowsObservationsTest {
 		answer();
 		assertTrue(model.getDomainResidentNode("MTI").getRandomVariableFindingList().stream()
 				.noneMatch(one -> one.getArguments()[0].getName().endsWith("Rpt1") && one.getArguments()[1].getName().endsWith("T0")));
+	}
+
+	/** "Load evidence" from another file after a removal reads what that file states, and it can be removed again. */
+	@Test
+	public void evidenceFromAnotherFileAfterARemovalCountsAndComesOutAgain() throws Exception {
+		assumeFalse("needs a display, as loading into Protégé does", GraphicsEnvironment.isHeadless());
+		String before = answer();
+		File owl = new File(ubf.getParentFile(), "VehicleIdentification.owl");
+		File other = new File(Files.createTempDirectory("evidence").toFile(), "VehicleIdentification.owl");
+		Files.copy(owl.toPath(), other.toPath());
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		String without = answer();
+		controller().loadFindings(other);
+		assertEquals(before, answer());
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		assertEquals(without, answer());
 	}
 
 	/** A true-or-false property. */
