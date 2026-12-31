@@ -57,6 +57,8 @@ public class IoUbfResources_pt extends ListResourceBundle {
 		{"NumberNotRead", "{0} é um número, mas o arquivo .ubf não diz corretamente qual: {1} As perguntas não podem ser respondidas até você dar a ele um tipo ou estados."},
 		{"NumberTypesMissing", "Estes nós são números, mas os tipos deles estão só no arquivo .ubf do modelo: {0}. Abra o arquivo .ubf. Sem ele, as perguntas não podem ser respondidas."},
 		{"NumbersNotSaved", "O modelo não foi salvo. Este formato de arquivo ainda não guarda números, e estes nós são números: {0}. Salve o modelo como Arquivo UnBBayes (.ubf), que os guarda."},
+		{"SaveSummaryWithoutOwl", "Abre sem este plug-in. As ligações com propriedades OWL se perdem."},
+		{"SaveSummaryOwl", "A ontologia contém o modelo e os fatos."},
 		{"UbfIncompleteTitle", "Arquivo incompleto"},
 		{"UnknownPrOWLError", "Erro ao manipular pr-owl file (.owl)"}
 	};

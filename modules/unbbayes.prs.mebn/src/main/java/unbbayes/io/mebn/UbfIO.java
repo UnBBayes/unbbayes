@@ -26,6 +26,7 @@ import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.OwlLinkedNetwork;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
@@ -1577,5 +1578,14 @@ public class UbfIO implements MebnIO {
 			files.addAll(io instanceof PrOwlIO ? ((PrOwlIO) io).getFilesWritten(prowlFile, graph) : Collections.singletonList(prowlFile));
 		}
 		return files;
+	}
+
+	/**
+	 * A line for <i>Save as</i> only where something would be lost: the model is linked with an OWL ontology. The
+	 * readers that keep the ontology say their own line instead.
+	 */
+	@Override
+	public String getSaveSummary(Graph graph) {
+		return graph instanceof OwlLinkedNetwork ? resource.getString("SaveSummaryWithoutOwl") : null;
 	}
 }
