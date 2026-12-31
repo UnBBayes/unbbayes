@@ -1,6 +1,7 @@
 package unbbayes.prs.hybridbn;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import unbbayes.prs.Node;
@@ -239,26 +240,53 @@ public class CNNormalDistribution {
 		return ndfList.length;
 	}
 	
-	/** The normal distributions of all combinations of the parents' states, to put back later (issue #3483). */
+	/** The normal distributions of all combinations of the parents' states, to put back later (issues #3483 and #4974). */
 	public static final class Functions {
 		private final NormalDistributionFunction[] list;
 
 		private Functions(NormalDistributionFunction[] list) {
 			this.list = list;
 		}
+
+		/** @return whether both hold the same means, variances and constants */
+		public boolean sameAs(Functions other) {
+			if (other == null || other.list.length != list.length) {
+				return false;
+			}
+			for (int i = 0; i < list.length; i++) {
+				// by bits, so that a value that is not a number is the same as itself
+				if (Double.compare(list[i].getMean(), other.list[i].getMean()) != 0
+						|| Double.compare(list[i].getVariance(), other.list[i].getVariance()) != 0
+						|| !Arrays.equals(list[i].constantList, other.list[i].constantList)) {
+					return false;
+				}
+			}
+			return true;
+		}
 	}
 
-	/** @return the functions as they are now; {@link #refreshParents()} replaces them and doesn't change these */
+	/** @return a copy of the functions as they are now, which later changes of this distribution don't touch */
 	public Functions getFunctions() {
-		return new Functions(ndfList);
+		return new Functions(copy(ndfList));
 	}
 
 	/**
 	 * Puts functions back that a change of the parents had replaced.
-	 * @param functions from {@link #getFunctions()}, when the node had the parents that it has now
+	 * @param functions from {@link #getFunctions()}, when the node had the parents, with as many states, that it has now
 	 */
 	public void setFunctions(Functions functions) {
-		ndfList = functions.list;
+		ndfList = copy(functions.list);
+	}
+
+	private NormalDistributionFunction[] copy(NormalDistributionFunction[] functions) {
+		NormalDistributionFunction[] copies = new NormalDistributionFunction[functions.length];
+		for (int i = 0; i < functions.length; i++) {
+			copies[i] = new NormalDistributionFunction();
+			copies[i].constantList = functions[i].constantList.clone();
+			copies[i].setMean(functions[i].getMean());
+			copies[i].setVariance(functions[i].getVariance());
+		}
+		return copies;
 	}
 
 	/**
