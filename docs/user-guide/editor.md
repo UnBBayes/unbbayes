@@ -105,7 +105,8 @@ To delete a node, select it and press **Delete**, or use **Delete Item**.
 Right-click a node for more commands: **Resize to fit text**, **Color Change**, **Auto distribute
 horizontally**, **Auto distribute vertically**, **Node Align: Left**, **Node Align: Right**, **Node Align:
 Top**, **Node Align: Bottom**, **Node Distribution: Vertical**, **Node Distribution: Horizontal**, **Belief
-bar** and **Properties...**.
+bar** and **Properties...**. The new window of UnBBayes 5.0 has no **Properties...**: a node's explanation text is in **Notes** in
+the panel on the right, and only an explanation node has **Explanation phrases…** in this menu.
 
 In the new window of UnBBayes 5.0, a node can look larger than it is saved, to show its whole name. If you resize it, the size you
 see becomes the node's own, so a small drag can be a large step for the node.

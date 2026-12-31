@@ -44,11 +44,11 @@ public class RightClickUndoTest {
 	private static final List<String> VIEW_ONLY = words("popupBeliefBar", "popupDefaultShape", "popupLineSize1", "popupLineSize2", "popupLineSize3",
 			"popupLineShapeDash", "popupLineShapeDash2");
 
-	/** Entries that open a dialog, so that a click here would wait for a person. Their step is not this test's. */
-	private static final List<String> DIALOG_WITH_STEP_IN_NEW_WINDOW = words("popupColour");
+	/** Entries that open a window, so that a click here would wait for a person. {@code PropertiesUndoTest} has their step. */
+	private static final List<String> OPENS_A_WINDOW_WITH_A_STEP = words("popupColour", "properties", "explanationPhrases");
 
-	/** Entries that still add no step: issue #4973, parts 2 (Properties) and 3 (the classic window's colour). To be emptied. */
-	private static final List<String> NO_STEP_YET = words("properties", "popupColorChange");
+	/** Entries that still add no step: issue #4973, part 3 (the classic window's colour). To be emptied. */
+	private static final List<String> NO_STEP_YET = words("popupColorChange");
 
 	private String style;
 
@@ -118,6 +118,12 @@ public class RightClickUndoTest {
 			List<Node> nodes = nodesOf(shapes);
 			// one of them explains, so that its own entries are met too
 			((unbbayes.prs.bn.ProbabilisticNode) nodes.get(1)).setInformationType(Node.EXPLANATION_TYPE);
+			if ("new".equals(windowStyle)) { // only an explanation node has something that Notes doesn't
+				String phrases = WORDS.getString("explanationPhrases");
+				assertFalse(entries(rightClick(pane, nodes, nodes.get(0))).containsKey(phrases));
+				assertTrue(entries(rightClick(pane, nodes, nodes.get(1))).containsKey(phrases));
+				assertFalse(entries(rightClick(pane, nodes, nodes.get(1))).containsKey(WORDS.getString("properties")));
+			}
 			List<String> changed = new ArrayList<String>();
 			for (int n = 0; n < 2; n++) {
 				Node node = nodes.get(n);
@@ -145,7 +151,7 @@ public class RightClickUndoTest {
 	private static void tryEntry(GraphPane pane, String path, JMenuItem item, String windowStyle, List<String> changed) {
 		String label = item.getText();
 		if (VIEW_ONLY.contains(label) || NO_STEP_YET.contains(label)
-				|| "new".equals(windowStyle) && DIALOG_WITH_STEP_IN_NEW_WINDOW.contains(label)) {
+				|| OPENS_A_WINDOW_WITH_A_STEP.contains(label)) {
 			return;
 		}
 		assertTrue(path + " can be chosen", item.isEnabled());
