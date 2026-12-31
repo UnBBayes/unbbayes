@@ -86,12 +86,6 @@ public class CiDraftGatingTest {
 						+ "&& github.event_name != 'merge_group' && needs.compat.outputs.release_reuse == '' runs-on:"));
 				continue;
 			}
-			if (name.equals("modules-released-core")) {
-				// at night and on a push to a release branch of MEBN (#1438): the whole condition, so nothing can be added to it unseen
-				assertTrue("modules-released-core never runs for a pull request", job[1].startsWith("\n    if: github.event_name == 'schedule' "
-						+ "|| startsWith(github.ref, 'refs/heads/release/mebn-1.')\n"));
-				continue;
-			}
 			if (name.equals("save-core")) {
 				// only on main (#3627): the whole condition, as above
 				assertTrue("save-core runs on main only", job[1].startsWith("\n    if: github.ref == 'refs/heads/main' "

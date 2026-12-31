@@ -1492,13 +1492,6 @@ jobs:
           overwrite: true
           retention-days: 30
 
-  # The test of MEBN and the Protégé module on the released core (#1438), in modules-released-core.yml, which says why: every night, and on each push to a
-  # release branch of MEBN, where no other job tests on the core that MEBN ships with. A failure at night opens the nightly issue. When MEBN 1.27.0 is
-  # published, this job, that workflow and tools/ci/released_core.py go.
-  modules-released-core:
-    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/heads/release/mebn-1.')
-    uses: ./.github/workflows/modules-released-core.yml
-
   # Saves main's core for the module shards of changes that don't touch it (#3627, .github/actions/core). A job of its own, because most pushes to main
   # skip the other jobs since the merge queue. Only main writes. On a push it does nothing when a core with this key is there already. The nightly run
   # always builds the core and compares: if the saved one with the same key holds other files, something that the build reads is missing in the key.
@@ -1569,7 +1562,7 @@ jobs:
     # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
     # Java 27 is report-only and cannot fail its job, so it has its own notice, from newer-java's output.
     if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.newer-java.outputs.java27 == 'failure') }}
-    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-released-core, save-core]
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, save-core]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
