@@ -5,7 +5,7 @@
      (see src/assembly/dist.xml) -->
 <plugin id="unbbayes.prs.extension.impl.ProbabilisticNodePluginStub" version="1.0.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <runtime>
         <library id="ProbabilisticNodePluginStub" path="classes/" type="code">
