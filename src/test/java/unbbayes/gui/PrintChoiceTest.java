@@ -52,6 +52,10 @@ import unbbayes.prs.hybridbn.ContinuousNode;
 /** <i>Print…</i> and <i>Save as picture…</i> of the new main window (#2998). Nothing is printed or saved. */
 public class PrintChoiceTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private final ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
 	private final Map<String, String> defaults = FlatLaf.getGlobalExtraDefaults();
 	private final String style = System.getProperty(WindowStyle.PROPERTY);

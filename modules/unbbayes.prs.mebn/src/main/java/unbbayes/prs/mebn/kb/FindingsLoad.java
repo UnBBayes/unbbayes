@@ -434,6 +434,7 @@ public final class FindingsLoad {
 		}
 		load.before = new Content(model);
 		try {
+			base.takeBackClearedToLoad(model, file); // what Clear took can be read again; putBack() takes it away until apply()
 			load.read(base, file, source);
 			load.after = new Content(model);
 		} finally {

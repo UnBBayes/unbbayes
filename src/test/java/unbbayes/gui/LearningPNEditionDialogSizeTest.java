@@ -23,6 +23,10 @@ import org.junit.Test;
  */
 public class LearningPNEditionDialogSizeTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private static final Rectangle SCREEN = new Rectangle(0, 25, 1440, 875);
 	private static final Dimension CHROME = new Dimension(40, 120);
 

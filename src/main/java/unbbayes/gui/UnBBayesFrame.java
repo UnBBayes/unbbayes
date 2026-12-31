@@ -1155,9 +1155,11 @@ public class UnBBayesFrame extends JFrame {
 		SaveFormatPanel formats = window == null ? null
 				: SaveFormatPanel.of(window.getIO(), present, window.getPersistingGraph(), resource, offeredFormat);
 		chooser = new SaveFileChooser(fileHistoryController.getCurrentDirectory(), resource,
-				chosen -> replacedFiles(window, chosen, formats == null ? window == null ? null : window.getIO() : formats.getChosen()));
+				chosen -> filesToAskAbout(window, chosen, formats));
 		chooser.setMultiSelectionEnabled(false);
-		chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+		// a folder is never taken as the file, so that opening one keeps the name in the box (#5133)
+		chooser.setFileSelectionMode(writesIntoFolder(window, formats == null ? null : formats.getChosen())
+				? JFileChooser.FILES_AND_DIRECTORIES : JFileChooser.FILES_ONLY);
 		// chooser.setDialogTitle(dialogueTitle);
 
 		chooser.setFileView(new FileIcon(UnBBayesFrame.this));
@@ -1184,6 +1186,47 @@ public class UnBBayesFrame extends JFrame {
 			return file;
 		}
 		return null;
+	}
+
+	/**
+	 * Whether the format writes its files into a folder, as the MSBN plug-in's do, so that <i>Save as</i> lets the user
+	 * choose one. Such a format names no ending to save with.
+	 *
+	 * @param chosen the format chosen in the list of formats, or null for the window's own
+	 */
+	static boolean writesIntoFolder(UnBBayesModule window, BaseIO chosen) {
+		BaseIO writer = chosen != null || window == null ? chosen : window.getIO();
+		if (writer == null) {
+			return false;
+		}
+		String[] endings = writer.getSupportedFileExtensions(false);
+		return endings == null || endings.length == 0;
+	}
+
+	/**
+	 * The files that the save window asks about before they are replaced. When the question about what the chosen format
+	 * loses is going to come, the model's own files are left to that one, so that they aren't asked about twice (#2223).
+	 *
+	 * @param formats the list of formats of the save window, or null
+	 */
+	private static List<File> filesToAskAbout(UnBBayesModule window, File chosen, SaveFormatPanel formats) {
+		BaseIO writer = formats != null ? formats.getChosen() : window == null ? null : window.getIO();
+		List<File> replaced = replacedFiles(window, chosen, writer);
+		if (window == null || writer == null) {
+			return replaced;
+		}
+		List<File> model = filesOfTheModel(window);
+		BaseIO readBy = formats == null ? null : formatOf(window, window.getFile());
+		if (saveOverQuestion(window, writer, readBy) != null && writesOver(window, writer, chosen, model)) {
+			return existingFiles(replaced, model);
+		}
+		return replaced;
+	}
+
+	/** @return the format in which the window's delegator reads or writes the file, or null if unknown */
+	private static BaseIO formatOf(UnBBayesModule window, File file) {
+		return window.getIO() instanceof FileExtensionIODelegator && file != null
+				? ((FileExtensionIODelegator) window.getIO()).getPresentFormat(file) : null;
 	}
 
 	/**
@@ -1679,8 +1722,7 @@ public class UnBBayesFrame extends JFrame {
 		File read = module.getFile();
 		// taken before a file is chosen: the window takes the chosen one
 		List<File> readFiles = filesOfTheModel(module);
-		BaseIO readBy = module.getIO() instanceof FileExtensionIODelegator && read != null
-				? ((FileExtensionIODelegator) module.getIO()).getPresentFormat(read) : null;
+		BaseIO readBy = formatOf(module, read);
 		boolean chooses = saveAs;
 		while (true) {
 			File file = fileToSave(module, chooses);
@@ -1883,8 +1925,7 @@ public class UnBBayesFrame extends JFrame {
 				// only now is it known which files this writes, so the file window could not ask (#3047)
 				List<File> written = io.getFilesWritten(file, currentWindow.getPersistingGraph());
 				// nor what this format replaces, which can be asked about only now (#2223)
-				BaseIO readBy = currentWindow.getIO() instanceof FileExtensionIODelegator
-						? ((FileExtensionIODelegator) currentWindow.getIO()).getPresentFormat(file) : null;
+				BaseIO readBy = formatOf(currentWindow, file);
 				String question = saveOverQuestion(currentWindow, io, readBy);
 				if (question != null && writesOver(currentWindow, io, file, plain ? filesOfTheModel(currentWindow) : own)) {
 					int answer = askToSaveOver(question);

@@ -1,5 +1,8 @@
 package unbbayes.simulation.likelihoodweighting.inference;
 
+import unbbayes.simulation.likelihoodweighting.sampling.SecondOrderLikelihoodWeightingSampling;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.junit.Assert.assertEquals;
 
 import java.util.Random;
@@ -77,6 +80,25 @@ public class SecondOrderWeightedTablesTest {
 	@Test
 	public void theSameSeedDrawsTheSameTables() throws Exception {
 		assertEquals(yesOfA(10, 1, 9, 3, 1, 0, 4, 100, 100), yesOfA(10, 1, 9, 3, 1, 0, 4, 100, 100), 0);
+	}
+
+	/** With virtual counts of 0, a column without counts says nothing: no answer instead of one that looks certain (#5008). */
+	@Test
+	public void aColumnWithoutCountsIsRefused() throws Exception {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("one");
+		ProbabilisticNode a = node("A");
+		network.addNode(a);
+		counts(network, a, 0, 0);
+		SecondOrderLikelihoodWeighting algorithm = (SecondOrderLikelihoodWeighting) SecondOrderLikelihoodWeighting
+				.getAlgorithmInstance();
+		algorithm.setNetwork(network);
+		((SecondOrderLikelihoodWeightingSampling) algorithm.getLikelihoodWeightingSampler()).setInitialVirtualCounts(0);
+		try {
+			algorithm.run();
+			fail("nothing says how likely the states are");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("\"A\""));
+		}
 	}
 
 	/**

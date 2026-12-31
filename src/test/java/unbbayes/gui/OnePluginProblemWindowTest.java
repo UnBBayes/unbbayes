@@ -39,6 +39,10 @@ import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
  */
 public class OnePluginProblemWindowTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
 

@@ -33,6 +33,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 /** The panel of the selected node in the window of Core 5.0 (#2986). */
 public class NodePanelTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private String style;
 	private UnBBayesFrame frame;
 	private NetworkWindow window;

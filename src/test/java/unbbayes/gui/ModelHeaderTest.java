@@ -40,6 +40,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 /** The row with Model, Beliefs, More and See beliefs in the new window of Core 5.0 (#2985). */
 public class ModelHeaderTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private UnBBayesFrame frame;
 	private NetworkWindow window;
 	private String styleBefore;

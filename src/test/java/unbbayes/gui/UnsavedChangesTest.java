@@ -64,6 +64,10 @@ import unbbayes.util.extension.UnBBayesModule;
  */
 public class UnsavedChangesTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private static final ResourceBundle TEXT = unbbayes.util.ResourceController.newInstance()
 			.getBundle(GuiResources.class.getName());
 

@@ -41,6 +41,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  */
 public class CloseWhileCompilingTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	/** Junction tree that waits for the test before it runs. */
 	private static class HeldAlgorithm extends JunctionTreeAlgorithm {
 		final CountDownLatch started = new CountDownLatch(1);

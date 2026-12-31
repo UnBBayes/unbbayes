@@ -42,6 +42,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  */
 public class LikelihoodEvidenceRecompileTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	/** Nodes in each network, all with two states. */
 	private static final int NODES = 5;
 

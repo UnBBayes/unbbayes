@@ -71,6 +71,10 @@ import unbbayes.controller.IconController;
  */
 public class MainWindowTabsTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	@Rule
 	public final TemporaryFolder folder = new TemporaryFolder();
 

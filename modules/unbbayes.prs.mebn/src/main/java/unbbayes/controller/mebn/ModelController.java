@@ -1,5 +1,7 @@
 package unbbayes.controller.mebn;
 
+import java.util.TreeSet;
+import java.util.Collection;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -192,7 +194,7 @@ public class ModelController {
 			for (MFrag mfrag : model.getDomainMFragList()) {
 				for (IResidentNode residentNode : mfrag.getResidentNodeList()) {
 					if (record && residentNode instanceof ResidentNode) {
-						((ResidentNode) residentNode).getRandomVariableFindingList().forEach(RemovedObservations.of(model)::record);
+						((ResidentNode) residentNode).getRandomVariableFindingList().forEach(RemovedObservations.of(model)::clear);
 					}
 					residentNode.cleanRandomVariableFindingList();
 				}
@@ -202,6 +204,9 @@ public class ModelController {
 					model.getObjectEntityContainer().getListEntityInstances())) {
 				model.getObjectEntityContainer().removeEntityInstance(instance);
 				model.getNamesUsed().remove(instance.getName());
+				if (record) {
+					RemovedObservations.of(model).clear(instance);
+				}
 				Debug.println(getClass(), "Removed entity instance: " + instance);
 			}
 			clearKnowledgeBase();
@@ -220,6 +225,7 @@ public class ModelController {
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			takeOutRemovedFindings();
 			resetKnowledgeBase();
+			getKnowledgeBase().takeBackCleared(model);
 			getKnowledgeBase().saveFindings(model, file);
 		}
 	}
@@ -242,6 +248,7 @@ public class ModelController {
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			leftOut.clear();
 			notRead.clear();
+			getKnowledgeBase().takeBackClearedToLoad(model, file);
 			FindingsLoad reading = readingOf(file); // before the load: it resets the knowledge base
 			resetKnowledgeBase();
 
@@ -1138,7 +1145,10 @@ public class ModelController {
 	/** Removes an entity with the ones below it, and frees their names. */
 	public void removeObjectEntity(ObjectEntity entity) throws Exception {
 		List<ObjectEntity> removed = model.getObjectEntityContainer().getDescendantsAndSelf(entity);
+		List<ObjectEntityInstance> instances = new ArrayList<ObjectEntityInstance>();
+		removed.forEach(one -> instances.addAll(one.getInstanceList()));
 		model.getObjectEntityContainer().removeEntity(entity); // its type goes with it
+		removeFindingsAbout(instances);
 		for (ObjectEntity one : removed) {
 			model.getNamesUsed().remove(one.getName());
 		}
@@ -1233,12 +1243,28 @@ public class ModelController {
 		model.getNamesUsed().add(name);
 	}
 
+	/** Removes the observations that name one of the instances: they would name something that isn't there (#5107). */
+	private void removeFindingsAbout(Collection<ObjectEntityInstance> gone) {
+		// by name, which no two share: a name typed in the classic window makes an instance of its own
+		Set<String> names = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+		gone.forEach(one -> names.add(one.getName()));
+		Predicate<Object> isGone = one -> one instanceof ObjectEntityInstance && names.contains(((ObjectEntityInstance) one).getName());
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			for (RandomVariableFinding finding : new ArrayList<RandomVariableFinding>(node.getRandomVariableFindingList())) {
+				if (isGone.test(finding.getState()) || Arrays.stream(finding.getArguments()).anyMatch(isGone)) {
+					removeFinding(finding);
+				}
+			}
+		}
+	}
+
 	/**
-	 * Removes an instance, and frees its name.
+	 * Removes an instance and the observations that name it, and frees its name.
 	 *
 	 * @see #removeOrderableEntityInstance(ObjectEntityInstanceOrdereable)
 	 */
 	public void removeEntityInstance(ObjectEntityInstance instance) {
+		removeFindingsAbout(Collections.singletonList(instance));
 		RemovedObservations.of(model).record(instance); // a Clear doesn't come here, so it deletes nothing from an ontology
 		model.getObjectEntityContainer().removeEntityInstance(instance);
 		model.getNamesUsed().remove(instance.getName());
