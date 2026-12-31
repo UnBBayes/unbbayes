@@ -329,9 +329,28 @@ public class InspectorTest {
 		ContextNode context = mfrag.getContextNodeList().get(0);
 		select(context);
 		NodeFormulaTree before = context.getFormulaTree();
-		typeCondition("(s = s)", "(z = z)");
+		typeCondition("(s = s)", "(st = st)");
+		NodeFormulaTree after = context.getFormulaTree();
+		assertTrue(after.getFormulaViewText(), after.getFormulaViewText().contains("st"));
+		String said = editor.getStatus().getText();
 		on(() -> editor.getCanvas().undo());
 		assertSame(before, context.getFormulaTree());
+		assertTrue(editor.getStatus().getText(), editor.getStatus().getText().contains(mfrag.getName()));
+		assertFalse(editor.getCanvas().canUndo());
+		on(() -> editor.getCanvas().redo());
+		assertSame(after, context.getFormulaTree());
+		assertEquals("what the last text made it say", said, editor.getStatus().getText());
+	}
+
+	/** Typing on and then back to what was there leaves no step. */
+	@Test
+	public void aConditionTypedBackIsNoStep() throws Exception {
+		ContextNode context = mfrag.getContextNodeList().get(0);
+		select(context);
+		String text = ((JTextComponent) find("condition")).getText();
+		String before = context.getFormulaTree().getFormulaViewText();
+		typeCondition("(s = s)", text);
+		assertEquals(before, context.getFormulaTree().getFormulaViewText());
 		assertFalse(editor.getCanvas().canUndo());
 	}
 

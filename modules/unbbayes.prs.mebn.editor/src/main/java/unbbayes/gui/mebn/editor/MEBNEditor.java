@@ -1679,6 +1679,7 @@ public class MEBNEditor extends JPanel {
 			if (goesOn) {
 				typedKept[0] = before;
 				typedKept[1] = after;
+				typedStep.setSaid(said);
 				controller.editedByStep();
 				if (after.isEmpty()) { // back to what was there
 					typedStep.drop();
@@ -1715,8 +1716,10 @@ public class MEBNEditor extends JPanel {
 
 		/** @param states the model before the change and after it, which a visit to a field still replaces */
 		private ChangeStep addKept(Node node, String step, KeptModel[] states, String said) {
-			ChangeStep added = elementStep(((IMultiEntityNode) node).getMFrag(), Collections.singletonList(node),
-					words.get(step, shortName(node)), said, () -> states[0].restore(), () -> states[1].restore());
+			MFrag mfrag = ((IMultiEntityNode) node).getMFrag();
+			// a context node's label is its condition, which this step changes: the step names the MFrag
+			String name = words.get(step, node instanceof ContextNode ? mfrag.getName() : shortName(node));
+			ChangeStep added = elementStep(mfrag, Collections.singletonList(node), name, said, () -> states[0].restore(), () -> states[1].restore());
 			status.setText(said);
 			canvas.offerUndo(said);
 			return added;
