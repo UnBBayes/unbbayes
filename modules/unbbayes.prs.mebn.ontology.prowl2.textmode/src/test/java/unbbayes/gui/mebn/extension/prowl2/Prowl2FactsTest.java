@@ -19,6 +19,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
@@ -89,6 +90,17 @@ public class Prowl2FactsTest {
 		controller.takeOutRemovedFindings(); // as the editor does before a question
 		String without = answer(model, knowledgeBase);
 		assertTrue(all + " then " + without, without.contains("=0.0168") && without.contains("=0.8609") && without.contains("=0.1223"));
+	}
+
+	/** MEBN's own, chosen back after a question, takes the facts, though the model has an instance called not (#5064). */
+	@Test
+	public void mebnsOwnKnowledgeBaseCanBeChosenBack() throws Exception {
+		MultiEntityBayesianNetwork model = open("VehicleIdentification");
+		String expected = answer(model, new Prowl2Facts().getKnowledgeBaseFor(model));
+
+		KnowledgeBase own = PowerLoomKB.getNewInstanceKB();
+		new MEBNQueryService().fillKnowledgeBase(model, own);
+		assertEquals(expected, answer(model, own));
 	}
 
 	/** The marginal of ObjectType(Obj1), with the nodes it was found with. */
