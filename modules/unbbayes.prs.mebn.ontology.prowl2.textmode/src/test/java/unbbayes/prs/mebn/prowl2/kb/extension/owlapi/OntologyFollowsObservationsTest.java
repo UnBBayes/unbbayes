@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.UnaryOperator;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -33,9 +34,11 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
@@ -194,6 +197,40 @@ public class OntologyFollowsObservationsTest {
 		controller().removeFinding(finding("TerrainType", "Rgn1"));
 		answer();
 		assertEquals("after a removal", count - 1, facts().size());
+	}
+
+	/** Uncertain evidence is written as "true", so there is nothing to take out of the ontology and nothing to report. */
+	@Test
+	public void trueReplacedByUncertainEvidenceDoesNotStopAQuestion() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		RandomVariableFinding first = finding("isFirstTimeStep", "T0");
+		controller().removeFinding(first);
+		SoftEvidenceEntity unsure = new SoftEvidenceEntity("soft evidence", Arrays.asList(0.3f, 0.7f, 0f), false);
+		controller().addFinding(first.getNode(), first.getArguments(), unsure);
+		controller().takeOutRemovedFindings();
+		save();
+		assertEquals(facts, facts());
+		controller().removeFinding(finding("isFirstTimeStep", "T0"));
+		save();
+		assertEquals("then removed", facts.size() - 1, facts().size());
+	}
+
+	/** As with a yes-or-no node of three or more arguments, whose statements don't say which value it has. */
+	@Test
+	public void aChangeThatWritesTheSameStatementsIsNotReported() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		RandomVariableFinding was = finding("TerrainType", "Rgn1");
+		Set<OWLAxiom> written = Collections.singleton((OWLAxiom) statedTerrain());
+		Entity road = was.getNode().getPossibleValueListIncludingEntityInstances().stream()
+				.filter(state -> state.getName().equals("Road")).findFirst().get();
+		controller().removeFinding(was);
+		controller().addFinding(was.getNode(), was.getArguments(), road);
+		new OntologyObservations().takeOut(model, RemovedObservations.of(model).get(), UnaryOperator.identity(), finding -> written,
+				knowledgeBase.getDefaultOWLReasoner(), () -> {
+				});
+		assertEquals(facts, facts());
 	}
 
 	@Test

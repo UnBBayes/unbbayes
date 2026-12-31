@@ -75,7 +75,7 @@ class OntologyObservations {
 			RandomVariableFinding one = pending.get(i);
 			if (!holds(axioms.get(i), reasoner)) {
 				done.add(one);
-			} else {
+			} else if (!isWrittenForTheModel(one, axioms.get(i), axiomsOf, reasoner)) {
 				(hasValue(one) ? changedOnes : hasEntities(one, mebn) ? back : gone).add(one);
 			}
 		}
@@ -94,6 +94,34 @@ class OntologyObservations {
 		if (!said.isEmpty()) {
 			throw new IllegalStateException(String.join(" ", said));
 		}
+	}
+
+	/**
+	 * Says whether what is written for a removed observation is also written for what the model has for its node and entities now,
+	 * such as "true" for uncertain evidence: there is nothing to take out then, and nothing to report.
+	 */
+	private boolean isWrittenForTheModel(RandomVariableFinding removed, Set<OWLAxiom> axioms,
+			Function<RandomVariableFinding, Set<OWLAxiom>> axiomsOf, OWLReasoner reasoner) {
+		Set<OWLAxiom> written = new HashSet<OWLAxiom>();
+		Set<OWLAxiom> stated = new HashSet<OWLAxiom>();
+		for (RandomVariableFinding now : removed.getNode().getRandomVariableFindingList()) {
+			if (argumentsOf(now).equals(argumentsOf(removed))) {
+				Set<OWLAxiom> ofNow = axiomsOf.apply(now);
+				written.addAll(ofNow);
+				stated.addAll(statedOf(ofNow, reasoner));
+			}
+		}
+		Set<OWLAxiom> before = statedOf(axioms, reasoner);
+		// by the statements too: the individual of a group has a new name each time
+		return !written.isEmpty() && (written.containsAll(axioms) || !before.isEmpty() && stated.containsAll(before));
+	}
+
+	private Set<OWLAxiom> statedOf(Set<OWLAxiom> axioms, OWLReasoner reasoner) {
+		Set<OWLAxiom> stated = new HashSet<OWLAxiom>();
+		for (OWLOntology ontology : reasoner.getRootOntology().getImportsClosure()) {
+			stated.addAll(statements.of(ontology, axioms));
+		}
+		return stated;
 	}
 
 	private static boolean hasEntities(RandomVariableFinding finding, MultiEntityBayesianNetwork mebn) {
