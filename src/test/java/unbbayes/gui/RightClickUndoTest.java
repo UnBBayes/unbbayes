@@ -44,11 +44,9 @@ public class RightClickUndoTest {
 	private static final List<String> VIEW_ONLY = words("popupBeliefBar", "popupDefaultShape", "popupLineSize1", "popupLineSize2", "popupLineSize3",
 			"popupLineShapeDash", "popupLineShapeDash2");
 
-	/** Entries that open a window, so that a click here would wait for a person. {@code PropertiesUndoTest} has their step. */
-	private static final List<String> OPENS_A_WINDOW_WITH_A_STEP = words("popupColour", "properties", "explanationPhrases");
-
-	/** Entries that still add no step: issue #4973, part 3 (the classic window's colour). To be emptied. */
-	private static final List<String> NO_STEP_YET = words("popupColorChange");
+	/** Entries that open a window, so that a click here would wait for a person: their step is tested apart. */
+	private static final List<String> OPENS_A_WINDOW_WITH_A_STEP = words("popupColour", "popupColorChange", "properties",
+			"explanationPhrases");
 
 	private String style;
 
@@ -83,6 +81,24 @@ public class RightClickUndoTest {
 	@Test
 	public void everyEntryIsOneStepInTheClassicWindow() throws Throwable {
 		goThroughTheMenus("classic");
+	}
+
+	/** What <i>Color Change</i> does when its window is closed with <i>OK</i>: one step for all the chosen nodes. */
+	@Test
+	public void aNewColourIsOneStepInTheClassicWindow() throws Throwable {
+		inAsia("classic", (window, shapes) -> {
+			GraphPane pane = window.getGraphPane();
+			List<Node> nodes = nodesOf(shapes.subList(0, 2));
+			java.awt.Color before = nodes.get(0).getColor();
+			choose(pane, nodes);
+			pane.onShapeColorChanged(java.awt.Color.ORANGE);
+			assertEquals(java.awt.Color.ORANGE, nodes.get(1).getColor());
+			pane.undo();
+			assertEquals(before, nodes.get(0).getColor());
+			assertFalse("one step", pane.canUndo());
+			pane.redo();
+			assertEquals(java.awt.Color.ORANGE, nodes.get(0).getColor());
+		});
 	}
 
 	/** Gaps need something between the first and the last: with one node chosen this divided by zero. */
@@ -150,8 +166,7 @@ public class RightClickUndoTest {
 
 	private static void tryEntry(GraphPane pane, String path, JMenuItem item, String windowStyle, List<String> changed) {
 		String label = item.getText();
-		if (VIEW_ONLY.contains(label) || NO_STEP_YET.contains(label)
-				|| OPENS_A_WINDOW_WITH_A_STEP.contains(label)) {
+		if (VIEW_ONLY.contains(label) || OPENS_A_WINDOW_WITH_A_STEP.contains(label)) {
 			return;
 		}
 		assertTrue(path + " can be chosen", item.isEnabled());
