@@ -131,7 +131,7 @@ public class OpenAtASizeThatFitsTest {
 	/** Too small to read as a whole only because the window is small: it opens at 100%, from the top left (#2994). */
 	@Test
 	public void aSmallWindowOpensANetworkThatCanBeReadAt100Percent() throws Throwable {
-		open("new", 1, 640, 400);
+		open("new", 2, 640, 400); // as in the file it fits at 40% without the row above the canvas (#4851)
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals(1, window.getGraphPane().getZoom(), 0);
 			assertTrue("its left and top are in view: " + networkInView(), networkInView().x >= 0 && networkInView().y >= 0
