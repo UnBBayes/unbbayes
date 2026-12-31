@@ -132,8 +132,31 @@ public class ModelFormatsSaveAsTest {
 		assertEquals(dialogs.toString(), MEBNS_OWN, dialogs.get(dialogs.size() - 1));
 	}
 
+	/** After a refused save, a plain Save lists the formats; the one that is picked there asks too. */
+	@Test
+	public void afterARefusalAPlainSaveAsksAboutThePickedFormat() throws Exception {
+		byte[] read = Files.readAllBytes(file.toPath());
+		SwingUtilities.invokeAndWait(() -> {
+			ResidentNode speed = ((MultiEntityBayesianNetwork) window.getPersistingGraph()).getDomainResidentNode("Speed");
+			speed.removeAllPossibleValues();
+			speed.setNumber(new NodeNumber(NumericType.REAL));
+		});
+		save(false, false);
+		dialogs.clear();
+		answers.addAll(Arrays.asList(MEBNS_OWN, "Cancel"));
+
+		save(false, false);
+
+		assertTrue(dialogs.toString(), dialogs.get(dialogs.size() - 1).contains("replaces this model's PR-OWL 2 ontology"));
+		assertTrue("nothing was written", Arrays.equals(read, Files.readAllBytes(file.toPath())));
+	}
+
 	/** Save as, and what the window says after it. */
 	private void save() throws Exception {
+		save(true, true);
+	}
+
+	private void save(boolean saveAs, boolean tells) throws Exception {
 		Method write = UnBBayesFrame.class.getDeclaredMethod("saveModule", UnBBayesModule.class, boolean.class,
 				boolean.class);
 		Method tell = UnBBayesFrame.class.getDeclaredMethod("showSaveResult", UnBBayesModule.class, String.class,
@@ -145,8 +168,8 @@ public class ModelFormatsSaveAsTest {
 			Timer user = new Timer(100, event -> answer(answered));
 			user.start();
 			try {
-				String problem = (String) write.invoke(frame, window, true, false);
-				if (problem != null && !problem.isEmpty()) {
+				String problem = (String) write.invoke(frame, window, saveAs, false);
+				if (tells && problem != null && !problem.isEmpty()) {
 					tell.invoke(frame, window, problem, false);
 				}
 			} catch (ReflectiveOperationException e) {
@@ -185,6 +208,12 @@ public class ModelFormatsSaveAsTest {
 					chooser.setSelectedFile((File) next);
 					SwingUtilities.invokeLater(chooser::approveSelection);
 				}
+				return;
+			}
+			if (pane != null && pane.getSelectionValues() != null) { // the list of formats of a plain Save
+				dialogs.add("list");
+				pane.setInputValue(answers.removeFirst());
+				pane.setValue(JOptionPane.OK_OPTION);
 				return;
 			}
 			dialogs.add(String.valueOf(pane == null ? dialog : pane.getMessage()));

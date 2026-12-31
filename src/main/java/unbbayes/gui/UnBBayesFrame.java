@@ -1659,18 +1659,12 @@ public class UnBBayesFrame extends JFrame {
 				return null;
 			}
 			BaseIO writer = chosenFormats == null ? module.getIO() : chosenFormats.getChosen();
-			String question = module.getSaveOverQuestion(writer);
-			if (question == null && chosenFormats != null && readBy != null && writer.getFormatClass() != readBy.getFormatClass()) {
-				// another format than the model's own: it may have something to say before it replaces the files
-				question = writer.getSaveOverQuestion(module.getPersistingGraph());
-			}
+			// without a list, the delegator stands for the format: it has nothing of its own to say
+			String question = saveOverQuestion(module, writer, chosenFormats == null ? null : readBy);
 			if (question == null || !writesOver(module, writer, file, readFiles)) {
 				return file;
 			}
-			Object[] answers = { resource.getString("saveOverSaveAs"), resource.getString("saveOverReplace"),
-					resource.getString("closeCancel") };
-			int answer = JOptionPane.showOptionDialog(this, question, resource.getString("saveOverTitle"),
-					JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, answers, answers[0]);
+			int answer = askToSaveOver(question);
 			if (answer == 1) {
 				return file;
 			}
@@ -1683,6 +1677,28 @@ public class UnBBayesFrame extends JFrame {
 			}
 			chooses = true;
 		}
+	}
+
+	/**
+	 * @param writer the format that is going to write
+	 * @param readBy the format that the model was read with, or null if unknown
+	 * @return what to ask before this format writes over the model's files: the window's question, else that of a format
+	 * that is not the model's own, else null
+	 */
+	private static String saveOverQuestion(UnBBayesModule module, BaseIO writer, BaseIO readBy) {
+		String question = module.getSaveOverQuestion(writer);
+		if (question == null && readBy != null && writer.getFormatClass() != readBy.getFormatClass()) {
+			question = writer.getSaveOverQuestion(module.getPersistingGraph());
+		}
+		return question;
+	}
+
+	/** @return 0 for <i>Save as…</i>, 1 for <i>Save over it</i>, another number for <i>Cancel</i> */
+	private int askToSaveOver(String question) {
+		Object[] answers = { resource.getString("saveOverSaveAs"), resource.getString("saveOverReplace"),
+				resource.getString("closeCancel") };
+		return JOptionPane.showOptionDialog(this, question, resource.getString("saveOverTitle"),
+				JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, answers, answers[0]);
 	}
 
 	/** @return the file that the window was read from, with those that its format writes beside it */
@@ -1790,6 +1806,7 @@ public class UnBBayesFrame extends JFrame {
 	private String writeModule(UnBBayesModule currentWindow, File file, List<File> own) {
 		applyTypedText(currentWindow);
 		refusedFormatKeeper = null;
+		boolean plain = plainSave;
 		try {
 			BaseIO io = currentWindow.getIO();
 			SaveFormatPanel formats = chosenFormats;
@@ -1836,7 +1853,19 @@ public class UnBBayesFrame extends JFrame {
 				io = FileExtensionIODelegator.findIOByName(more.getIOs(), selectedValue);
 				// only now is it known which files this writes, so the file window could not ask (#3047)
 				List<File> written = io.getFilesWritten(file, currentWindow.getPersistingGraph());
-				if (!SaveFileChooser.confirmsReplacing(this, resource, existingFiles(written, own))) {
+				// nor what this format replaces, which can be asked about only now (#2223)
+				BaseIO readBy = currentWindow.getIO() instanceof FileExtensionIODelegator
+						? ((FileExtensionIODelegator) currentWindow.getIO()).getPresentFormat(file) : null;
+				String question = saveOverQuestion(currentWindow, io, readBy);
+				if (question != null && writesOver(currentWindow, io, file, plain ? filesOfTheModel(currentWindow) : own)) {
+					int answer = askToSaveOver(question);
+					if (answer == 0) {
+						return saveModule(currentWindow, true, false);
+					}
+					if (answer != 1) {
+						return "";
+					}
+				} else if (!SaveFileChooser.confirmsReplacing(this, resource, existingFiles(written, own))) {
 					return "";
 				}
 				controller.saveNet(file, io, currentWindow.getPersistingGraph());
