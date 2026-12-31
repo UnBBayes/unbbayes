@@ -259,10 +259,10 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 * @see #setLastLoadedOntology(MultiEntityBayesianNetwork)
 	 */
 	public void loadModule(File file, boolean findingModule) throws UBIOException {
+		// a load that the user asks for reads the facts again, or what was removed since the last one stays away (#4947)
+		setIsToResetCache(true);
+		resetCache();
 		if (file == null) {
-			// a load that the user asks for reads the ontology again, or what was removed since the last one stays away (#4947)
-			setIsToResetCache(true);
-			resetCache();
 			super.loadModule(file, findingModule);
 			return;
 		}
@@ -299,8 +299,13 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			
 			// check if we are loading same ontology. If so, reuse reasoner and all other references
 			MultiEntityBayesianNetwork findingMEBN = getLastLoadedOntology();
-			if (!isSameReference(findingMEBN, file)) {
+			// but not once facts were taken out of the one in memory, which the user now asks to read again. The mappers of a folder
+			// may also name any of two files with one IRI, so the ontology in memory has to come from this file (#4947).
+			OWLOntology inMemory = getDefaultOWLReasoner().getRootOntology();
+			if (!isSameReference(findingMEBN, file) || observations.hasTakenOut()
+					|| !IRI.create(file).equals(inMemory.getOWLOntologyManager().getOntologyDocumentIRI(inMemory))) {
 				findingMEBN = io.loadMebn(file);
+				observations.readAnew(); // what the file states of a removed observation has to come out again
 			}
 			
 			// other methods in this class will start referencing the new MEBN object instead of the MTheory currently being edited

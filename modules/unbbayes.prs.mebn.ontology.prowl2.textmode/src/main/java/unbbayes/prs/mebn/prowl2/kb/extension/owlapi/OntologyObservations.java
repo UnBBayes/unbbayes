@@ -37,6 +37,19 @@ class OntologyObservations {
 	/** The removals that are dealt with: what the user puts into the ontology later, in another way, stays. */
 	private final Set<RandomVariableFinding> done = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
 
+	private boolean takenOut;
+
+	/** @return whether facts came out of the ontology since it was last read */
+	boolean hasTakenOut() {
+		return takenOut;
+	}
+
+	/** The ontology was read from a file again, so each removal is dealt with again. */
+	void readAnew() {
+		takenOut = false;
+		done.clear();
+	}
+
 	/**
 	 * Takes out of the ontology what states the removed observations, as far as no observation of the model says the same.
 	 *
@@ -65,6 +78,7 @@ class OntologyObservations {
 		}
 		if (!out.isEmpty()) {
 			ontology.getOWLOntologyManager().removeAxioms(ontology, out);
+			takenOut = true;
 			reasoner.flush();
 			changed.run();
 		}
