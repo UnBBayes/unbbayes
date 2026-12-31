@@ -72,6 +72,21 @@ public class ReadingNotesTest {
 				(proxy, method, args) -> new MultiEntityBayesianNetwork("another"));
 	}
 
+	/** Nothing is missing in the file for an individual with several names: it comes last, under its own heading (#4267). */
+	@Test
+	public void severalNamesComeLastAsSomethingToLookAt() {
+		warnings.add(ReadingWarnings.SEVERAL_NAMES, "Nord = North");
+		warnings.add(ReadingWarnings.UBF_INCOMPLETE, "model.ubf", "model.owl");
+		read();
+		List<ModelNote> notes = new ReadingNotes().notes(editor());
+		assertEquals(3, notes.size());
+		assertEquals("Missing in the file", notes.get(0).getHeading());
+		assertEquals("To look at", notes.get(1).getHeading());
+		assertEquals("The ontology says Nord = North, but each name was read as an entity of its own. An observation may count for only one of them.",
+				notes.get(1).getSentence());
+		assertEquals("To look at", notes.get(2).getHeading());
+	}
+
 	@Test
 	public void theOrderOfEntitiesAndALostStateHaveTheirOwnLinks() throws Exception {
 		MFrag mfrag = new MFrag("Speed_MFrag", model);

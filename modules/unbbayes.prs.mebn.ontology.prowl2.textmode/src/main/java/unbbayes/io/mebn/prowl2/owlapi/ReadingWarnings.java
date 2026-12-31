@@ -53,6 +53,9 @@ public final class ReadingWarnings {
 	/** {@link LoadWarning#getCode()}: a state of a node can't be read (#3869). */
 	public static final String STATE_LOST = "StateLost";
 
+	/** {@link LoadWarning#getCode()}: one individual has several names, and each is read as an entity (#4267). */
+	public static final String SEVERAL_NAMES = "IndividualWithSeveralNames";
+
 	static final String NAMES_MORE = "UbfNamesMore";
 
 	/** So many names are shown in a list at most. */
@@ -95,8 +98,13 @@ public final class ReadingWarnings {
 
 	/** @return the names in one line; of a long list, the first ones and how many more there are */
 	public static String list(Collection<String> names) {
+		return list(", ", names);
+	}
+
+	/** @return as {@link #list(Collection)}, with this between the names */
+	static String list(String between, Collection<String> names) {
 		int shown = names.size() > LONGEST_LIST ? LONGEST_LIST - 1 : names.size();
-		String first = String.join(", ", new ArrayList<String>(names).subList(0, shown));
+		String first = String.join(between, new ArrayList<String>(names).subList(0, shown));
 		return shown == names.size() ? first : text(NAMES_MORE, first, names.size() - shown);
 	}
 
