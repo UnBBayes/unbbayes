@@ -12,6 +12,11 @@ import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 public class SaveSummaryTextModeTest {
 
 	@Test
+	public void writesTwoFiles() {
+		assertEquals(2, UbfIO2Simple.getInstance().getFilesWritten(new java.io.File("m.ubf"), new MultiEntityBayesianNetwork("m")).size());
+	}
+
+	@Test
 	public void saysWhatTheOntologyHolds() {
 		assertNotNull(UbfIO2Simple.getInstance().getSaveSummary(new MultiEntityBayesianNetwork("model")));
 		assertTrue(OwlLinkedNetwork.class.isAssignableFrom(IRIAwareMultiEntityBayesianNetwork.class));

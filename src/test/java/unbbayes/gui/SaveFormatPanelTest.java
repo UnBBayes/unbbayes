@@ -3,6 +3,7 @@ package unbbayes.gui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -71,6 +72,19 @@ public class SaveFormatPanelTest {
 			choose(panel, "bbb");
 			assertEquals("", chooser.getTypedName());
 		}
+	}
+
+	@Test
+	public void namesTheFilesWhenThereIsMoreThanOne() {
+		Format three = new Format("ccc", "keeps it") {
+			@Override
+			public List<File> getFilesWritten(File file, Graph graph) {
+				return Arrays.asList(new File("m.ubf"), new File("m.owl"), new File("m.repository"));
+			}
+		};
+		String text = panel(delegator(three, three, other)).filesText();
+		assertTrue(text, text.contains(".ubf, .owl") && text.contains(".repository"));
+		assertEquals("one file says nothing", " ", panel(delegator(one, one, other)).filesText());
 	}
 
 	private static void choose(java.awt.Container where, String format) {

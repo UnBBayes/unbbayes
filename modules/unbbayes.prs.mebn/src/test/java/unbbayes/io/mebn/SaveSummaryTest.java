@@ -11,6 +11,20 @@ import unbbayes.prs.mebn.OwlLinkedNetwork;
 public class SaveSummaryTest {
 
 	@Test
+	public void writesThreeFiles() {
+		assertEquals("[m.ubf, m.owl, m.repository]", names(UbfIO.getInstance().getFilesWritten(new java.io.File("m.ubf"),
+				new MultiEntityBayesianNetwork("m"))));
+	}
+
+	private static String names(java.util.List<java.io.File> files) {
+		java.util.List<String> names = new java.util.ArrayList<String>();
+		for (java.io.File file : files) {
+			names.add(file.getName());
+		}
+		return names.toString();
+	}
+
+	@Test
 	public void saysWhatIsLostOnlyForAModelLinkedWithAnOntology() {
 		assertNull(UbfIO.getInstance().getSaveSummary(new MultiEntityBayesianNetwork("plain")));
 		class Linked extends MultiEntityBayesianNetwork implements OwlLinkedNetwork {

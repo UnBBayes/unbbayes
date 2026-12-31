@@ -12,6 +12,11 @@ import unbbayes.prs.mebn.OwlLinkedNetwork;
 public class SaveSummary2Test {
 
 	@Test
+	public void writesTwoFiles() {
+		assertEquals(2, UbfIO2.getInstance().getFilesWritten(new java.io.File("m.ubf"), new MultiEntityBayesianNetwork("m")).size());
+	}
+
+	@Test
 	public void saysWhatTheOntologyHolds() {
 		String line = UbfIO2.getInstance().getSaveSummary(new MultiEntityBayesianNetwork("model"));
 		assertNotNull(line);

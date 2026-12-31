@@ -195,6 +195,11 @@ class SaveFormatPanel extends JScrollPane {
 		return text;
 	}
 
+	/** @return the sentence about the files, as it is set in the label */
+	String filesText() {
+		return files.getText();
+	}
+
 	/** Paints the chosen row and fits the sentence about the files and the box to the format. */
 	private void update(boolean byTheUser) {
 		BaseIO chosen = getChosen();
@@ -207,8 +212,12 @@ class SaveFormatPanel extends JScrollPane {
 		String text = " ";
 		if (written.size() == 2) {
 			text = MessageFormat.format(texts.getString("saveFormatTwoFiles"), ending(written.get(0)), ending(written.get(1)));
+		} else if (written.size() == 3) {
+			text = MessageFormat.format(texts.getString("saveFormatThreeFiles"), ending(written.get(0)), ending(written.get(1)),
+					ending(written.get(2)));
 		}
-		files.setText(text);
+		// HTML, so that a long sentence wraps as the box's does
+		files.setText(written.size() < 2 ? " " : "<html><body style='width:" + scaled(WIDTH * 2 / 3) + "px'>" + escape(text));
 		String option = chosen.getSaveOption(graph);
 		box.setText(option == null ? " " : "<html><body style='width:" + scaled(WIDTH * 2 / 3) + "px'>" + escape(option));
 		box.setVisible(option != null);
