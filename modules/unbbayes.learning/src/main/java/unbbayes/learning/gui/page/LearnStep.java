@@ -233,13 +233,14 @@ public class LearnStep implements LearningStep {
 	}
 
 	/**
-	 * After a run that ended, the choices come back: the data or a choice may have changed, and it can be learned again.
+	 * A run that learned something stays, so going back from <i>Review</i> loses nothing. After any other run that ended,
+	 * or once the data or the variables changed, the choices come back.
 	 */
 	@Override
 	public void shown() {
 		if (view == null) {
 			reload();
-		} else if (!view.isRunning()) {
+		} else if (!view.isRunning() && result() == null) {
 			showChoices();
 		}
 	}
@@ -268,9 +269,17 @@ public class LearnStep implements LearningStep {
 				.format(new Object[] { request.getData().getCaseCount() });
 	}
 
-	/** @return what the last run that ended well learned, or null */
+	/**
+	 * @return what the last run that ended well learned; null if there was none, or if the data or the variables changed
+	 *         in an earlier step since
+	 */
 	LearningResult result() {
-		return learned;
+		if (learned == null) {
+			return null;
+		}
+		LearningRequest now = request(), then = learned.getRequest();
+		return now != null && now.getData() == then.getData() && now.getVariables().equals(then.getVariables()) ? learned
+				: null;
 	}
 
 	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */

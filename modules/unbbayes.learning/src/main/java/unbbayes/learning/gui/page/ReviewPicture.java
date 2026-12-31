@@ -55,8 +55,8 @@ class ReviewPicture extends UCanvas {
 	ReviewPicture(Runnable selection) {
 		this.selection = selection;
 		setName("reviewPicture");
-		setSelectedArcsShown(true);
-		setFitWithoutScrollBars(true); // the whole network in view needs none // the panel speaks of the selected arc, with the focus or without
+		setSelectedArcsShown(true); // the panel speaks of the selected arc, with the focus or without
+		setFitWithoutScrollBars(true); // the whole network in view needs none
 		setSecondLines(node -> Collections.<String>emptyList()); // the nodes look as in the new window's Model
 		setFocusable(true);
 		addMouseListener(new MouseAdapter() {

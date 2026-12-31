@@ -283,6 +283,7 @@ public class ReviewStep implements LearningStep {
 		arcTitle.setVisible(!heading.isEmpty());
 		arcSaid.setText(text);
 		legend.setText(legendOf(result));
+		legend.setVisible(!legend.getText().isEmpty()); // or its place stays empty
 		boolean dashed = false;
 		for (LearnedArc each : result == null ? new ArrayList<LearnedArc>() : result.getArcs()) {
 			dashed |= each.isOpen();

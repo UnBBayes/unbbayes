@@ -103,12 +103,16 @@ public class LearnOnThePageTest {
 		assertEquals(2, opened.get(1).getNodeCount());
 	}
 
+	/** Going back to the step keeps what was learned (the design: nothing is lost); the choices are one button away. */
 	@Test
 	public void shownAgainAfterARunItCanLearnAgain() {
 		button("act").doClick();
 		work.remove(0).run();
 
 		page.open(0);
+
+		assertEquals("Open the network", button("act").getText());
+		step.learnAgain(); // what Back to the choices does
 
 		assertEquals("Learn the network", button("act").getText());
 		assertTrue(button("act").isVisible());
