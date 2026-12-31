@@ -165,14 +165,14 @@ public class PowerLoomKBNameEscapingTest {
 		}
 	}
 
-	/** A file saved before has or as a bare word; it is that instance still, and the file's own "not" stays (#5064). */
+	/** A file saved before has the name as a bare word; it is that instance and that state still, and the file's own "not" stays (#5064). */
 	@Test
 	public void aFileSavedWithABareOperatorAsANameStillLoads() throws Exception {
-		for (String name : new String[] { "or", "and", "forall", "exists" }) {
+		for (String name : new String[] { "not", "or", "and", "forall", "exists" }) {
 			setUp();
-			ResidentNode rnx = addNonBooleanResident("rn x", "high");
+			ResidentNode rnx = addNonBooleanResident("rn x", name, "high");
 			ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
-			insertInstance(myType, name);
+			insertWithItsState(rnx, name);
 			File file = File.createTempFile("old", ".plm");
 			file.deleteOnExit();
 			kb.saveFindings(mebn, file);
@@ -190,6 +190,9 @@ public class PowerLoomKBNameEscapingTest {
 			List<String> listed = kb.getEntityByType("my type_label");
 			assertEquals(name + " in " + listed, 1, listed.size());
 			assertTrue(name + " in " + listed, listed.get(0).equalsIgnoreCase(name));
+			StateLink read = kb.searchFinding(rnx, Collections.singletonList(OVInstance.getInstance(
+					rnx.getOrdinaryVariableList().get(0), LiteralEntityInstance.getInstance(name, myType.getType()))));
+			assertTrue(name, read != null && read.getState().getName().equalsIgnoreCase(name));
 		}
 	}
 

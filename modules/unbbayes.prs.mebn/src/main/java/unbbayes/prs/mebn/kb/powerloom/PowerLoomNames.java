@@ -144,7 +144,7 @@ public final class PowerLoomNames {
 		StringBuffer changed = new StringBuffer(text.substring(0, first));
 		while (found.find()) {
 			String word = found.group(1) == null ? "" : found.group(1).toUpperCase(Locale.ROOT);
-			String instead = OTHER_WORDS.contains(word) || OPERATORS.contains(word) && !word.equals("NOT") && !followsParenthesis(changed, found, text, first)
+			String instead = OTHER_WORDS.contains(word) || OPERATORS.contains(word) && !followsParenthesis(changed, found, text, first)
 					? value(found.group())
 					: word.equals("CONCEPT") && conceptIsClass ? value("Class") : found.group();
 			if (OPERATORS.contains(word) && !instead.equals(found.group())) {
