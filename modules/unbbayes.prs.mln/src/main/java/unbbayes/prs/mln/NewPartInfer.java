@@ -9,6 +9,7 @@ import tuffy.infer.InferPartitioned;
 import tuffy.parse.CommandOptions;
 import tuffy.util.Settings;
 import tuffy.util.TuffyThrownError;
+import tuffy.util.Config;
 import tuffy.util.UIMan;
 
 
@@ -24,13 +25,54 @@ public class NewPartInfer extends NewInfer{
 	 * @throws TuffyThrownError if Tuffy finds an error; there is no answer then
 	 */
 	public String run(CommandOptions opt){
+		if (!opt.dual) {
+			return runOnce(opt);
+		}
+		// Dual is two runs: MAP as Tuffy does it, then marginal with every query atom (#4932). In one grounding, the
+		// atoms added for the marginals would also join the MAP search, whose answer then gets worse.
+		boolean marginal = opt.marginal;
+		int maxFlips = opt.maxFlips;
+		int maxTries = opt.maxTries;
+		String fout = opt.fout;
+		try {
+			opt.dual = false;
+			opt.marginal = false;
+			opt.fout = fout + ".map";
+			String map = new NewPartInfer().runOnce(opt);
+			opt.marginal = true;
+			opt.maxFlips = maxFlips; // a run that finds 0 here sets it from its own number of atoms
+			opt.maxTries = maxTries;
+			opt.fout = fout + ".marginal";
+			return map + new NewPartInfer().runOnce(opt);
+		} finally {
+			opt.dual = true;
+			opt.marginal = marginal;
+			opt.maxFlips = maxFlips;
+			opt.maxTries = maxTries;
+			opt.fout = fout;
+		}
+	}
+
+	/**
+	 * One grounding and one answer: MAP, or marginal if {@code opt.marginal}.
+	 *
+	 * @param opt the run's options, not {@code dual}
+	 * @return the answer as the Inference tab shows it
+	 */
+	private String runOnce(CommandOptions opt){
 		TuffyCompatibility.startRun();
+		// Marginal answers need every query atom: without this, Tuffy leaves out, without a word, the atoms that no
+		// formula can make true from the evidence, although their probability is not 0 (#4932). It is Tuffy's
+		// -activateAll option, a static setting, so it is put back for the next run (MAP, learning).
+		boolean activateAll = Config.mark_all_atoms_active;
+		Config.mark_all_atoms_active = activateAll || opt.marginal;
 		boolean finished = false;
 		try {
 			String result = infer(opt);
 			finished = true;
 			return result;
 		} finally {
+			Config.mark_all_atoms_active = activateAll;
 			if (!finished && db != null) {
 				db.close(); // else each failed run keeps a connection
 			}
@@ -101,10 +143,9 @@ public class NewPartInfer extends NewInfer{
 		Settings settings = new Settings(); 
 		Double fpa = ((double)options.maxFlips)/grounding.getNumAtoms();
 		
-		if(!opt.marginal || opt.dual){
+		if(!opt.marginal){
 			UIMan.println(">>> Running MAP inference on " + sdata);
 			String mapfout = options.fout;
-			if(opt.dual) mapfout += ".map";
 			
 			settings.put("task", "MAP");
 			settings.put("ntries", Integer.valueOf(options.maxTries));
@@ -116,10 +157,9 @@ public class NewPartInfer extends NewInfer{
 			result += dmover.newDumpTruthToFile(mln.relAtoms, mapfout);
 		}
 		
-		if(opt.marginal || opt.dual){
+		if(opt.marginal){
 			UIMan.println(">>> Running marginal inference on " + sdata);
 			String mfout = options.fout;
-			if(opt.dual) mfout += ".marginal";
 			
 			settings.put("task", "MARGINAL");
 			settings.put("nsamples", Integer.valueOf(options.mcsatSamples));

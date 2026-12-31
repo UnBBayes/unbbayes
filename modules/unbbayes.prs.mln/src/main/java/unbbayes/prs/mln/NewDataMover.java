@@ -117,7 +117,8 @@ public class NewDataMover extends DataMover{
 				}
 				sql = "SELECT * FROM " + p.getRelName() + " pt, " + relAtoms + " ra " +
 				" WHERE pt.id = ra.tupleID AND ra.predID = " + p.getID() +  
-				" AND ra.prob >= " + Config.marginal_output_min_prob + " and ra.prob>0 " +
+				// an atom that was in no sample is listed too, at 0%: a missing line would not say what it means (#4932)
+				" AND ra.prob >= " + Config.marginal_output_min_prob + " " +
 				atomTypeCond + orderBy;
 				ResultSet rs = db.query(sql);
 				while(rs.next()) {
