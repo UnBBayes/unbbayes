@@ -143,8 +143,8 @@ class WorkflowTest(unittest.TestCase):
         return re.split(r'\n  [\w-]+:\n', self.build.split('\n  %s:\n' % name)[1])[0]
 
     def test_everything_in_the_key_is_there(self):
-        """A file that moves would drop out of the key without a word. We have no .mvn/, but it would count."""
-        self.assertEqual(['.mvn'], [x for x in sc.INPUTS if not (ROOT / x).exists()])
+        """A file that moves would drop out of the key without a word. .mvn/ holds what every Maven run is told (#2995)."""
+        self.assertEqual([], [x for x in sc.INPUTS if not (ROOT / x).exists()])
         self.assertEqual([], [x for x in re.findall(r'tools/ci/[\w.-]+', (ROOT / '.github/actions/maven-setup/action.yml').read_text(encoding='utf-8'))
                               if (ROOT / x).exists() and x not in sc.INPUTS])
 
