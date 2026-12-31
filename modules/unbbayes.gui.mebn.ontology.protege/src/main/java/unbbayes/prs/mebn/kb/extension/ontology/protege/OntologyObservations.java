@@ -61,13 +61,23 @@ class OntologyObservations {
 			UnaryOperator<RandomVariableFinding> original, Function<RandomVariableFinding, Set<OWLAxiom>> axiomsOf, OWLReasoner reasoner,
 			Runnable changed) {
 		OWLOntology ontology = reasoner.getRootOntology();
-		Set<RandomVariableFinding> done = RemovedObservations.of(mebn).takenOutOf(ontology);
+		Set<RandomVariableFinding> done = RemovedObservations.of(mebn).settledIn(ontology);
+		Set<RandomVariableFinding> saved = RemovedObservations.of(mebn).takenOutOf(ontology);
 		List<RandomVariableFinding> pending = removed.stream().filter(one -> !done.contains(one)).collect(Collectors.toList());
 		if (pending.isEmpty()) {
 			return;
 		}
 		List<Set<OWLAxiom>> axioms = pending.stream().map(original.andThen(axiomsOf)).collect(Collectors.toList());
-		if (remove(ontology, pending, axioms, axiomsOf)) {
+		// what a save took out isn't taken out again, but the reasoner hasn't been asked about it
+		List<RandomVariableFinding> here = new ArrayList<RandomVariableFinding>();
+		List<Set<OWLAxiom>> ofHere = new ArrayList<Set<OWLAxiom>>();
+		for (int i = 0; i < pending.size(); i++) {
+			if (!saved.contains(pending.get(i))) {
+				here.add(pending.get(i));
+				ofHere.add(axioms.get(i));
+			}
+		}
+		if (remove(ontology, here, ofHere, axiomsOf) | here.size() < pending.size()) {
 			takenOut = true;
 			reasoner.flush();
 			changed.run();

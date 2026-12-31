@@ -45,6 +45,8 @@ public final class RemovedObservations {
 
 	/** For each ontology, the removals that are taken out of it. Ontologies by identity, because one is equal to one of its name. */
 	private final transient Map<Object, Set<RandomVariableFinding>> takenOut = new IdentityHashMap<Object, Set<RandomVariableFinding>>();
+	/** For each ontology, the removals that are known not to hold there any more, or that the user was told of. */
+	private final transient Map<Object, Set<RandomVariableFinding>> settled = new IdentityHashMap<Object, Set<RandomVariableFinding>>();
 
 	private RemovedObservations(MultiEntityBayesianNetwork model) {
 		this.model = model;
@@ -66,11 +68,24 @@ public final class RemovedObservations {
 
 	/**
 	 * @param ontology where a knowledge base keeps the observations
-	 * @return the ones of {@link #get()} that are dealt with there: what the user puts into it later, in another way, stays. A
-	 *         knowledge base adds to this set, for questions and saves alike.
+	 * @return the ones of {@link #get()} that a save has taken out of it: they aren't taken out again, so what the user puts into it
+	 *         later, in another way, stays. A question still has to ask whether they hold. A knowledge base adds to this set.
 	 */
 	public Set<RandomVariableFinding> takenOutOf(Object ontology) {
-		return takenOut.computeIfAbsent(ontology, one -> Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>()));
+		return setOf(takenOut, ontology);
+	}
+
+	/**
+	 * @param ontology where a knowledge base keeps the observations
+	 * @return the ones of {@link #get()} that need nothing more there, from a question or a save: a reasoner was asked and they don't
+	 *         hold, or the user was told. A knowledge base adds to this set.
+	 */
+	public Set<RandomVariableFinding> settledIn(Object ontology) {
+		return setOf(settled, ontology);
+	}
+
+	private static Set<RandomVariableFinding> setOf(Map<Object, Set<RandomVariableFinding>> map, Object ontology) {
+		return map.computeIfAbsent(ontology, one -> Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>()));
 	}
 
 	/**
@@ -114,6 +129,7 @@ public final class RemovedObservations {
 				// the live objects too: one that was added again and renamed since is still in the model
 				if (here.contains(names) || objects.contains(objects(one.finding))) {
 					takenOut.values().forEach(set -> set.remove(one.asRemoved)); // it may be removed again
+					settled.values().forEach(set -> set.remove(one.asRemoved));
 				} else if (!isRedefined(one)) {
 					gone.add(one.asRemoved);
 				}

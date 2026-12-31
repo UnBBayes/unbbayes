@@ -137,7 +137,9 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		List<RandomVariableFinding> gone = RemovedObservations.of(mebn).get();
 		// what a question or an earlier save took out isn't taken out again, or a fact that the user put back would go
 		Set<RandomVariableFinding> done = RemovedObservations.of(mebn).takenOutOf(ontology);
-		List<RandomVariableFinding> removed = gone.stream().filter(one -> !done.contains(one)).collect(Collectors.toList());
+		Set<RandomVariableFinding> settled = RemovedObservations.of(mebn).settledIn(ontology);
+		List<RandomVariableFinding> removed = gone.stream().filter(one -> !done.contains(one) && !settled.contains(one))
+				.collect(Collectors.toList());
 		List<RandomVariableFinding> inPlace = RemovedObservations.of(mebn).inPlace();
 		if (removed.isEmpty() && inPlace.isEmpty()) {
 			return;
@@ -148,13 +150,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		List<Set<OWLAxiom>> axioms = removed.stream().map(RemovedObservations.of(mebn)::original).map(knowledgeBase::axiomsOf)
 				.collect(Collectors.toList());
 		knowledgeBase.observations.remove(ontology, removed, axioms, knowledgeBase::axiomsOf);
-		for (int i = 0; i < removed.size(); i++) {
-			Set<OWLAxiom> ofOne = axioms.get(i);
-			if (ontology.getImportsClosure().stream()
-					.allMatch(one -> knowledgeBase.observations.statements.of(one, ofOne).isEmpty())) {
-				done.add(removed.get(i));
-			}
-		}
+		done.addAll(removed);
 		for (RandomVariableFinding now : inPlace) {
 			// uncertain evidence is written as "true", which the file may not have said
 			if (!(now.getState() instanceof SoftEvidenceEntity)) {

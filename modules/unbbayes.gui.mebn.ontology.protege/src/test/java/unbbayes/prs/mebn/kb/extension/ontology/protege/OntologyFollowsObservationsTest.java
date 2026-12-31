@@ -322,9 +322,30 @@ public class OntologyFollowsObservationsTest {
 		assertSaidToCount();
 	}
 
+	/** File, Save asks no reasoner, so the question after it still has to say so. */
+	@Test
+	public void anObservationThatStillFollowsIsSaidToCountAfterFileSave() throws Exception {
+		answer();
+		OWLOntology ontology = ontology();
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		OWLObjectProperty seen = factory.getOWLObjectProperty(IRI.create(ontology.getOntologyID().getOntologyIRI() + "#isTerrainOf"));
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				factory.getOWLInverseObjectPropertiesAxiom(seen, stated.getProperty()));
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				factory.getOWLObjectPropertyAssertionAxiom(seen, stated.getObject(), stated.getSubject()));
+		knowledgeBase.getDefaultOWLReasoner().flush();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		fileSave();
+		assertQuestionSaysItCounts();
+	}
+
 	private void assertSaidToCount() throws Exception {
-		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
-		controller().removeFinding(terrain);
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		assertQuestionSaysItCounts();
+	}
+
+	private void assertQuestionSaysItCounts() throws Exception {
 		try {
 			answer();
 			fail("the observation still holds");

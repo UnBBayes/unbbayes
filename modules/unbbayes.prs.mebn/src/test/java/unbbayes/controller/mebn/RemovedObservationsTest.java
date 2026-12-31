@@ -94,10 +94,12 @@ public class RemovedObservationsTest {
 		Object ontology = new Object();
 		remove();
 		record.takenOutOf(ontology).addAll(record.get());
+		record.settledIn(ontology).addAll(record.get());
 		assertEquals(1, record.takenOutOf(ontology).size());
 		controller.addFinding(type, ship, state("Cruiser"));
 		record.get();
 		assertTrue(record.takenOutOf(ontology).isEmpty());
+		assertTrue(record.settledIn(ontology).isEmpty());
 	}
 
 	/** The Undo of the editor's steps (#4820) puts back what the model held, and the record isn't part of that. */
