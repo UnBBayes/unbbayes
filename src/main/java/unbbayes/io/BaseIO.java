@@ -197,6 +197,18 @@ public interface BaseIO {
 	 * this network (the default)
 	 * @since 5.0.0
 	 */
+	/**
+	 * Asked when the user chooses, in <i>Save as</i>, to write over the model's files with this format, which is not the
+	 * one the model was read with.
+	 * 
+	 * @param graph the network to save
+	 * @return what would be lost, as a question shown with <i>Save over it</i>, or null to replace without it
+	 * @since 5.0.0
+	 */
+	public default String getSaveOverQuestion(Graph graph) {
+		return null;
+	}
+
 	public default String getSaveOption(Graph graph) {
 		return null;
 	}

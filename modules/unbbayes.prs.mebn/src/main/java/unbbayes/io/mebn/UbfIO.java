@@ -1581,6 +1581,16 @@ public class UbfIO implements MebnIO {
 		return files;
 	}
 
+	/** Choosing this format over a PR-OWL 2 model's own files loses the ontology's OWL properties and facts (#2223). */
+	@Override
+	public String getSaveOverQuestion(Graph graph) {
+		// not for the PR-OWL 2 formats, which extend this class and keep the ontology
+		return getClass() == UbfIO.class && graph instanceof unbbayes.prs.mebn.OwlLinkedNetwork
+				? unbbayes.util.ResourceController.newInstance()
+						.getBundle(unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("SaveOverOwl")
+				: null;
+	}
+
 	/**
 	 * A line for <i>Save as</i> only where something would be lost: the model is linked with an OWL ontology. The
 	 * readers that keep the ontology say their own line instead.

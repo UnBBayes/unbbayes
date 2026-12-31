@@ -65,9 +65,23 @@ class SaveFormatPanel extends JScrollPane {
 			return null;
 		}
 		FileExtensionIODelegator delegator = (FileExtensionIODelegator) io;
+		return of(io, file, graph, texts, null);
+	}
+
+	/**
+	 * As {@link #of(BaseIO, File, Graph, ResourceBundle)}, but after a refused save the list also comes up without lines,
+	 * so that the format that keeps what was refused can be chosen.
+	 * @param offered the class of that format, or null
+	 */
+	static SaveFormatPanel of(BaseIO io, File file, Graph graph, ResourceBundle texts, Class<? extends BaseIO> offered) {
+		if (!(io instanceof FileExtensionIODelegator)) {
+			return null;
+		}
+		FileExtensionIODelegator delegator = (FileExtensionIODelegator) io;
 		List<BaseIO> choices = delegator.getSaveChoices(file, graph);
 		BaseIO present = delegator.getPresentFormat(file);
-		if (choices.stream().allMatch(format -> line(format, graph).isEmpty())
+		boolean offers = offered != null && choices.stream().anyMatch(format -> format.getClass() == offered);
+		if (!offers && choices.stream().allMatch(format -> line(format, graph).isEmpty())
 				|| choices.size() == 1 && (present == null || choices.get(0) == present)) {
 			return null;
 		}

@@ -1502,7 +1502,6 @@ public class GuiResources extends ListResourceBundle {
 		{"saveOverSaveAs", "Save as\u2026"},
 		{"saveOverReplace", "Save over it"},
 		{"saveOverTitle", "Save over the file"},
-		{"saveFailedClose", "Close"},
 		{"saveFormatPresent", "The present format."},
 		{"saveFormatTwoFiles", "Writes two files: {0} and {1}."},
 		{"saveFormatThreeFiles", "Writes three files: {0}, {1} and {2}."},

@@ -154,12 +154,66 @@ public class SaveOfferWindowTest {
 		assertEquals(read, window.getFile());
 	}
 
+	/** After Cancel, a later Save as starts on the present format again. */
+	@Test
+	public void theRefusedFormatIsOfferedOnlyOnce() throws Exception {
+		plain.refuses = true;
+		answers.add(1);
+		save(false);
+		dialogs.clear();
+		answers.add(null);
+
+		save(true);
+
+		assertEquals(Arrays.asList("window: plain"), dialogs);
+	}
+
+	/** While a tab closes, a save that works says nothing, as an ordinary one. */
+	@Test
+	public void noMessageWhenTheWindowCloses() throws Exception {
+		plain.refuses = true;
+		answers.addAll(Arrays.asList(0, new File(folder.getRoot(), "other.net")));
+
+		save(false, true);
+
+		assertEquals(Arrays.asList("refused", "window: keeping"), dialogs);
+	}
+
+	/** The model's second file is asked about too. */
+	@Test
+	public void aFileWrittenBesideTheReadOneIsAskedAbout() throws Exception {
+		window.question = "Parts are missing";
+		File beside = folder.newFile("model.extra");
+		answers.addAll(Arrays.asList(beside, 0 /* Replace, asked by the file window */, 2 /* Cancel */));
+
+		assertEquals("", save(true));
+
+		assertEquals("Parts are missing", dialogs.get(dialogs.size() - 1));
+		assertEquals("", text(beside));
+	}
+
+	/** Another format than the model's own says what it would replace. */
+	@Test
+	public void anotherFormatAsksBeforeItReplacesTheModelsFiles() throws Exception {
+		keeping.question = "The ontology is replaced";
+		answers.addAll(Arrays.asList("keeping", read, 2 /* Cancel */));
+
+		assertEquals("", save(true));
+
+		assertEquals("as it was read", text(read));
+		assertEquals("The ontology is replaced", dialogs.get(dialogs.size() - 1));
+	}
+
 	private static String text(File file) throws IOException {
 		return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
 	}
 
 	/** Calls what Save calls, answering the dialogs, and says how it went as a menu entry does. */
 	private String save(boolean saveAs) throws Exception {
+		return save(saveAs, false);
+	}
+
+	private String save(boolean saveAs, boolean closes) throws Exception {
 		final Method write = UnBBayesFrame.class.getDeclaredMethod("saveModule", UnBBayesModule.class, boolean.class,
 				boolean.class);
 		final Method tell = UnBBayesFrame.class.getDeclaredMethod("showSaveResult", UnBBayesModule.class, String.class,
@@ -172,9 +226,9 @@ public class SaveOfferWindowTest {
 		SwingUtilities.invokeAndWait(() -> {
 			user.start();
 			try {
-				problem[0] = (String) write.invoke(frame, window, saveAs, false);
+				problem[0] = (String) write.invoke(frame, window, saveAs, closes);
 				if (problem[0] != null && problem[0].length() > 0) {
-					tell.invoke(frame, window, problem[0], false);
+					tell.invoke(frame, window, problem[0], closes);
 				}
 			} catch (ReflectiveOperationException e) {
 				throw new AssertionError(e);
@@ -199,6 +253,10 @@ public class SaveOfferWindowTest {
 				continue;
 			}
 			Object next = answers.removeFirst();
+			if (chooser != null && next instanceof String) {
+				button(chooser, (String) next).doClick(0);
+				next = answers.removeFirst();
+			}
 			if (chooser != null) {
 				dialogs.add("window: " + chosen(chooser));
 				if (next == null) {
@@ -207,12 +265,30 @@ public class SaveOfferWindowTest {
 					chooser.setSelectedFile((File) next);
 					SwingUtilities.invokeLater(chooser::approveSelection);
 				}
+			} else if (pane.getOptions() != null && pane.getOptions().length <= (Integer) next) {
+				dialogs.add("unexpected: " + pane.getMessage());
+				dialog.dispose();
 			} else {
 				dialogs.add(String.valueOf(pane.getMessage()));
 				pane.setValue(pane.getOptions() == null ? Integer.valueOf(JOptionPane.OK_OPTION)
 						: pane.getOptions()[(Integer) next]);
 			}
 		}
+	}
+
+	private static JRadioButton button(Container where, String text) {
+		for (Component part : where.getComponents()) {
+			if (part instanceof JRadioButton && text.equals(((JRadioButton) part).getText())) {
+				return (JRadioButton) part;
+			}
+			if (part instanceof Container) {
+				JRadioButton found = button((Container) part, text);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 
 	/** @return the name of the format that is chosen in the file window */
@@ -249,6 +325,19 @@ public class SaveOfferWindowTest {
 	/** A format of .net files that writes its name into the file, and may refuse. */
 	private static class Plain implements BaseIO {
 		boolean refuses;
+		String question;
+
+		@Override
+		public String getSaveOverQuestion(Graph graph) {
+			return question;
+		}
+
+		/** A second file of each model, as an ontology is. */
+		@Override
+		public List<File> getFilesWritten(File output, Graph graph) {
+			File beside = new File(output.getPath().replaceAll("\\.net$", ".extra"));
+			return output.getName().endsWith(".net") ? Arrays.asList(output, beside) : Arrays.asList(output);
+		}
 
 		@Override
 		public String getName() {
@@ -274,12 +363,12 @@ public class SaveOfferWindowTest {
 
 		@Override
 		public boolean supports(File file, boolean isLoadOnly) {
-			return file.getName().endsWith(".net");
+			return file.getName().endsWith(".net") || file.getName().endsWith(".extra");
 		}
 
 		@Override
 		public String[] getSupportedFileExtensions(boolean isLoadOnly) {
-			return new String[] { "net" };
+			return new String[] { "net", "extra" };
 		}
 
 		@Override
