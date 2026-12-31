@@ -123,7 +123,8 @@ def check_release_core(files: list[str], modules: list[str], read=parse) -> list
         if not properties:
             problems.append((f"{module}/pom.xml", 0, "has no unbbayes.core.release"))
             continue
-        core = (properties[0].text or "").strip()
+        # a descriptor names no -SNAPSHOT: while the pin is one (until a 5.0 is out), its number is what counts
+        core = (properties[0].text or "").strip().removesuffix("-SNAPSHOT")
         own = [path for path in paths if path.startswith(module + "/")]
         if not own:
             problems.append((f"{module}/dist.xml", 0, "ships no plugin.xml"))

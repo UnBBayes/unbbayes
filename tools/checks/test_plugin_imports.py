@@ -86,6 +86,7 @@ class PluginImportsTest(unittest.TestCase):
             files = self.tree(**more)
             return pi.check_release_core(list(files), ["modules/m"], lambda path: ElementTree.fromstring(files[path]))
         self.assertEqual(problems(**{"modules/m/pom.xml": pom("4.49.0")}), [])
+        self.assertEqual(problems(**{"modules/m/pom.xml": pom("4.49.0-SNAPSHOT")}), [], "a descriptor names no -SNAPSHOT")
         found = problems(**{"modules/m/pom.xml": pom("4.50.0")})
         self.assertEqual([p for p, _, _ in found], ["modules/m/plugins/m/plugin.xml", "modules/m/plugins/reader/plugin.xml"])
         self.assertIn("asks for core 4.49.0", found[0][2])
