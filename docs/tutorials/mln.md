@@ -54,8 +54,8 @@ Choose **Tools > MLN**. The **MLN** window opens, in English or Portuguese as Un
 and a tree of what they hold; on the right, the inference type, the **Infer** button and three tabs, **Inference**,
 **MLN** (the program's text) and **Parameters** (Tuffy's settings, each with a tool tip).
 
-![The empty MLN window: MLN file, Evidence file and Query file, each with Load and Save buttons; Inference type Dual and a disabled Infer button](../assets/tutorials/mln/light/01-window.png#only-light)
-![The empty MLN window: MLN file, Evidence file and Query file, each with Load and Save buttons; Inference type Dual and a disabled Infer button](../assets/tutorials/mln/dark/01-window.png#only-dark)
+![The empty MLN window: MLN file, Evidence file and Query file, each with a Load button, the first one with Save too; Inference type Dual and a disabled Infer button](../assets/tutorials/mln/light/01-window.png#only-light)
+![The empty MLN window: MLN file, Evidence file and Query file, each with a Load button, the first one with Save too; Inference type Dual and a disabled Infer button](../assets/tutorials/mln/dark/01-window.png#only-dark)
 
 ## 2. Load the example
 

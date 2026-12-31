@@ -58,8 +58,8 @@ que eles contêm; à direita, o tipo de inferência, o botão **Inferir** (*Infe
 (*Inference*), **MLN** (o texto do programa) e **Parâmetros** (*Parameters*: as configurações do Tuffy, cada uma
 com uma dica).
 
-![A janela MLN vazia: Arquivo MLN, Arquivo de evidências e Arquivo de consultas, cada um com botões Abrir e Salvar; Tipo de inferência Dual e o botão Inferir desabilitado](../assets/tutorials/mln-pt/light/01-window.png#only-light)
-![A janela MLN vazia: Arquivo MLN, Arquivo de evidências e Arquivo de consultas, cada um com botões Abrir e Salvar; Tipo de inferência Dual e o botão Inferir desabilitado](../assets/tutorials/mln-pt/dark/01-window.png#only-dark)
+![A janela MLN vazia: Arquivo MLN, Arquivo de evidências e Arquivo de consultas, cada um com o botão Abrir, o primeiro também com Salvar; Tipo de inferência Dual e o botão Inferir desabilitado](../assets/tutorials/mln-pt/light/01-window.png#only-light)
+![A janela MLN vazia: Arquivo MLN, Arquivo de evidências e Arquivo de consultas, cada um com o botão Abrir, o primeiro também com Salvar; Tipo de inferência Dual e o botão Inferir desabilitado](../assets/tutorials/mln-pt/dark/01-window.png#only-dark)
 
 ## 2. Carregue o exemplo
 
