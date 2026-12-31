@@ -67,7 +67,7 @@ public class PluginDescriptorCheck {
 		for (Descriptor d : core) {
 			originals.put(d.id, d);
 			if ("unbbayes.core".equals(new File(d.file.getParent()).getName()) && rootPom.version != null
-					&& !sameVersion(d.version, rootPom.version)) {
+					&& !sameVersion(d.version, rootPom.version.replaceAll("-rc\\d+$", ""))) {
 				problems.add("version " + d.path);
 			}
 		}
