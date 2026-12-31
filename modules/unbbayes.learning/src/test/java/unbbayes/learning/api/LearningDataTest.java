@@ -45,6 +45,10 @@ public class LearningDataTest {
 		assertEquals(Arrays.asList("a", "b", "c"),
 				LearningData.read(file("a b c % id; group\n1 2 3\n")).getNames());
 		assertEquals(Arrays.asList("fat%", "age"), LearningData.read(file("fat%;age\n1;2\n")).getNames());
+		assertEquals("semicolons in comments don't count", Arrays.asList("A", "B"),
+				LearningData.read(file("A B % first; note\nyes no % x; y\nno yes\n")).getNames());
+		assertEquals("as the next row has one too", Arrays.asList("rate_(%)", "age"),
+				LearningData.read(file("rate (%);age\n1;2\n")).getNames());
 	}
 
 	@Test

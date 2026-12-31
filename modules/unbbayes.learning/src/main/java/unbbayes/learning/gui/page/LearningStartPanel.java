@@ -39,10 +39,6 @@ class LearningStartPanel extends JPanel implements Scrollable {
 	private final List<JButton> buttons = new ArrayList<JButton>();
 	private final JLabel heading;
 
-	/**
-	 * @param resume the way back to an open task, on the question's line; the page shows and names it
-	 * @param help   <i>Help</i>, at the end of that line
-	 */
 	/** Puts the focus on the main button, the first task's. */
 	void focusFirst() {
 		if (!buttons.isEmpty()) {
@@ -50,6 +46,10 @@ class LearningStartPanel extends JPanel implements Scrollable {
 		}
 	}
 
+	/**
+	 * @param resume the way back to an open task, on the question's line; the page shows and names it
+	 * @param help   <i>Help</i>, at the end of that line
+	 */
 	LearningStartPanel(ResourceBundle words, List<StartTask> tasks, JButton resume, JButton help) {
 		super(new BorderLayout(0, UIScale.scale(18)));
 		setName("learningStart");
