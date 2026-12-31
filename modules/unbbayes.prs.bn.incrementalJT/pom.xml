@@ -6,7 +6,7 @@
 	<name>Incrementally/dynamically compile junction tree structures</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.0.7-SNAPSHOT</version>
+	<version>1.0.7</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -152,7 +152,7 @@
 		<unbbayes.core.release>5.0.0-SNAPSHOT</unbbayes.core.release>
 		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
 		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
-		<unbbayes.core.version>5.0.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>5.0.0-rc1</unbbayes.core.version>
  	</properties>
 	<build>
 		<plugins>
@@ -199,7 +199,7 @@
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
-			<version>5.0.0-SNAPSHOT</version>
+			<version>5.0.0-rc1</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

@@ -8,7 +8,7 @@
         <import plugin-id="unbbayes.prs.mebn" plugin-version="2.0.0" match="greater-or-equal"/>
     </requires>
     <runtime>
-        <library id="unbbayes.prs.mebn.editor" path="unbbayes.prs.mebn.editor-2.0.0-SNAPSHOT.jar" type="code">
+        <library id="unbbayes.prs.mebn.editor" path="unbbayes.prs.mebn.editor-2.0.0.jar" type="code">
         	<export prefix="*"/>
         </library>
     </runtime>

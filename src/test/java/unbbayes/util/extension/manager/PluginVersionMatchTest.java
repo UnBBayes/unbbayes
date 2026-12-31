@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -89,6 +91,28 @@ public class PluginVersionMatchTest {
 		assertRefused("5.0.0", "");
 		assertAccepted("4.55.0", "plugin-version=\"4.38.64\" match=\"greater-or-equal\"");
 		assertAccepted("4.55.0", "");
+	}
+
+	/**
+	 * The core's descriptor keeps the release's number while the POM says "-rc1" (#1438), and it is the descriptor that
+	 * an import is compared with: a plug-in that asks for that number loads, one that asks for another doesn't.
+	 */
+	@Test
+	public void theImportIsComparedWithTheDescriptorOfThisCore() throws Exception {
+		// read as text: an XML parser would fetch the DTD from the network
+		Matcher version = Pattern.compile("<plugin id=\"[^\"]+\" version=\"([^\"]+)\"").matcher(new String(
+				Files.readAllBytes(new File(System.getProperty("basedir", "."), "plugins/unbbayes.core/plugin.xml").toPath()),
+				StandardCharsets.UTF_8));
+		assertTrue(version.find());
+		String core = version.group(1);
+		assertTrue("the descriptor has no candidate's suffix: " + core, core.matches("\\d+\\.\\d+\\.\\d+"));
+		String[] parts = core.split("\\.");
+		assertAccepted(core, "plugin-version=\"" + core + "\" match=\"compatible\"");
+		// a newer 5 than this one, and both other majors
+		assertEquals(1, load(core, "plugin-version=\"" + parts[0] + "." + (Integer.parseInt(parts[1]) + 1)
+				+ ".0\" match=\"compatible\"").findPluginProblems().size());
+		assertRefused(core, "plugin-version=\"" + (Integer.parseInt(parts[0]) + 1) + ".0.0\" match=\"compatible\"");
+		assertRefused(core, "plugin-version=\"4.54.0\" match=\"compatible\"");
 	}
 
 	/** The message a person sees names both versions and says which one to change. */

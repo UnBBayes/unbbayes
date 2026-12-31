@@ -56,6 +56,18 @@ public class PluginDescriptorCheckTest {
 		assertEquals(Collections.emptyList(), PluginDescriptorCheck.check(root));
 	}
 
+	/** A release candidate's core pom has "-rc1", and its descriptor the release's number (#1438). */
+	@Test
+	public void theCoreDescriptorOfACandidateHasTheReleasesNumber() throws Exception {
+		File root = repository("1.1.1-SNAPSHOT", "1.1.1", "1.0.1");
+		write(new File(root, "pom.xml"), "<project><artifactId>unbbayes</artifactId><version>5.0.0-rc1</version></project>");
+		File descriptor = new File(root, "plugins/unbbayes.core/plugin.xml");
+		write(descriptor, plugin(PluginDescriptorCheck.CORE_PLUGIN_ID, "5.0.0", null));
+		assertEquals(Collections.emptyList(), PluginDescriptorCheck.check(root));
+		write(descriptor, plugin(PluginDescriptorCheck.CORE_PLUGIN_ID, "5.0.1", null));
+		assertEquals(Arrays.asList("version plugins/unbbayes.core/plugin.xml"), PluginDescriptorCheck.check(root));
+	}
+
 	/** A pom whose version is a property cannot be compared, so the own plug-in's version is not reported. */
 	@Test
 	public void aPropertyVersionInThePomIsSkipped() throws Exception {
