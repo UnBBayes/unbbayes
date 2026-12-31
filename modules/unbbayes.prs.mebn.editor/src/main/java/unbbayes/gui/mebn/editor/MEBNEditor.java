@@ -555,10 +555,89 @@ public class MEBNEditor extends JPanel {
 		if (waits()) {
 			return;
 		}
+		boolean forGood = controller.isEditedForGood();
+		KeptModel before = KeptModel.of(controller.getModel());
 		controller.insertDomainMFrag();
+		controller.keepSteps(forGood); // a step takes it back
+		KeptModel after = before.again();
+		MFrag added = controller.getCurrentMFrag();
+		String said = words.get("mfragAdded", added.getName());
+		mfragStep(added, words.get("stepNewMFrag", added.getName()), said, before, after);
 		modelChanged();
-		status.setText(words.get("mfragAdded", controller.getCurrentMFrag().getName()));
+		status.setText(said);
 		tree.getTree().requestFocusInWindow(); // the button that was pressed is gone
+	}
+
+	/** Deletes an MFrag with its nodes: a step of <i>Undo</i>, but for one that holds a plug-in's node. */
+	private void deleteMFrag(MFrag mfrag) {
+		List<Node> nodes = new ArrayList<>(mfrag.getNodes());
+		Object plugin = nodes.stream().filter(one -> one instanceof IPluginNode).findFirst().orElse(null);
+		String lost = lossOf(nodes, false);
+		String formulas = FormulaQuestion.about(Collections.singleton(mfrag));
+		if (formulas != null && plugin == null) {
+			formulas = withUndo(formulas);
+		}
+		// with formulas, their part ends the question, and says that Undo brings everything back
+		String end = plugin != null ? "\n" + words.get("cantUndoPlugin", Part.label((Node) plugin, words))
+				: formulas == null ? "\n" + words.get("undoBringsBack") : "";
+		if (!nodes.isEmpty() && !confirmed(words.get("deleteMFrag", mfrag.getName()) + (lost == null ? "" : "\n" + lost) + end
+				+ (formulas == null ? "" : "\n\n" + formulas))) {
+			return;
+		}
+		if (dock.hasTyped() && nodes.stream().anyMatch(one -> one == dock.getTable().getNode())) {
+			dock.getTable().keep(); // so that Undo has what was typed
+		}
+		String said = withObservations(words.get("deleted", mfrag.getName()), observationsOf(nodes));
+		boolean forGood = controller.isEditedForGood();
+		KeptModel before = plugin == null ? KeptModel.of(controller.getModel()) : null;
+		controller.deleteMFrag(mfrag);
+		if (before != null) {
+			controller.keepSteps(forGood);
+			mfragStep(mfrag, words.get("stepDeletion", mfrag.getName()), said, before, before.again());
+		}
+		canvas.quietly(canvas::resetGraph);
+		if (before != null) {
+			canvas.offerUndo(said);
+		} else {
+			status.setText(said);
+		}
+	}
+
+	/**
+	 * The step that adds or deletes an MFrag (#5031). It shows the MFrag where the model has it, and another one where it has
+	 * not.
+	 *
+	 * @param before the model before the change
+	 * @param after  the model after it
+	 */
+	private void mfragStep(MFrag mfrag, String name, String said, KeptModel before, KeptModel after) {
+		canvas.addStep(new ChangeStep(name, said, mfrag, () -> restoreMFrag(mfrag, before), () -> restoreMFrag(mfrag, after),
+				(step, undone) -> {
+					header.views.setSelectedIndex(0);
+					MultiEntityBayesianNetwork model = controller.getModel();
+					List<MFrag> mfrags = model.getDomainMFragList();
+					canvas.quietly(() -> {
+						if (mfrags.contains(mfrag)) {
+							open(mfrag);
+						} else if (!mfrags.contains(model.getCurrentMFrag())) {
+							model.setCurrentMFrag(mfrags.isEmpty() ? null : mfrags.get(0));
+						}
+						canvas.resetGraph();
+					});
+					controller.editedByStep();
+					if (undone) {
+						status.setText(words.get("undone", step.getWholeName()));
+					} else {
+						canvas.offerUndo(step.getSaid());
+					}
+				}));
+		controller.editedByStep();
+	}
+
+	private void restoreMFrag(MFrag mfrag, KeptModel state) {
+		keepTyped(mfrag.getNodes());
+		canvas.quietly(controller::unselectAll);
+		restore(state::restore);
 	}
 
 	/** Shows an element the user selected in the side bar: the model, an MFrag, or a node in its MFrag. */
@@ -1005,17 +1084,7 @@ public class MEBNEditor extends JPanel {
 			}
 			if (element instanceof MFrag) {
 				MFrag mfrag = (MFrag) element;
-				String question = words.get("deleteMFrag", mfrag.getName());
-				String lost = lossOf(mfrag.getNodes(), false);
-				String formulas = FormulaQuestion.about(Collections.singleton(mfrag));
-				if (!mfrag.getNodes().isEmpty() && !confirmed(question + (lost == null ? "" : "\n" + lost)
-						+ (formulas == null ? "" : "\n\n" + formulas))) {
-					return;
-				}
-				int observations = observationsOf(mfrag.getNodes());
-				controller.deleteMFrag(mfrag);
-				canvas.quietly(canvas::resetGraph);
-				status.setText(withObservations(words.get("deleted", mfrag.getName()), observations));
+				deleteMFrag(mfrag);
 			} else {
 				Node node = (Node) element;
 				String question = deletionQuestion(words.get("deleteNodeQuestion", Part.label(node, words)),
@@ -3081,14 +3150,26 @@ public class MEBNEditor extends JPanel {
 
 	/** @param elements what the change takes out or puts back */
 	private void redrawn(MFrag mfrag, List<?> elements, Runnable change) {
-		if (dock.hasTyped() && elements.stream().anyMatch(one -> one == dock.getTable().getNode())) {
-			// the table of a node that goes is closed: the node takes the text with it, and has it when it comes back
-			dock.getTable().getNode().setTableFunction(dock.getTable().getTyped());
-		}
+		keepTyped(elements);
 		canvas.quietly(() -> {
 			open(mfrag); // an arc is taken from the current MFrag
 			controller.unselectAll();
 		});
+		restore(change);
+	}
+
+	/**
+	 * The table of a node that a step takes out is closed: the node takes the typed text with it, and has it when it comes back.
+	 * This adds no step, as it runs inside <i>Undo</i> and <i>Redo</i>.
+	 */
+	private void keepTyped(Collection<?> elements) {
+		if (dock.hasTyped() && elements.stream().anyMatch(one -> one == dock.getTable().getNode())) {
+			dock.getTable().getNode().setTableFunction(dock.getTable().getTyped());
+		}
+	}
+
+	/** Runs a step's change of the model. */
+	private void restore(Runnable change) {
 		try {
 			controller.editElsewhere(change);
 		} catch (RuntimeException e) {

@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -207,6 +209,12 @@ public class ChangeStepTest {
 		oneStep(() -> rename(model, model.getName() + "X"));
 		oneStep(() -> editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag()));
 		conditionAndInputSteps();
+		editor.setConfirm(question -> true);
+		oneStep(() -> editor.getModelTree().getCommands().addMFrag());
+		// the one with the most nodes, of those that no formula needs: a model with a broken formula is not saved
+		MFrag fullest = model.getDomainMFragList().stream().filter(one -> unbbayes.gui.mebn.FormulaQuestion.about(Collections.singleton(one)) == null)
+				.max(Comparator.comparingInt(one -> one.getNodes().size())).get();
+		oneStep(() -> editor.getModelTree().getCommands().delete(fullest));
 		ResidentNode deleted = mostUsed(editor.getController().residents()); // the one with the most to bring back
 		editor.setConfirm(question -> true);
 		oneStep(() -> editor.getModelTree().getCommands().delete(deleted));
@@ -360,6 +368,25 @@ public class ChangeStepTest {
 		assertTrue(added.getTableFunction(), added.getTableFunction().contains("typed again"));
 	}
 
+	/** Text typed in the table of a node that stays is left alone by the steps of an MFrag, and Redo stays. */
+	@Test
+	public void typedTextElsewhereKeepsRedo() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		MFrag mfrag = model.getDomainResidentNode("StarshipClass").getMFrag();
+		ResidentNode other = model.getDomainResidentNode("DangerToOthers");
+		editor.setConfirm(question -> true);
+		on(() -> editor.getModelTree().getCommands().delete(mfrag));
+		type(other, "typed elsewhere");
+
+		on(() -> editor.getCanvas().undo());
+		assertTrue(model.getDomainMFragList().contains(mfrag));
+		assertTrue(editor.getCanvas().canRedo());
+		assertFalse(editor.getCanvas().canUndo());
+		assertTrue(editor.getDock().hasTyped());
+		on(() -> editor.getCanvas().redo());
+		assertFalse(model.getDomainMFragList().contains(mfrag));
+	}
+
 	private void type(ResidentNode node, String text) throws Exception {
 		on(() -> {
 			editor.openTable(node);
@@ -467,6 +494,29 @@ public class ChangeStepTest {
 		Field field = of.getClass().getDeclaredField(name);
 		field.setAccessible(true);
 		return field.get(of);
+	}
+
+	/** Deleting an MFrag asks first and says that Undo brings it back, which it does, with what formulas elsewhere use. */
+	@Test
+	public void aDeletedMFragComesBack() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		String start = content();
+		MFrag mfrag = model.getDomainResidentNode("StarshipClass").getMFrag();
+		int place = model.getDomainMFragList().indexOf(mfrag);
+		List<String> asked = new ArrayList<>();
+		editor.setConfirm(question -> asked.add(question));
+		on(() -> editor.getModelTree().getCommands().delete(mfrag));
+
+		assertTrue(asked.toString(), asked.get(0).contains("Undo brings everything back."));
+		assertFalse(asked.toString(), asked.get(0).contains("can't be undone"));
+		assertFalse(model.getDomainMFragList().contains(mfrag));
+		on(() -> editor.getCanvas().undo());
+		assertSame(mfrag, model.getDomainMFragList().get(place));
+		assertSame(mfrag, model.getCurrentMFrag());
+		assertEquals(start, content());
+		on(() -> editor.getCanvas().redo());
+		assertFalse(model.getDomainMFragList().contains(mfrag));
+		assertNotNull(model.getCurrentMFrag());
 	}
 
 	@Test
