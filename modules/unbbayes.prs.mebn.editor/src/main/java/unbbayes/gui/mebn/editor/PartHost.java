@@ -32,12 +32,19 @@ interface PartHost extends Appearance.Commands {
 	boolean edit(String question, String action, Runnable change, String said);
 
 	/**
-	 * A change to a condition, or to what an input node stands for, as one step of <i>Undo</i> (#4820).
+	 * A change to a condition, or to what an input node stands for, as one step of <i>Undo</i> (#4820). No step when nothing
+	 * changes.
 	 *
-	 * @param step what <i>Undo</i> calls it
+	 * @param step the key of what <i>Undo</i> calls it, which takes the node's name
 	 * @return whether the change was made; false while editing is paused
 	 */
 	boolean editKept(Node node, String step, Runnable change, String said);
+
+	/** As {@link #editKept}, for what is typed: one visit to the field is one step, until {@link #typedKept()}. */
+	boolean typeKept(Node node, String step, Runnable change, String said);
+
+	/** The visit to the field ends. */
+	void typedKept();
 
 	/**
 	 * Changes one resident node as {@link #edit} does, and as a step of <i>Undo</i> (#4151). The change may touch only the node's states or

@@ -113,6 +113,11 @@ public final class KeptModel {
 		return now;
 	}
 
+	/** @return after {@link #again()}, whether the change left the model as it was */
+	public boolean isEmpty() {
+		return held.isEmpty();
+	}
+
 	/** A new map, so that the room of the whole model is given back. */
 	private static Map<Object, Object[]> only(List<Object> objects, Map<Object, Object[]> from) {
 		Map<Object, Object[]> out = new IdentityHashMap<Object, Object[]>(objects.size());

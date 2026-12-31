@@ -248,7 +248,7 @@ class NodePanel extends PartPanel {
 			choice.setToolTipText(fitting.isEmpty() ? words.get("noVariableOfType", type) : null);
 			choice.onChoice(() -> {
 				OrdinaryVariable chosen = choice.getChosen();
-				if (chosen != null && !host.editKept(node, words.get("stepInput", node.getName()), () -> edits.setArgument(node, at, chosen),
+				if (chosen != null && !host.editKept(node, "stepInput", () -> edits.setArgument(node, at, chosen),
 						words.get("argumentSet", Part.label(node, words)))) {
 					refresh();
 				}

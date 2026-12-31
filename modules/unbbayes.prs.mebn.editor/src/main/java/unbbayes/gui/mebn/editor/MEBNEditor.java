@@ -1658,17 +1658,68 @@ public class MEBNEditor extends JPanel {
 				return false;
 			}
 			KeptModel before = KeptModel.of(controller.getModel());
+			KeptModel after = kept(before, change);
+			if (!after.isEmpty()) { // else nothing changed: no step, and Redo stays
+				addKept(node, step, new KeptModel[] { before, after }, said);
+			}
+			return true;
+		}
+
+		@Override
+		public boolean typeKept(Node node, String step, Runnable change, String said) {
+			if (!mayEdit(null, null)) {
+				return false;
+			}
+			boolean goesOn = typing == node;
+			if (goesOn) {
+				typedKept[0].restore(); // the change is made again from where the visit began
+			}
+			KeptModel before = KeptModel.of(controller.getModel());
+			KeptModel after = kept(before, change);
+			if (goesOn) {
+				typedKept[0] = before;
+				typedKept[1] = after;
+				controller.editedByStep();
+				if (after.isEmpty()) { // back to what was there
+					typedStep.drop();
+					typing = null;
+					status.setText(words.get("ready"));
+				} else {
+					status.setText(said);
+					canvas.offerUndo(said);
+				}
+			} else if (!after.isEmpty()) {
+				KeptModel[] states = { before, after };
+				typedStep = addKept(node, step, states, said);
+				typedKept = states;
+				typing = node;
+			}
+			return true;
+		}
+
+		@Override
+		public void typedKept() {
+			typing = null;
+		}
+
+		/** Makes a change. @param before the model before it @return what differs after it */
+		private KeptModel kept(KeptModel before, Runnable change) {
 			try {
 				change.run();
 			} catch (RuntimeException e) {
 				controller.editedElsewhere(); // half changed: no older step fits it
 				throw e;
 			}
-			KeptModel after = before.again();
-			elementStep(((IMultiEntityNode) node).getMFrag(), Collections.singletonList(node), step, said, before::restore, after::restore);
+			return before.again();
+		}
+
+		/** @param states the model before the change and after it, which a visit to a field still replaces */
+		private ChangeStep addKept(Node node, String step, KeptModel[] states, String said) {
+			ChangeStep added = elementStep(((IMultiEntityNode) node).getMFrag(), Collections.singletonList(node),
+					words.get(step, shortName(node)), said, () -> states[0].restore(), () -> states[1].restore());
 			status.setText(said);
 			canvas.offerUndo(said);
-			return true;
+			return added;
 		}
 
 		private boolean mayEdit(String question, String action) {
@@ -1812,6 +1863,12 @@ public class MEBNEditor extends JPanel {
 			nodes.get(i).setColor(colours.get(i));
 		}
 	}
+
+	/** The node whose condition is being typed, while the step of this visit to the field is the last one; null else. */
+	private transient Node typing;
+	/** That step, and the model before and after it. */
+	private transient ChangeStep typedStep;
+	private transient KeptModel[] typedKept;
 
 	/** The element whose description is being typed; null else. */
 	private transient Object describing;
@@ -3002,8 +3059,8 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/** A step that puts nodes and arcs back, or takes them out: it opens their MFrag and selects the nodes that are there. */
-	void elementStep(MFrag mfrag, List<?> elements, String name, String said, Runnable back, Runnable forth) {
-		canvas.addStep(new ChangeStep(name, said, mfrag, () -> redrawn(mfrag, elements, back), () -> redrawn(mfrag, elements, forth), (step, undone) -> {
+	ChangeStep elementStep(MFrag mfrag, List<?> elements, String name, String said, Runnable back, Runnable forth) {
+		ChangeStep added = new ChangeStep(name, said, mfrag, () -> redrawn(mfrag, elements, back), () -> redrawn(mfrag, elements, forth), (step, undone) -> {
 			restored(step, undone);
 			List<Node> there = mfrag.getNodes().stream().filter(node -> elements.stream().anyMatch(one -> one == node))
 					.collect(Collectors.toList());
@@ -3013,8 +3070,10 @@ public class MEBNEditor extends JPanel {
 					selectOnCanvas(there);
 				}
 			});
-		}));
+		});
+		canvas.addStep(added);
 		controller.editedByStep();
+		return added;
 	}
 
 	/** @param elements what the change takes out or puts back */
@@ -4495,6 +4554,7 @@ public class MEBNEditor extends JPanel {
 		private void forgetSteps() {
 			forgetOffer();
 			describing = null; // it began before this change
+			typing = null;
 			// without asking first: with a dropped step at the end, canUndoOrRedo() only asks whether something can be redone
 			getUndoManager().discardAllEdits();
 			if (status.getText().equals(stepSaid)) {
@@ -4515,6 +4575,7 @@ public class MEBNEditor extends JPanel {
 		/** Adds a step. An offer in the status line goes: its <i>Undo</i> would take back this step, not what it names. */
 		void addStep(UndoableEdit step) {
 			flushDescription(); // it was typed first
+			typing = null; // another step: what is typed next is one of its own
 			getUndoManager().addEdit(step);
 			forgetOffer();
 			if (status.getText().equals(stepSaid)) {
@@ -4530,12 +4591,14 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void undo() {
 			flushDescription();
+			typing = null;
 			super.undo();
 		}
 
 		@Override
 		public void redo() {
 			flushDescription();
+			typing = null;
 			super.redo();
 		}
 

@@ -310,6 +310,43 @@ public class InspectorTest {
 		assertEquals("s", input.getResidentNodePointer().getArgument(0).getName());
 	}
 
+	/** Choosing the variable an argument has already adds no step, and <i>Redo</i> stays. */
+	@Test
+	public void theSameArgumentAgainIsNoStep() throws Exception {
+		InputNode input = mfrag.getInputNodeList().get(0);
+		select(input);
+		OrdinaryVariable chosen = input.getResidentNodePointer().getArgument(0);
+		choose("inputArgument", "s");
+		on(() -> editor.getCanvas().undo());
+		choose("inputArgument", chosen.getName());
+		assertTrue(editor.getCanvas().canRedo());
+		assertFalse(editor.getCanvas().canUndo());
+	}
+
+	/** One visit to the condition field is one step, whatever valid texts were typed on the way. */
+	@Test
+	public void aVisitToTheConditionIsOneStep() throws Exception {
+		ContextNode context = mfrag.getContextNodeList().get(0);
+		select(context);
+		NodeFormulaTree before = context.getFormulaTree();
+		typeCondition("(s = s)", "(z = z)");
+		on(() -> editor.getCanvas().undo());
+		assertSame(before, context.getFormulaTree());
+		assertFalse(editor.getCanvas().canUndo());
+	}
+
+	private void typeCondition(String... texts) throws Exception {
+		on(() -> {
+			JTextComponent field = (JTextComponent) find("condition");
+			for (String text : texts) {
+				field.setText(text);
+			}
+			for (FocusListener listener : field.getFocusListeners()) {
+				listener.focusLost(new FocusEvent(field, FocusEvent.FOCUS_LOST));
+			}
+		});
+	}
+
 	/** A condition is a step of <i>Undo</i> (#4820). */
 	@Test
 	public void aConditionIsAStep() throws Exception {
@@ -317,13 +354,7 @@ public class InspectorTest {
 		select(context);
 		NodeFormulaTree before = context.getFormulaTree();
 		String text = before.getFormulaViewText();
-		on(() -> {
-			JTextComponent field = (JTextComponent) find("condition");
-			field.setText("(s = s)");
-			for (FocusListener listener : field.getFocusListeners()) {
-				listener.focusLost(new FocusEvent(field, FocusEvent.FOCUS_LOST));
-			}
-		});
+		typeCondition("(s = s)");
 		NodeFormulaTree after = context.getFormulaTree();
 		assertNotSame(before, after);
 		on(() -> editor.getCanvas().undo());
