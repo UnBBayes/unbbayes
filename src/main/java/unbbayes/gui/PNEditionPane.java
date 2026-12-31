@@ -376,7 +376,9 @@ public class PNEditionPane extends JPanel {
 		// fields; an editor that brings its own canvas, as OOBN's, may show it again
 		jtbState.setVisible(modelTools == null);
 		if (modelTools != null) {
-			((GridLayout) topPanel.getLayout()).setRows(1);
+			topPanel.setLayout(new BorderLayout()); // a grid keeps a place for the unseen row
+			topPanel.add(modelHeader, BorderLayout.CENTER);
+			topPanel.add(jtbState, BorderLayout.SOUTH);
 		}
 
 		// setar o preferred size do jspTable para ser usado pelo SplitPanel

@@ -441,6 +441,13 @@ public class FirstNodeTest {
 			open(style, new FlatLightLaf(), network);
 			EdtTestSupport.runOnEdt(() -> {
 				assertEquals(style, "classic".equals(style), window.getNetWindowEdition().getJtbState().isShowing());
+				if ("new".equals(style)) { // the unseen row takes no room, also not beside the header
+					java.awt.Container top = window.getNetWindowEdition().getJtbState().getParent();
+					Component header = top.getComponent(0) == window.getNetWindowEdition().getJtbState() ? top.getComponent(1)
+							: top.getComponent(0);
+					assertEquals("the header is as wide as the window's pane", window.getNetWindowEdition().getWidth(), header.getWidth());
+					assertEquals("and as high as the place above the canvas", top.getHeight(), header.getHeight());
+				}
 				window.getGraphPane().showNode(node);
 			});
 			EdtTestSupport.settle();
