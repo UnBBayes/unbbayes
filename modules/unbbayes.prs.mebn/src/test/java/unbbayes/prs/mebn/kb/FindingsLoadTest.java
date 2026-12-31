@@ -310,6 +310,26 @@ public class FindingsLoadTest {
 		assertTrue(controller.describeNotRead(), controller.getNotRead().get(1).contains("IsOwnStarship(ST5)"));
 	}
 
+	/** Two values and a line that can't be loaded: the lines are loaded without both, and both are named (#4948). */
+	@Test
+	public void theOldLoadNamesAnObservationWithTwoValuesThatIsDropped() throws Exception {
+		assertTrue(controller.loadFindings(file("(ASSERT (STARSHIP_LABEL ST5))", "(ASSERT (= (STARSHIPCLASS ST5) CRUISER))",
+				"(ASSERT (= (STARSHIPCLASS ST5) FRIGATE))", "(ASSERT (STARSHIPCLASS ST5))")));
+		assertTrue(of(model, "StarshipClass").toString(), of(model, "StarshipClass").isEmpty());
+		assertEquals(controller.describeNotRead(), 2, controller.getNotRead().size());
+		assertTrue(controller.describeNotRead(), controller.describeNotRead().contains("StarshipClass(ST5): "));
+	}
+
+	/** A relation stated both true and false isn't loaded: the old load says so (#4948). */
+	@Test
+	public void theOldLoadNamesARelationStatedTrueAndFalse() throws Exception {
+		assertTrue(controller.loadFindings(file("(ASSERT (STARSHIP_LABEL ST5))", "(ASSERT (ISOWNSTARSHIP ST5))",
+				"(ASSERT (NOT (ISOWNSTARSHIP ST5)))")));
+		assertTrue(of(model, "IsOwnStarship").toString(), of(model, "IsOwnStarship").isEmpty());
+		assertTrue(controller.describeNotRead() + controller.describeLeftOut(),
+				controller.describeNotRead().contains("IsOwnStarship(ST5)"));
+	}
+
 	@Test
 	public void otherWaysToWriteALineAreRead() throws Exception {
 		FindingsLoad load = load(file("(assert (STARSHIP_LABEL |ST5|)) #| a comment",

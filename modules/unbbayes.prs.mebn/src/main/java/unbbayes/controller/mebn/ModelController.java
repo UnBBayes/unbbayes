@@ -315,9 +315,10 @@ public class ModelController {
 		return null;
 	}
 
-	/** Notes the observations of the file that the model doesn't have; other messages say the ones with two values and the names. */
+	/** Notes the observations of the file that the model doesn't have; other messages say the ones kept at their first value, and the names. */
 	private void reportNotRead(List<FindingsLoad.Problem> problems, List<RandomVariableFinding> read) {
 		Set<String> loaded = new HashSet<String>();
+		Set<String> observed = new HashSet<String>(); // the same, without the values
 		for (RandomVariableFinding finding : read) {
 			List<String> arguments = new ArrayList<String>();
 			for (ObjectEntityInstance argument : finding.getArguments()) {
@@ -325,11 +326,18 @@ public class ModelController {
 			}
 			loaded.add(new FindingsFile.Statement(0, finding.getNode().getName(), arguments, finding.getState().getName()).toString()
 					.toLowerCase(Locale.ROOT));
+			observed.add((finding.getNode().getName() + "(" + String.join(", ", arguments) + ")").toLowerCase(Locale.ROOT));
 		}
 		for (FindingsLoad.Problem problem : problems) {
+			if (problem.getReason() == FindingsLoad.Reason.TWO_VALUES) {
+				// kept at one of its values, getLeftOut() says so; without any, it is said here
+				if (!observed.contains(problem.getObservation().toLowerCase(Locale.ROOT))) {
+					notRead.add(say("findingsTwoValuesNotLoaded", problem.getObservation()));
+				}
+				continue;
+			}
 			boolean aName = !problem.getDetails().isEmpty() && problem.getDetails().get(0).equals(problem.getObservation());
-			if (problem.isLeftOut() && !aName && problem.getReason() != FindingsLoad.Reason.TWO_VALUES
-					&& problem.getReason() != FindingsLoad.Reason.VARIABLE && !loaded.contains(problem.getObservation().toLowerCase(Locale.ROOT))) {
+			if (problem.isLeftOut() && !aName && problem.getReason() != FindingsLoad.Reason.VARIABLE && !loaded.contains(problem.getObservation().toLowerCase(Locale.ROOT))) {
 				notRead.add(say("findingsLineNotLoaded", String.valueOf(problem.getLines().get(0)), problem.getObservation()));
 			}
 		}
