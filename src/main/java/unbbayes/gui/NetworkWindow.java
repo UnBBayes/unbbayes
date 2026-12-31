@@ -456,6 +456,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** Applies text that was typed in a field of the node that is shown, as when the field is left (issue #2804). */
 	void applyTypedText() {
+		if (getNetWindowEdition() != null) { // an OOBN class's editor keeps its pane to itself
+			getNetWindowEdition().commitRow(); // the name and description in the row above the canvas (#5054)
+		}
 		if (pnEditionPane != null) {
 			pnEditionPane.getNumbers().applyTypedText();
 			if (pnEditionPane.getModelColumns() != null) {

@@ -15,6 +15,8 @@ import java.awt.FontMetrics;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -34,6 +36,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.swing.SwingUtilities;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.BoxLayout;
@@ -58,6 +61,8 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
@@ -113,6 +118,10 @@ public class PNEditionPane extends JPanel {
 	private final JTextField txtName;
 
 	private final JTextField txtDescription;
+	/** In the window of Core 5.0, the node whose name and description the row shows (#5054). */
+	private Node rowNode;
+	/** Whether the person changed a field of the row, and it isn't applied yet. Texts that the program puts there don't count. */
+	private boolean nameTyped, descriptionTyped;
 
 	private final NetworkController controller;
 
@@ -537,41 +546,7 @@ public class PNEditionPane extends JPanel {
 					// Event is the key ENTER.
 					if ((e.getKeyCode() == KeyEvent.VK_ENTER)
 							&& (txtName.getText().length() > 0)) {
-						try {
-							final String name = txtName.getText(0, txtName.getText()
-									.length());
-							matcher = wordPattern.matcher(name);
-							if (netWindow.getGraphPane().nameNewNode(nodeAux, name)) {
-								txtName.setText(nodeAux.getName());
-								txtDescription.setText(nodeAux.getDescription());
-								netWindow.getGraphPane().updateSelectedNode();
-								netWindow.getGraphPane().update();
-								numbers.nameChanged();
-							} else if (matcher.matches()) {
-								// one "Rename" undo step (issue #12)
-								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "renameEdit", new Runnable() {
-									public void run() {
-										if (controller != null) {
-											controller.setNodeName(nodeAux, name);
-										} else {
-											nodeAux.setName(name);
-										}
-									}
-								});
-								// by young3
-								netWindow.getGraphPane().updateSelectedNode();
-								netWindow.getGraphPane().update();
-								numbers.nameChanged();
-							} else {
-								JOptionPane.showMessageDialog(netWindow,
-										resource.getString("nameError"),
-										resource.getString("nameException"),
-										JOptionPane.ERROR_MESSAGE);
-								txtName.selectAll();
-							}
-						} catch (javax.swing.text.BadLocationException ble) {
-							Debug.println(getClass(), "Could not find location", ble);
-						}
+						applyName(nodeAux, true);
 					}
 
 				}
@@ -587,36 +562,24 @@ public class PNEditionPane extends JPanel {
 					final Node nodeAux = (Node) selected;
 					if ((e.getKeyCode() == KeyEvent.VK_ENTER)
 							&& (txtDescription.getText().length() > 0)) {
-						try {
-							final String name = txtDescription.getText(0,
-									txtDescription.getText().length());
-							matcher = descriptionPattern.matcher(name);
-							if (matcher.matches()) {
-								// one "Edit Description" undo step (issue #12)
-								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "editDescriptionEdit",
-										new Runnable() {
-											public void run() {
-												nodeAux.setDescription(name);
-											}
-										});
-								// by young3
-								netWindow.getGraphPane().updateSelectedNode();
-								netWindow.getGraphPane().update();
-//								repaint();
-							} else {
-								JOptionPane.showMessageDialog(netWindow,
-										resource.getString("descriptionError"),
-										resource.getString("nameException"),
-										JOptionPane.ERROR_MESSAGE);
-								txtDescription.selectAll();
-							}
-						} catch (javax.swing.text.BadLocationException ble) {
-							Debug.println(getClass(), "Could not find location", ble);
-						}
+						applyDescription(nodeAux, true);
 					}
 				}
 			}
 		});
+		// what was typed and not confirmed goes to the node it was typed for (#5054)
+		FocusAdapter leaving = new FocusAdapter() {
+			@Override
+			public void focusLost(FocusEvent e) {
+				if (!e.isTemporary()) {
+					commitRow();
+				}
+			}
+		};
+		txtName.addFocusListener(leaving);
+		txtDescription.addFocusListener(leaving);
+		onTyping(txtName, () -> nameTyped = true);
+		onTyping(txtDescription, () -> descriptionTyped = true);
 
 		// ao clicar no botao btnRemoveState, chama-se o metodo removerEstado do
 		// controller
@@ -1519,6 +1482,152 @@ public class PNEditionPane extends JPanel {
 		return line;
 	}
 
+	/** Gives a node the name in the field, and says so if it can't be one. */
+	private void applyName(final Node node, boolean confirmed) {
+		nameTyped = false; // taken: otherwise an Undo would be applied again when the field is left
+		final String name = txtName.getText();
+		matcher = wordPattern.matcher(name);
+		if (netWindow.getGraphPane().nameNewNode(node, name)) {
+			txtName.setText(node.getName());
+			txtDescription.setText(node.getDescription());
+		} else if (matcher.matches()) {
+			try {
+				// one "Rename" undo step (issue #12)
+				netWindow.getGraphPane().recordingNodeEdit(node, "renameEdit", new Runnable() {
+					public void run() {
+						if (controller != null) {
+							controller.setNodeName(node, name);
+						} else {
+							node.setName(name);
+						}
+					}
+				});
+			} catch (IllegalArgumentException e) { // another node has this name; nothing was changed
+				refuse(txtName, e.getMessage(), node.getName(), confirmed);
+				return;
+			}
+		} else {
+			refuse(txtName, resource.getString("nameError"), node.getName(), confirmed);
+			return;
+		}
+		redraw(node, confirmed);
+		numbers.nameChanged();
+	}
+
+	/** Gives a node the description in the field, and says so if it can't be one. */
+	private void applyDescription(final Node node, boolean confirmed) {
+		descriptionTyped = false; // as in applyName
+		final String description = txtDescription.getText();
+		matcher = descriptionPattern.matcher(description);
+		if (!matcher.matches()) {
+			refuse(txtDescription, resource.getString("descriptionError"), node.getDescription(), confirmed);
+			return;
+		}
+		// one "Edit Description" undo step (issue #12)
+		netWindow.getGraphPane().recordingNodeEdit(node, "editDescriptionEdit", new Runnable() {
+			public void run() {
+				node.setDescription(description);
+			}
+		});
+		redraw(node, confirmed);
+	}
+
+	/**
+	 * Says why a text of the row can't be taken. After Enter it stays to be corrected; after the field was only left, the node's
+	 * text is back. The message comes once the event of now has ended, as it may be a press on the canvas.
+	 */
+	private void refuse(JTextField field, String why, String kept, boolean confirmed) {
+		if (confirmed) {
+			field.selectAll();
+		} else {
+			field.setText(kept);
+		}
+		SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(netWindow, why, resource.getString("nameException"),
+				JOptionPane.ERROR_MESSAGE));
+	}
+
+	/**
+	 * Draws what was applied. After a field was only left, only that node is drawn again: {@link GraphPane#update()} builds
+	 * the canvas anew, which would take the selection away from what was just clicked.
+	 */
+	private void redraw(Node node, boolean confirmed) {
+		GraphPane canvas = netWindow.getGraphPane();
+		if (confirmed) {
+			// by young3
+			canvas.updateSelectedNode();
+			canvas.update();
+		} else {
+			canvas.redraw(node);
+			if (modelColumns != null) {
+				modelColumns.lookLater(); // the panel and the list still show the old texts
+			}
+		}
+	}
+
+	/** Says when the person changes a field: only a field with the keyboard is theirs to change. */
+	private static void onTyping(final JTextField field, final Runnable typed) {
+		field.getDocument().addDocumentListener(new DocumentListener() {
+			public void insertUpdate(DocumentEvent e) {
+				changedUpdate(e);
+			}
+
+			public void removeUpdate(DocumentEvent e) {
+				changedUpdate(e);
+			}
+
+			public void changedUpdate(DocumentEvent e) {
+				if (field.isFocusOwner()) {
+					typed.run();
+				}
+			}
+		});
+	}
+
+	/**
+	 * Call it before the row is filled for another node, and when a field is left: in the window of Core 5.0, what was typed
+	 * and not confirmed goes to the node it was typed for (#5054). Today's window is as it was.
+	 */
+	void commitRow() {
+		Node node = rowNode;
+		if (node == null || controller == null || !(controller.getGraph() instanceof Network)
+				|| !((Network) controller.getGraph()).getNodes().contains(node)) {
+			return;
+		}
+		String name = txtName.getText();
+		String description = txtDescription.getText();
+		boolean renamed = nameTyped && name.length() > 0 && !name.equals(node.getName());
+		boolean described = descriptionTyped && description.length() > 0 && !description.equals(node.getDescription());
+		// taken as applied first: a message about a refused text takes the focus, which asks again
+		nameTyped = false;
+		descriptionTyped = false;
+		if (described) {
+			applyDescription(node, false);
+		}
+		if (renamed) {
+			txtName.setText(name); // applying the description takes the node's texts
+			applyName(node, false);
+		}
+	}
+
+	/** Call it after the row was filled for a node. */
+	void rowShows(Node node) {
+		rowNode = modelTools == null ? null : node;
+		nameTyped = false;
+		descriptionTyped = false;
+	}
+
+	/** In the window of Core 5.0 the row names the one selected node, and takes no typing without one (#5054). */
+	private void fillRow(Node one) {
+		if (one != rowNode) {
+			commitRow();
+			txtName.setText(one == null ? "" : one.getName());
+			txtDescription.setText(one == null ? "" : one.getDescription());
+			rowShows(one);
+		}
+		txtName.setEnabled(one != null);
+		txtDescription.setEnabled(one != null);
+	}
+
 	public Node getTableOwner() {
 		return tableOwner;
 	}
@@ -2291,6 +2400,7 @@ public class PNEditionPane extends JPanel {
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
 			modelColumns.getAboutNode().setValuesLine(lblValues, numbers.getValues());
 			modelColumns.setWhenSelected(one -> {
+				fillRow(one);
 				showRowFor(one);
 				numbers.showValuesFor(one);
 				lblValues.setVisible(numbers.getValues().isVisible());

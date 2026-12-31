@@ -85,6 +85,148 @@ public class NodePanelTest {
 		EdtTestSupport.runOnEdt(() -> assertEquals("Network", columns().getNodePanel().getTitle()));
 	}
 
+	/** The row stays above the canvas for a network with a node the panel doesn't edit, such as a learned one (#5054). */
+	@Test
+	public void theRowTakesNoTypingWithoutOneNodeAndKeepsWhatWasTypedForItsNode() throws Throwable {
+		Node first = net.getNodes().get(0), second = net.getNodes().get(1);
+		JTextField description = typingInTheRow(first);
+		EdtTestSupport.runOnEdt(() -> description.setText("Typed and not confirmed"));
+		select(second);
+		assertEquals("Typed and not confirmed", first.getDescription());
+		assertEquals("what was clicked stays selected", Collections.singletonList(second), window.getGraphPane().getSelectedGroup());
+		EdtTestSupport.runOnEdt(() -> assertEquals(second.getDescription(), description.getText()));
+		EdtTestSupport.runOnEdt(() -> description.setText("Left for the empty canvas"));
+		select();
+		assertEquals("Left for the empty canvas", second.getDescription());
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("", description.getText());
+			assertFalse(description.isEnabled());
+			assertFalse(window.getNetWindowEdition().getTxtName().isEnabled());
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			window.getGraphPane().selectAllNodes();
+			window.getGraphPane().onSelectionChanged();
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("", window.getNetWindowEdition().getTxtName().getText());
+			assertFalse(window.getNetWindowEdition().getTxtName().isEnabled());
+		});
+		select(first);
+		JTextField name = window.getNetWindowEdition().getTxtName();
+		takeKeyboard(name);
+		EdtTestSupport.runOnEdt(() -> {
+			name.setText("Renamed");
+			window.applyTypedText(); // applied while the node stays selected
+		});
+		settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("the panel shows the new name", showsText(window, "Renamed", name)));
+	}
+
+	/** Text confirmed with Enter is one step that Undo takes back, and Undo and Save take what is not confirmed yet (#5054). */
+	@Test
+	public void undoTakesBackWhatTheRowAppliedAndCountsWhatIsStillTyped() throws Throwable {
+		Node node = net.getNodes().get(0);
+		String before = node.getDescription();
+		JTextField description = typingInTheRow(node);
+		EdtTestSupport.runOnEdt(() -> {
+			description.setText("Confirmed");
+			description.dispatchEvent(new KeyEvent(description, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ENTER, KeyEvent.CHAR_UNDEFINED));
+		});
+		settle();
+		assertEquals("Confirmed", node.getDescription());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().undo());
+		settle();
+		assertEquals(before, node.getDescription());
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().redo());
+		settle();
+		assertEquals("Confirmed", node.getDescription());
+		select(node); // the undone and redone canvas
+		takeKeyboard(description);
+		EdtTestSupport.runOnEdt(() -> {
+			description.setText("Not confirmed");
+			window.applyTypedText(); // what Undo, Redo and Save call first
+		});
+		assertEquals("Not confirmed", node.getDescription());
+	}
+
+	/** A name that another node has is refused with a message, whether the field was left or Save asked for it (#5054). */
+	@Test
+	public void aTakenNameTypedInTheRowChangesNothingAndIsSaid() throws Throwable {
+		Node node = net.getNodes().get(0);
+		String name = node.getName(), taken = net.getNodes().get(1).getName();
+		typingInTheRow(node);
+		JTextField field = window.getNetWindowEdition().getTxtName();
+		takeKeyboard(field);
+		EdtTestSupport.runOnEdt(() -> {
+			field.setText(taken);
+			window.applyTypedText();
+			assertEquals("the node's name is back", name, field.getText());
+		});
+		assertEquals(name, node.getName());
+		closeMessage();
+	}
+
+	/** @return whether a text field inside, other than the one given, holds the text */
+	private static boolean showsText(java.awt.Container in, String text, JTextField besides) {
+		for (java.awt.Component each : in.getComponents()) {
+			if (each != besides && each instanceof javax.swing.text.JTextComponent && each.isVisible()
+					&& text.equals(((javax.swing.text.JTextComponent) each).getText())) {
+				return true;
+			}
+			if (each instanceof java.awt.Container && showsText((java.awt.Container) each, text, besides)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Waits for the message and closes it. */
+	private void closeMessage() throws Throwable {
+		long deadline = System.currentTimeMillis() + 10000;
+		boolean[] closed = new boolean[1];
+		while (!closed[0]) {
+			assertTrue("a message says why", System.currentTimeMillis() < deadline);
+			Thread.sleep(10);
+			EdtTestSupport.runOnEdt(() -> {
+				for (java.awt.Window each : java.awt.Window.getWindows()) {
+					if (each instanceof javax.swing.JDialog && each.isShowing()) {
+						each.dispose();
+						closed[0] = true;
+					}
+				}
+			});
+		}
+	}
+
+	/** Shows the row, with a node the panel doesn't edit in the network, and puts the keyboard in its description. */
+	private JTextField typingInTheRow(Node node) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			Node learned = new ProbabilisticNode() {
+				private static final long serialVersionUID = 1L;
+			};
+			learned.setName("Learned");
+			net.addNode(learned);
+		});
+		select(node);
+		select(node);
+		JTextField description = window.getNetWindowEdition().getTxtDescription();
+		takeKeyboard(description);
+		return description;
+	}
+
+	private void takeKeyboard(JTextField description) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue("the row shows", description.isShowing());
+			description.requestFocusInWindow();
+		});
+		long deadline = System.currentTimeMillis() + 10000;
+		while (!description.isFocusOwner()) {
+			assertTrue("the field takes the keyboard", System.currentTimeMillis() < deadline);
+			Thread.sleep(10);
+		}
+	}
+
 	@Test
 	public void theNameAndTheShortNameAreChangedHereEachAsOneStep() throws Throwable {
 		Node node = net.getNodes().get(0);

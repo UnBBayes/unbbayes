@@ -1936,6 +1936,19 @@ public class UnBBayesFrame extends JFrame {
 	private static void applyTypedText(UnBBayesModule module) {
 		if (module instanceof NetworkWindow) {
 			((NetworkWindow) module).applyTypedText();
+		} else if (module != null) {
+			commitRows(module.getContentPane()); // an editor that shows the pane of another window, as OOBN's (#5054)
+		}
+	}
+
+	/** Applies what is typed in the row above the canvas of each editor pane inside. */
+	private static void commitRows(Container in) {
+		for (Component each : in.getComponents()) {
+			if (each instanceof PNEditionPane) {
+				((PNEditionPane) each).commitRow();
+			} else if (each instanceof Container) {
+				commitRows((Container) each);
+			}
 		}
 	}
 
