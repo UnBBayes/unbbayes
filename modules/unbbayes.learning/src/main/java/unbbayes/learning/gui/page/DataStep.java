@@ -7,8 +7,6 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.KeyboardFocusManager;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.awt.Rectangle;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -87,7 +85,17 @@ public class DataStep implements LearningStep {
 	};
 	private final JLabel title = new JLabel();
 	private final JLabel subtitle = new JLabel();
-	private final JLabel fileName = new JLabel(), fileCounts = new JLabel(), shown = new JLabel();
+	private final JLabel fileName = new JLabel(), fileCounts = new JLabel() {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			// when they don't fit, the counts are left out rather than cut; the line below the table has the rows
+			if (getWidth() >= getPreferredSize().width) {
+				super.paintComponent(g);
+			}
+		}
+	}, shown = new JLabel();
 	private final JButton another = new JButton();
 	private final JComboBox<String> separator = new JComboBox<String>();
 	private final JCheckBox names = new JCheckBox();
@@ -157,14 +165,6 @@ public class DataStep implements LearningStep {
 		fileLine.setOpaque(false);
 		fileLine.add(fileName, BorderLayout.WEST);
 		fileLine.add(fileCounts, BorderLayout.CENTER);
-		// when they don't fit, the counts are left out rather than cut; the line below the table has the rows
-		fileCounts.addComponentListener(new ComponentAdapter() {
-			@Override
-			public void componentResized(ComponentEvent e) {
-				boolean fits = fileCounts.getWidth() >= fileCounts.getPreferredSize().width;
-				fileCounts.setForeground(fits ? CanvasPalette.current().mutedText() : new Color(0, true));
-			}
-		});
 		fileLine.add(another, BorderLayout.EAST);
 
 		CardBox card = new CardBox(new BorderLayout(0, UIScale.scale(8)));

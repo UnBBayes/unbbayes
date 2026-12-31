@@ -151,7 +151,8 @@ public final class LearningDataReader {
 		}
 		int comment = first.indexOf('%');
 		boolean noBlanks = first.trim().split("\\s+").length == 1;
-		boolean asNext = lines.size() > 1 && lines.get(1).indexOf(';') >= 0;
+		// the next row has a semicolon of its own, not one in a comment
+		boolean asNext = lines.size() > 1 && lines.get(1).split("%", 2)[0].indexOf(';') >= 0;
 		return first.indexOf(';') >= 0
 				&& (noBlanks || asNext || comment < 0 || first.substring(0, comment).indexOf(';') >= 0) ? ';' : ' ';
 	}

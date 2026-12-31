@@ -75,7 +75,7 @@ public class VariablesStepTest {
 		VariablesStep step = step();
 		JTable table = table(step);
 
-		assertEquals("Too many different numbers: 12", table.getValueAt(0, 4));
+		assertEquals("Too many numbers: 12", table.getValueAt(0, 4));
 		assertEquals("Every row is different", table.getValueAt(1, 4));
 		assertEquals("Has only one state", table.getValueAt(2, 4));
 		assertEquals("Only 1 row with yes", table.getValueAt(3, 4));
@@ -85,6 +85,89 @@ public class VariablesStepTest {
 		assertEquals("1 of 4 variables will be learned.", step.status());
 		assertEquals(false, step.hasChanges());
 		assertEquals("yes 8.3%, no 91.7%", table.getValueAt(3, 3).toString());
+	}
+
+	private static String sentence(VariablesStep step, int row) {
+		table(step).setRowSelectionInterval(row, row);
+		javax.swing.text.JTextComponent note = (javax.swing.text.JTextComponent) find(step.component(), "variableNote");
+		return note == null ? null : note.getText();
+	}
+
+	@Test
+	public void aColumnThatCannotBeUsedIsOffAndSaysWhy() throws Exception {
+		read("empty,smoker\n?,yes\n?,no\n");
+		VariablesStep step = step();
+		JTable table = table(step);
+
+		((javax.swing.JButton) find(step.component(), "selectAll")).doClick();
+
+		assertEquals(Arrays.asList("smoker"), step.getVariables());
+		assertEquals(false, table.isCellEditable(0, 0));
+		assertEquals(false, table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0).isEnabled());
+		assertEquals("No row has a value here, so there is nothing to learn from.", sentence(step, 0));
+	}
+
+	@Test
+	public void theRareStateSaysHowManyRowsHaveAValue() throws Exception {
+		read("a,b\nyes,u\nno,v\nno,?\n");
+		VariablesStep step = step();
+
+		assertEquals("1 of the 3 rows say yes. With so few, an arc here can be missed even if it is real.",
+				sentence(step, 0));
+		assertEquals("1 of the 2 rows with a value say u. With so few, an arc here can be missed even if it is real.",
+				sentence(step, 1));
+	}
+
+	@Test
+	public void aStateIsNamedOnlyWhenItFits() throws Exception {
+		read("a\nx\n");
+		VariablesStep step = step();
+		java.awt.FontMetrics metrics = new javax.swing.JLabel().getFontMetrics(new java.awt.Font("Dialog", 0, 12));
+		java.util.List<String> states = Arrays.asList("Genoa", "Coimbra", "Aalborg", "Durham");
+
+		assertEquals(3, step.statesThatFit(states, metrics, 1000));
+		int two = 13 * 2 + metrics.stringWidth("Genoa" + "Coimbra") + 24 + metrics.stringWidth("and 2 more");
+		assertEquals(2, step.statesThatFit(states, metrics, two + 2));
+		assertEquals(0, step.statesThatFit(states, metrics, 20));
+	}
+
+	@Test
+	public void aCountedFileIsJudgedByItsCasesNotItsLines() throws Exception {
+		StringBuilder text = new StringBuilder("city,count\n");
+		for (int city = 0; city < 12; city++) {
+			text.append('c').append(city).append(",500\n");
+		}
+		read(text.toString());
+		data = LearningData.from(new File(folder.getRoot(), "data0.txt")).countColumn("count").read();
+
+		VariablesStep step = step();
+
+		assertEquals(Arrays.asList("city"), step.getVariables());
+	}
+
+	@Test
+	public void aColumnWithManyValuesHasAShortTooltip() throws Exception {
+		StringBuilder text = new StringBuilder("id\n");
+		for (int row = 0; row < 100; row++) {
+			text.append('n').append(row).append('\n');
+		}
+		read(text.toString());
+
+		String shares = table(step()).getValueAt(0, 3).toString();
+
+		assertEquals(true, shares.endsWith(" and 70 more"));
+	}
+
+	@Test
+	public void aFileOfNumbersSaysThatNothingCanBeLearnedYet() throws Exception {
+		StringBuilder text = new StringBuilder("a,b\n");
+		for (int row = 0; row < 12; row++) {
+			text.append(row).append(',').append(row * 2).append('\n');
+		}
+		read(text.toString());
+
+		assertEquals("No column of this file can be learned yet.", step().problem());
+		assertEquals("No column of this file can be learned yet.", step().status());
 	}
 
 	@Test(timeout = 20000)
