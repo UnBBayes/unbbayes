@@ -38,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.ResourceBundle;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Consumer;
@@ -3124,12 +3125,23 @@ public class MEBNEditor extends JPanel {
 		String formulas = FormulaQuestion.about(elements); // arcs aren't in formulas
 		// a plug-in's node always asks: it can't be put back, and the list of steps goes with it
 		Object plugin = elements.stream().filter(one -> one instanceof IPluginNode).findFirst().orElse(null);
-		if (lost == null && plugin == null) {
-			return formulas;
+		if (plugin == null && formulas != null) {
+			formulas = withUndo(formulas);
 		}
-		String end = plugin == null ? words.get("undoBringsBack")
-				: words.get("cantUndoPlugin", Part.label((Node) plugin, words));
-		return opening + (lost == null ? "" : "\n" + lost) + "\n" + end + (formulas == null ? "" : "\n\n" + formulas);
+		if (lost == null && plugin == null && formulas == null) {
+			return null;
+		}
+		// with formulas, their part ends the question, and says that Undo brings everything back
+		String end = plugin != null ? "\n" + words.get("cantUndoPlugin", Part.label((Node) plugin, words))
+				: formulas == null ? "\n" + words.get("undoBringsBack") : "";
+		return opening + (lost == null ? "" : "\n" + lost) + end + (formulas == null ? "" : "\n\n" + formulas);
+	}
+
+	/** @return the question about formulas and arguments, ending in what is true here: <i>Undo</i> brings everything back */
+	private String withUndo(String question) {
+		ResourceBundle shared = ResourceController.newInstance().getBundle(unbbayes.gui.mebn.resources.Resources.class.getName());
+		return question.replace(shared.getString("deleteAndShorten"), words.get("undoBringsBack"))
+				.replace(shared.getString("deleteAndRepair"), words.get("repairUndo"));
 	}
 
 	/**
@@ -3265,6 +3277,7 @@ public class MEBNEditor extends JPanel {
 		String missing = copied.parentsMissingIn(mfrag).stream().map(node -> Part.label(node, words)).collect(Collectors.joining(", "));
 		Point pointer = canvas.getMousePosition(), corner = copied.corner();
 		Map<Node, Point> pasted;
+		boolean forGood = controller.isEditedForGood();
 		try {
 			pasted = pointer == null ? copied.paste(controller, BESIDE, BESIDE)
 					: copied.paste(controller, pointer.x - corner.x, pointer.y - corner.y);
@@ -3286,7 +3299,10 @@ public class MEBNEditor extends JPanel {
 		canvas.scrollRectToVisible(all);
 		String said = pasted.size() == 1 ? words.get("pasted", Part.label(pasted.keySet().iterator().next(), words))
 				: words.get("pastedMany", pasted.size(), mfrag.getName());
-		status.setText(missing.isEmpty() ? said : said + " " + words.get("parentsMissing", missing)); // their tables may name them
+		String whole = missing.isEmpty() ? said : said + " " + words.get("parentsMissing", missing); // their tables may name them
+		addedStep(copied.getAdded(), pasted.size() == 1 ? words.get("stepPaste", shortName(pasted.keySet().iterator().next()))
+				: words.get("stepPasteMany", pasted.size()), whole, forGood);
+		canvas.offerUndo(whole);
 	}
 
 	private static final int BESIDE = 24;

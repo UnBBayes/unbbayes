@@ -219,12 +219,22 @@ final class NodeClipboard {
 	}
 
 	/** One paste. The nodes are made first, and then what they say, which can name any of them. */
+	/** The nodes, arcs and variables that the last paste made, the variables after the nodes that use them. */
+	private final List<Object> added = new ArrayList<>();
+
+	/** @return what the last {@link #paste} added to the model, in an order in which it can be deleted */
+	List<Object> getAdded() {
+		return added;
+	}
+
 	private final class Paste {
 
 		private final EditorController controller;
 		private final ModelController commands;
 		private final MFrag mfrag;
 		private final Map<Node, Node> made = new IdentityHashMap<>();
+		/** The variables that this paste made: <code>made</code> also has those that the MFrag had. */
+		private final List<Node> newVariables = new ArrayList<>();
 		/** Names that aren't the original's: the tables name the nodes in their text. */
 		private final Map<String, String> renamed = new LinkedHashMap<>();
 
@@ -236,6 +246,7 @@ final class NodeClipboard {
 
 		Map<Node, Point> run(int right, int down) throws Exception {
 			List<Node> pasted = new ArrayList<>();
+			added.clear();
 			for (Copy copy : copies) {
 				Node node = make(copy, copy.centre.x + right, copy.centre.y + down);
 				made.put(copy.original.node, node);
@@ -252,7 +263,9 @@ final class NodeClipboard {
 			for (Node[] arc : arcs) {
 				Node from = made.containsKey(arc[0]) ? made.get(arc[0]) : isHere(arc[0]) ? arc[0] : null;
 				if (from != null) { // as the originals have them: no arc leaves the copies, so none can close a new circle
-					controller.insertEdge(new Edge(from, made.get(arc[1])));
+					Edge edge = new Edge(from, made.get(arc[1]));
+					controller.insertEdge(edge);
+					added.add(edge);
 				}
 			}
 			for (int i = 0; i < pasted.size(); i++) { // last, when every name is known
@@ -260,6 +273,9 @@ final class NodeClipboard {
 					((ResidentNode) pasted.get(i)).setTableFunction(withNewNames(copies.get(i).table));
 				}
 			}
+			pasted.stream().filter(node -> !(node instanceof OrdinaryVariable)).forEach(added::add);
+			pasted.stream().filter(node -> node instanceof OrdinaryVariable).forEach(added::add);
+			newVariables.stream().filter(variable -> !pasted.contains(variable)).forEach(added::add); // the ones it had to add
 			Map<Node, Point> places = new IdentityHashMap<>();
 			for (int i = 0; i < pasted.size(); i++) {
 				Point centre = copies.get(i).centre;
@@ -285,6 +301,7 @@ final class NodeClipboard {
 
 		private OrdinaryVariable variable(Ref original, double x, double y) throws Exception {
 			OrdinaryVariable variable = controller.insertOrdinaryVariable(x, y);
+			newVariables.add(variable);
 			name(variable, original.name);
 			commands.setOrdinaryVariableType(variable, original.type);
 			variable.setDescription(variable.getName());
