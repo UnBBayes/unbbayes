@@ -268,12 +268,12 @@ public class LearnStep implements LearningStep {
 				.format(new Object[] { request.getData().getCaseCount() });
 	}
 
-	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */
 	/** @return what the last run that ended well learned, or null */
 	LearningResult result() {
 		return learned;
 	}
 
+	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */
 	@Override
 	public Action mainAction() {
 		boolean choosing = view == null, busy = busy(), done = !choosing && !busy && learned != null;
