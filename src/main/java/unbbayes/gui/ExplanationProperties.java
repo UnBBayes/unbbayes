@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import unbbayes.prs.undo.ExplanationEdit;
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -93,6 +94,12 @@ public class ExplanationProperties extends JDialog
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
 			unbbayes.gui.resources.GuiResources.class.getName(), Locale.getDefault(), ExplanationProperties.class.getClassLoader());
 
+  /** The node's explanation when the window opened: what OK records a step against, and Cancel puts back. */
+  private ExplanationEdit.State before;
+  private boolean closed;
+  /** Whether the window shows the phrases alone: the new window's <i>Explanation phrases</i>, where the text is in <i>Notes</i>. */
+  private final boolean phrasesOnly = WindowStyle.current() == WindowStyle.NEW;
+
   public ExplanationProperties(NetworkWindow netWindow,SingleEntityNetwork net)
   { this.netWindow = netWindow;
     this.net = net;
@@ -109,7 +116,16 @@ public class ExplanationProperties extends JDialog
   {
     this.setSize(550, 470);
     this.setResizable(false);
-    this.setTitle(resource.getString("properties"));
+    this.setTitle(phrasesOnly ? resource.getString("explanationPhrases").replace("\u2026", "") : resource.getString("properties"));
+    // closing the window is Cancel
+    this.setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+    this.addWindowListener(new java.awt.event.WindowAdapter()
+    {
+      public void windowClosing(java.awt.event.WindowEvent e)
+      {
+        cancelButton_actionPerformed(null);
+      }
+    });
 
     // Cria bordas
     border1 = BorderFactory.createEmptyBorder(0,10,0,10);
@@ -261,7 +277,15 @@ public class ExplanationProperties extends JDialog
     jTabbedPane.setBorder(border1);
     jTabbedPane.add(descriptionPanel, resource.getString("probabilisticDescriptionNodeColorLabel"));
     jTabbedPane.add(explanationPanel, resource.getString("probabilisticExplanationNodeColorLabel"));
-    this.getContentPane().add(jTabbedPane,  BorderLayout.CENTER);
+    if (phrasesOnly)
+    {
+      jTabbedPane.remove(explanationPanel);
+      this.getContentPane().add(explanationPanel,  BorderLayout.CENTER);
+    }
+    else
+    {
+      this.getContentPane().add(jTabbedPane,  BorderLayout.CENTER);
+    }
     ArrayList<Node> nodes = net.getNodes();
     //ArrayList<Node> nodes = net.getDescriptionNodes();
     int size = nodes.size();
@@ -279,6 +303,7 @@ public class ExplanationProperties extends JDialog
   public void setProbabilisticNode(ProbabilisticNode node)
   {
     this.node = node;
+    before = ExplanationEdit.capture(node);
     explanationNodeTextArea.setText(node.getExplanationDescription());
     if (evidenceNodeComboBox.getItemCount() != 0)
     {
@@ -289,12 +314,27 @@ public class ExplanationProperties extends JDialog
   }
 
   void okButton_actionPerformed(ActionEvent e)
-  {   node.setExplanationDescription(explanationNodeTextArea.getText());
+  {   if (!phrasesOnly)
+      {   node.setExplanationDescription(explanationNodeTextArea.getText());
+      }
+      closed = true;
+      GraphPane pane = netWindow.getGraphPane();
+      ExplanationEdit edit = ExplanationEdit.between(node, before,
+          resource.getString(phrasesOnly ? "editPhrasesStep" : "editPropertiesStep"), pane.getStepRefresh());
+      if (edit != null)
+      {   pane.recordStep(edit);
+      }
       dispose();
   }
 
   void cancelButton_actionPerformed(ActionEvent e)
-  {   dispose();
+  {   closed = true;
+      // a phrase is written to the node as soon as its field is left: take it back
+      ExplanationEdit edit = ExplanationEdit.between(node, before, "", null);
+      if (edit != null)
+      {   edit.undo();
+      }
+      dispose();
   }
 
   void evidenceNodeComboBox_actionPerformed(ActionEvent evt)
@@ -335,7 +375,10 @@ public class ExplanationProperties extends JDialog
   }
 
   private void addEvidence(AWTEvent e)
-  {   ExplanationPhrase explanationPhrase = new ExplanationPhrase();
+  {   if (closed)
+      {   return; // the field loses the focus once more as the window goes
+      }
+      ExplanationPhrase explanationPhrase = new ExplanationPhrase();
       explanationPhrase.setNode(evidenceNodeComboBox.getSelectedItem().toString());
       if (triggerRadioButton.isSelected())
       {   explanationPhrase.setEvidenceType(ExplanationPhrase.TRIGGER_EVIDENCE_TYPE);
