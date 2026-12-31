@@ -170,16 +170,57 @@ public class KnownOnThePageTest {
 		learn.choices.known.lines.add(new KnownLines.Line("Tuberculosis", KnownLines.Kind.MUST, "Asia"));
 		learn.reload();
 		write(shown, new File(folder, "known-circle" + end));
+
+		// the four steps with Back, a narrow window and can't point to all the others
+		LearnStep last = new LearnStep(words,
+				() -> LearningRequest.of(data("Asia", "Tuberculosis", "Smoking", "Cancer")));
+		LearningPage four = new LearningPage(words, Collections.emptyList(), () -> {
+		});
+		four.start(words.getString("learnNetworkTitle"),
+				Arrays.asList(stub("Data"), stub("Variables"), last, stub("Review")), "Chest_Clinic.txt");
+		((AbstractButton) find(four, "next")).doClick();
+		((AbstractButton) find(four, "next")).doClick();
+		last.choices.known.lines.add(new KnownLines.Line("Asia", KnownLines.Kind.CANT, KnownLines.EVERY_OTHER));
+		last.reload();
+		write(four, new File(folder, "known-steps-card" + end));
+		write(four, new File(folder, "known-narrow-card" + end), 820);
+		((AbstractButton) find(four, "addKnown")).doClick();
+		write(four, new File(folder, "known-steps-lines" + end));
+		write(four, new File(folder, "known-narrow-lines" + end), 820);
+	}
+
+	private static LearningStep stub(String name) {
+		JPanel component = new JPanel();
+		return new LearningStep() {
+			public String name() {
+				return name;
+			}
+
+			public javax.swing.JComponent component() {
+				return component;
+			}
+
+			public String line() {
+				return null;
+			}
+
+			public void onChange(Runnable run) {
+			}
+		};
 	}
 
 	private static void write(LearningPage shown, File file) throws Exception {
+		write(shown, file, 1190);
+	}
+
+	private static void write(LearningPage shown, File file, int width) throws Exception {
 		JPanel window = new JPanel(new BorderLayout());
 		window.add(shown);
-		window.setSize(1190, 720);
+		window.setSize(width, 720);
 		for (int pass = 0; pass < 4; pass++) {
 			layout(window);
 		}
-		BufferedImage image = new BufferedImage(1190, 720, BufferedImage.TYPE_INT_RGB);
+		BufferedImage image = new BufferedImage(width, 720, BufferedImage.TYPE_INT_RGB);
 		java.awt.Graphics2D g = image.createGraphics();
 		window.printAll(g);
 		g.dispose();

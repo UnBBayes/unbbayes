@@ -83,6 +83,9 @@ public class LearnStep implements LearningStep {
 	private static final LearningMethod[] OTHERS = { LearningMethod.MMHC, LearningMethod.TABU,
 			LearningMethod.HILL_CLIMBING, LearningMethod.B };
 
+	/** The narrowest step that has the card beside the methods, as the panel of <i>Variables</i> */
+	private static final int NARROWEST_BESIDE = 700;
+
 	private final ResourceBundle words;
 	private final Supplier<LearningRequest.Builder> data;
 	final LearnChoices choices = new LearnChoices();
@@ -376,7 +379,9 @@ public class LearnStep implements LearningStep {
 		top.setOpaque(false);
 		top.add(column, BorderLayout.NORTH);
 		knowing = true;
-		showInRoom(top);
+		// the title stands where the title of the choices does
+		showInRoom(top).setBorder(BorderFactory.createEmptyBorder(UIScale.scale(16) - UIScale.scale(3), UIScale.scale(20),
+				UIScale.scale(12), UIScale.scale(20)));
 		focus(knownPanel.shown.get(0).first);
 		refresh();
 	}
@@ -566,7 +571,28 @@ public class LearnStep implements LearningStep {
 		page.addRow(title);
 		page.addRow(subtitle);
 		buildKnown();
-		JPanel beside = new JPanel(new GridBagLayout());
+		// in a narrow window the card goes below the methods
+		JPanel beside = new JPanel(new GridBagLayout()) {
+			private static final long serialVersionUID = 1L;
+			private boolean below;
+
+			@Override
+			public void doLayout() {
+				boolean narrow = getWidth() < UIScale.scale(NARROWEST_BESIDE);
+				if (narrow != below) {
+					below = narrow;
+					GridBagLayout layout = (GridBagLayout) getLayout();
+					GridBagConstraints c = layout.getConstraints(knownCard);
+					c.gridx = narrow ? 0 : GridBagConstraints.RELATIVE;
+					c.gridy = narrow ? 1 : GridBagConstraints.RELATIVE;
+					c.weightx = narrow ? 1 : 0;
+					c.insets = narrow ? new Insets(UIScale.scale(8), 0, 0, 0) : new Insets(0, UIScale.scale(12), 0, 0);
+					layout.setConstraints(knownCard, c);
+					revalidate();
+				}
+				super.doLayout();
+			}
+		};
 		beside.setOpaque(false);
 		GridBagConstraints side = new GridBagConstraints();
 		side.fill = GridBagConstraints.HORIZONTAL;
@@ -978,7 +1004,8 @@ public class LearnStep implements LearningStep {
 				text = words.getString("problem.KNOWLEDGE_NOT_OBEYED") + " " + text;
 			}
 			about.setText(text);
-			about.setForeground(off ? palette.warning() : palette.mutedText());
+			// a method that is off but not chosen stops nothing
+			about.setForeground(off && choices.method == method ? palette.warning() : palette.mutedText());
 			button.getAccessibleContext().setAccessibleDescription(text);
 		}
 

@@ -260,8 +260,10 @@ public class PageResources extends ListResourceBundle {
 				{ "known.status.MUST", "{0,choice,1#1 arc required|1<{0,number,integer} arcs required}" },
 				{ "known.status.CANT", "{0,choice,1#1 arc ruled out|1<{0,number,integer} arcs ruled out}" },
 				{ "known.status.BEFORE", "{0,choice,1#1 rule about order|1<{0,number,integer} rules about order}" },
-				{ "knownSameVariable", "A line needs two different variables." },
+				{ "knownSameVariable", "Choose another variable in the marked line." },
 				{ "knownUnfinished", "A line with an empty box doesn\u2019t count yet." },
+				{ "knownSameTitle", "A line needs two different variables" },
+				{ "anyOther", "any other variable" },
 		};
 	}
 }
