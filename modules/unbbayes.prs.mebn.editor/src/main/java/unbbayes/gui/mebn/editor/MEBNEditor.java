@@ -4279,6 +4279,12 @@ public class MEBNEditor extends JPanel {
 			nodesPlaced();
 		}
 
+		/** This canvas records its own step for what moves nodes ({@link #moveNodes}), so the core canvas records none. */
+		@Override
+		protected void asOneMove(Runnable command) {
+			command.run();
+		}
+
 		/** Aligning or distributing nodes can put them on each other: then they move apart. */
 		private void moveNodes(Runnable command, String name) {
 			if (waits()) {

@@ -2643,6 +2643,39 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	/** <i>Align</i> and the equal gaps of <i>Distribute</i> are one step each, like a drag (#4973). */
+	@Override
+	public void onAlignNodes(String how) {
+		asOneMove(() -> super.onAlignNodes(how));
+	}
+
+	/** Spreading the chosen nodes across, so that none covers another, is one step (#4973). */
+	@Override
+	public void redistributeUShapeProbabilisticNode() {
+		asOneMove(super::redistributeUShapeProbabilisticNode);
+	}
+
+	/** Spreading the chosen nodes down is one step (#4973). */
+	@Override
+	public void redistributeUShapeProbabilisticNodeVertically() {
+		asOneMove(super::redistributeUShapeProbabilisticNodeVertically);
+	}
+
+	/**
+	 * Runs a command that moves nodes and records it as one "Move" step: it is reported as a gesture. A command that moves nothing
+	 * records nothing. A canvas that records such a command itself (the MEBN editor's) overrides this to only run it.
+	 *
+	 * @param command what moves the nodes
+	 */
+	protected void asOneMove(Runnable command) {
+		onGestureStarted(null);
+		try {
+			command.run();
+		} finally {
+			onGestureEnded(null);
+		}
+	}
+
 	/**
 	 * Records that the user just added {@code node} with one of the "add node" tools, so
 	 * Edit → Undo removes it again. Nothing is recorded if the node did not end up in the
