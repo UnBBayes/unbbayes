@@ -37,7 +37,7 @@ well."* Nothing is built before his yes to this page.
 
 - Examples that people send in, stars and comments. The web gallery has [its own design](web-gallery.md).
 - A tour inside a model after it is open. The tutorials do that.
-- New example models for each plug-in. This page uses the files they have. The three new ones are for the Start page (#5134).
+- New example models for each plug-in. This page uses the files they have. The two new ones are for the Start page (#5134).
 
 ## Who it is for
 
@@ -404,6 +404,56 @@ Each team chooses the files and writes the pages. Files without a page stay in t
 | Learn · Make a decision · A network with numbers · All tutorials | Aprender · Tome uma decisão · Uma rede com números · Todos os tutoriais |
 
 The names of nodes and states stay as they are in the file, in both languages.
+
+??? note "The other pictures in Portuguese"
+
+    ![Prospecção de petróleo](../assets/design/examples/light-pt/03-oil.png#only-light)
+    ![Prospecção de petróleo](../assets/design/examples/dark-pt/03-oil.png#only-dark)
+
+    ![Temperatura de uma máquina](../assets/design/examples/light-pt/04-machine.png#only-light)
+    ![Temperatura de uma máquina](../assets/design/examples/dark-pt/04-machine.png#only-dark)
+
+    ![Star Trek, com a resposta 85,0%](../assets/design/examples/light-pt/05-trek.png#only-light)
+    ![Star Trek, com a resposta 85,0%](../assets/design/examples/dark-pt/05-trek.png#only-dark)
+
+    ![As cinco imagens do Star Trek](../assets/design/examples/light-pt/06-five.png#only-light)
+    ![As cinco imagens do Star Trek](../assets/design/examples/dark-pt/06-five.png#only-dark)
+
+    ![Uma imagem maior](../assets/design/examples/light-pt/07-big.png#only-light)
+    ![Uma imagem maior](../assets/design/examples/dark-pt/07-big.png#only-dark)
+
+    ![Truta-marrom](../assets/design/examples/light-pt/08-trout.png#only-light)
+    ![Truta-marrom](../assets/design/examples/dark-pt/08-trout.png#only-dark)
+
+    ![Uma nave em cinco partes](../assets/design/examples/light-pt/09-parts.png#only-light)
+    ![Uma nave em cinco partes](../assets/design/examples/dark-pt/09-parts.png#only-dark)
+
+    ![Veículos em uma ontologia](../assets/design/examples/light-pt/10-owl.png#only-light)
+    ![Veículos em uma ontologia](../assets/design/examples/dark-pt/10-owl.png#only-dark)
+
+    ![Pacientes da clínica torácica](../assets/design/examples/light-pt/11-data.png#only-light)
+    ![Pacientes da clínica torácica](../assets/design/examples/dark-pt/11-data.png#only-dark)
+
+    ![Tipos de sangue em uma família](../assets/design/examples/light-pt/12-prm.png#only-light)
+    ![Tipos de sangue em uma família](../assets/design/examples/dark-pt/12-prm.png#only-dark)
+
+    ![A lista para a amostragem de Gibbs](../assets/design/examples/light-pt/13-gibbs.png#only-light)
+    ![A lista para a amostragem de Gibbs](../assets/design/examples/dark-pt/13-gibbs.png#only-dark)
+
+    ![Uma busca por veículo](../assets/design/examples/light-pt/14-search.png#only-light)
+    ![Uma busca por veículo](../assets/design/examples/dark-pt/14-search.png#only-dark)
+
+    ![Quatro estados](../assets/design/examples/light-pt/15-states.png#only-light)
+    ![Quatro estados](../assets/design/examples/dark-pt/15-states.png#only-dark)
+
+    ![HEPAR II, ainda sem texto](../assets/design/examples/light-pt/16-plain.png#only-light)
+    ![HEPAR II, ainda sem texto](../assets/design/examples/dark-pt/16-plain.png#only-dark)
+
+    ![Nada encontrado, e a janela estreita](../assets/design/examples/light-pt/17-narrow.png#only-light)
+    ![Nada encontrado, e a janela estreita](../assets/design/examples/dark-pt/17-narrow.png#only-dark)
+
+    ![A página inicial mais tarde, com Nós que são números](../assets/design/examples/light-pt/18-numbers.png#only-light)
+    ![A página inicial mais tarde, com Nós que são números](../assets/design/examples/dark-pt/18-numbers.png#only-dark)
 
 ## Key decisions
 
