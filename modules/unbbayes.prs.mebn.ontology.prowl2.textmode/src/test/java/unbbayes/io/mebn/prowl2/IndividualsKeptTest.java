@@ -145,6 +145,30 @@ public class IndividualsKeptTest {
 		assertEquals(expected, individuals());
 	}
 
+	/** The answer of a question stays in the session, and names the individual as it was. */
+	@Test
+	public void anAnswerOfTheSessionDoesNotBringAnIndividualBack() throws Exception {
+		for (boolean renaming : new boolean[] { true, false }) {
+			for (int saves = 1; saves <= 2; saves++) {
+				open();
+				ask();
+				if (renaming) {
+					rename("Rpt1", "Rpt1b");
+				} else {
+					new ModelController(model).removeEntityInstance(individual("Rpt1"));
+				}
+				for (int save = 1; save < saves; save++) {
+					UbfIO2Simple.getInstance().saveMebn(ubf, model);
+				}
+
+				Set<String> after = saveAndOpen();
+
+				assertTrue(renaming + " " + saves + " " + after,
+						after.stream().noneMatch(one -> one.endsWith(": Rpt1")));
+			}
+		}
+	}
+
 	/** Renaming an entity, an MFrag and a node is there after opening, too. */
 	@Test
 	public void renamedPartsOfTheModelStayRenamed() throws Exception {

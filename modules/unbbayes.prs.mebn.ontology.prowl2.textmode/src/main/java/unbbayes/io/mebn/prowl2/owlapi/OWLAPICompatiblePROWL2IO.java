@@ -4206,7 +4206,9 @@ public class OWLAPICompatiblePROWL2IO
 				}
 				// just making sure the link from ProbabilisticNetwork to SSBN is set
 				Network net = ssbn.getNetwork();
-				if (net instanceof ProbabilisticNetwork) {
+				if (net instanceof ProbabilisticNetwork && !namesOnlyWhatIsThere(ssbn, (ProbabilisticNetwork) net, mebn)) {
+					Debug.println(getClass(), "The answer '" + ssbn + "' names what is no longer in the model, so it isn't saved.");
+				} else if (net instanceof ProbabilisticNetwork) {
 					net.addProperty(SSBN.SSBN_NETWORK_PROPERTY_KEY, ssbn);
 					saveBN(file, (ProbabilisticNetwork) net);
 				} else {
@@ -4215,6 +4217,35 @@ public class OWLAPICompatiblePROWL2IO
 				}
 			}
 		}
+	}
+
+	/**
+	 * An answer of this session stays in the model after an individual that it names is renamed or deleted, and writing it would
+	 * declare the old name again (#5018). So this is asked of the model at each save, not of what one save renamed.
+	 *
+	 * @return whether the arguments and the states of the answer are all in the model
+	 */
+	private static boolean namesOnlyWhatIsThere(SSBN ssbn, ProbabilisticNetwork net, MultiEntityBayesianNetwork mebn) {
+		Set<String> there = new HashSet<String>();
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			entity.getInstanceList().forEach(instance -> there.add(instance.getName()));
+		}
+		if (ssbn.getSsbnNodeList() != null && !ssbn.getSsbnNodeList().stream()
+				.flatMap(node -> node.getArgumentsAsList().stream())
+				.allMatch(argument -> there.contains(argument.getEntity().getInstanceName()))) {
+			return false;
+		}
+		mebn.getCategoricalStatesEntityContainer().getListEntity().forEach(state -> there.add(state.getName()));
+		Collections.addAll(there, "true", "false", ABSURD_INDIVIDUAL);
+		for (Node node : net.getNodes()) {
+			for (int i = 0; node instanceof ProbabilisticNode && i < ((ProbabilisticNode) node).getStatesSize(); i++) {
+				String state = ((ProbabilisticNode) node).getStateAt(i);
+				if (there.stream().noneMatch(state::equalsIgnoreCase)) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/**
