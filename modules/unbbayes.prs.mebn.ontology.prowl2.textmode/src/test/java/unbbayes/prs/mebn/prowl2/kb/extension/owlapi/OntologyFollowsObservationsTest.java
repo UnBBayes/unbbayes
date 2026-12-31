@@ -285,6 +285,49 @@ public class OntologyFollowsObservationsTest {
 		assertTrue(model.getObjectEntityContainer().getListEntityInstances().stream().noneMatch(one -> one.getInstanceOf() == type));
 	}
 
+	@Test
+	public void theSameValueClearedTwiceStillDoesNotCount() throws Exception {
+		String right = askAfterClearingAndAddingAgain(false);
+		reopen();
+		assertEquals(right, askAfterClearingAndAddingAgain(true));
+	}
+
+	private String askAfterClearingAndAddingAgain(boolean observedAgain) throws Exception {
+		answer();
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		ObjectEntity region = terrain.getArguments()[0].getInstanceOf();
+		controller().clearFindings();
+		controller().takeOutRemovedFindings(); // what a question does first
+		if (observedAgain) {
+			controller().addFinding(terrain.getNode(), new ObjectEntityInstance[] { add(region, "Rgn1") }, terrain.getState());
+			controller().clearFindings();
+			controller().takeOutRemovedFindings();
+		}
+		save();
+		RemovedObservations.of(model).takeBackIndividuals(); // all the entities, none of the observations
+		return answer();
+	}
+
+	/** Deleting an individual that was added again after Clear takes it from the file, as without the Clear. */
+	@Test
+	public void anIndividualDeletedAfterClearLeavesTheFile() throws Exception {
+		answer();
+		ObjectEntity region = finding("TerrainType", "Rgn1").getArguments()[0].getInstanceOf();
+		controller().clearFindings();
+		controller().removeEntityInstance(add(region, "Rgn1"));
+		UbfIO2Simple.getInstance().save(ubf, model);
+		reopen();
+		answer();
+		assertTrue(model.getObjectEntityContainer().getEntityInstanceByName("Rgn1") == null);
+	}
+
+	private ObjectEntityInstance add(ObjectEntity type, String name) throws Exception {
+		ObjectEntityInstance instance = type.addInstance(name);
+		model.getObjectEntityContainer().addEntityInstance(instance);
+		model.getNamesUsed().add(name);
+		return instance;
+	}
+
 	private long observations() {
 		return model.getDomainResidentNodes().stream().mapToLong(node -> node.getRandomVariableFindingList().size()).sum();
 	}

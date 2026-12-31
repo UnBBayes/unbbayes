@@ -94,6 +94,9 @@ public final class RemovedObservations {
 	/** Records an individual that the user deletes, for a knowledge base that would read it again from its own file. */
 	public void record(ObjectEntityInstance individual) {
 		removedIndividuals.add(individual);
+		// one that Clear took and that was added again under its name is deleted with it
+		clearedIndividuals.stream().filter(one -> one.getName().equalsIgnoreCase(individual.getName()))
+				.forEach(removedIndividuals::add);
 		clearedIndividuals.removeIf(one -> one.getName().equalsIgnoreCase(individual.getName()));
 	}
 
@@ -138,6 +141,10 @@ public final class RemovedObservations {
 	 * count, but a file that stated it keeps it (#5126).
 	 */
 	public void clear(RandomVariableFinding finding) {
+		Removed known = removed.getOrDefault(finding.getNode(), Collections.<List<String>, Removed>emptyMap()).get(names(finding));
+		if (known != null && known.cleared) {
+			return; // the first record is the one that knows what to take out
+		}
 		add(finding).cleared = true; // a second Clear leaves the first one's facts as they are
 	}
 
