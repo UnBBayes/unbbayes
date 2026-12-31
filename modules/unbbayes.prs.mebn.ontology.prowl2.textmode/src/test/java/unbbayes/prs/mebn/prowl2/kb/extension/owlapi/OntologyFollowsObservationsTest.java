@@ -171,6 +171,31 @@ public class OntologyFollowsObservationsTest {
 		assertEquals(facts.size() - 1, facts().size());
 	}
 
+	/** A file from "Save evidence" has the IRI of the model's ontology, and is another ontology all the same. */
+	@Test
+	public void anEvidenceFileWithTheSameIriIsFollowedOnItsOwn() throws Exception {
+		answer();
+		int count = facts().size();
+		File without = new File(ubf.getParentFile(), "without.owl");
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		controller().saveFindings(without);
+		reopen();
+		String before = answer();
+		save(); // the first ontology states the fact
+		controller().emptyFindings();
+		controller().loadFindings(without);
+		assertEquals(count - 1, facts().size());
+		ResidentNode node = model.getDomainResidentNode("TerrainType");
+		ObjectEntityInstance region = model.getObjectEntityContainer().getEntityInstanceByName("Rgn1");
+		controller().addFinding(node, new ObjectEntityInstance[] { region }, node.getPossibleValueListIncludingEntityInstances()
+				.stream().filter(one -> one.getName().equals("VeryRough")).findFirst().get());
+		assertEquals(before, answer());
+		assertEquals("after a question", count, facts().size());
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		answer();
+		assertEquals("after a removal", count - 1, facts().size());
+	}
+
 	@Test
 	public void loadingAfterClearWorks() throws Exception {
 		answer();

@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,6 +19,7 @@ import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLObjectPropertyAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyChange;
+import org.semanticweb.owlapi.model.OWLOntologyManager;
 
 /**
  * Finds the axioms of an ontology that state what some axioms state. The object property assertions of an ontology are read once
@@ -25,10 +27,13 @@ import org.semanticweb.owlapi.model.OWLOntologyChange;
  */
 class OntologyStatements {
 
-	/** For each ontology: property and one individual (first key true: the subject) to the assertions for each other individual. */
-	private final Map<OWLOntology, Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>>> indexes =
-			new HashMap<OWLOntology, Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>>>();
-	private final Set<Object> listened = new HashSet<Object>();
+	/**
+	 * For each ontology: property and one individual (first key true: the subject) to the assertions for each other individual. By
+	 * manager first, because two ontologies with one IRI, such as a model's and a file of its evidence, are equal. Not by the
+	 * ontology object: a manager may hand out more than one for an ontology.
+	 */
+	private final Map<Object, Map<OWLOntology, Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>>>> indexes =
+			new IdentityHashMap<Object, Map<OWLOntology, Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>>>>();
 
 	/** @return the axioms of one ontology that state what these axioms state; empty if it doesn't state all of it */
 	Set<OWLAxiom> of(OWLOntology ontology, Set<OWLAxiom> axioms) {
@@ -101,10 +106,7 @@ class OntologyStatements {
 
 	private Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>> find(OWLOntology ontology, boolean bySubject, Object property,
 			OWLIndividual individual) {
-		if (listened.add(ontology.getOWLOntologyManager())) {
-			ontology.getOWLOntologyManager().addOntologyChangeListener(changes -> changes.forEach(this::update));
-		}
-		return indexes.computeIfAbsent(ontology, o -> {
+		return of(ontology.getOWLOntologyManager()).computeIfAbsent(ontology, o -> {
 			Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>> index =
 					new HashMap<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>>();
 			o.getAxioms(AxiomType.OBJECT_PROPERTY_ASSERTION).forEach(axiom -> put(index, axiom, true));
@@ -113,8 +115,18 @@ class OntologyStatements {
 				Collections.<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>emptyMap());
 	}
 
+	/** The indexes of a manager, kept up to date from the first call. */
+	private Map<OWLOntology, Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>>> of(
+			OWLOntologyManager manager) {
+		return indexes.computeIfAbsent(manager, m -> {
+			manager.addOntologyChangeListener(changes -> changes.forEach(this::update));
+			return new HashMap<OWLOntology, Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>>>();
+		});
+	}
+
 	private void update(OWLOntologyChange change) {
-		Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>> index = indexes.get(change.getOntology());
+		Map<List<Object>, Map<OWLIndividual, Set<OWLObjectPropertyAssertionAxiom>>> index = of(change.getOntology().getOWLOntologyManager())
+				.get(change.getOntology());
 		if (index != null && change.isAxiomChange() && change.getAxiom() instanceof OWLObjectPropertyAssertionAxiom) {
 			put(index, (OWLObjectPropertyAssertionAxiom) change.getAxiom(), change.isAddAxiom());
 		}
