@@ -296,14 +296,15 @@ public class AssetNode extends DecisionNode implements IRandomVariable {
 	}
 
 	/**
-	 * Follows {@link #equals(Object)}: asset nodes with one identifier are equal, so they have one hash code.
-	 * Set the identifier before the node goes into a hash-based collection.
+	 * The hash code of {@link Node}, from the name, and not from the identifier that {@link #equals(Object)} compares. Identifiers
+	 * are taken again (a new question after a resolution), and two such nodes must not be one key in a map: the cash under
+	 * assumptions would depend on their order (#37).
 	 * 
 	 * @see java.lang.Object#hashCode()
 	 */
 	@Override
 	public int hashCode() {
-		return getInternalIdentificator();
+		return super.hashCode();
 	}
 
 	/**
