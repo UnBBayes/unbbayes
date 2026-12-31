@@ -1,5 +1,9 @@
 package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import java.util.WeakHashMap;
+import java.util.Map;
+import java.lang.ref.WeakReference;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
@@ -126,17 +130,46 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 
 	/**
 	 * Takes what the user removed out of the ontology that is about to be written as the model's file, whichever knowledge base is
-	 * chosen. It asks no reasoner and reports nothing: what an imported ontology states can't stop a save (#4947).
+	 * chosen, and writes what the model has now in its place. It asks no reasoner and reports nothing: what an imported ontology
+	 * states can't stop a save (#4947).
 	 */
 	public static void takeOutBeforeSave(MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
 		List<RandomVariableFinding> removed = RemovedObservations.of(mebn).get();
-		if (removed.isEmpty()) {
+		List<RandomVariableFinding> inPlace = RemovedObservations.of(mebn).inPlace();
+		if (removed.isEmpty() && inPlace.isEmpty()) {
 			return;
 		}
-		PROWL2KnowledgeBase knowledgeBase = (PROWL2KnowledgeBase) getInstance(mebn);
+		PROWL2KnowledgeBase knowledgeBase = writerFor(mebn);
+		knowledgeBase.setIsToResetCache(true); // entities may have been renamed since the last save
+		knowledgeBase.resetCache();
 		List<Set<OWLAxiom>> axioms = removed.stream().map(RemovedObservations.of(mebn)::original).map(knowledgeBase::axiomsOf)
 				.collect(Collectors.toList());
 		knowledgeBase.observations.remove(ontology, removed, axioms, knowledgeBase::axiomsOf);
+		for (RandomVariableFinding now : inPlace) {
+			// uncertain evidence is written as "true", which the file may not have said
+			if (!(now.getState() instanceof SoftEvidenceEntity)) {
+				Set<OWLAxiom> written = knowledgeBase.axiomsOf(now);
+				if (ontology.getImportsClosure().stream()
+						.allMatch(one -> knowledgeBase.observations.statements.of(one, written).isEmpty())) {
+					ontology.getOWLOntologyManager().addAxioms(ontology, written);
+				}
+			}
+		}
+	}
+
+	private static final Map<MultiEntityBayesianNetwork, WeakReference<PROWL2KnowledgeBase>> writers = new WeakHashMap<>();
+
+	/**
+	 * One knowledge base for a model's saves, because each one listens to the ontology, which keeps it as long as the model is open.
+	 */
+	static synchronized PROWL2KnowledgeBase writerFor(MultiEntityBayesianNetwork mebn) {
+		WeakReference<PROWL2KnowledgeBase> kept = writers.get(mebn);
+		PROWL2KnowledgeBase writer = kept == null ? null : kept.get();
+		if (writer == null) {
+			writer = (PROWL2KnowledgeBase) getInstance(mebn);
+			writers.put(mebn, new WeakReference<>(writer));
+		}
+		return writer;
 	}
 
 	private Set<OWLAxiom> axiomsOf(RandomVariableFinding finding) {

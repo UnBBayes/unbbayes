@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -274,6 +275,42 @@ public class OntologyFollowsObservationsTest {
 		Set<String> observed = facts();
 		observed.removeIf(fact -> fact.contains("<http://www.pr-owl.org/pr-owl"));
 		return observed;
+	}
+
+	@Test
+	public void fileSaveWritesWhatWasAddedBackAfterAnEarlierSave() throws Exception {
+		answer();
+		Set<String> facts = observed();
+		RandomVariableFinding was = finding("TerrainType", "Rgn1");
+		controller().removeFinding(was);
+		fileSave();
+		controller().addFinding(was.getNode(), was.getArguments(), was.getState());
+		fileSave();
+		assertEquals(facts, observed());
+		reopen();
+		assertEquals("in the file", facts, observed());
+		answer();
+		finding("TerrainType", "Rgn1");
+	}
+
+	@Test
+	public void fileSaveWritesAChangedValue() throws Exception {
+		answer();
+		RandomVariableFinding was = finding("MTI", "Rpt1");
+		Entity other = was.getNode().getPossibleValueListIncludingEntityInstances().stream()
+				.filter(state -> state != was.getState() && !state.getName().equals("absurd")).findFirst().get();
+		controller().removeFinding(was);
+		controller().addFinding(was.getNode(), was.getArguments(), other);
+		fileSave();
+		reopen();
+		answer();
+		assertEquals(other.getName(), finding("MTI", "Rpt1").getState().getName());
+	}
+
+	/** Each one keeps an index of the ontology and listens to it as long as the model is open. */
+	@Test
+	public void fileSaveUsesOneKnowledgeBaseForAModel() throws Exception {
+		assertSame(PROWL2KnowledgeBase.writerFor(model), PROWL2KnowledgeBase.writerFor(model));
 	}
 
 	private void fileSave() throws Exception {

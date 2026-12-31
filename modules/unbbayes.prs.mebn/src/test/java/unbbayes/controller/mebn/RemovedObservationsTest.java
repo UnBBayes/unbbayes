@@ -105,6 +105,17 @@ public class RemovedObservationsTest {
 		assertEquals(Arrays.asList("Cruiser"), removed());
 	}
 
+	/** For a knowledge base that writes its file: what stands where something was removed, the same value or another. */
+	@Test
+	public void whatStandsWhereAnObservationWasRemovedIsKnown() {
+		assertTrue(RemovedObservations.of(model).inPlace().isEmpty());
+		remove();
+		assertTrue("nothing there", RemovedObservations.of(model).inPlace().isEmpty());
+		controller.addFinding(type, ship, state("WarBird"));
+		assertEquals("WarBird", RemovedObservations.of(model).inPlace().get(0).getState().getName());
+		assertEquals(1, RemovedObservations.of(model).inPlace().size());
+	}
+
 	@Test
 	public void clearRecordsAndEmptyingForALoadDoesNot() {
 		controller.emptyFindings();
