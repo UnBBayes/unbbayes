@@ -15,6 +15,8 @@ public class ConditionResources_pt extends ListResourceBundle {
 			{"STILL_COUNTS", "Observa\u00e7\u00f5es removidas voltaram ao modelo, porque a ontologia ainda as declara: {0}. Elas est\u00e3o em um arquivo que ela importa ou decorrem de outros fatos. Pergunte ou salve de novo para continuar com elas, ou altere a ontologia."},
 			{"STILL_STATED_OF_REMOVED", "A ontologia ainda declara observa\u00e7\u00f5es removidas com entidades que n\u00e3o est\u00e3o mais no modelo: {0}. Elas est\u00e3o em um arquivo que ela importa ou decorrem de outros fatos, e por isso ainda podem contar. Pergunte ou salve de novo para continuar, ou altere a ontologia."},
 			{"OLD_VALUE_STILL_STATED", "A ontologia ainda declara os valores antigos de observa\u00e7\u00f5es que foram mudadas: {0}. Eles est\u00e3o em um arquivo que ela importa ou decorrem de outros fatos. Altere a ontologia ou volte aos valores antigos."},
+			{"INDIVIDUAL_IMPORTED", "Uma ontologia importada declara {0}, e por isso n\u00e3o d\u00e1 para renomear ou excluir aqui. Mude nessa ontologia, ou desfa\u00e7a a altera\u00e7\u00e3o."},
+			{"INDIVIDUAL_NAME_TAKEN", "A ontologia j\u00e1 tem algo chamado {0}. Escolha outro nome."},
 			{"QUERY_FAILED", "A pergunta não foi respondida, porque não foi possível verificar a condição {2} (nó de contexto {0}, MFrag {1}): {3}"},
 		};
 	}
