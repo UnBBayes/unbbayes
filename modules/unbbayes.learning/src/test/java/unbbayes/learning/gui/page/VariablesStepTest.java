@@ -75,7 +75,7 @@ public class VariablesStepTest {
 		VariablesStep step = step();
 		JTable table = table(step);
 
-		assertEquals("Too many numbers: 12", table.getValueAt(0, 4));
+		assertEquals("Many numbers: 12", table.getValueAt(0, 4));
 		assertEquals("Every row is different", table.getValueAt(1, 4));
 		assertEquals("Has only one state", table.getValueAt(2, 4));
 		assertEquals("Only 1 row with yes", table.getValueAt(3, 4));
@@ -159,7 +159,7 @@ public class VariablesStepTest {
 	}
 
 	@Test
-	public void aColumnOfManyNumbersCanBeTickedButSelectAllLeavesItOut() throws Exception {
+	public void aColumnOfManyNumbersStartsUntickedAndCanBeTicked() throws Exception {
 		StringBuilder text = new StringBuilder("month,smoker\n");
 		for (int row = 0; row < 48; row++) {
 			text.append(1 + row % 12).append(row % 3 == 0 ? ",yes\n" : ",no\n");
@@ -167,21 +167,20 @@ public class VariablesStepTest {
 		read(text.toString());
 		VariablesStep step = step();
 
-		((javax.swing.JButton) find(step.component(), "selectAll")).doClick();
 		assertEquals(Arrays.asList("smoker"), step.getVariables());
 
-		table(step).setValueAt(true, 0, 0);
+		((javax.swing.JButton) find(step.component(), "selectAll")).doClick();
 
 		assertEquals(Arrays.asList("month", "smoker"), step.request().build().getVariables());
-		assertEquals(true, sentence(step, 0).startsWith("Each of the 12 numbers would be a state of its own"));
+		assertEquals(true, sentence(step, 0).startsWith("Each number becomes a state of its own: 12 states."));
 	}
 
 	@Test
 	public void aFileOfEmptyColumnsSaysThatNothingCanBeLearnedYet() throws Exception {
 		read("a,b\n?,?\n?,?\n");
 
-		assertEquals("No column of this file can be learned yet.", step().problem());
-		assertEquals("No column of this file can be learned yet.", step().status());
+		assertEquals("No column of this file has a value.", step().problem());
+		assertEquals("No column of this file has a value.", step().status());
 	}
 
 	@Test

@@ -76,8 +76,6 @@ public class VariablesStep implements LearningStep {
 		/** What the last column says, or null. */
 		String worth;
 		boolean tickedAtFirst = true, canBeTicked = true;
-		/** <i>Select all</i> leaves it as it is; the person may still tick it. */
-		boolean leftOutOfAll;
 		/** What the panel says below the states, and what it says after that; null for neither. */
 		String note, next;
 		/** The texts of the states and of their shares, made when first needed. */
@@ -232,7 +230,7 @@ public class VariablesStep implements LearningStep {
 		button.addActionListener(e -> {
 			follow();
 			for (Column column : columns) {
-				if (column.canBeTicked && !(ticked && column.leftOutOfAll)) {
+				if (column.canBeTicked) {
 					choices.put(column.name, ticked);
 				}
 			}
@@ -312,7 +310,6 @@ public class VariablesStep implements LearningStep {
 			column.worth = MessageFormat.format(words.getString("manyNumbers"), states);
 			column.note = MessageFormat.format(words.getString("manyNumbersNote"), states);
 			column.tickedAtFirst = false;
-			column.leftOutOfAll = true;
 		} else if (states > MOST_NUMBERS && states == column.total) { // cases, not lines: a file may count them
 			column.worth = words.getString("allDifferent");
 			column.note = words.getString("allDifferentNote");
