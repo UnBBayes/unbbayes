@@ -467,6 +467,16 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	}
 	
 	/**
+	 * Empties the caches at each question, whatever happened before: nothing is written for observations that the ontology states
+	 * already, so a change since the last question may not show in the ontology, and the question before would answer (#4947).
+	 */
+	@Override
+	public void clearKnowledgeBase() {
+		setIsToResetCache(true);
+		super.clearKnowledgeBase();
+	}
+
+	/**
 	 * Determines if the provided file is actually a reference to same MTheory
 	 * @param file : this file will be checked agains
 	 * @param mebn : MTheory to compare

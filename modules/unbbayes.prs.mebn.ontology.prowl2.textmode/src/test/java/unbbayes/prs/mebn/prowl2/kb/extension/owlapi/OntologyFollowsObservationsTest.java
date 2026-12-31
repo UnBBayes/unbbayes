@@ -36,6 +36,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
@@ -231,6 +232,33 @@ public class OntologyFollowsObservationsTest {
 				knowledgeBase.getDefaultOWLReasoner(), () -> {
 				});
 		assertEquals(facts, facts());
+	}
+
+	/** Two observations that the conditions read, unlike TerrainType (#4947). */
+	@Test
+	public void anObservationAddedBackCountsInTheFirstQuestion() throws Exception {
+		for (String[] observation : new String[][] { { "ReportedObject", "Rpt1" }, { "PreviousTime", "T1" } }) {
+			String before = ask();
+			RandomVariableFinding was = finding(observation[0], observation[1]);
+			controller().removeFinding(was);
+			try {
+				ask();
+			} catch (MEBNException e) {
+				// without PreviousTime(T1), the model can't be answered
+				assertTrue(e.getMessage(), observation[0].equals("PreviousTime"));
+			}
+			controller().addFinding(was.getNode(), was.getArguments(), was.getState());
+			assertEquals(observation[0], before, ask());
+		}
+	}
+
+	/** As the editors ask. */
+	private String ask() throws Exception {
+		ModelController controller = controller();
+		controller.setSSBNGenerator(new LaskeySSBNGenerator(new LaskeyAlgorithmParameters()));
+		MEBNQueryService service = new MEBNQueryService();
+		return describe(controller.query(Collections.singletonList(service.createQuery(model, "ObjectType", "Obj1")))
+				.getProbabilisticNetwork());
 	}
 
 	@Test
@@ -540,6 +568,10 @@ public class OntologyFollowsObservationsTest {
 		ProbabilisticNetwork net = service.executeQuery(model, knowledgeBase,
 				new LaskeySSBNGenerator(new LaskeyAlgorithmParameters()),
 				Collections.singletonList(service.createQuery(model, "ObjectType", "Obj1"))).getProbabilisticNetwork();
+		return describe(net);
+	}
+
+	private String describe(ProbabilisticNetwork net) {
 		ProbabilisticNode query = (ProbabilisticNode) net.getNode("ObjectType__Obj1");
 		StringBuilder line = new StringBuilder(net.getNodes().size() + " nodes:");
 		for (int i = 0; i < query.getStatesSize(); i++) {
