@@ -1416,7 +1416,7 @@ jobs:
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh --loader ${{ github.event_name == 'schedule' && 'both' || 'together' }}
 
-      # Plug-in tutorials (#443): each module's *PageTest checks the numbers of its GUI tutorial page, and
+      # Plug-in tutorials (#443): each module's unbbayes.docs.*PageTest checks the numbers of its GUI tutorial page, and
       # each API tutorial's program runs on its installed ZIP and must print what its page shows.
       # The two run side by side (#1624): neither reads what the other writes, each took about 3.3 min, and
       # one after the other they made this job the critical path of a main Build. The script fails if

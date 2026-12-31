@@ -243,6 +243,16 @@ class EditorController extends NetworkController implements MFragCommands {
 		changed();
 	}
 
+	/** @return whether something changed that no step of <i>Undo</i> takes back, and the editor hasn't heard of it */
+	boolean isEditedForGood() {
+		return editedForGood;
+	}
+
+	/** Takes back what a command said of this: its change is a step of <i>Undo</i>. @param before what was so before the command */
+	void keepSteps(boolean before) {
+		editedForGood = before;
+	}
+
 	/** A resident node was changed, or changed back, by a step of <i>Undo</i>. Its name and its arcs are the same. */
 	void editedByStep() {
 		edited = true;

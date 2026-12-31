@@ -123,6 +123,13 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 			float alpha = (((1 - meanTrue) / varianceTrue) - (1 / meanTrue)) * (meanTrue * meanTrue);
 			float beta = alpha * ((1 / meanTrue) - 1);
 
+			// With neither state above one case, all is uncertainty: from 0 cases, or just below 0 by sampling noise, the
+			// formulas below give a belief far above 1, which was rounded to certain (#4935). The base rate doesn't change
+			// that: it is not part of the belief, so this holds with the prior as base rate too.
+			if (alpha <= 1f && beta <= 1f) {
+				return new OpinionDTO(new ArrayList<>(List.of(0f, 0f)), 1f);
+			}
+
 			// extract the default base rate from old marginals
 			float baseRateTrue = 0.5f;
 			if (isApplyBaseRateAsPriorProbability() && (node instanceof ProbabilisticNode)) {

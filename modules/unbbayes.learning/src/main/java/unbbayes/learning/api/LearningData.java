@@ -58,8 +58,8 @@ public final class LearningData {
 	}
 
 	/**
-	 * Reads a file with the names in its first row. A comma in that row means that commas separate the values, otherwise
-	 * blanks and tabs do. {@code ?} and an empty cell are missing values. No column is taken as the count of the rows;
+	 * Reads a file with the names in its first row. A comma in that row means that commas separate the values, else a
+	 * semicolon that semicolons do, otherwise blanks and tabs do. {@code ?} and an empty cell are missing values. No column is taken as the count of the rows;
 	 * see {@link #getSuggestedCountColumn()}.
 	 *
 	 * @throws LearningDataException if the file isn't such a table; it names the line

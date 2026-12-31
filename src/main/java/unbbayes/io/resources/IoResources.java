@@ -26,7 +26,8 @@ public class IoResources extends ListResourceBundle {
 	 * The resources
 	 */
 	static final Object[][] contents =
-	{	{"logHeader","This description is made in the net's compilation process.\n" +
+	{	{"noFormatCanSave", "No format can save this network to {0}."},
+		{"logHeader","This description is made in the net's compilation process.\n" +
                      "It has the information of how a subjacent junction tree was\n" +
                      "created based on the junction tree technique with the minimum\n" +
                      "weight heuristic.\n\n"},

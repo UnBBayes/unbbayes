@@ -1,5 +1,10 @@
 package unbbayes.gui;
 
+import javax.swing.event.InternalFrameListener;
+import javax.swing.event.InternalFrameEvent;
+import javax.swing.event.InternalFrameAdapter;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerAdapter;
 import com.formdev.flatlaf.util.UIScale;
 import java.awt.Rectangle;
 import java.awt.Insets;
@@ -144,6 +149,8 @@ public class UnBBayesFrame extends JFrame {
 	private JButton openNet;
 
 	private JButton saveNet;
+	/** <i>Save</i> and <i>Save as</i> of the <i>File</i> menu, which the classic window switches with its windows. */
+	private JMenuItem saveMenuItem, saveAsMenuItem;
 
 	// private JButton learn;
 	private JButton metal;
@@ -584,10 +591,17 @@ public class UnBBayesFrame extends JFrame {
 		return desktop.getSelectedFrame();
 	}
 
-	/** @return why the page in front isn't saved, or null when there is no page there or it gives no reason */
+	/**
+	 * @return why the window in front isn't saved, or null when it can be saved, when there is no window, or when it is a
+	 *         page that gives no reason
+	 */
 	private String saveOffReason() {
 		JInternalFrame selected = getSelectedWindow();
-		return selected instanceof PageWindow ? ((PageWindow) selected).getSaveOffReason() : null;
+		if (selected instanceof PageWindow) {
+			return ((PageWindow) selected).getSaveOffReason();
+		}
+		return selected == null || canSaveWindowInFront() ? null
+				: resource.getString(windowTabs != null ? "saveOffNoFile" : "saveOffNoFileClassic");
 	}
 
 	/**
@@ -636,9 +650,73 @@ public class UnBBayesFrame extends JFrame {
 		return false;
 	}
 
-	/** @return whether the window in front is a model, which <i>Save</i> would save: there is one, and it isn't a page */
-	boolean hasModelInFront() {
-		return getSelectedWindow() != null && !(getSelectedWindow() instanceof PageWindow);
+	/**
+	 * Whether <i>Save</i> has something to save in the window in front: it is a module with a file format (see
+	 * {@link IPersistenceAwareWindow#getIO()}) and not a page, or the case table of a network, which saves the network.
+	 */
+	boolean canSaveWindowInFront() {
+		JInternalFrame selected = getSelectedWindow();
+		if (selected != null && selected.isClosed()) {
+			return false;
+		}
+		if (selected instanceof CasesWindow) {
+			return true;
+		}
+		return selected instanceof UnBBayesModule && !(selected instanceof PageWindow)
+				&& ((UnBBayesModule) selected).getIO() != null;
+	}
+
+	/**
+	 * The classic window has no menu listener and no timer that would look at the window in front, so <i>Save</i> follows
+	 * the windows as they are selected and closed (#4871).
+	 */
+	private void followSaveWithWindows() {
+		final InternalFrameListener follow = new InternalFrameAdapter() {
+			public void internalFrameActivated(InternalFrameEvent e) {
+				switchSave();
+			}
+
+			public void internalFrameDeactivated(InternalFrameEvent e) {
+				switchSave();
+			}
+
+			public void internalFrameClosed(InternalFrameEvent e) {
+				switchSave();
+			}
+		};
+		desktop.addContainerListener(new ContainerAdapter() {
+			public void componentAdded(ContainerEvent e) {
+				if (e.getChild() instanceof JInternalFrame) {
+					JInternalFrame window = (JInternalFrame) e.getChild();
+					window.removeInternalFrameListener(follow); // it comes back after it was an icon
+					window.addInternalFrameListener(follow);
+					switchSave();
+				}
+			}
+
+			public void componentRemoved(ContainerEvent e) {
+				switchSave();
+			}
+		});
+		switchSave();
+	}
+
+	/**
+	 * Switches the classic window's <i>Save</i> entries and button on or off for the window in front. With no window they
+	 * stay on, as they always have there.
+	 */
+	private void switchSave() {
+		JInternalFrame selected = getSelectedWindow();
+		boolean on = selected == null || selected.isClosed() || canSaveWindowInFront();
+		String reason = on ? null : saveOffReason();
+		for (AbstractButton save : new AbstractButton[] { saveMenuItem, saveAsMenuItem }) {
+			save.setEnabled(on);
+			save.setToolTipText(reason);
+		}
+		if (saveNet != null) {
+			saveNet.setEnabled(on);
+			saveNet.setToolTipText(reason != null ? reason : resource.getString("saveToolTip"));
+		}
 	}
 
 	/**
@@ -1453,14 +1531,15 @@ public class UnBBayesFrame extends JFrame {
 
 	/** File > Save and File > Save as: saves the window in front, and says how it went. */
 	void saveSelectedWindow(boolean saveAs) {
+		// the menu entries stay on while the menu is closed, so the shortcut arrives here on any window (#4871)
+		if (!canSaveWindowInFront()) {
+			Debug.println(this.getClass(), "No focused window to save.");
+			return;
+		}
 		JInternalFrame selected = desktop.getSelectedFrame();
 		if (selected instanceof CasesWindow) {
 			((CasesWindow) selected).toNetwork(); // the table is a part of that window's network
 			selected = desktop.getSelectedFrame();
-		}
-		if (!(selected instanceof UnBBayesModule) || selected instanceof PageWindow) {
-			Debug.println(this.getClass(), "No focused window to save.");
-			return;
 		}
 		setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
@@ -1690,8 +1769,11 @@ public class UnBBayesFrame extends JFrame {
 		// Like Edit: off only while the menu is open, because an entry that is off takes its shortcut with it
 		fileMenu.addMenuListener(new MenuListener() {
 			public void menuSelected(MenuEvent e) {
-				save.setEnabled(hasModelInFront());
-				saveAs.setEnabled(hasModelInFront());
+				boolean canSave = canSaveWindowInFront();
+				save.setEnabled(canSave);
+				saveAs.setEnabled(canSave);
+				save.setToolTipText(saveOffReason());
+				saveAs.setToolTipText(saveOffReason());
 				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
 				picture.setEnabled(print.isEnabled());
 				recent.removeAll();
@@ -1814,6 +1896,9 @@ public class UnBBayesFrame extends JFrame {
 	 * @return whether the window can close: it has no changes, they were saved, or the user does not want them
 	 */
 	private boolean confirmClose(UnBBayesModule module) {
+		if (module instanceof PageWindow) {
+			return confirmLeave(module);
+		}
 		applyTypedText(module);
 		while (hasUnsavedChanges(module)) {
 			bringToFront(module);
@@ -1847,6 +1932,18 @@ public class UnBBayesFrame extends JFrame {
 		}
 		bringToFront(module);
 		return saveQuestions.closesWithMarks((NetworkWindow) module);
+	}
+
+	/** @return whether a page may close: there is nothing to lose in it, or the person says so */
+	private boolean confirmLeave(UnBBayesModule page) {
+		PageWindow.CloseQuestion question = ((PageWindow) page).getCloseQuestion();
+		if (question == null) {
+			return true;
+		}
+		bringToFront(page);
+		Object[] answers = { question.getLeave(), resource.getString("closeCancel") };
+		return JOptionPane.showOptionDialog(this, question.getText(), question.getTitle(), JOptionPane.YES_NO_OPTION,
+				JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) == 0;
 	}
 
 	/** Ends the program, after {@link #confirmQuit()}. */
@@ -1938,6 +2035,11 @@ public class UnBBayesFrame extends JFrame {
 		boolean isNew = windowTabs != null;
 		if (!isNew && refuseToCloseWhileCompiling()) {
 			return false;
+		}
+		for (JInternalFrame window : desktop.getAllFrames()) {
+			if (window instanceof UnBBayesModule && window instanceof PageWindow && !confirmLeave((UnBBayesModule) window)) {
+				return false;
+			}
 		}
 		List<QuitDialog.Line> lines = Collections.<QuitDialog.Line>emptyList();
 		while (true) {
@@ -2155,6 +2257,11 @@ public class UnBBayesFrame extends JFrame {
 		JMenuItem openItem = new JMenuItem(resource.getString("openItem"),
 				iconController.getOpenIcon());
 		JMenuItem galleryItem = new JMenuItem(resource.getString("galleryOpenItem"));
+		JMenuItem openAsItem = new JMenuItem(OpenAs.text("openAsTitle"));
+		OpenFileUsingModulesActionListener alOpenAs = new OpenFileUsingModulesActionListener(null);
+		alOpenAs.asks = true;
+		openAsItem.addActionListener(alOpenAs);
+		openAsItem.setMnemonic(OpenAs.text("openAsItemMn").charAt(0));
 		galleryItem.setMnemonic(resource.getString("galleryOpenItemMn").charAt(0));
 		galleryItem.addActionListener(ev -> showGallery());
 		JMenuItem exampleItem = new JMenuItem(resource.getString("exampleOpenItem"));
@@ -2262,6 +2369,8 @@ public class UnBBayesFrame extends JFrame {
 		// newMEBN.addActionListener(alNewMEBN);
 		// newOOBN.addActionListener(alNewOOBN);
 		openItem.addActionListener(alOpen);
+		saveMenuItem = saveItem;
+		saveAsMenuItem = saveAsItem;
 		saveItem.addActionListener(alSave);
 		saveAsItem.addActionListener(alSaveAs);
 		exitItem.addActionListener(alExit);
@@ -2354,6 +2463,7 @@ public class UnBBayesFrame extends JFrame {
 			lafMenu.add(motifItem);
 			lafMenu.add(homeItem);
 		}
+		fileMenu.insert(openAsItem, java.util.Arrays.asList(fileMenu.getMenuComponents()).indexOf(openItem) + 1);
 
 		tbMenu.add(tbNewProject);
 		tbMenu.add(tbFile);
@@ -2980,6 +3090,8 @@ public class UnBBayesFrame extends JFrame {
 			return;
 		}
 
+		followSaveWithWindows();
+
 		// add their buttons
 		jtbNew.add(newNet);
 		// jtbNew.add(newMsbn);
@@ -3016,7 +3128,7 @@ public class UnBBayesFrame extends JFrame {
 	 * and {@link #getPluginToolBar()}, which stand at its right end.
 	 */
 	private void createMainToolBar() {
-		mainToolBar = new MainToolBar(resource, () -> editMenu, this::hasModelInFront, topPanel);
+		mainToolBar = new MainToolBar(resource, () -> editMenu, this::canSaveWindowInFront, topPanel);
 		mainToolBar.setWordsFrom(EditorColumns.LIST_FOLDS); // with the list, the words go (#2994)
 		mainToolBar.onNew(alNewBN);
 		mainToolBar.onOpen(alOpen);
@@ -3499,6 +3611,8 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	public class OpenFileUsingModulesActionListener implements ActionListener {
 		private File file = null;
+		/** Whether this is <i>File &gt; Open as</i>, which asks for the reader even if it is known. */
+		private boolean asks;
 		/** What {@link #file} is an example of; null for the user's own files. */
 		private ExampleLibrary.Example example = null;
 
@@ -3640,6 +3754,9 @@ public class UnBBayesFrame extends JFrame {
 
 				try {
 					// loading network
+					if (asks) {
+						unbbayes.io.ReaderChoices.askAgain(currentFile);
+					}
 					UnBBayesModule mod = example == null ? controller.loadNet(currentFile, selectedModule)
 							: loadCopy(currentFile, selectedModule, example.getName());
 

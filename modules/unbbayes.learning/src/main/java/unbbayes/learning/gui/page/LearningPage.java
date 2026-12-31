@@ -238,6 +238,16 @@ public class LearningPage extends JPanel {
 		return title;
 	}
 
+	/** @return whether closing the page or starting another task would lose something the person did */
+	public boolean hasChanges() {
+		return steps.stream().anyMatch(LearningStep::hasChanges);
+	}
+
+	/** Puts the focus on the start page's main button. */
+	public void focusStart() {
+		start.focusFirst();
+	}
+
 	public boolean isOnStart() {
 		return onStart;
 	}
@@ -265,10 +275,14 @@ public class LearningPage extends JPanel {
 		back.setVisible(working && current > 0);
 		next.setVisible(working && current < steps.size() - 1);
 		footer.setBand(working);
-		String message = words.getString("ready");
+		String message = working && steps.get(current).status() != null ? steps.get(current).status()
+				: words.getString("ready");
 		if (rail != null) {
 			for (int i = 0; i < steps.size(); i++) {
 				rail.setLine(i, steps.get(i).line());
+				if (steps.get(i).problem() != null) {
+					rail.setDone(i, false); // a change in an earlier step, so it no longer fits
+				}
 			}
 		}
 		if (working) {

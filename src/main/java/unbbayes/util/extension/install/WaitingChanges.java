@@ -154,7 +154,10 @@ public final class WaitingChanges {
 			wasAsked = before.isAsked();
 		}
 		PluginCopy old = set.getCopy(key);
-		changes.put(key, new WaitingChange(key, key, old == null ? null : old.getVersion(), release, asked || wasAsked, by, stopping, null));
+		// one of UnBBayes itself isn't replaced, but to the user this is an update of it all the same (#4943)
+		PluginCopy brought = old == null ? set.getUsed().get(key) : null;
+		changes.put(key, new WaitingChange(key, key, old == null ? null : old.getVersion(), brought == null ? null : brought.getVersion(),
+				release, asked || wasAsked, by, stopping, null));
 	}
 
 	/**
@@ -195,7 +198,7 @@ public final class WaitingChanges {
 		stopping.forEach(each -> stops.addAll(each.getContains().keySet()));
 		String asked = null;
 		for (PluginCopy each : removed) {
-			after.put(each.getKey(), new WaitingChange(each.getKey(), each.getName(), each.getVersion(), null, asked == null,
+			after.put(each.getKey(), new WaitingChange(each.getKey(), each.getName(), each.getVersion(), null, null, asked == null,
 					asked == null ? Collections.<String>emptyList() : Collections.singletonList(asked), stops, null));
 			asked = asked == null ? each.getKey() : asked;
 		}
@@ -321,6 +324,7 @@ public final class WaitingChanges {
 		List<PluginRelease> releases = new ArrayList<PluginRelease>();
 		for (WaitingChange each : changes) {
 			JSONObject one = new JSONObject().put("key", each.getKey()).put("name", each.getName()).put("from", each.getFrom())
+					.put("brought", each.getBrought())
 					.put("asked", each.isAsked()).put("broughtBy", each.getBroughtBy()).put("stops", each.getStops());
 			if (each.getFailure() != null) {
 				one.put("failure", each.getFailure().name());
@@ -363,7 +367,8 @@ public final class WaitingChanges {
 						throw new JSONException(one.getString("key") + " " + to + " isn't described");
 					}
 				}
-				changes.add(new WaitingChange(one.getString("key"), one.getString("name"), one.has("from") ? one.getString("from") : null, release,
+				changes.add(new WaitingChange(one.getString("key"), one.getString("name"), one.has("from") ? one.getString("from") : null,
+						one.has("brought") ? one.getString("brought") : null, release,
 						one.getBoolean("asked"), strings(one.getJSONArray("broughtBy")), strings(one.getJSONArray("stops")),
 						one.has("failure") ? WaitingChange.Failure.valueOf(one.getString("failure")) : null));
 			}
