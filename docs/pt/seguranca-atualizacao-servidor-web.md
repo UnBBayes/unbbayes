@@ -1,4 +1,4 @@
-# Aviso de segurança: atualize o servidor web para a 1.2.2
+# Aviso de segurança do servidor web 1.2.2: atualize o seu servidor
 
 *In English: [Security note: update the web server to 1.2.2](../project/security-web-server-update.md).*
 
