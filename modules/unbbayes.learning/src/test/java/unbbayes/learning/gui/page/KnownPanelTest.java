@@ -115,6 +115,17 @@ public class KnownPanelTest {
 	}
 
 	@Test
+	public void aLineAboutOneVariableSaysSo() {
+		known.lines.add(new Line("Asia", Kind.MUST, "Asia"));
+		known.lines.add(new Line("Smoking", Kind.CANT, "Asia"));
+		KnownPanel panel = panel();
+
+		assertEquals("A line needs two different variables.", panel.warning.text.getText());
+		assertEquals("warning", outline(panel.shown.get(0)));
+		assertNull(outline(panel.shown.get(1)));
+	}
+
+	@Test
 	public void aVariableThatWasLeftOutStaysInItsLine() {
 		known.lines.add(new Line("XRay", Kind.MUST, "Asia"));
 		assertEquals("XRay", panel().shown.get(0).first.getSelectedItem());

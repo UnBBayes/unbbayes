@@ -260,6 +260,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "known.status.MUST", "{0,choice,1#1 arco obrigat\u00f3rio|1<{0,number,integer} arcos obrigat\u00f3rios}" },
 				{ "known.status.CANT", "{0,choice,1#1 arco proibido|1<{0,number,integer} arcos proibidos}" },
 				{ "known.status.BEFORE", "{0,choice,1#1 regra de ordem|1<{0,number,integer} regras de ordem}" },
+				{ "knownSameVariable", "Uma linha precisa de duas vari\u00e1veis diferentes." },
 		};
 	}
 }

@@ -260,6 +260,7 @@ public class PageResources extends ListResourceBundle {
 				{ "known.status.MUST", "{0,choice,1#1 arc required|1<{0,number,integer} arcs required}" },
 				{ "known.status.CANT", "{0,choice,1#1 arc ruled out|1<{0,number,integer} arcs ruled out}" },
 				{ "known.status.BEFORE", "{0,choice,1#1 rule about order|1<{0,number,integer} rules about order}" },
+				{ "knownSameVariable", "A line needs two different variables." },
 		};
 	}
 }

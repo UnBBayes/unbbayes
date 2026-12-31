@@ -103,14 +103,21 @@ class KnownPanel extends JPanel {
 		}
 		List<String> circle = facts.getCircle();
 		String problem = null;
-		if (both != null) {
+		boolean same = false;
+		for (KnownLines.Line line : known.lines) {
+			same |= isOneVariable(line);
+		}
+		if (same) {
+			problem = words.getString("knownSameVariable");
+		} else if (both != null) {
 			problem = MessageFormat.format(words.getString("problem.REQUIRED_AND_FORBIDDEN"), String.join(", ", both));
 		} else if (!circle.isEmpty()) {
 			problem = MessageFormat.format(words.getString("problem.CIRCLE_WITH_ORDER"), String.join(", ", circle));
 		}
 		for (Row row : shown) {
-			boolean wrong = both != null ? isAbout(row.line, names, both)
-					: problem != null && KnownLines.inCircle(row.line, names, circle);
+			boolean wrong = same ? isOneVariable(row.line)
+					: both != null ? isAbout(row.line, names, both)
+							: problem != null && KnownLines.inCircle(row.line, names, circle);
 			for (JComponent box : new JComponent[] { row.first, row.kind, row.second }) {
 				box.putClientProperty("JComponent.outline", wrong ? "warning" : null);
 				box.getAccessibleContext().setAccessibleDescription(wrong ? problem : null);
@@ -122,6 +129,11 @@ class KnownPanel extends JPanel {
 		warning.title.setForeground(CanvasPalette.current().text());
 		warning.text.setText(problem == null ? "" : problem);
 		warning.text.setForeground(CanvasPalette.current().text());
+	}
+
+	/** A line about one variable and itself says nothing, which the person has to hear. */
+	private static boolean isOneVariable(KnownLines.Line line) {
+		return line.first != null && line.first.equals(line.second) && !KnownLines.EVERY_OTHER.equals(line.first);
 	}
 
 	/** Whether the line requires or rules out this arc. */

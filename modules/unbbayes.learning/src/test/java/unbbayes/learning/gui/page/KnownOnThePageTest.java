@@ -125,6 +125,14 @@ public class KnownOnThePageTest {
 		assertFalse(button("act").isEnabled());
 	}
 
+	@Test
+	public void aLineAboutAVariableThatIsLeftOutStopsTheRunAndSaysSo() {
+		step.choices.known.lines.add(new KnownLines.Line("a", KnownLines.Kind.MUST, "gone"));
+		step.reload();
+
+		assertEquals("What you know is about a variable that is left out: gone.", step.problem());
+	}
+
 	/** Set {@code -Dlearning.pictures=<folder>} to look at the card and the page. */
 	@Test
 	public void pictures() throws Exception {
