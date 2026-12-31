@@ -1,52 +1,43 @@
 package unbbayes.learning.gui.page;
 
-import java.awt.BasicStroke;
-import java.awt.Dimension;
+import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.event.ActionEvent;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
+import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.ResourceBundle;
 
-import javax.accessibility.AccessibleContext;
-import javax.accessibility.AccessibleRole;
-import javax.swing.AbstractAction;
-import javax.swing.JComponent;
-import javax.swing.KeyStroke;
+import javax.swing.JPopupMenu;
 import javax.swing.UIManager;
 
 import com.formdev.flatlaf.util.UIScale;
 
-import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.ArcKeys;
+import unbbayes.draw.UCanvas;
+import unbbayes.draw.UShape;
+import unbbayes.draw.UShapeLine;
+import unbbayes.draw.UShapeProbabilisticNode;
+import unbbayes.gui.util.Shortcuts;
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
- * The learned arcs drawn, each with its share of resamples. A click selects an arc; with the keyboard, the arrow keys go
- * from one to the next. {@link KnownLayout} decides where things go.
+ * The learned network on Core's canvas: each arc with its share of resamples, dashed where its direction is open. A click
+ * or <i>Tab</i> selects an arc. Nothing can be edited here. {@link KnownLayout} decides where the nodes go.
  */
-class ReviewPicture extends JComponent {
+class ReviewPicture extends UCanvas {
 
 	private static final long serialVersionUID = 1L;
 
 	private final Runnable selection;
-	private List<String> names = new ArrayList<String>();
-	private List<String[]> arcs = new ArrayList<String[]>();
-	private List<String> said = new ArrayList<String>();
-	private List<Boolean> open = new ArrayList<Boolean>();
-	private KnownLayout layout;
-	private int placedFor;
+	private final List<Edge> edges = new ArrayList<Edge>();
 	/** The index of the selected arc, -1 for none */
 	int selected = -1;
 
@@ -54,189 +45,106 @@ class ReviewPicture extends JComponent {
 	ReviewPicture(Runnable selection) {
 		this.selection = selection;
 		setName("reviewPicture");
-		setFont(UIManager.getFont("Label.font"));
 		setFocusable(true);
-		addPropertyChangeListener("font", e -> layout = null);
-		addComponentListener(new ComponentAdapter() {
-			@Override
-			public void componentResized(ComponentEvent e) {
-				revalidate();
-			}
-		});
-		addFocusListener(new FocusAdapter() {
-			@Override
-			public void focusGained(FocusEvent e) {
-				repaint();
-			}
-
-			@Override
-			public void focusLost(FocusEvent e) {
-				repaint();
-			}
-		});
 		addMouseListener(new MouseAdapter() {
 			@Override
 			public void mousePressed(MouseEvent e) {
-				requestFocusInWindow();
-				select(arcAt(e.getX() - margin(), e.getY()));
+				requestFocusInWindow(); // or the arc that had the focus keeps it
 			}
 		});
-		for (String key : new String[] { "LEFT", "UP", "RIGHT", "DOWN" }) {
-			int by = key.equals("LEFT") || key.equals("UP") ? -1 : 1;
-			getInputMap().put(KeyStroke.getKeyStroke(key), key);
-			getActionMap().put(key, new AbstractAction() {
-				private static final long serialVersionUID = 1L;
+	}
 
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					int count = ReviewPicture.this.arcs.size();
-					if (count > 0) {
-						select(selected < 0 ? 0 : (selected + by + count) % count);
-					}
-				}
-			});
+	/** What a screen reader says for an arc. */
+	static String described(ResourceBundle words, String from, String to, String share, int resamples, boolean open) {
+		String said = MessageFormat.format(words.getString("arcFromTo"), from, to);
+		if (share != null) {
+			said += "; " + MessageFormat.format(words.getString("arcShare"), share, resamples);
 		}
+		return open ? said + "; " + words.getString("arcOpen") : said;
 	}
 
 	/**
 	 * @param variables the names of the variables
-	 * @param pairs     the two ends of each arc
-	 * @param words     what is written on each arc
+	 * @param arcs      the two ends of each arc
+	 * @param labels    what is written on each arc
 	 * @param dashed    for each arc, whether its direction is open
+	 * @param said      what a screen reader says for each arc
 	 */
-	void show(List<String> variables, List<String[]> pairs, List<String> words, List<Boolean> dashed) {
-		names = variables;
-		arcs = pairs;
-		said = words;
-		open = dashed;
+	void show(List<String> variables, List<String[]> arcs, List<String> labels, List<Boolean> dashed, List<String> said) {
+		setArcKeys(null);
+		removeAll();
+		edges.clear();
 		selected = -1;
-		layout = null;
-		revalidate();
-		repaint();
-	}
-
-	void select(int arc) {
-		selected = arc;
-		selection.run();
-		repaint();
-	}
-
-	private int arcAt(double x, double y) {
-		List<KnownLayout.Arrow> arrows = placed().arrows;
-		for (int i = 0; i < arrows.size(); i++) {
-			KnownLayout.Arrow arrow = arrows.get(i);
-			if (arrow.label != null && arrow.label.contains(x, y)) {
-				return i;
-			}
-		}
-		for (int i = 0; i < arrows.size(); i++) {
-			List<Point2D> path = arrows.get(i).path;
-			for (int leg = 1; leg < path.size(); leg++) {
-				if (new Line2D.Double(path.get(leg - 1), path.get(leg)).ptSegDist(x, y) < UIScale.scale(5)) {
-					return i;
-				}
-			}
-		}
-		return -1;
-	}
-
-	private static int margin() {
-		return UIScale.scale(16);
-	}
-
-	KnownLayout placed() {
-		int width = (getWidth() > 0 ? getWidth() : UIScale.scale(600)) - 2 * margin();
-		if (layout == null || width != placedFor) {
-			FontMetrics metrics = getFontMetrics(getFont().deriveFont(Font.BOLD));
-			layout = new KnownLayout(names, arcs, said, text -> metrics.stringWidth(KnownPicture.shortened(text)), width);
-			placedFor = width;
-		}
-		return layout;
-	}
-
-	@Override
-	public AccessibleContext getAccessibleContext() {
-		if (accessibleContext == null) {
-			accessibleContext = new AccessibleJComponent() {
-				private static final long serialVersionUID = 1L;
-
-				@Override
-				public AccessibleRole getAccessibleRole() {
-					return AccessibleRole.CANVAS;
-				}
-			};
-		}
-		return accessibleContext;
-	}
-
-	@Override
-	public Dimension getPreferredSize() {
-		double bottom = placed().height;
-		for (KnownLayout.Arrow arrow : placed().arrows) {
-			for (Point2D point : arrow.path) {
-				bottom = Math.max(bottom, point.getY());
-			}
-		}
-		return new Dimension(UIScale.scale(200), (int) bottom + UIScale.scale(24));
-	}
-
-	@Override
-	protected void paintComponent(Graphics graphics) {
-		CanvasPalette palette = CanvasPalette.current();
-		Graphics2D g = (Graphics2D) graphics.create();
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setColor(palette.canvas());
-		g.fillRect(0, 0, getWidth(), getHeight());
-		g.setColor(isFocusOwner() ? palette.accent() : palette.divider());
-		g.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
-		g.translate(margin(), 0);
-		List<KnownLayout.Arrow> arrows = placed().arrows;
-		for (int i = 0; i < arrows.size(); i++) {
-			List<Point2D> path = arrows.get(i).path;
-			g.setColor(i == selected ? palette.accent() : palette.mutedText());
-			float thick = UIScale.scale(i == selected ? 2.2f : 1.3f);
-			g.setStroke(open.get(i)
-					? new BasicStroke(thick, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
-							new float[] { UIScale.scale(6f), UIScale.scale(4f) }, 0)
-					: new BasicStroke(thick));
-			Path2D way = new Path2D.Double();
-			way.moveTo(path.get(0).getX(), path.get(0).getY());
-			for (Point2D point : path) {
-				way.lineTo(point.getX(), point.getY());
-			}
-			g.draw(way);
-			Point2D end = path.get(path.size() - 1), before = path.get(path.size() - 2);
-			double length = Math.max(1, end.distance(before));
-			KnownPicture.head(g, end.getX(), end.getY(), (end.getX() - before.getX()) / length,
-					(end.getY() - before.getY()) / length);
-		}
-		Font font = getFont();
-		g.setFont(font.deriveFont(Font.BOLD));
-		g.setStroke(new BasicStroke(UIScale.scale(1.3f)));
-		int round = UIScale.scale(14);
-		for (KnownLayout.Box box : placed().boxes) {
+		Font font = UIManager.getFont("Label.font");
+		FontMetrics metrics = getFontMetrics(font == null ? getFont() : font.deriveFont(Font.BOLD));
+		KnownLayout layout = new KnownLayout(variables, arcs, labels,
+				text -> metrics.stringWidth(KnownPicture.shortened(text)), UIScale.scale(600));
+		Map<String, UShape> shapes = new HashMap<String, UShape>();
+		for (KnownLayout.Box box : layout.boxes) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName(box.text);
 			Rectangle at = box.at;
-			g.setColor(palette.nodeFill());
-			g.fillRoundRect(at.x, at.y, at.width, at.height, round, round);
-			g.setColor(palette.outline());
-			g.drawRoundRect(at.x, at.y, at.width, at.height, round, round);
-			g.setColor(palette.text());
-			KnownPicture.text(g, KnownPicture.fit(KnownPicture.shortened(box.text), g.getFontMetrics(),
-					at.width - UIScale.scale(12)), at.getCenterX(), at.getCenterY());
+			UShape shape = new UShapeProbabilisticNode(this, node, at.x + UIScale.scale(16), at.y, at.width, at.height);
+			shapes.put(box.text, shape);
+			addShape(shape);
 		}
-		g.setFont(font.deriveFont(Font.BOLD, font.getSize2D() - 1));
-		for (int i = 0; i < arrows.size(); i++) {
-			Rectangle at = arrows.get(i).label;
-			if (at != null) {
-				g.setColor(palette.nodeFill());
-				g.fillRoundRect(at.x, at.y, at.width, at.height, at.height, at.height);
-				g.setColor(i == selected ? palette.accent() : palette.mutedText());
-				g.drawRoundRect(at.x, at.y, at.width, at.height, at.height, at.height);
-				g.setColor(palette.text());
-				KnownPicture.text(g, arrows.get(i).text, at.getCenterX(), at.getCenterY());
+		Map<Edge, Integer> index = new HashMap<Edge, Integer>();
+		for (String[] arc : arcs) {
+			UShape from = shapes.get(arc[0]), to = shapes.get(arc[1]);
+			Edge edge = new Edge(from.getNode(), to.getNode());
+			UShapeLine line = new UShapeLine(this, from, to);
+			line.setEdge(edge);
+			addShape(line);
+			line.update();
+			index.put(edge, edges.size());
+			edges.add(edge);
+		}
+		setArcLabels(edge -> labels.get(index.get(edge)));
+		setDashedArcs(edge -> dashed.get(index.get(edge)));
+		setArcKeys(new ArcKeys() {
+			@Override
+			public String describe(Edge arc) {
+				return said.get(index.get(arc));
 			}
+
+			@Override
+			public void selected(Edge arc) {
+				ReviewPicture.this.selected = arc == null ? -1 : index.get(arc);
+				selection.run();
+			}
+
+			@Override
+			public void open(Edge arc) {
+				// the panel of the arc comes with the step
+			}
+
+			@Override
+			public void remove(Edge arc) {
+				// removing an arc, and undoing it, come with the next part of the step
+			}
+		});
+		fitCanvasSizeToAllUShapes();
+		repaint();
+	}
+
+	List<Edge> edges() {
+		return edges;
+	}
+
+	@Override
+	public boolean onShapeOpened(UShape shape) {
+		return true; // a node is not renamed here
+	}
+
+	@Override
+	public void showPopup(JPopupMenu popup, Component invoker, int x, int y) {
+		// nothing here can be edited
+	}
+
+	@Override
+	public void keyPressed(KeyEvent e) {
+		if (!Shortcuts.isDeleteKey(e.getKeyCode())) {
+			super.keyPressed(e);
 		}
-		g.dispose();
 	}
 }

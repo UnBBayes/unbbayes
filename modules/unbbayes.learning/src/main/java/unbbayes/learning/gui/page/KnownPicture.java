@@ -419,7 +419,7 @@ class KnownPicture extends JComponent {
 		}
 	}
 
-	static void head(Graphics2D g, double x, double y, double dx, double dy) {
+	private static void head(Graphics2D g, double x, double y, double dx, double dy) {
 		double size = UIScale.scale(9f);
 		Path2D head = new Path2D.Double();
 		head.moveTo(x, y);
@@ -429,7 +429,7 @@ class KnownPicture extends JComponent {
 		g.fill(head);
 	}
 
-	static String fit(String name, FontMetrics metrics, int width) {
+	private static String fit(String name, FontMetrics metrics, int width) {
 		String shown = name;
 		while (shown.length() > 1 && metrics.stringWidth(shown) > width) {
 			shown = shown.substring(0, shown.length() - (shown.endsWith("\u2026") ? 2 : 1)) + "\u2026";
@@ -437,7 +437,7 @@ class KnownPicture extends JComponent {
 		return shown;
 	}
 
-	static void text(Graphics2D g, String said, double x, double y) {
+	private static void text(Graphics2D g, String said, double x, double y) {
 		FontMetrics metrics = g.getFontMetrics();
 		g.drawString(said, (float) (x - metrics.stringWidth(said) / 2.0),
 				(float) (y + (metrics.getAscent() - metrics.getDescent()) / 2.0));
