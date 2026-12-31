@@ -476,6 +476,8 @@ public class FirstNodeTest {
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals("T Temperature", field("nodeShortName").getText() + " " + field("nodeName").getText());
+			assertEquals(isPortuguese() ? "Nó contínuo" : "Continuous node",
+					window.getNetWindowEdition().getModelColumns().getNodePanel().getTitle());
 			field("nodeShortName").setText("Temp");
 			field("nodeShortName").postActionEvent();
 			assertEquals("Temp", node.getName());
@@ -487,16 +489,62 @@ public class FirstNodeTest {
 	public void inANarrowWindowTheNewNodeIsStillReadyToName() throws Throwable {
 		ProbabilisticNetwork network = empty();
 		open("new", new FlatLightLaf(), network);
-		EdtTestSupport.runOnEdt(() -> {
-			window.setSize(700, 500);
-			window.validate();
-		});
-		EdtTestSupport.settle();
+		narrow();
 		addTheFirstNode();
 		EdtTestSupport.runOnEdt(() -> {
 			javax.swing.JTextField name = field("nodeName");
 			assertTrue("it shows", name.isShowing());
+			assertEquals("and its label above it", 0, ((JComponent) name.getParent()).getVisibleRect().y);
 			assertEquals("ready to type", network.getNodeAt(0).getDescription(), name.getSelectedText());
 		});
+	}
+
+	/** The panel that came by itself over the canvas goes again with Enter, and with Esc when nothing was typed (#4851). */
+	@Test
+	public void enterAndEscCloseThePanelThatOpenedForANewNode() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		narrow();
+		addTheFirstNode();
+		EdtTestSupport.runOnEdt(() -> {
+			field("nodeShortName").setText("not a name");
+			field("nodeShortName").postActionEvent();
+			assertTrue("a refused name stays", isPanelOpen());
+			type("Rain?");
+			assertFalse("Enter takes the name and closes", isPanelOpen());
+			assertEquals("Rain?", network.getNodeAt(0).getDescription());
+			window.getNetWindowEdition().startNaming();
+			field("nodeName").setText("Snow");
+			escape(field("nodeName"));
+			assertTrue("first the text goes back", isPanelOpen());
+			assertEquals("Rain?", field("nodeName").getText());
+			escape(field("nodeName"));
+			assertFalse("then the panel goes", isPanelOpen());
+			window.getNetWindowEdition().getModelColumns().setPanelOpen(true); // as Details does
+			window.getNetWindowEdition().startNaming();
+			type("Sleet");
+			assertTrue("a panel the person opened stays", isPanelOpen());
+		});
+	}
+
+	/** Below 1000 px, so that the panel is closed. */
+	private void narrow() throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			frame.setBounds(0, 0, 640, 400);
+			window.setSize(frame.getContentPane().getSize());
+			frame.validate();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("narrow", window.getNetWindowEdition().getModelColumns().isPanelFolded()));
+	}
+
+	private boolean isPanelOpen() {
+		return window.getNetWindowEdition().getModelColumns().isPanelOpen();
+	}
+
+	private static void escape(javax.swing.JTextField field) {
+		Object key = field.getInputMap().get(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0));
+		field.getActionMap().get(key).actionPerformed(new java.awt.event.ActionEvent(field, 0, "esc"));
 	}
 }

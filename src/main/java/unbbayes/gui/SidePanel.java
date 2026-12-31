@@ -193,6 +193,12 @@ public class SidePanel extends JPanel {
 		scroll.getVerticalScrollBar().setValue(0);
 	}
 
+	/** Shows the title's first lines of the content again, such as before a name is typed there (#4851). */
+	void scrollToTop() {
+		scroll.validate();
+		scroll.getVerticalScrollBar().setValue(0);
+	}
+
 	/** @return the place below the content where a plug-in's section goes */
 	PanelSectionBox getSectionBox() {
 		return section;

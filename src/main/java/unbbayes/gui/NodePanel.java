@@ -72,6 +72,9 @@ final class NodePanel extends JPanel {
 	private final JLabel networkSize = new JLabel();
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
 	private final JPanel valuesPlace = column();
+	private final Component dependsGap = Box.createVerticalStrut(UIScale.scale(6));
+	private final Component dependsEnd = Box.createVerticalStrut(UIScale.scale(18));
+	private transient Runnable whenNamed = () -> { };
 	private final JPanel states = column();
 	private final NodeAppearance appearance;
 	private final NodeTableLine table;
@@ -126,10 +129,10 @@ final class NodePanel extends JPanel {
 		about.add(valuesPlace);
 		about.add(states);
 		about.add(left(dependsTitle));
-		about.add(Box.createVerticalStrut(UIScale.scale(6)));
+		about.add(dependsGap);
 		about.add(depends);
 		about.add(arcHint);
-		about.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(dependsEnd);
 		about.add(left(table));
 		JButton openPanel = new JButton(words.getString("nodePanelOpenPanel"));
 		openPanel.setName("openPluginPanel");
@@ -162,6 +165,9 @@ final class NodePanel extends JPanel {
 		}
 		if (shown instanceof IPluginNode) {
 			return kindOf(shown);
+		}
+		if (shown instanceof ContinuousNode) {
+			return words.getString("nodePanelContinuous");
 		}
 		return words.getString(shown == null ? "nodePanelNetwork" : shown instanceof DecisionNode ? "nodePanelDecision"
 				: shown instanceof UtilityNode ? "nodePanelUtility" : "nodePanelChance");
@@ -220,6 +226,16 @@ final class NodePanel extends JPanel {
 		start.add(choice, BorderLayout.LINE_START);
 		line.add(start, BorderLayout.CENTER);
 		valuesPlace.add(left(line));
+	}
+
+	/**
+	 * @param done is run when one of the two names is done with: after Enter, unless the name is refused, and after Esc with
+	 * nothing typed (#4851)
+	 */
+	void setWhenNamed(Runnable done) {
+		whenNamed = done;
+		name.done = () -> whenNamed.run();
+		shortName.done = () -> whenNamed.run();
 	}
 
 	/** Selects the name, ready to type, as for a node that was just placed (#2985). */
@@ -330,11 +346,13 @@ final class NodePanel extends JPanel {
 			depends.add(left(row));
 		}
 		dependsTitle.setVisible(depends.getComponentCount() > 0);
+		dependsGap.setVisible(dependsTitle.isVisible());
 		arcHint.removeAll();
 		if (canvas.getController() != null && canvas.getController().getGraph() instanceof Network
 				&& ((Network) canvas.getController().getGraph()).getEdges().isEmpty()) {
 			arcHint.add(note("arcHint", words.getString("nodePanelDrawArc")));
 		}
+		dependsEnd.setVisible(dependsTitle.isVisible() || arcHint.getComponentCount() > 0); // no second gap for nothing
 		revalidate();
 		repaint();
 	}
@@ -665,6 +683,7 @@ final class NodePanel extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		private final JTextField text = new JTextField();
+		private transient Runnable done = () -> { };
 		private final JTextArea error = new JTextArea() {
 			private static final long serialVersionUID = 1L;
 
@@ -729,7 +748,12 @@ final class NodePanel extends JPanel {
 					typed();
 				}
 			});
-			text.addActionListener(e -> takeIfTyped());
+			text.addActionListener(e -> {
+				takeIfTyped();
+				if (!error.isVisible()) {
+					done.run();
+				}
+			});
 			text.addFocusListener(new FocusAdapter() {
 				@Override
 				public void focusLost(FocusEvent e) {
@@ -754,8 +778,12 @@ final class NodePanel extends JPanel {
 
 				@Override
 				public void actionPerformed(ActionEvent e) {
+					boolean typed = !text.getText().equals(loaded) || error.isVisible();
 					put(loaded);
 					say(null);
+					if (!typed) {
+						done.run();
+					}
 				}
 			});
 		}

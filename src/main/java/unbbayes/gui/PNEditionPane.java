@@ -373,7 +373,7 @@ public class PNEditionPane extends JPanel {
 
 		topPanel.add(jtbState);
 		// The new window's panel does all of this (#4851). The row stays in the window, unseen, for the code that reads its
-		// fields; an editor that brings its own canvas, as OOBN's, may show it again
+		// fields; showCanvas shows it for a canvas whose nodes the panel has no fields for
 		jtbState.setVisible(modelTools == null);
 		if (modelTools != null) {
 			topPanel.setLayout(new BorderLayout()); // a grid keeps a place for the unseen row
@@ -425,7 +425,7 @@ public class PNEditionPane extends JPanel {
 
 	/** Puts the cursor in the name of the node that was just placed: in the node's panel, or without one in the row (#4851). */
 	public void startNaming() {
-		if (modelColumns != null) {
+		if (modelColumns != null && !jtbState.isVisible()) {
 			modelColumns.startNaming();
 		} else {
 			txtName.requestFocusInWindow();
@@ -2219,6 +2219,8 @@ public class PNEditionPane extends JPanel {
 			centerPanel.setBottomComponent(canvas);
 			return;
 		}
+		// an editor with its own canvas, as OOBN's, has its own nodes, which the panel has no fields for: it keeps the row
+		jtbState.setVisible(netWindow.getGraphPane().getClass() != GraphPane.class);
 		if (canvasPlace == null) {
 			canvasPlace = new JPanel(new BorderLayout());
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
