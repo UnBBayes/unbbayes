@@ -13,7 +13,6 @@ import java.util.ResourceBundle;
 
 import javax.swing.AbstractButton;
 import javax.swing.JTextArea;
-import javax.swing.tree.DefaultMutableTreeNode;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -22,12 +21,11 @@ import org.junit.Test;
 
 import unbbayes.gui.resources.GuiResources;
 import unbbayes.prs.Node;
-import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
-/** <i>Properties</i> and <i>Groups of nodes</i> are one step of Undo per change, and Cancel changes nothing (#4973). */
-public class PropertiesAndGroupsUndoTest {
+/** <i>Properties</i> is one step of Undo, and Cancel changes nothing (#4973). */
+public class PropertiesUndoTest {
 
 	private static final ResourceBundle WORDS = ResourceBundle.getBundle(GuiResources.class.getName());
 
@@ -49,64 +47,19 @@ public class PropertiesAndGroupsUndoTest {
 	}
 
 	@Test
-	public void addRenameAndDeleteInGroupsAreOneStepEach() throws Throwable {
+	public void aSavedAndReopenedFileHasThePhrasesOnTheScreenAfterUndoAndRedo() throws Throwable {
 		inAsia("classic", (window, net) -> {
-			HierarchicDefinitionPane groups = window.getHierarchicDefinitionPanel();
-			groups.updateExplanationTree();
-			HierarchicTree tree = all(groups, HierarchicTree.class).get(0);
-			oneStep(window, net, () -> groups.addFolder(null, "Folder"));
-			oneStep(window, net, () -> groups.rename(tree, child(tree, "Folder"), "Symptoms"));
-			// a node in the tree: its full name goes with the name there
-			oneStep(window, net, () -> groups.rename(tree, child(tree, net.getNodes().get(0).getDescription()), "Another name"));
-			for (String entry : new String[] { "Symptoms", net.getNodes().get(1).getDescription() }) {
-				oneStep(window, net, () -> {
-					tree.setSelectionPath(new javax.swing.tree.TreePath(child(tree, entry).getPath()));
-					button(groups, null, "Delete Folder").doClick(0);
-				});
-			}
-		});
-	}
-
-	@Test
-	public void aFolderWithAFolderInItIsDeletedInOneStep() throws Throwable {
-		inAsia("classic", (window, net) -> {
-			HierarchicDefinitionPane groups = window.getHierarchicDefinitionPanel();
-			groups.updateExplanationTree();
-			HierarchicTree tree = all(groups, HierarchicTree.class).get(0);
-			groups.addFolder(null, "A");
-			groups.addFolder(child(tree, "A"), "B");
-			oneStep(window, net, () -> {
-				tree.setSelectionPath(new javax.swing.tree.TreePath(child(tree, "A").getPath()));
-				button(groups, null, "Delete Folder").doClick(0);
-			});
-		});
-	}
-
-	/** A drag from one tree to the other, with the model changes that dropping and ending it make. */
-	@Test
-	public void aDragIntoAFolderIsAStepOfItsOwn() throws Throwable {
-		inAsia("classic", (window, net) -> {
-			HierarchicDefinitionPane groups = window.getHierarchicDefinitionPanel();
-			Node node = net.getNodes().get(0);
-			node.setInformationType(Node.EXPLANATION_TYPE);
-			groups.updateExplanationTree();
-			HierarchicTree tree = all(groups, HierarchicTree.class).get(0);
-			groups.addFolder(null, "Folder");
-			oneStep(window, net, () -> {
-				Runnable end = groups.beginStep();
-				node.setInformationType(Node.DESCRIPTION_TYPE);
-				((javax.swing.tree.DefaultTreeModel) tree.getModel()).insertNodeInto(
-						new DefaultMutableTreeNode(node.getDescription()), child(tree, "Folder"), 0);
-				end.run();
-			});
-			window.getGraphPane().undo(); // the drag
-			groups.updateExplanationTree();
-			HierarchicTree explaining = all(groups, HierarchicTree.class).get(1);
-			assertEquals(1, ((DefaultMutableTreeNode) explaining.getModel().getRoot()).getChildCount());
-			window.getGraphPane().undo(); // the folder
+			ProbabilisticNode node = (ProbabilisticNode) net.getNodes().get(0);
+			node.setInformationType(Node.EXPLANATION_TYPE); // only these have their phrases saved
+			ExplanationProperties properties = open(window, net, node);
+			all(properties, JTextArea.class).forEach(area -> area.setText("Because"));
+			button(properties, "Trigger", null).doClick(0);
+			button(properties, "OK", null).doClick(0);
+			assertTrue(phrases(node).contains("Because"));
+			window.getGraphPane().undo();
+			assertEquals(phrases(node), phrases(reopened(net, node.getName())));
 			window.getGraphPane().redo();
-			window.getGraphPane().redo();
-			assertEquals(1, child(tree, "Folder").getChildCount());
+			assertEquals(phrases(node), phrases(reopened(net, node.getName())));
 		});
 	}
 
@@ -191,9 +144,29 @@ public class PropertiesAndGroupsUndoTest {
 		return properties;
 	}
 
+	private static String phrases(ProbabilisticNode node) {
+		StringBuilder phrases = new StringBuilder(String.valueOf(node.getExplanationDescription()));
+		if (node.getPhrasesMap() != null) {
+			List<String> keys = new ArrayList<String>();
+			node.getPhrasesMap().getKeys().forEach(keys::add);
+			java.util.Collections.sort(keys);
+			for (String key : keys) {
+				phrases.append('|').append(key).append('=').append(node.getPhrasesMap().get(key).getEvidenceType())
+						.append(node.getPhrasesMap().get(key).getPhrase());
+			}
+		}
+		return phrases.toString();
+	}
+
+	private static ProbabilisticNode reopened(ProbabilisticNetwork net, String name) throws Exception {
+		java.io.File file = java.io.File.createTempFile("phrases", ".net");
+		file.deleteOnExit();
+		new unbbayes.io.NetIO().save(file, net);
+		return (ProbabilisticNode) ((ProbabilisticNetwork) new unbbayes.io.NetIO().load(file)).getNode(name);
+	}
+
 	private static String picture(ProbabilisticNetwork net) {
 		StringBuilder picture = new StringBuilder();
-		groups(picture, net.getNodeHierarchy().getRoot());
 		for (Node node : net.getNodes()) {
 			picture.append('\n').append(node.getDescription()).append('|').append(node.getInformationType()).append('|')
 					.append(node.getExplanationDescription());
@@ -206,25 +179,6 @@ public class PropertiesAndGroupsUndoTest {
 			}
 		}
 		return picture.toString();
-	}
-
-	private static void groups(StringBuilder picture, NodeHierarchy.Entry entry) {
-		picture.append(entry.getLabel()).append('(');
-		for (int i = 0; i < entry.getChildCount(); i++) {
-			groups(picture, entry.getChildAt(i));
-		}
-		picture.append(')');
-	}
-
-	private static DefaultMutableTreeNode child(HierarchicTree tree, String label) {
-		DefaultMutableTreeNode root = (DefaultMutableTreeNode) tree.getModel().getRoot();
-		for (int i = 0; i < root.getChildCount(); i++) {
-			DefaultMutableTreeNode child = (DefaultMutableTreeNode) root.getChildAt(i);
-			if (label.equals(String.valueOf(child.getUserObject()))) {
-				return child;
-			}
-		}
-		throw new AssertionError("no " + label);
 	}
 
 	private static <T> List<T> all(Container in, Class<T> kind) {

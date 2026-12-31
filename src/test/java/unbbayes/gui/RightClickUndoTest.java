@@ -44,7 +44,7 @@ public class RightClickUndoTest {
 	private static final List<String> VIEW_ONLY = words("popupBeliefBar", "popupDefaultShape", "popupLineSize1", "popupLineSize2", "popupLineSize3",
 			"popupLineShapeDash", "popupLineShapeDash2");
 
-	/** Entries that open a window, so that a click here would wait for a person. {@code PropertiesAndGroupsUndoTest} has their step. */
+	/** Entries that open a window, so that a click here would wait for a person. {@code PropertiesUndoTest} has their step. */
 	private static final List<String> OPENS_A_WINDOW_WITH_A_STEP = words("popupColour", "properties", "explanationPhrases");
 
 	/** Entries that still add no step: issue #4973, part 3 (the classic window's colour). To be emptied. */

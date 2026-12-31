@@ -1,12 +1,5 @@
 package unbbayes.gui;
 
-import java.util.Arrays;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import javax.swing.undo.AbstractUndoableEdit;
-import unbbayes.prs.NodeHierarchy;
-import unbbayes.prs.undo.HierarchyEdit;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -208,8 +201,6 @@ public class HierarchicDefinitionPane extends JPanel
     DefaultMutableTreeNode root = new DefaultMutableTreeNode("root");
     DefaultTreeModel explanationModel = new DefaultTreeModel(root);
     explanationTree = new HierarchicTree(explanationModel);
-    hierarchicTree.setDragStep(this::beginStep);
-    explanationTree.setDragStep(this::beginStep);
 
     explanationScrollPane.getViewport().add(explanationTree, null);
 
@@ -273,9 +264,6 @@ public class HierarchicDefinitionPane extends JPanel
     descriptionScrollPane.getViewport().add(hierarchicTree, null);
     hierarchicTree.expandTree();
 
-    // listed anew: after Undo a node may have stopped being an explanation node
-    ((DefaultMutableTreeNode)explanationTree.getModel().getRoot()).removeAllChildren();
-    ((DefaultTreeModel)explanationTree.getModel()).reload();
     explanationTree.setProbabilisticNetwork(net,HierarchicTree.EXPLANATION_TYPE);
     explanationScrollPane.getViewport().removeAll();
     explanationScrollPane.getViewport().add(explanationTree, null);
@@ -288,25 +276,21 @@ public class HierarchicDefinitionPane extends JPanel
     selectedNode = (DefaultMutableTreeNode)hierarchicTree.getLastSelectedPathComponent();
     if (selectedNode != null)
     {
-      asOneStep(() ->
-      {
       Enumeration enumeration = selectedNode.breadthFirstEnumeration();
       while (enumeration.hasMoreElements())
       {
         DefaultMutableTreeNode treeNode = (DefaultMutableTreeNode)enumeration.nextElement();
         Debug.println(treeNode.toString());
         Node node = hierarchicTree.getNodeInformation(treeNode);
-        if (node != null)
+        if (node == null)
+        {
+          model.removeNodeFromParent(selectedNode);
+        }
+        else
         {
           node.setInformationType(Node.EXPLANATION_TYPE);
         }
       }
-      // a folder goes once, with what is in it
-      if (hierarchicTree.getNodeInformation(selectedNode) == null && selectedNode.getParent() != null)
-      {
-        model.removeNodeFromParent(selectedNode);
-      }
-      });
       updateExplanationTree();
     }
   }
@@ -319,7 +303,18 @@ public class HierarchicDefinitionPane extends JPanel
       disableButtons();
       String newNodeName = JOptionPane.showInternalInputDialog(this,"","New Folder Name",JOptionPane.QUESTION_MESSAGE);
       enableButtons();
-      rename(hierarchicTree, selectedNode, newNodeName);
+      Node node = hierarchicTree.getNodeInformation(selectedNode);
+      if ((node != null)&&(newNodeName != null)&&(!newNodeName.equals("")))
+      {
+        node.setDescription(newNodeName);
+        selectedNode.setUserObject(newNodeName);
+        model.reload(selectedNode);
+      }
+      else if ((newNodeName != null)&&(!newNodeName.equals("")))
+      {
+        selectedNode.setUserObject(newNodeName);
+        model.reload(selectedNode);
+      }
     }
     selectedNode = (DefaultMutableTreeNode)explanationTree.getLastSelectedPathComponent();
     if (selectedNode != null)
@@ -327,146 +322,46 @@ public class HierarchicDefinitionPane extends JPanel
       disableButtons();
       String newNodeName = JOptionPane.showInternalInputDialog(this,"","New Folder Name",JOptionPane.QUESTION_MESSAGE);
       enableButtons();
-      rename(explanationTree, selectedNode, newNodeName);
+      Node node = explanationTree.getNodeInformation(selectedNode);
+      if ((node != null)&&(newNodeName != null)&&(!newNodeName.equals("")))
+      {
+        node.setDescription(newNodeName);
+        selectedNode.setUserObject(newNodeName);
+        model.reload((TreeNode)model.getRoot());
+      }
     }
   }
-  /**
-   * Gives a folder, or the node a leaf stands for, another name: one step of Undo, with the node's name in the tree (#4973).
-   *
-   * @param newName the name typed, or null or empty when none was
-   */
-  void rename(HierarchicTree tree, DefaultMutableTreeNode treeNode, String newName)
-  {
-    if (newName == null || newName.equals(""))
-    {
-      return;
-    }
-    asOneStep(() ->
-    {
-      Node node = tree.getNodeInformation(treeNode);
-      if (node != null)
-      {
-        node.setDescription(newName);
-      }
-      if (node != null || tree == hierarchicTree)
-      {
-        treeNode.setUserObject(newName);
-        DefaultTreeModel shown = (DefaultTreeModel)tree.getModel();
-        shown.reload(tree == hierarchicTree ? treeNode : (TreeNode)shown.getRoot());
-      }
-    });
-  }
+
   private void addFolderButton_actionPerformed(ActionEvent e)
   {
     selectedNode = (DefaultMutableTreeNode)hierarchicTree.getLastSelectedPathComponent();
     Node node = hierarchicTree.getNodeInformation(selectedNode);
     if (node == null)
     {
-      disableButtons();
-      String newNodeName = JOptionPane.showInternalInputDialog(this,"",
-          selectedNode == null ? "Add Top Folder" : "Add Child Folder",JOptionPane.QUESTION_MESSAGE);
-      enableButtons();
-      addFolder(selectedNode, newNodeName);
-    }
-  }
-  /**
-   * Adds a folder, as one step of Undo (#4973).
-   *
-   * @param parent the folder to add it to, or null for the top
-   * @param name the name typed, or null or empty when none was
-   */
-  void addFolder(DefaultMutableTreeNode parent, String name)
-  {
-    if (name != null && !name.equals(""))
-    {
-      asOneStep(() -> insertNewNode(parent == null ? (DefaultMutableTreeNode)model.getRoot() : parent, name));
-    }
-  }
-  /** Runs a change of the folders, or of their nodes, and records what it changed as one step of Undo. */
-  private void asOneStep(Runnable change)
-  {
-    Runnable end = beginStep();
-    change.run();
-    end.run();
-  }
-  /** @return what records, when run, everything changed since now as one step of Undo; a drag between the trees ends later */
-  Runnable beginStep()
-  {
-    NodeHierarchy before = HierarchyEdit.capture(net);
-    Map<Node, List<Object>> nodesBefore = nodeSettings();
-    return () -> record(before, nodesBefore);
-  }
-  private void record(NodeHierarchy before, Map<Node, List<Object>> nodesBefore)
-  {
-    GraphPane pane = netWindow.getGraphPane();
-    Runnable refresh = () ->
-    {
-      pane.getStepRefresh().run();
-      updateExplanationTree();
-    };
-    String stepName = unbbayes.util.ResourceController.newInstance()
-        .getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("hierarchyEdit");
-    HierarchyEdit folders = HierarchyEdit.between(net, before, stepName, null);
-    Map<Node, List<Object>> nodesAfter = nodeSettings();
-    nodesBefore.entrySet().removeIf(each -> each.getValue().equals(nodesAfter.get(each.getKey())));
-    nodesAfter.keySet().retainAll(nodesBefore.keySet());
-    if (folders == null && nodesBefore.isEmpty())
-    {
-      return;
-    }
-    pane.recordStep(new AbstractUndoableEdit()
-    {
-      private static final long serialVersionUID = 1L;
-
-      @Override
-      public void undo()
+      if (selectedNode == null)
       {
-        super.undo();
-        if (folders != null)
+        disableButtons();
+        String newNodeName = JOptionPane.showInternalInputDialog(this,"","Add Top Folder",JOptionPane.QUESTION_MESSAGE);
+        enableButtons();
+        if ((newNodeName != null)&&(!newNodeName.equals("")))
         {
-          folders.undo();
+          DefaultMutableTreeNode root = ((DefaultMutableTreeNode)model.getRoot());
+          insertNewNode(root,newNodeName);
         }
-        apply(nodesBefore);
-        refresh.run();
       }
-
-      @Override
-      public void redo()
+      else
       {
-        super.redo();
-        if (folders != null)
+        disableButtons();
+        String newNodeName = JOptionPane.showInternalInputDialog(this,"","Add Child Folder",JOptionPane.QUESTION_MESSAGE);
+        enableButtons();
+        if ((newNodeName != null)&&(!newNodeName.equals("")))
         {
-          folders.redo();
+          insertNewNode(selectedNode,newNodeName);
         }
-        apply(nodesAfter);
-        refresh.run();
       }
-
-      @Override
-      public String getPresentationName()
-      {
-        return stepName;
-      }
-    });
-  }
-  /** What the buttons here can change in each node: its full name and whether it is an explanation node. */
-  private Map<Node, List<Object>> nodeSettings()
-  {
-    Map<Node, List<Object>> settings = new IdentityHashMap<Node, List<Object>>();
-    for (Node node : net.getNodes())
-    {
-      settings.put(node, Arrays.<Object>asList(node.getDescription(), node.getInformationType()));
     }
-    return settings;
   }
-  private static void apply(Map<Node, List<Object>> settings)
-  {
-    settings.forEach((node, values) ->
-    {
-      node.setDescription((String)values.get(0));
-      node.setInformationType((Integer)values.get(1));
-    });
-  }
+
   private void disableButtons()
   {
     deleteButton.setEnabled(false);
