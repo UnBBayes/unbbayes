@@ -197,7 +197,7 @@ public class SaveAsFormatWindowTest {
 				dialogs.add("an unexpected dialog: " + (pane == null ? dialog : pane.getMessage()));
 				dialog.dispose(); // fails the test instead of leaving it open
 			} else {
-				System.out.println("ASKED " + pane.getMessage());dialogs.add(pane.getOptions().length == 3 ? "save over" : "replace");
+				dialogs.add(pane.getOptions().length == 3 ? "save over" : "replace");
 				pane.setValue(pane.getOptions()[pane.getOptions().length == 3 ? 1 : 0]); // Replace, or Save over it
 			}
 		}
