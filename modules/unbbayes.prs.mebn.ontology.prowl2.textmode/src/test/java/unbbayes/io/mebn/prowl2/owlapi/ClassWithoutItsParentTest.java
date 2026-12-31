@@ -51,6 +51,26 @@ public class ClassWithoutItsParentTest {
 		assertTrue(io.getLoadWarnings().get(0).getMessage().contains(": A1, A2."));
 	}
 
+	/** Two names of one individual are read as two entities, and a message names them, also through a third name (#4267). */
+	@Test(timeout = TIME_LIMIT)
+	public void severalNamesOfOneIndividual() throws Exception {
+		ObjectEntityContainer entities = open(individual("#North") + individual("#Nord") + individual("#Norte")
+				+ same("#North", "#Nord") + same("#Norte", "#Nord"));
+		assertNotNull(entities.getEntityInstanceByName("North"));
+		assertNotNull(entities.getEntityInstanceByName("Nord"));
+		assertEquals(Collections.singletonList(ReadingWarnings.SEVERAL_NAMES), codes());
+		assertTrue(io.getLoadWarnings().get(0).getMessage().contains(": Nord = Norte = North."));
+	}
+
+	private static String individual(String name) {
+		return "<Declaration><NamedIndividual IRI=\"" + name + "\"/></Declaration>\n<ClassAssertion><Class IRI=\"#Region\"/>"
+				+ "<NamedIndividual IRI=\"" + name + "\"/></ClassAssertion>\n";
+	}
+
+	private static String same(String one, String other) {
+		return "<SameIndividual><NamedIndividual IRI=\"" + one + "\"/><NamedIndividual IRI=\"" + other + "\"/></SameIndividual>\n";
+	}
+
 	/** The classes of PR-OWL 2 Decision describe nodes: they aren't types of the model. */
 	@Test(timeout = TIME_LIMIT)
 	public void theClassesOfDecisionsAreNotTypes() throws Exception {
