@@ -358,6 +358,7 @@ public class Resources extends ListResourceBundle {
 			{"lookConditions", "These conditions use it and need a look: {0}."},
 			{"someAndMore", "{0} and {1} more"},
 			{"undoBringsBack", "Undo brings everything back."},
+			{"repairUndo", "These formulas will be incomplete, and the model may not be saved\nuntil you change or delete them. Undo brings everything back."},
 			{"distribution", "Distribution"},
 			{"distributionOf", "Distribution of {0}"},
 			{"distributionApplied", "The distribution of {0} is in the model now."},

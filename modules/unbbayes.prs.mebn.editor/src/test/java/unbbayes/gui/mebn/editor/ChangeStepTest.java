@@ -366,6 +366,33 @@ public class ChangeStepTest {
 		assertEquals(after, content());
 	}
 
+	/** A question about formulas or arguments ends in Undo too, once. */
+	@Test
+	public void theQuestionAboutFormulasEndsInUndo() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		List<String> asked = new ArrayList<>();
+		editor.setConfirm(question -> {
+			asked.add(question);
+			return false;
+		});
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			on(() -> show(mfrag));
+			for (ResidentNode node : new ArrayList<>(mfrag.getResidentNodeList())) {
+				on(() -> editor.getModelTree().getCommands().delete(node));
+			}
+			for (OrdinaryVariable variable : new ArrayList<>(mfrag.getOrdinaryVariableList())) {
+				on(() -> editor.getModelTree().getCommands().delete(variable));
+			}
+		}
+		assertTrue(asked.stream().anyMatch(question -> question.contains("context nodes have")));
+		assertTrue(asked.stream().anyMatch(question -> question.contains("lose that argument")));
+		for (String question : asked) {
+			assertFalse(question, question.contains("Delete anyway?"));
+			assertTrue(question, question.indexOf("brings everything back.") >= 0);
+			assertEquals(question, question.indexOf("brings everything back."), question.lastIndexOf("brings everything back."));
+		}
+	}
+
 	@Test
 	public void anArcIsAStep() throws Exception {
 		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));

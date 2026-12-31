@@ -38,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.ResourceBundle;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Consumer;
@@ -3124,12 +3125,23 @@ public class MEBNEditor extends JPanel {
 		String formulas = FormulaQuestion.about(elements); // arcs aren't in formulas
 		// a plug-in's node always asks: it can't be put back, and the list of steps goes with it
 		Object plugin = elements.stream().filter(one -> one instanceof IPluginNode).findFirst().orElse(null);
+		if (plugin == null && formulas != null) {
+			formulas = withUndo(formulas);
+		}
 		if (lost == null && plugin == null) {
 			return formulas;
 		}
-		String end = plugin == null ? words.get("undoBringsBack")
-				: words.get("cantUndoPlugin", Part.label((Node) plugin, words));
-		return opening + (lost == null ? "" : "\n" + lost) + "\n" + end + (formulas == null ? "" : "\n\n" + formulas);
+		// with formulas, their part ends the question, and says that Undo brings everything back
+		String end = plugin != null ? "\n" + words.get("cantUndoPlugin", Part.label((Node) plugin, words))
+				: formulas == null ? "\n" + words.get("undoBringsBack") : "";
+		return opening + (lost == null ? "" : "\n" + lost) + end + (formulas == null ? "" : "\n\n" + formulas);
+	}
+
+	/** @return the question about formulas and arguments, ending in what is true here: <i>Undo</i> brings everything back */
+	private String withUndo(String question) {
+		ResourceBundle shared = ResourceController.newInstance().getBundle(unbbayes.gui.mebn.resources.Resources.class.getName());
+		return question.replace(shared.getString("deleteAndShorten"), words.get("undoBringsBack"))
+				.replace(shared.getString("deleteAndRepair"), words.get("repairUndo"));
 	}
 
 	/**

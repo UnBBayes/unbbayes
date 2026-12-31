@@ -358,6 +358,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"lookConditions", "Estas condi\u00e7\u00f5es usam o n\u00f3 e precisam ser conferidas: {0}."},
 			{"someAndMore", "{0} e mais {1}"},
 			{"undoBringsBack", "Desfazer traz tudo de volta."},
+			{"repairUndo", "Estas f\u00f3rmulas ficar\u00e3o incompletas, e talvez n\u00e3o seja poss\u00edvel salvar o modelo\nat\u00e9 que voc\u00ea as altere ou exclua. Desfazer traz tudo de volta."},
 			{"distribution", "Distribui\u00e7\u00e3o"},
 			{"distributionOf", "Distribui\u00e7\u00e3o de {0}"},
 			{"distributionApplied", "A distribui\u00e7\u00e3o de {0} agora est\u00e1 no modelo."},
