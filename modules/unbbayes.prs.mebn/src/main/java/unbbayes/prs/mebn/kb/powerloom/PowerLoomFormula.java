@@ -231,7 +231,7 @@ class PowerLoomFormula {
 		for (int i = instances.size() - 1; i >= 0; i--) {
 			OVInstance instance = instances.get(i);
 			if (instance != null) {
-				values = new Values(instance.getOv(), PowerLoomNames.symbol(instance.getEntity().getInstanceName()), values);
+				values = new Values(instance.getOv(), PowerLoomNames.value(instance.getEntity().getInstanceName()), values);
 			}
 		}
 		return values;
@@ -412,7 +412,7 @@ class PowerLoomFormula {
 		case OVARIABLE:
 			return value(operand.getVariable(), values);
 		case ENTITY:
-			return PowerLoomNames.symbol(operand.getEntity().getName());
+			return PowerLoomNames.value(operand.getEntity().getName());
 		case NODE:
 			ResidentNodePointer node = (ResidentNodePointer) operand.getNodeVariable();
 			StringBuilder call = new StringBuilder("(").append(PowerLoomNames.symbol(node.getResidentNode().getName()));

@@ -1,5 +1,12 @@
 package unbbayes.prs.mebn.kb.powerloom;
 
+import java.util.Collections;
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.EnumSubType;
+import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -110,10 +117,12 @@ public class PowerLoomKBNameEscapingTest {
 		assertEquals("false", otherValue.getState().getName());
 	}
 
-	/** PowerLoom makes Concept of Class and doesn't find Null again: an observation was lost without a word (#5064). */
+	/** PowerLoom makes Concept of Class, or takes a module of its own for the name: an observation was lost without a word (#5064). */
 	@Test
-	public void classAndNullAsInstancesAndStates() throws Exception {
-		for (String name : new String[] { "Class", "class", "Null" }) {
+	public void namesPowerLoomWouldLoseAsInstancesAndStates() throws Exception {
+		for (String name : new String[] { "Class", "class", "Null", "Common-Lisp", "Cyc-Frame-Ontology", "IDL-Theory",
+				"IDL-User-Theory", "KIF-Frame-Ontology", "Logic", "Loom-API", "PL-Anonymous", "PL-Kernel-KB", "PL-User", "PLI",
+				"Root-Module", "stella" }) {
 			setUp();
 			ResidentNode rnx = addNonBooleanResident("rn x", name);
 			insertWithItsState(rnx, name);
@@ -122,6 +131,64 @@ public class PowerLoomKBNameEscapingTest {
 			assertTrue(name + " in " + listed, listed.get(0).equalsIgnoreCase(name));
 			assertTrue(name, kb.existEntity(name));
 			assertReadBack(rnx, name);
+		}
+	}
+
+	/** A condition of a context node writes the name as the finding does (#5064). */
+	@Test
+	public void aConditionOnSuchAStateOrInstanceHolds() throws Exception {
+		for (String name : new String[] { "Class", "Null", "stella" }) {
+			setUp();
+			ResidentNode rnx = addNonBooleanResident("rn x", name);
+			insertWithItsState(rnx, name);
+			ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+			MFrag mFrag = rnx.getMFrag();
+			OrdinaryVariable ov = new OrdinaryVariable("t", myType.getType(), mFrag);
+			mFrag.addOrdinaryVariable(ov);
+			ContextNode context = new ContextNode("cx", mFrag);
+			NodeFormulaTree equals = new NodeFormulaTree("=", EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO,
+					new BuiltInRVEqualTo());
+			ResidentNodePointer pointer = new ResidentNodePointer(rnx, context);
+			pointer.addOrdinaryVariable(ov, 0);
+			NodeFormulaTree call = new NodeFormulaTree("rn x", EnumType.OPERAND, EnumSubType.NODE, pointer);
+			NodeFormulaTree state = new NodeFormulaTree(name, EnumType.OPERAND, EnumSubType.ENTITY,
+					mebn.getCategoricalStatesEntityContainer().getCategoricalState(name));
+			equals.addChild(call);
+			equals.addChild(state);
+			context.setFormulaTree(equals);
+			OVInstance bound = OVInstance.getInstance(ov,
+					LiteralEntityInstance.getInstance(name, myType.getType()));
+			assertEquals(name, Boolean.TRUE, kb.evaluateContextNodeFormula(context, Collections.singletonList(bound)));
+		}
+	}
+
+	/** A file saved before has a bare Null, and the name an instance that the model doesn't hold: the file gives it. */
+	@Test
+	public void aFileSavedBeforeGivesTheNameOfItsInstance() throws Exception {
+		for (String[] saved : new String[][] { { "Class", "CONCEPT" }, { "Null", "NULL" } }) {
+			setUp();
+			ResidentNode rnx = addNonBooleanResident("rn x", "high");
+			ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+			ObjectEntityInstance instance = insertInstance(myType, saved[0]);
+			kb.insertRandomVariableFinding(new RandomVariableFinding(rnx, new ObjectEntityInstance[] { instance },
+					mebn.getCategoricalStatesEntityContainer().getCategoricalState("high"), mebn));
+			File file = File.createTempFile("old", ".plm");
+			file.deleteOnExit();
+			kb.saveFindings(mebn, file);
+			String now = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+			String old = now.replaceAll("~U00[0-9A-F]{2}~" + saved[0].substring(1).toUpperCase(), saved[1]);
+			assertTrue(now, !old.equals(now));
+			Files.write(file.toPath(), old.getBytes(StandardCharsets.ISO_8859_1));
+			mebn.getObjectEntityContainer().removeEntityInstance(instance);
+
+			kb = PowerLoomKB.getNewInstanceKB();
+			kb.createGenerativeKnowledgeBase(mebn);
+			kb.loadModule(file, true);
+
+			assertTrue(saved[0], kb.existEntity(saved[0]));
+			List<String> listed = kb.getEntityByType("my type_label");
+			assertEquals(saved[0] + " in " + listed, 1, listed.size());
+			assertTrue(saved[0] + " in " + listed, listed.get(0).equalsIgnoreCase(saved[0]));
 		}
 	}
 

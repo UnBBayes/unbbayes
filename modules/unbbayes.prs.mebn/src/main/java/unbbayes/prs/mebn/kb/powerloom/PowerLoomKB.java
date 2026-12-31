@@ -311,16 +311,16 @@ public class PowerLoomKB implements KnowledgeBase {
 		return spellings;
 	}
 
-	/** @return whether the model has a state or an instance called Class, and none called Concept */
+	/** @return whether the model or a loaded file has the name Class, and neither has the name Concept */
 	private boolean conceptIsClass() {
 		MultiEntityBayesianNetwork mebn = getMEBN();
-		if (mebn == null) {
-			return false;
-		}
 		Set<String> names = new HashSet<String>();
-		mebn.getObjectEntityContainer().getListEntityInstances().forEach(one -> names.add(one.getName().toUpperCase(Locale.ROOT)));
-		mebn.getCategoricalStatesEntityContainer().getListEntity()
-				.forEach(one -> names.add(one.getName().toUpperCase(Locale.ROOT)));
+		spellings.keySet().forEach(name -> names.add(name.toUpperCase(Locale.ROOT)));
+		if (mebn != null) {
+			mebn.getObjectEntityContainer().getListEntityInstances().forEach(one -> names.add(one.getName().toUpperCase(Locale.ROOT)));
+			mebn.getCategoricalStatesEntityContainer().getListEntity()
+					.forEach(one -> names.add(one.getName().toUpperCase(Locale.ROOT)));
+		}
 		return names.contains("CLASS") && !names.contains("CONCEPT");
 	}
 
