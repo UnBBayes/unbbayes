@@ -270,8 +270,17 @@ final class RunningView extends JPanel {
 		showCurrent();
 	}
 
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (rows != null && !rows.isEmpty()) {
+			showCurrent(); // the theme changed
+		}
+	}
+
 	private void showCurrent() {
 		CanvasPalette palette = CanvasPalette.current();
+		title.setForeground(palette.text());
 		boolean failed = failure != null;
 		long elapsed = clock.getAsLong() - since;
 		for (int i = 0; i < rows.size(); i++) {
