@@ -57,6 +57,20 @@ public final class RemovedObservations {
 		}
 	}
 
+	/** The individuals that the user deleted, by identity, so that one that Undo brings back can be told from them (#5018). */
+	private final transient Set<ObjectEntityInstance> removedIndividuals = Collections
+			.newSetFromMap(new IdentityHashMap<ObjectEntityInstance, Boolean>());
+
+	/** Records an individual that the user deletes, for a knowledge base that would read it again from its own file. */
+	public void record(ObjectEntityInstance individual) {
+		removedIndividuals.add(individual);
+	}
+
+	/** @return the individuals that the user deleted; one of them may be in the model again */
+	public Set<ObjectEntityInstance> getIndividuals() {
+		return Collections.unmodifiableSet(removedIndividuals);
+	}
+
 	/** Ontologies are told apart by identity, because one is equal to one of its name. */
 	private final transient List<InOntology> ontologies = new ArrayList<InOntology>();
 

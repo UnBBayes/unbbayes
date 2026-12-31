@@ -1238,6 +1238,7 @@ public class ModelController {
 	 * @see #removeOrderableEntityInstance(ObjectEntityInstanceOrdereable)
 	 */
 	public void removeEntityInstance(ObjectEntityInstance instance) {
+		RemovedObservations.of(model).record(instance); // a Clear doesn't come here, so it deletes nothing from an ontology
 		model.getObjectEntityContainer().removeEntityInstance(instance);
 		model.getNamesUsed().remove(instance.getName());
 	}
