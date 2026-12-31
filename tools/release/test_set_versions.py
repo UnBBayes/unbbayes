@@ -868,6 +868,14 @@ class ShippedNotesTest(unittest.TestCase):
         self.assertEqual([], self.missing({"unbbayes.prs.sbn.plugin": "0.2.0"},
                                           [("v4.49.0", "unbbayes.prs.sbn.plugin-0.1.3-dist.zip")]))
 
+    def test_the_model_editor_has_mebns_notes(self):
+        mebn, editor = self.root / "modules" / "unbbayes.prs.mebn", self.root / "modules" / "unbbayes.prs.mebn.editor"
+        for folder, artifact in ((mebn, "unbbayes.prs.mebn"), (editor, "unbbayes.prs.mebn.editor")):
+            folder.mkdir()
+            (folder / "pom.xml").write_text(f"<project><artifactId>{artifact}</artifactId><version>2.0.0</version></project>\n")
+        (mebn / "RELEASE.txt").write_bytes(b"UNBBAYES PLUGIN - MEBN VERSION 2.0.0\r\n----\r\n")
+        self.assertEqual([], self.missing({"unbbayes.prs.mebn.editor": "2.0.0"}, []))
+
     def test_current_version_without_a_section_fails(self):
         self.assertEqual([("modules/unbbayes.prs.sbn", "unbbayes.prs.sbn.plugin", "0.2.1", "current")],
                          self.missing({"unbbayes.prs.sbn.plugin": "0.2.1"}, []))

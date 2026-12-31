@@ -14,7 +14,6 @@ unbbayes.prs.bn.incrementalJT	Incremental Junction Tree
 unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm	Junction Tree LPE
 unbbayes.prs.bn.inference.extension.NoisyMax	Noisy MAX
 unbbayes.prs.mebn	MEBN
-unbbayes.prs.mebn.editor	MEBN editor
 unbbayes.prs.mebn.ontology.prowl2.textmode	PR-OWL 2 TextMode
 unbbayes.prs.mebn.simulation.sampling.GibbsSampling	MEBN Gibbs Sampling
 unbbayes.prs.mebn.ssbn.noisymax	MEBN Noisy MAX

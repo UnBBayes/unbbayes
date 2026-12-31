@@ -617,10 +617,18 @@ def lines_left_of(root, ref, path, version):
             if line in now and line not in others and not re.fullmatch(r"\s*|-+|[A-Z][A-Z ()/]*|Number\tRequest.*", line)]
 
 
+#: a module whose notes are another's, because its jar is in that one's ZIP and it has that one's number (#2967)
+_NOTES_OF = {"modules/unbbayes.prs.mebn.editor": "modules/unbbayes.prs.mebn"}
+
+
 def _notes_for(root, folder):
     """The RELEASE.txt of the module in ``folder``: its own, or the nearest one above it inside the module
-    (``modules/unbbayes.prs.sbn/RELEASE.txt`` for ``modules/unbbayes.prs.sbn/plugin``), never the core's; or None."""
+    (``modules/unbbayes.prs.sbn/RELEASE.txt`` for ``modules/unbbayes.prs.sbn/plugin``), never the core's; or None.
+    A module of ``_NOTES_OF`` has the other module's."""
     folder = Path(folder)
+    for module, other in _NOTES_OF.items():
+        if folder == Path(root) / module:
+            folder = Path(root) / other
     while True:
         if (folder / "RELEASE.txt").is_file():
             return folder / "RELEASE.txt"
