@@ -4467,13 +4467,13 @@ public class OWLAPICompatiblePROWL2IO
 		if (!deleted.isEmpty()) {
 			OWLEntityRemover remover = new OWLEntityRemover(Collections.singleton(ontology));
 			deleted.forEach(iri -> {
-				OWLNamedIndividual gone = manager.getOWLDataFactory().getOWLNamedIndividual(iri);
-				// kept in case the user brings the individual back
+				manager.getOWLDataFactory().getOWLNamedIndividual(iri).accept(remover);
+				// exactly what goes, annotations too, kept in case the user brings the individual back
 				DELETED.computeIfAbsent(manager, o -> new HashMap<IRI, Set<OWLAxiom>>()).put(iri,
-						ontology.referencingAxioms(gone, Imports.EXCLUDED).collect(Collectors.toSet()));
-				gone.accept(remover);
+						remover.getChanges().stream().map(change -> change.getAxiom()).collect(Collectors.toSet()));
+				manager.applyChanges(remover.getChanges());
+				remover.reset();
 			});
-			manager.applyChanges(remover.getChanges());
 		}
 		Map<IRI, IRI> moves = new LinkedHashMap<IRI, IRI>();
 		Map<String, String> newNames = new HashMap<String, String>(); // by the old name in upper case
@@ -4523,11 +4523,17 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		Map<Object, IRI> iriMap = ((IRIAwareMultiEntityBayesianNetwork) mebn).getIriMap();
 		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		RemovedObservations changes = RemovedObservations.of(mebn);
 		for (Iterator<Map.Entry<IRI, Set<OWLAxiom>>> it = kept.entrySet().iterator(); it.hasNext();) {
 			Map.Entry<IRI, Set<OWLAxiom>> entry = it.next();
 			String name = this.extractName(manager.getOWLDataFactory().getOWLNamedIndividual(entry.getKey()));
 			for (ObjectEntityInstance instance : present) {
-				if (!RemovedObservations.of(mebn).isNew(instance) && instance.getName().equals(name) && (iriMap.get(instance) == null || iriMap.get(instance).equals(entry.getKey()))) {
+				IRI address = iriMap.get(instance);
+				// the very one that was deleted, under any name, or else the copy of it that Undo makes
+				boolean back = changes.getIndividuals().contains(instance) ? entry.getKey().equals(address)
+						: !changes.isNew(instance) && instance.getName().equals(name)
+								&& (address == null || address.equals(entry.getKey()));
+				if (back) {
 					manager.addAxioms(ontology, entry.getValue());
 					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, instance, entry.getKey());
 					it.remove();

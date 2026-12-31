@@ -33,6 +33,7 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.KeptModel;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -156,6 +157,31 @@ public class IndividualsKeptTest {
 		lost.removeAll(got);
 		got.removeAll(facts);
 		assertEquals("", (lost + " " + got).replaceAll("http[^#]*#", "").replace("[] []", ""));
+	}
+
+	/** Undo of a delete brings back the facts, also for an individual renamed before it, and what is noted on it (#5107). */
+	@Test
+	public void undoOfADeleteBringsBackWhatTheOntologySaid() throws Exception {
+		String answer = ask();
+		OWLDataFactory data = knowledgeBase().getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager()
+				.getOWLDataFactory();
+		OWLOntology ontology = knowledgeBase().getDefaultOWLReasoner().getRootOntology();
+		IRI report = ontology.individualsInSignature().map(one -> one.getIRI())
+				.filter(iri -> iri.toString().endsWith("#Rpt1")).findFirst().get();
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				data.getOWLAnnotationAssertionAxiom(report, data.getOWLAnnotation(data.getRDFSComment(), data.getOWLLiteral("kept-note-5107"))));
+
+		rename("Rpt1", "Rpt1b");
+		KeptModel before = KeptModel.of(model);
+		new ModelController(model).removeEntityInstance(individual("Rpt1b"));
+		ask();
+		before.restore();
+
+		assertEquals(answer, ask());
+		saveAndOpen();
+		assertEquals("saved and opened", answer, ask());
+		assertTrue(new String(Files.readAllBytes(new File(ubf.getParentFile(), "VehicleIdentification.owl").toPath()),
+				StandardCharsets.UTF_8).contains("kept-note-5107"));
 	}
 
 	/** An individual that the user adds under a deleted one's name is a new one, with none of its facts (#5107). */
