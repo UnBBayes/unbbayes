@@ -233,13 +233,14 @@ public class LearnStep implements LearningStep {
 	}
 
 	/**
-	 * After a run that ended, the choices come back: the data or a choice may have changed, and it can be learned again.
+	 * A run that learned something stays, so going back from <i>Review</i> loses nothing. After any other run that ended,
+	 * or once the data or the variables changed, the choices come back.
 	 */
 	@Override
 	public void shown() {
 		if (view == null) {
 			reload();
-		} else if (!view.isRunning()) {
+		} else if (!view.isRunning() && result() == null) {
 			showChoices();
 		}
 	}
