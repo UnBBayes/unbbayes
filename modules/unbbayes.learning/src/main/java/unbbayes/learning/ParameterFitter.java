@@ -699,7 +699,8 @@ public class ParameterFitter {
 		/**
 		 * Sets the table EM starts from. A column with complete rows gets their estimate; a
 		 * column without (always so when a family member has no column, i.e. a hidden parent)
-		 * keeps the network's current numbers, so EM can tell the hidden parent's states apart. If
+		 * keeps the network's current numbers, so EM can tell the hidden parent's states apart, or
+		 * starts even where those are all zeros. If
 		 * the family has a hidden member and all its current columns are equal (a uniform table,
 		 * say), EM could not break that symmetry, so the columns are moved apart by a small
 		 * deterministic amount.
@@ -714,8 +715,13 @@ public class ParameterFitter {
 					cases += complete[start + k];
 				}
 				if (cases == 0) {
+					double kept = 0;
 					for (int k = 0; k < states; k++) {
-						table.setValue(start + k, current[start + k]);
+						kept += current[start + k];
+					}
+					// a column of zeros is no table yet, as in a newly learned network: it starts even (#4639)
+					for (int k = 0; k < states; k++) {
+						table.setValue(start + k, kept == 0 ? 1f / states : current[start + k]);
 					}
 				}
 			}
