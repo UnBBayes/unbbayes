@@ -104,7 +104,7 @@ public final class LearningDataReader {
 	 * @throws IOException if the file can't be read
 	 */
 	public char findSeparator() throws IOException {
-		return separator != null ? separator : decideSeparator(firstLine(text()));
+		return separator != null ? separator : decideSeparator(firstLines(text()));
 	}
 
 	/** @return whether the first row has the names */
@@ -121,7 +121,7 @@ public final class LearningDataReader {
 	 */
 	public LearningData read() throws IOException {
 		String text = text();
-		char by = separator != null ? separator : decideSeparator(firstLine(text));
+		char by = separator != null ? separator : decideSeparator(firstLines(text));
 		List<Row> rows = by == ' ' ? splitAtBlanks(text) : splitAt(text, by);
 		if (rows.isEmpty()) {
 			throw new LearningDataException(Kind.EMPTY, 0, 0, 0, "", "The file is empty");
@@ -141,16 +141,19 @@ public final class LearningDataReader {
 
 	/**
 	 * A comma, else a semicolon, as spreadsheets write in some languages, else any blanks. A semicolon after a {@code %}
-	 * in a row with blanks is in a comment of a file separated by blanks.
+	 * in a row with blanks is in a comment of a file separated by blanks, unless the next row has one too, as after a name
+	 * such as {@code rate (%)}.
 	 */
-	private static char decideSeparator(String first) {
+	private static char decideSeparator(List<String> lines) {
+		String first = lines.isEmpty() ? "" : lines.get(0);
 		if (first.indexOf(',') >= 0) {
 			return ',';
 		}
 		int comment = first.indexOf('%');
 		boolean noBlanks = first.trim().split("\\s+").length == 1;
-		return first.indexOf(';') >= 0 && (noBlanks || comment < 0 || first.substring(0, comment).indexOf(';') >= 0) ? ';'
-				: ' ';
+		boolean asNext = lines.size() > 1 && lines.get(1).indexOf(';') >= 0;
+		return first.indexOf(';') >= 0
+				&& (noBlanks || asNext || comment < 0 || first.substring(0, comment).indexOf(';') >= 0) ? ';' : ' ';
 	}
 
 	/** One row of the file, with the line where it starts. */
@@ -164,13 +167,18 @@ public final class LearningDataReader {
 		}
 	}
 
-	private static String firstLine(String text) {
+	/** @return the first two lines that have something and aren't comments */
+	private static List<String> firstLines(String text) {
+		List<String> lines = new ArrayList<String>();
 		for (String line : text.split("\r\n|\r|\n", -1)) {
 			if (!line.trim().isEmpty() && !line.trim().startsWith("%")) {
-				return line;
+				lines.add(line);
+				if (lines.size() == 2) {
+					break;
+				}
 			}
 		}
-		return "";
+		return lines;
 	}
 
 	private static List<Row> splitAtBlanks(String text) {

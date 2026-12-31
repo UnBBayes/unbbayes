@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.text.MessageFormat;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -22,6 +23,7 @@ import unbbayes.io.BaseIO;
 import unbbayes.learning.gui.page.DataStep;
 import unbbayes.learning.gui.page.LearningPage;
 import unbbayes.learning.gui.page.PageResources;
+import unbbayes.learning.gui.page.VariablesStep;
 import unbbayes.learning.gui.page.StartTask;
 import unbbayes.prs.Graph;
 import unbbayes.util.extension.UnBBayesModule;
@@ -98,8 +100,9 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 	/** Starts <i>Learn a network</i> with a data file. */
 	public void open(File data) {
 		fileName = data.getName();
+		DataStep read = new DataStep(words, data, this::chooseData);
 		page.start(words.getString("learnNetworkTitle"),
-				Collections.singletonList(new DataStep(words, data, this::chooseData)), data.getName());
+				Arrays.asList(read, new VariablesStep(words, read::data, read::request)), data.getName());
 	}
 
 	@Override

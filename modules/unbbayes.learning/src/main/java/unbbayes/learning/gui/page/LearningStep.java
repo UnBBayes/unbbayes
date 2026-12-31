@@ -24,7 +24,6 @@ public interface LearningStep {
 		return null;
 	}
 
-	/** @param changed to run when {@link #line()} or {@link #problem()} changed */
 	/** @return what the status line says while this step shows and has no problem, or null for <i>Ready.</i> */
 	default String status() {
 		return null;
@@ -35,6 +34,7 @@ public interface LearningStep {
 		return false;
 	}
 
+	/** @param changed to run when {@link #line()} or {@link #problem()} changed */
 	default void onChange(Runnable changed) {
 	}
 }

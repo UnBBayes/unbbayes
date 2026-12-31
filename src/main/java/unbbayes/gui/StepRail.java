@@ -355,7 +355,7 @@ public class StepRail extends JPanel {
 			mark(g, p, state, middle);
 			Font nameFont = font(state == State.CURRENT ? Font.BOLD : Font.PLAIN, 0.5f);
 			Font lineFont = font(Font.PLAIN, -2f);
-			int left = scaled(52), room = getWidth() - left - scaled(10);
+			int left = scaled(52), room = getWidth() - left - scaled(16); // within the card, not at its edge
 			g.setFont(nameFont);
 			g.setColor(state == State.NOT_YET ? p.mutedText() : p.text());
 			FontMetrics nameMetrics = g.getFontMetrics(), lineMetrics = g.getFontMetrics(lineFont);
