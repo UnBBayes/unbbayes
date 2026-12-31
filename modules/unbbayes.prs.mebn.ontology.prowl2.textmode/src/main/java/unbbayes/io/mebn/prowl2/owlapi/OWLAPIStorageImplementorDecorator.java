@@ -155,11 +155,11 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	}
 
 	/**
-	 * Generates a new OWL Reasoner (Hermit) using the ontology and configuration.
+	 * Generates a new OWL reasoner with {@link #getReasonerFactory()}, by default the structural one.
 	 * This method is called in {@link #setAdaptee(OWLOntology)} when the adaptee changes.
 	 * @param ontology
 	 * @param configuration
-	 * @return a new instance of Hermit OWLReasoner
+	 * @return a new reasoner, or null if there is none
 	 * 
 	 */
 	protected OWLReasoner generateReasoner(OWLOntology ontology, OWLReasonerConfiguration configuration) {
