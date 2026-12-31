@@ -159,15 +159,15 @@ Opinions of Alarm:
   Intruder = absent   off 0.6667 on 0.1111 uncertainty 0.2222
   Intruder = present  off 0.2000 on 0.4000 uncertainty 0.4000
 After Compile:
-  Intruder  absent        56.01 %
-  Intruder  present       25.87 %
-  Intruder  uncertainty   18.12 %
-  Alarm     off           55.08 %
-  Alarm     on            31.19 %
-  Alarm     uncertainty   13.73 %
-  Dog       quiet         39.01 %
-  Dog       barks         45.97 %
-  Dog       uncertainty   15.03 %
+  Intruder  absent        58.04 %
+  Intruder  present       27.75 %
+  Intruder  uncertainty   14.21 %
+  Alarm     off           55.46 %
+  Alarm     on            28.36 %
+  Alarm     uncertainty   16.19 %
+  Dog       quiet         43.72 %
+  Dog       barks         42.34 %
+  Dog       uncertainty   13.93 %
 Given Alarm = on, average of 10000 runs, to the nearest 5 %:
   Intruder  absent        20 %
   Intruder  present       35 %
