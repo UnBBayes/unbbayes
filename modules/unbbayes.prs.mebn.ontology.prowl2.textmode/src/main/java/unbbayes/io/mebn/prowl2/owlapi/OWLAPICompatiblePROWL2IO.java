@@ -143,6 +143,7 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.CategoricalStatesEntityContainer;
 import unbbayes.util.ResourceController;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.ConditionResources;
 import java.text.MessageFormat;
@@ -4390,10 +4391,8 @@ public class OWLAPICompatiblePROWL2IO
 		Map<Object, IRI> iriMap = ((IRIAwareMultiEntityBayesianNetwork) mebn).getIriMap();
 
 		Set<ObjectEntityInstance> present = Collections.newSetFromMap(new IdentityHashMap<ObjectEntityInstance, Boolean>());
-		Set<String> names = new HashSet<String>();
 		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
 			present.addAll(entity.getInstanceList());
-			entity.getInstanceList().forEach(instance -> names.add(instance.getName().toLowerCase()));
 		}
 
 		Map<ObjectEntityInstance, IRI> renamed = new IdentityHashMap<ObjectEntityInstance, IRI>();
@@ -4412,7 +4411,7 @@ public class OWLAPICompatiblePROWL2IO
 						&& ontology.containsIndividualInSignature(sibling(entry.getValue(), instance.getName()), Imports.INCLUDED))) {
 					renamed.put(instance, entry.getValue());
 				}
-			} else if (removed.contains(instance) && !names.contains(oldName.toLowerCase())) {
+			} else if (removed.contains(instance) && !isStillThere(oldName, entry.getValue(), present, iriMap)) {
 				deleted.add(entry.getValue());
 			}
 		}
@@ -4445,6 +4444,7 @@ public class OWLAPICompatiblePROWL2IO
 					entry.getKey().getName());
 		}
 		moveGroups(ontology, renamed.values(), newNames, moves);
+		followStates(mebn, deleted, moves);
 
 		// by way of names of their own, so that two individuals can trade names
 		OWLEntityRenamer renamer = new OWLEntityRenamer(manager, Collections.singleton(ontology));
@@ -4472,6 +4472,41 @@ public class OWLAPICompatiblePROWL2IO
 		}
 	}
 
+	/** @return whether an individual of the model has the name and no other address: <i>Undo</i> brings back a copy */
+	private static boolean isStillThere(String name, IRI iri, Set<ObjectEntityInstance> present, Map<Object, IRI> iriMap) {
+		return present.stream().anyMatch(other -> other.getName().equalsIgnoreCase(name)
+				&& (iriMap.get(other) == null || iriMap.get(other).equals(iri)));
+	}
+
+	/**
+	 * The model has a categorical state of each individual that it loaded, which would write a deleted one, or the old name of a
+	 * renamed one, again. A state that a node has as a value stays, because the node still needs it.
+	 */
+	private static void followStates(MultiEntityBayesianNetwork mebn, Set<IRI> deleted, Map<IRI, IRI> moves) {
+		Set<Object> values = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		mebn.getDomainMFragList().forEach(mfrag -> mfrag.getResidentNodeList()
+				.forEach(node -> node.getPossibleValueLinkList().forEach(value -> values.add(value.getState()))));
+		CategoricalStatesEntityContainer states = mebn.getCategoricalStatesEntityContainer();
+		Map<CategoricalStateEntity, IRI> gone = new IdentityHashMap<CategoricalStateEntity, IRI>();
+		for (CategoricalStateEntity state : states.getListEntity()) {
+			IRI iri = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, state);
+			if (iri != null && !values.contains(state) && (deleted.contains(iri) || moves.containsKey(iri))) {
+				gone.put(state, iri);
+			}
+		}
+		gone.keySet().forEach(states::removeEntity); // all first, so that two can trade names
+		gone.forEach((state, iri) -> {
+			IRI wanted = moves.get(iri);
+			if (wanted != null) {
+				CategoricalStateEntity renamed = states
+						.createCategoricalEntity(wanted.toString().substring(sibling(wanted, "").toString().length()));
+				renamed.setDescription(state.getDescription());
+				renamed.setLabel(state.getLabel());
+				IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, renamed, wanted);
+			}
+		});
+	}
+
 	/**
 	 * A group of an observation with more than two parts is an individual whose name is made of theirs, such as
 	 * FINDING_MTI_Rpt1_T0_Slow. Adds to the moves the groups that name a renamed individual and are tied to it.
@@ -4483,7 +4518,7 @@ public class OWLAPICompatiblePROWL2IO
 		// the longest first, and all at once, so that names that are traded are not replaced twice
 		String any = newNames.keySet().stream().sorted(Comparator.comparing(String::length).reversed()).map(Pattern::quote)
 				.collect(Collectors.joining("|"));
-		Pattern part = Pattern.compile("(?<=_)(" + any + ")(?=_)", Pattern.CASE_INSENSITIVE);
+		Pattern part = Pattern.compile("(?<=_)(" + any + ")(?=_|$)", Pattern.CASE_INSENSITIVE);
 		for (IRI iri : renamed) {
 			OWLNamedIndividual individual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(iri);
 			ontology.referencingAxioms(individual).filter(axiom -> axiom instanceof OWLObjectPropertyAssertionAxiom)

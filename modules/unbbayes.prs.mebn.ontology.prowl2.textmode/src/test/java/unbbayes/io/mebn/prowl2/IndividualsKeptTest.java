@@ -131,6 +131,20 @@ public class IndividualsKeptTest {
 		assertArrayEquals(before, Files.readAllBytes(new File(ubf.getParentFile(), "VehicleIdentification.owl").toPath()));
 	}
 
+	@Test
+	public void theNameOfADeletedIndividualCanBeGivenToAnother() throws Exception {
+		Set<String> expected = individuals();
+		expected.remove("Region: Rgn2");
+
+		new ModelController(model).removeEntityInstance(individual("Rgn2"));
+		rename("Rgn1", "Rgn2");
+		saveAndOpen();
+
+		expected.remove("Region: Rgn1");
+		expected.add("Region: Rgn2");
+		assertEquals(expected, individuals());
+	}
+
 	/** Renaming an entity, an MFrag and a node is there after opening, too. */
 	@Test
 	public void renamedPartsOfTheModelStayRenamed() throws Exception {
@@ -195,7 +209,7 @@ public class IndividualsKeptTest {
 
 	private static Set<String> renamed(Set<String> before) {
 		Set<String> after = new TreeSet<>();
-		before.forEach(text -> after.add(text.replaceAll("\\bRpt1\\b", "Rpt1b")));
+		before.forEach(text -> after.add(text.replaceAll("(?<=[ _])Rpt1(?=_|$)", "Rpt1b")));
 		return after;
 	}
 
@@ -212,10 +226,10 @@ public class IndividualsKeptTest {
 	private Set<String> individuals() {
 		Set<String> names = new TreeSet<>();
 		for (ObjectEntity entity : model.getObjectEntityContainer().getListEntity()) {
-			if (entity.getName().equals("Thing")) {
-				continue; // the model's own parts, such as the tables of its nodes
-			}
 			for (ObjectEntityInstance instance : entity.getInstanceList()) {
+				if (instance.getName().matches("CX\\d+_\\d+_inner.*|.*_Table")) {
+					continue; // parts of the model, which the writer names anew
+				}
 				names.add(entity.getName() + ": " + instance.getName());
 			}
 		}
