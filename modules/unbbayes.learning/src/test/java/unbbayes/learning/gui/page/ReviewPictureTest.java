@@ -1,19 +1,20 @@
 package unbbayes.learning.gui.page;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import java.awt.Graphics2D;
+import java.awt.event.ComponentEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
-import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 
 import org.junit.Test;
@@ -38,21 +39,37 @@ public class ReviewPictureTest {
 		});
 	}
 
-	/** A picture for the designer, only where a folder for it is named. */
-	private void paint() {
-		String folder = System.getProperty("learning.pictures");
-		if (folder == null) {
-			return;
-		}
+	/** @return the pixels of a canvas with arcs a to b and b to c */
+	private int[] painted(List<String> labels, boolean dashed) throws Exception {
 		BufferedImage image = new BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB);
-		Graphics2D g = image.createGraphics();
-		picture.printAll(g);
-		g.dispose();
-		try {
-			ImageIO.write(image, "png", new File(folder, "review-canvas.png"));
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
-		}
+		SwingUtilities.invokeAndWait(() -> {
+			ReviewPicture drawn = new ReviewPicture(() -> {
+			});
+			drawn.setSize(600, 400);
+			drawn.show(Arrays.asList("a", "b", "c"),
+					Arrays.asList(new String[] { "a", "b" }, new String[] { "b", "c" }), labels,
+					Arrays.asList(false, dashed), Arrays.asList("first", "second"));
+			Graphics2D g = image.createGraphics();
+			drawn.printAll(g);
+			g.dispose();
+		});
+		return image.getRGB(0, 0, 600, 400, null, 0, 600);
+	}
+
+	@Test
+	public void theSharesAndTheDashesAreDrawn() throws Exception {
+		List<String> shares = Arrays.asList("73%", "100%");
+		int[] both = painted(shares, true);
+		assertFalse("no dashed line", Arrays.equals(both, painted(shares, false)));
+		assertFalse("no shares", Arrays.equals(both, painted(Arrays.asList("", ""), true)));
+	}
+
+	@Test
+	public void aVeryLongNameIsCutInTheNode() throws Exception {
+		String name = String.join("", Collections.nCopies(100, "long name "));
+		SwingUtilities.invokeAndWait(() -> picture.show(Arrays.asList(name), new ArrayList<String[]>(),
+				new ArrayList<String>(), new ArrayList<Boolean>(), new ArrayList<String>()));
+		assertEquals(KnownPicture.shortened(name), ((UShape) picture.getComponent(0)).getNode().getName());
 	}
 
 	private UShapeLine line(int arc) {
@@ -67,13 +84,15 @@ public class ReviewPictureTest {
 	@Test
 	public void anArcThatGetsTheFocusOrIsClickedIsSelectedAndRead() throws Exception {
 		showTwoArcs();
-		SwingUtilities.invokeAndWait(this::paint);
 		SwingUtilities.invokeAndWait(() -> {
 			assertEquals("second", line(1).getAccessibleContext().getAccessibleName());
 			for (FocusListener each : line(1).getFocusListeners()) {
 				each.focusGained(new FocusEvent(line(1), FocusEvent.FOCUS_GAINED));
 			}
 		});
+		SwingUtilities.invokeAndWait(() -> assertEquals(1, picture.selected));
+		// scrolling moves the canvas, and the arc stays selected
+		SwingUtilities.invokeAndWait(() -> picture.componentMoved(new ComponentEvent(picture, ComponentEvent.COMPONENT_MOVED)));
 		SwingUtilities.invokeAndWait(() -> assertEquals(1, picture.selected));
 		SwingUtilities.invokeAndWait(() -> {
 			picture.setShapeStateAll(UShape.STATE_NONE, null);

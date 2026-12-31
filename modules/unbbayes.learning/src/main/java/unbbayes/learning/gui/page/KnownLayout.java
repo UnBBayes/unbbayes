@@ -42,8 +42,6 @@ class KnownLayout {
 		final Box from, to;
 		final Set<KnownLines.Kind> kinds = new LinkedHashSet<KnownLines.Kind>();
 		boolean wrong;
-		/** The word on an arrow that no line says, such as a share of resamples */
-		String text;
 		/** From the border of the first box to the border of the second, with the bends */
 		List<Point2D> path;
 		/** Where its word goes; null where there is no free place for it */
@@ -88,29 +86,6 @@ class KnownLayout {
 			}
 		}
 		arrows.addAll(between.values());
-		place(measure, width);
-		route();
-		label(measure);
-	}
-
-	/**
-	 * The arcs of a learned network, laid out in the same way, each with its word.
-	 *
-	 * @param arcs the two names of each arc
-	 * @param said the word on each arc
-	 */
-	KnownLayout(List<String> names, List<String[]> arcs, List<String> said, ToIntFunction<String> measure, int width) {
-		words = null;
-		Map<String, Box> variables = new LinkedHashMap<String, Box>();
-		for (String name : names) {
-			variables.put(name, new Box(name, false));
-		}
-		boxes.addAll(variables.values());
-		for (int i = 0; i < arcs.size(); i++) {
-			Arrow arrow = new Arrow(variables.get(arcs.get(i)[0]), variables.get(arcs.get(i)[1]));
-			arrow.text = said.get(i);
-			arrows.add(arrow);
-		}
 		place(measure, width);
 		route();
 		label(measure);
@@ -273,9 +248,6 @@ class KnownLayout {
 
 	/** The word on an arrow, such as <i>must</i>. */
 	String said(Arrow arrow) {
-		if (arrow.text != null) {
-			return arrow.text;
-		}
 		StringBuilder said = new StringBuilder();
 		for (KnownLines.Kind kind : arrow.kinds) {
 			said.append(said.length() == 0 ? "" : ", ").append(words.getString("arc." + kind.name()));

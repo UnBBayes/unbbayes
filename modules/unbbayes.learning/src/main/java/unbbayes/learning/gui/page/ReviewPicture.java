@@ -3,22 +3,29 @@ package unbbayes.learning.gui.page;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.Rectangle;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 
 import javax.swing.JPopupMenu;
 import javax.swing.UIManager;
+import javax.swing.undo.UndoManager;
+
+import org.json.JSONObject;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.NetworkSession;
 import unbbayes.draw.ArcKeys;
 import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
@@ -26,11 +33,14 @@ import unbbayes.draw.UShapeLine;
 import unbbayes.draw.UShapeProbabilisticNode;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.exception.InvalidParentException;
 
 /**
  * The learned network on Core's canvas: each arc with its share of resamples, dashed where its direction is open. A click
- * or <i>Tab</i> selects an arc. Nothing can be edited here. {@link KnownLayout} decides where the nodes go.
+ * or <i>Tab</i> selects an arc. Nothing can be edited here. The nodes are placed by Core's <i>Arrange</i>.
  */
 class ReviewPicture extends UCanvas {
 
@@ -45,6 +55,8 @@ class ReviewPicture extends UCanvas {
 	ReviewPicture(Runnable selection) {
 		this.selection = selection;
 		setName("reviewPicture");
+		setSelectedArcsShown(true); // the panel speaks of the selected arc, with the focus or without
+		setSecondLines(node -> Collections.<String>emptyList()); // the nodes look as in the new window's Model
 		setFocusable(true);
 		addMouseListener(new MouseAdapter() {
 			@Override
@@ -77,27 +89,44 @@ class ReviewPicture extends UCanvas {
 		selected = -1;
 		Font font = UIManager.getFont("Label.font");
 		FontMetrics metrics = getFontMetrics(font == null ? getFont() : font.deriveFont(Font.BOLD));
-		KnownLayout layout = new KnownLayout(variables, arcs, labels,
-				text -> metrics.stringWidth(KnownPicture.shortened(text)), UIScale.scale(600));
-		Map<String, UShape> shapes = new HashMap<String, UShape>();
-		for (KnownLayout.Box box : layout.boxes) {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("review");
+		Map<String, ProbabilisticNode> nodes = new HashMap<String, ProbabilisticNode>();
+		for (String variable : variables) {
 			ProbabilisticNode node = new ProbabilisticNode();
-			node.setName(box.text);
-			Rectangle at = box.at;
-			UShape shape = new UShapeProbabilisticNode(this, node, at.x + UIScale.scale(16), at.y, at.width, at.height);
-			shapes.put(box.text, shape);
+			node.setName(KnownPicture.shortened(variable));
+			// a box wide enough for the name
+			node.setSize(Math.max(node.getWidth(), metrics.stringWidth(node.getName()) + UIScale.scale(56)),
+					node.getHeight());
+			nodes.put(variable, node);
+			network.addNode(node);
+		}
+		Map<Edge, Integer> index = new IdentityHashMap<Edge, Integer>();
+		for (String[] arc : arcs) {
+			Edge edge = new Edge(nodes.get(arc[0]), nodes.get(arc[1]));
+			try {
+				network.addEdge(edge);
+			} catch (InvalidParentException e) {
+				throw new IllegalStateException(e); // what was learned has no such arc
+			}
+			index.put(edge, edges.size());
+			edges.add(edge);
+		}
+		// Core's Arrange, which keeps arcs away from other nodes where it can
+		ActionRegistry.standard().run(new NetworkSession(network, new UndoManager(), () -> {
+		}), "layout_network", new JSONObject());
+		Map<Node, UShape> shapes = new IdentityHashMap<Node, UShape>();
+		for (ProbabilisticNode node : nodes.values()) {
+			UShape shape = new UShapeProbabilisticNode(this, node, (int) node.getPosition().getX(),
+					(int) node.getPosition().getY(), node.getWidth(), node.getHeight());
+			shapes.put(node, shape);
 			addShape(shape);
 		}
-		Map<Edge, Integer> index = new HashMap<Edge, Integer>();
-		for (String[] arc : arcs) {
-			UShape from = shapes.get(arc[0]), to = shapes.get(arc[1]);
-			Edge edge = new Edge(from.getNode(), to.getNode());
-			UShapeLine line = new UShapeLine(this, from, to);
+		for (Edge edge : edges) {
+			UShapeLine line = new UShapeLine(this, shapes.get(edge.getOriginNode()),
+					shapes.get(edge.getDestinationNode()));
 			line.setEdge(edge);
 			addShape(line);
 			line.update();
-			index.put(edge, edges.size());
-			edges.add(edge);
 		}
 		setArcLabels(edge -> labels.get(index.get(edge)));
 		setDashedArcs(edge -> dashed.get(index.get(edge)));
@@ -125,6 +154,12 @@ class ReviewPicture extends UCanvas {
 		});
 		fitCanvasSizeToAllUShapes();
 		repaint();
+	}
+
+	/** A canvas drops the selection when it moves; this one moves as it scrolls to the selected arc. */
+	@Override
+	public void componentMoved(ComponentEvent e) {
+		// the selected arc stays
 	}
 
 	List<Edge> edges() {
