@@ -142,7 +142,7 @@ each arc comes back can't be checked, because resampling needs complete rows. In
 | In the card: **Least gain for one more parent** | 1 | a number, 0 or more | K2 |
 
 - *Share to keep*, *Least gain for one more parent*, *Significance level* and *No limit (may be slow)* belong to the choice of the method, so they stand in the card without opening *More settings*. MMHC shows its *Significance level* there too.
-- **A setting that was changed** shows when the card is closed: *More settings (2 changed)*. **Use the recommended settings** is there only then, also for the settings that stand in the card of the method. It sets them all back, and the focus goes to **Fewer settings**.
+- **A setting that was changed** shows when the card is closed: *More settings (2 changed)*. **Use the recommended settings** is there only then, also for the settings that stand in the card of the method. It sets them all back, keeps the method, the score and the order, and the focus goes to **Fewer settings**.
 - ***Resamples* keeps two numbers:** one for the check (200) and one for the averaged method (50).
 - **Thousands are written without a comma or a point,** because the two languages use them differently. The reason beside the field shows how: *Write thousands without a comma or a point: 1000.* In Portuguese, a comma may also be the decimal one, so for `1,500` no number is proposed: *Escreva os milhares sem ponto nem vírgula.*
 - **A number that can't be used** keeps its field red, with the reason in place of the line beside it. The reason is the *Takes* of its row, in the [words](#words): *A whole number, 1 or more.* **Learn the network** is off until it is right, and its tooltip names the field.
@@ -171,7 +171,7 @@ Lines that can't all hold are marked before the run: *These three lines form a c
 #### The order
 
 It appears only for K2, and the line under the title says that this method needs it. While nobody has set it, the page says so and offers **Use the recommended method**. **This order is right**
-takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as the buttons do. One variable is always selected: bold, with the accent line and the pale fill. The focus stays on the button that was pressed, and goes to the variable when that button turns off. After **Use the recommended method** it goes to that method. A move counts as setting the order, but only for the variables that are ticked now: another choice in step 2 asks again.
+takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as the buttons do. One variable is always selected: bold, with the accent line and the pale fill. The focus stays on the button that was pressed, and goes to the variable when that button turns off. After **Use the recommended method** it goes to that method. A move counts as setting the order. The order stays while it has every variable that is ticked: ticking one that it doesn't have asks again.
 
 ![The method that needs an order](../assets/design/learning-2/light/07-order.png#only-light)
 ![The method that needs an order](../assets/design/learning-2/dark/07-order.png#only-dark)
