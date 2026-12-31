@@ -11,7 +11,8 @@ window by default.
 <!-- tutorial-test: unbbayes.docs.FirstNetwork5PageTest -->
 
 !!! success "Checked by a test"
-    Every probability on this page is recomputed from `examples/bn/net/asia.net` on each build.
+    Every probability on this page is recomputed from `examples/bn/net/asia.net` on each build by
+    [`FirstNetwork5PageTest`](../../src/test/java/unbbayes/docs/FirstNetwork5PageTest.java).
 
 ## The story
 

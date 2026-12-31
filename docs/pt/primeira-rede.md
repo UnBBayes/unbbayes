@@ -1,4 +1,4 @@
-# Sua primeira rede bayesiana
+# Primeira rede, janela clássica
 
 *Usa a janela nova do UnBBayes 5? Siga [os passos da janela nova](primeira-rede-5.md). Esta página é para o
 UnBBayes 4 e para a janela clássica do 5.*

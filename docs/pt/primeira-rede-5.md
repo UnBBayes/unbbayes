@@ -11,7 +11,8 @@ nomes dos nós e dos estados deste exemplo estão em inglês.
 <!-- tutorial-test: unbbayes.docs.FirstNetwork5PageTest -->
 
 !!! success "Verificado por um teste"
-    Cada probabilidade desta página é recalculada a partir de `examples/bn/net/asia.net` a cada build.
+    Cada probabilidade desta página é recalculada a partir de `examples/bn/net/asia.net` a cada build por
+    [`FirstNetwork5PageTest`](../../src/test/java/unbbayes/docs/FirstNetwork5PageTest.java).
 
 ## A história
 
