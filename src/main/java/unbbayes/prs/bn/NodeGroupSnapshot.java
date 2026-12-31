@@ -69,7 +69,7 @@ public final class NodeGroupSnapshot {
 	/** The distribution of an old continuous node as it was. */
 	private static final class SavedFunctions {
 		final ContinuousNode owner;
-		final CNNormalDistribution.Functions functions;
+		CNNormalDistribution.Functions functions;
 
 		SavedFunctions(ContinuousNode owner) {
 			this.owner = owner;
@@ -121,6 +121,16 @@ public final class NodeGroupSnapshot {
 		public void restoreDistributions() {
 			for (SavedFunctions saved : functions) {
 				saved.restore();
+			}
+		}
+
+		/**
+		 * Takes the distributions again, as they are now. For a step that goes back and forth: call it when leaving the state that this
+		 * one holds, so that a mean or variance typed there, which is no step of its own, comes back with it (#4974).
+		 */
+		public void takeDistributions() {
+			for (SavedFunctions saved : functions) {
+				saved.functions = saved.owner.getCnNormalDistribution().getFunctions();
 			}
 		}
 

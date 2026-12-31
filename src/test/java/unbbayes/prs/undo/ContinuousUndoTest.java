@@ -215,6 +215,49 @@ public class ContinuousUndoTest {
 		assertEquals(typed, numbers(added));
 	}
 
+	/** Numbers typed after an arc was turned, or after its Undo, come back with Redo and with the next Undo. */
+	@Test
+	public void aTurnedArcKeepsTypedNumbers() throws Exception {
+		ContinuousNode from = new ContinuousNode();
+		from.setName("A");
+		net.addNode(from);
+		ContinuousNode to = new ContinuousNode();
+		to.setName("B");
+		net.addNode(to);
+		Edge edge = new Edge(from, to);
+		net.addEdge(edge);
+		ArcTurnEdit edit = ArcTurnEdit.turn(net, edge, "turn", null);
+		from.getCnNormalDistribution().setMean(100, 0);
+		String turned = numbers(from);
+		edit.undo();
+		to.getCnNormalDistribution().setMean(200, 0);
+		String back = numbers(to);
+		edit.redo();
+		assertEquals(turned, numbers(from));
+		edit.undo();
+		assertEquals(back, numbers(to));
+	}
+
+	/** The same for an arc that was drawn: what was typed while it was undone comes back with the next Undo. */
+	@Test
+	public void anArcDrawnAgainKeepsTypedNumbers() throws Exception {
+		ContinuousNode other = new ContinuousNode();
+		other.setName("Z");
+		net.addNode(other);
+		NodeGroupSnapshot.TableState childBefore = NodeGroupSnapshot.captureTables(Collections.singletonList(child));
+		Edge edge = new Edge(other, child);
+		net.addEdge(edge);
+		NodeGroupEdit edit = new NodeGroupEdit(
+				NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(), Collections.singletonList(edge)), net, false, "arc",
+				() -> { }, childBefore);
+		edit.undo();
+		child.getCnNormalDistribution().setMean(42, 0);
+		String typed = numbers(child);
+		edit.redo();
+		edit.undo();
+		assertEquals(typed, numbers(child));
+	}
+
 	/** A rename changes the order of the parents' names: each number stays with its states, and each constant with its parent. */
 	@Test
 	public void aRenamedParent() throws Exception {
