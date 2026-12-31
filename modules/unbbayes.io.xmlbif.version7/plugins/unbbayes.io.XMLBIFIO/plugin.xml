@@ -4,7 +4,7 @@
      to use I/O for PN module -->
 <plugin id="unbbayes.io.XMLBIFIO" version="2.0.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
         <import plugin-id="edu.gmu.seor.prognos.unbbayesplugin.cps"/>
     </requires>
     <runtime>

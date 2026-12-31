@@ -7,7 +7,7 @@
 <plugin id="unbbayes.learning.mebn" version="0.6.0">
     <requires>
         <!-- 4.53.0: the core release that the zip is compiled against, and the one that MEBN 1.26.0 needs -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.53.0" match="compatible"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
         <!-- opens the original and the learned MTheory in the MEBN editor. 1.26.0: the first one that answers right when nobody knows a link (#4173), and that reads numbers in a model (#2595) -->
         <import plugin-id="unbbayes.prs.mebn" plugin-version="1.26.0" match="greater-or-equal"/>
     </requires>

@@ -6,7 +6,7 @@
     <requires>
         <!-- core 4.38.64 or later draws a plug-in's .svg icon (#1810); 4.51.1 or later has
              JunctionTreeAlgorithm.checkEvidence (#535) -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.51.1" match="greater-or-equal"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">

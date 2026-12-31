@@ -4,7 +4,7 @@
      to use I/O for PN module -->
 <plugin id="unbbayes.io.NetIO" version="1.0.1">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
     </requires>
     <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="NetIO">
         <parameter id="class" value="unbbayes.io.NetIO" />
