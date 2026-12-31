@@ -14,9 +14,8 @@ import java.util.ResourceBundle;
 import javax.swing.AbstractButton;
 import javax.swing.JTextArea;
 
-import org.junit.After;
 import org.junit.Assume;
-import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 import unbbayes.gui.resources.GuiResources;
@@ -29,20 +28,26 @@ public class PropertiesUndoTest {
 
 	private static final ResourceBundle WORDS = ResourceBundle.getBundle(GuiResources.class.getName());
 
-	private String style;
+	@Rule
+	public final Style style = new Style();
 
-	@Before
-	public void keepTheStyle() {
-		Assume.assumeFalse("needs a display", java.awt.GraphicsEnvironment.isHeadless());
-		style = System.getProperty(WindowStyle.PROPERTY);
-	}
+	/** Needs a display, and leaves the window style as it was. */
+	static final class Style extends org.junit.rules.ExternalResource {
+		private String before;
 
-	@After
-	public void restore() {
-		if (style == null) {
-			System.clearProperty(WindowStyle.PROPERTY);
-		} else {
-			System.setProperty(WindowStyle.PROPERTY, style);
+		@Override
+		protected void before() {
+			Assume.assumeFalse("needs a display", java.awt.GraphicsEnvironment.isHeadless());
+			before = System.getProperty(WindowStyle.PROPERTY);
+		}
+
+		@Override
+		protected void after() {
+			if (before == null) {
+				System.clearProperty(WindowStyle.PROPERTY);
+			} else {
+				System.setProperty(WindowStyle.PROPERTY, before);
+			}
 		}
 	}
 
@@ -93,6 +98,23 @@ public class PropertiesUndoTest {
 				button(phrases, "Trigger", null).doClick(0);
 				button(phrases, "OK", null).doClick(0);
 			});
+		});
+	}
+
+	@Test
+	public void aPhraseFieldLeftUntypedIsNoStep() throws Throwable {
+		inAsia("classic", (window, net) -> {
+			ExplanationProperties properties = open(window, net, (ProbabilisticNode) net.getNodes().get(0));
+			all(properties, JTextArea.class).forEach(area -> {
+				java.awt.event.FocusEvent left = new java.awt.event.FocusEvent(area, java.awt.event.FocusEvent.FOCUS_LOST);
+				for (java.awt.event.FocusListener listener : area.getFocusListeners()) {
+					if (!listener.getClass().getName().startsWith("javax.swing")) {
+						listener.focusLost(left);
+					}
+				}
+			});
+			button(properties, "OK", null).doClick(0);
+			assertFalse(window.getGraphPane().canUndo());
 		});
 	}
 
@@ -181,7 +203,7 @@ public class PropertiesUndoTest {
 		return picture.toString();
 	}
 
-	private static <T> List<T> all(Container in, Class<T> kind) {
+	static <T> List<T> all(Container in, Class<T> kind) {
 		List<T> found = new ArrayList<T>();
 		for (Component each : in.getComponents()) {
 			if (kind.isInstance(each)) {
@@ -194,7 +216,7 @@ public class PropertiesUndoTest {
 		return found;
 	}
 
-	private static AbstractButton button(Container in, String text, String tip) {
+	static AbstractButton button(Container in, String text, String tip) {
 		for (AbstractButton button : all(in, AbstractButton.class)) {
 			if (text != null && text.equals(button.getText()) || tip != null && tip.equals(button.getToolTipText())) {
 				return button;
@@ -203,12 +225,12 @@ public class PropertiesUndoTest {
 		throw new AssertionError("no button " + text + " " + tip);
 	}
 
-	private interface InWindow {
+	interface InWindow {
 		void run(NetworkWindow window, ProbabilisticNetwork net) throws Exception;
 	}
 
 	/** Shows asia.net in a window of this style, does this on the interface thread, and closes. */
-	private static void inAsia(String windowStyle, InWindow what) throws Throwable {
+	static void inAsia(String windowStyle, InWindow what) throws Throwable {
 		System.setProperty(WindowStyle.PROPERTY, windowStyle);
 		UnBBayesFrame[] frame = new UnBBayesFrame[1];
 		NetworkWindow[] window = new NetworkWindow[1];
