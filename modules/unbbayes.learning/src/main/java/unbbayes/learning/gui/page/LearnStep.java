@@ -269,6 +269,11 @@ public class LearnStep implements LearningStep {
 	}
 
 	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */
+	/** @return what the last run that ended well learned, or null */
+	LearningResult result() {
+		return learned;
+	}
+
 	@Override
 	public Action mainAction() {
 		boolean choosing = view == null, busy = busy(), done = !choosing && !busy && learned != null;
@@ -896,7 +901,7 @@ public class LearnStep implements LearningStep {
 		recommendedMethod.setVisible(!set);
 	}
 
-	private static Font font(int style, float more) {
+	static Font font(int style, float more) {
 		Font base = UIManager.getFont("Label.font");
 		if (base == null) {
 			base = new Font(Font.SANS_SERIF, Font.PLAIN, 12);

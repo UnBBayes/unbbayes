@@ -10,6 +10,7 @@ import java.awt.event.MouseEvent;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -82,13 +83,16 @@ class ReviewPicture extends UCanvas {
 		Map<String, UShape> shapes = new HashMap<String, UShape>();
 		for (KnownLayout.Box box : layout.boxes) {
 			ProbabilisticNode node = new ProbabilisticNode();
-			node.setName(box.text);
+			node.setName(KnownPicture.shortened(box.text));
 			Rectangle at = box.at;
-			UShape shape = new UShapeProbabilisticNode(this, node, at.x + UIScale.scale(16), at.y, at.width, at.height);
+			// wider than the box: a node of the canvas also has its dot
+			int extra = UIScale.scale(32);
+			UShape shape = new UShapeProbabilisticNode(this, node, at.x + UIScale.scale(32) - extra / 2, at.y,
+					at.width + extra, at.height);
 			shapes.put(box.text, shape);
 			addShape(shape);
 		}
-		Map<Edge, Integer> index = new HashMap<Edge, Integer>();
+		Map<Edge, Integer> index = new IdentityHashMap<Edge, Integer>();
 		for (String[] arc : arcs) {
 			UShape from = shapes.get(arc[0]), to = shapes.get(arc[1]);
 			Edge edge = new Edge(from.getNode(), to.getNode());
