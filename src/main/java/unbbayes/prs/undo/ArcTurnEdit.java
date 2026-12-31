@@ -18,7 +18,6 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;
-import unbbayes.prs.hybridbn.CNNormalDistribution;
 import unbbayes.prs.hybridbn.ContinuousNode;
 
 /**
@@ -48,17 +47,11 @@ public final class ArcTurnEdit extends AbstractUndoableEdit {
 	/** What turning the arc changes at its two ends, besides the arc. */
 	private static final class Ends {
 		private final NodeGroupSnapshot.TableState tables;
-		private final Map<ContinuousNode, CNNormalDistribution.Functions> functions =
-				new IdentityHashMap<ContinuousNode, CNNormalDistribution.Functions>();
 		private final Map<String, Object> counts = new LinkedHashMap<String, Object>();
 
 		Ends(Network network, Node one, Node other) {
 			tables = NodeGroupSnapshot.captureTables(Arrays.asList(one, other));
 			for (Node node : Arrays.asList(one, other)) {
-				if (node instanceof ContinuousNode) {
-					ContinuousNode continuous = (ContinuousNode) node;
-					functions.put(continuous, continuous.getCnNormalDistribution().getFunctions());
-				}
 				String key = countsOf(node);
 				counts.put(key, network.getProperty(key));
 			}
@@ -66,9 +59,6 @@ public final class ArcTurnEdit extends AbstractUndoableEdit {
 
 		void restore(Network network) {
 			tables.restore();
-			for (Map.Entry<ContinuousNode, CNNormalDistribution.Functions> entry : functions.entrySet()) {
-				entry.getKey().getCnNormalDistribution().setFunctions(entry.getValue());
-			}
 			for (Map.Entry<String, Object> entry : counts.entrySet()) {
 				if (entry.getValue() == null) {
 					network.removeProperty(entry.getKey());
@@ -205,12 +195,14 @@ public final class ArcTurnEdit extends AbstractUndoableEdit {
 	@Override
 	public void undo() throws CannotUndoException {
 		super.undo();
+		after.tables.takeDistributions(); // what was typed since the arc was turned
 		turnTo(before);
 	}
 
 	@Override
 	public void redo() throws CannotRedoException {
 		super.redo();
+		before.tables.takeDistributions();
 		turnTo(after);
 	}
 

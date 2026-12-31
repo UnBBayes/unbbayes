@@ -1,6 +1,7 @@
 package unbbayes.prs.bn;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -13,6 +14,8 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.prs.hybridbn.CNNormalDistribution;
+import unbbayes.prs.hybridbn.ContinuousNode;
 
 /**
  * Everything needed to take a group of nodes (and/or arcs) out of a network and put them
@@ -29,7 +32,9 @@ import unbbayes.prs.exception.InvalidParentException;
  * removal);</li>
  * <li>every arc that touches the group, in network order;</li>
  * <li>the table (variable order and values) of every node in the group and of every node
- * outside it whose table includes a group node, i.e. its children.</li>
+ * outside it whose table includes a group node, i.e. its children;</li>
+ * <li>the means, variances and constants of every old continuous node ({@link ContinuousNode}) among those, which has no table:
+ * a change of its parents, or of their number of states, starts them again (#4974).</li>
  * </ul>
  * {@link #restoreInto(Network)} adds the nodes and arcs back, then writes each saved table
  * into the node's current table, mapping values by variable (arcs come back in a different
@@ -61,6 +66,22 @@ public final class NodeGroupSnapshot {
 		}
 	}
 
+	/** The distribution of an old continuous node as it was. */
+	private static final class SavedFunctions {
+		final ContinuousNode owner;
+		CNNormalDistribution.Functions functions;
+
+		SavedFunctions(ContinuousNode owner) {
+			this.owner = owner;
+			this.functions = owner.getCnNormalDistribution().getFunctions();
+		}
+
+		/** Writes the numbers back, if the node has the parents it had ({@link CNNormalDistribution#setFunctions}). */
+		void restore() {
+			owner.getCnNormalDistribution().setFunctions(functions);
+		}
+	}
+
 	/**
 	 * The tables of some nodes, saved so they can be put back later; see
 	 * {@link #captureTables(Collection)}.
@@ -68,8 +89,11 @@ public final class NodeGroupSnapshot {
 	public static final class TableState {
 		private final List<SavedTable> tables;
 
-		private TableState(List<SavedTable> tables) {
+		private final List<SavedFunctions> functions;
+
+		private TableState(List<SavedTable> tables, List<SavedFunctions> functions) {
 			this.tables = tables;
+			this.functions = functions;
 		}
 
 		/**
@@ -78,19 +102,53 @@ public final class NodeGroupSnapshot {
 		 * is (see {@link NodeGroupSnapshot#restoreInto(Network)}).
 		 */
 		public void restore() {
+			restoreTables();
+			// last, because a change of the parents starts these numbers again
+			restoreDistributions();
+		}
+
+		/** Writes back the tables only, not the distributions of the old continuous nodes. */
+		public void restoreTables() {
 			for (SavedTable saved : tables) {
 				restoreTable(saved);
 			}
 		}
 
 		/**
-		 * True if {@code other} saved the same tables with the same content: the same owners
+		 * Writes back the distributions of the old continuous nodes. Only for an edit that had started them again: a mean or variance
+		 * typed since isn't a step of its own, so writing them back at any other time would lose it (#4974).
+		 */
+		public void restoreDistributions() {
+			for (SavedFunctions saved : functions) {
+				saved.restore();
+			}
+		}
+
+		/**
+		 * Takes the distributions again, as they are now. For a step that goes back and forth: call it when leaving the state that this
+		 * one holds, so that a mean or variance typed there, which is no step of its own, comes back with it (#4974).
+		 */
+		public void takeDistributions() {
+			for (SavedFunctions saved : functions) {
+				saved.functions = saved.owner.getCnNormalDistribution().getFunctions();
+			}
+		}
+
+		/**
+		 * True if {@code other} saved the same tables and distributions with the same content: the same owners
 		 * (the same objects, in the same order), variables, values and parent order. Used to
 		 * tell whether an edit changed any table (issue #12, slice 5).
 		 */
 		public boolean sameAs(TableState other) {
-			if (other == null || other.tables.size() != tables.size()) {
+			if (other == null || other.tables.size() != tables.size() || other.functions.size() != functions.size()) {
 				return false;
+			}
+			for (int i = 0; i < functions.size(); i++) {
+				SavedFunctions a = functions.get(i);
+				SavedFunctions b = other.functions.get(i);
+				if (a.owner != b.owner || !a.functions.sameAs(b.functions)) {
+					return false;
+				}
 			}
 			for (int i = 0; i < tables.size(); i++) {
 				SavedTable a = tables.get(i);
@@ -98,7 +156,7 @@ public final class NodeGroupSnapshot {
 				if (a.owner != b.owner || !sameObjects(a.variables, b.variables)
 						|| !sameObjects(a.parents, b.parents)
 						// compares bits, so NaN equals NaN and the check is exact
-						|| !java.util.Arrays.equals(a.values, b.values)) {
+						|| !Arrays.equals(a.values, b.values)) {
 					return false;
 				}
 			}
@@ -137,7 +195,19 @@ public final class NodeGroupSnapshot {
 				tables.add(new SavedTable(owner, table));
 			}
 		}
-		return new TableState(tables);
+		return new TableState(tables, functionsOf(owners));
+	}
+
+	/** @return the distributions of the old continuous nodes among these, each once */
+	private static List<SavedFunctions> functionsOf(Collection<? extends Node> owners) {
+		Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		List<SavedFunctions> functions = new ArrayList<SavedFunctions>();
+		for (Node owner : owners) {
+			if (owner instanceof ContinuousNode && seen.add(owner)) {
+				functions.add(new SavedFunctions((ContinuousNode) owner));
+			}
+		}
+		return functions;
 	}
 
 	private final List<Node> nodes;
@@ -145,8 +215,15 @@ public final class NodeGroupSnapshot {
 	private final List<Edge> explicitEdges;
 	private final List<SavedTable> tables;
 
+	/** The nodes whose tables or distributions the removal changes. */
+	private final List<Node> owners;
+	/** Taken again at each removal, so that putting back gives what was there then. */
+	private List<SavedFunctions> functions;
+
 	private NodeGroupSnapshot(List<Node> nodes, List<Edge> edges, List<Edge> explicitEdges,
-			List<SavedTable> tables) {
+			List<SavedTable> tables, List<Node> owners) {
+		this.owners = owners;
+		this.functions = functionsOf(owners);
 		this.nodes = nodes;
 		this.edges = edges;
 		this.explicitEdges = explicitEdges;
@@ -193,7 +270,7 @@ public final class NodeGroupSnapshot {
 			}
 		}
 		return new NodeGroupSnapshot(new ArrayList<Node>(nodes), touching,
-				new ArrayList<Edge>(arcs), tables);
+				new ArrayList<Edge>(arcs), tables, owners);
 	}
 
 	/** The captured nodes, in the order given to {@link #capture}. */
@@ -211,6 +288,8 @@ public final class NodeGroupSnapshot {
 	 * editor would. Used to redo a delete and to undo a paste.
 	 */
 	public void removeFrom(Network network) {
+		// a mean or variance typed since isn't a step of its own: keep what is there now (#4974)
+		functions = functionsOf(owners);
 		for (Edge edge : explicitEdges) {
 			if (network.getEdges().contains(edge)) {
 				network.removeEdge(edge);
@@ -261,6 +340,9 @@ public final class NodeGroupSnapshot {
 		}
 		for (SavedTable saved : tables) {
 			restoreTable(saved);
+		}
+		for (SavedFunctions saved : functions) {
+			saved.restore();
 		}
 	}
 

@@ -74,6 +74,9 @@ public class NodeGroupEdit extends AbstractUndoableEdit {
 	@Override
 	public void redo() throws CannotRedoException {
 		super.redo();
+		if (removedState != null && !removedByEdit) {
+			removedState.takeDistributions(); // what was typed while the group was out
+		}
 		try {
 			apply(removedByEdit);
 		} catch (IllegalStateException e) {
