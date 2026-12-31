@@ -338,12 +338,6 @@
 			    <artifactId>jaxb-api</artifactId>
 			    <version>2.2.1</version>
 			</dependency>
-			 <!-- Xalan 2.7.1 from UnBBayes is throwing exceptions when protege's catalogs are parsed... -->
-			 <dependency>
-			    <groupId>xalan</groupId>
-			    <artifactId>xalan</artifactId>
-			    <version>2.7.1</version>
-			</dependency>
             <dependency>
                 <groupId>junit</groupId>
                 <artifactId>junit</artifactId>

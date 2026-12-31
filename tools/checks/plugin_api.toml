@@ -37,6 +37,7 @@ accepted = [
   { break = "unbbayes.gui.UnBBayesFrame.showPluginDependencyError()", why = "the method is gone", issue = 1049, instead = "PluginProblemsNotice names the plug-ins" },
   { break = "unbbayes.prs.bn.JunctionTree.distributeEvidences(unbbayes.prs.bn.Clique)", why = "the method is gone", issue = 1049, instead = "distributeEvidences(Clique, boolean) with true" },
   { break = "unbbayes.prs.bn.JunctionTreeAlgorithm.isDecisionLinksLeftOut()", why = "the method is gone", issue = 1049, instead = "nothing: no link is left out" },
+  { break = "unbbayes.util.XalanIndentNumberBugFixer", why = "the class is gone", issue = 5009, instead = "nothing: Java's own XML transformer takes indent-number" },
   { break = "unbbayes.util.NodeList", why = "the class is gone", issue = 1049, instead = "java.util.List<Node>" },
   { break = "unbbayes.gui.option.JunctionTreeAlgorithmGUIListener.getInstance()", why = "the method is gone", issue = 54, instead = "install(algorithm, window)" },
   { break = "unbbayes.gui.option.JunctionTreeAlgorithmGUIListener.install(unbbayes.util.extension.bn.inference.IInferenceAlgorithm)", why = "the method is gone", issue = 54, instead = "install(algorithm, window)" },

@@ -260,6 +260,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "knownTitle", "O que voc\u00ea j\u00e1 sabe" },
 				{ "knownQuestion", "O que voc\u00ea j\u00e1 sabe?" },
 				{ "knownLine", "O aprendizado obedece a estas linhas, digam os dados o que disserem." },
+				{ "knownDraw", "Voc\u00ea tamb\u00e9m pode desenh\u00e1-las na figura: arraste de uma vari\u00e1vel a outra." },
 				{ "knownAbout", "Opcional. O aprendizado obedece a isso, digam os dados o que disserem." },
 				{ "addKnown", "Adicionar o que voc\u00ea sabe\u2026" },
 				{ "changeKnown", "Mudar o que voc\u00ea sabe\u2026" },

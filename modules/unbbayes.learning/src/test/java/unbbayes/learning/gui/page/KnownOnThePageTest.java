@@ -164,6 +164,58 @@ public class KnownOnThePageTest {
 		assertTrue(said, said.contains("b must point to a (These lines"));
 	}
 
+	@Test
+	public void aDragFromOneVariableToAnotherAddsALine() {
+		button("addKnown").doClick();
+		KnownPicture picture = step.knownPanel.picture;
+		picture.setSize(600, 400);
+		java.awt.Point a = middle(picture, "a"), b = middle(picture, "b");
+		assertEquals(null, picture.menu(a, a));
+		assertEquals(null, picture.menu(a, new java.awt.Point(1, 1)));
+
+		((javax.swing.JMenuItem) picture.menu(a, b).getComponent(0)).doClick();
+
+		assertEquals("the empty row gave way", 1, step.knownPanel.shown.size());
+		assertEquals("a", step.knownPanel.shown.get(0).first.getSelectedItem());
+		assertEquals("b", step.knownPanel.shown.get(0).second.getSelectedItem());
+		assertEquals(1, picture.placed().arrows.size());
+		assertEquals(step.knownPanel.shown.get(0).first, step.knownPanel.focused);
+
+		a = middle(picture, "a"); // the line moved the boxes
+		b = middle(picture, "b");
+		((javax.swing.JMenuItem) picture.menu(a, b).getComponent(0)).doClick();
+		assertEquals("the same line is not added twice", 1, step.knownPanel.shown.size());
+	}
+
+	private static java.awt.Point middle(KnownPicture picture, String name) {
+		java.awt.Rectangle at = picture.placed().boxes.stream().filter(box -> box.text.equals(name)).findFirst()
+				.get().at;
+		return new java.awt.Point((int) at.getCenterX() + com.formdev.flatlaf.util.UIScale.scale(16),
+				(int) at.getCenterY());
+	}
+
+	@Test
+	public void aNameThatStartsLikeHtmlIsOnlyTextAndOverSixtyVariablesHaveNoArrows() {
+		KnownLines lines = new KnownLines();
+		lines.lines.add(new KnownLines.Line("<html>a", KnownLines.Kind.MUST, "b"));
+		KnownPicture picture = new KnownPicture(ResourceBundle.getBundle(PageResources.class.getName()), lines,
+				line -> {
+				});
+		assertEquals(Boolean.TRUE, picture.createToolTip().getClientProperty("html.disable"));
+		picture.show(Arrays.asList("<html>a", "b"), Collections.emptySet());
+		picture.setSize(600, 400);
+		javax.swing.JPopupMenu menu = picture.menu(middle(picture, "<html>a"), middle(picture, "b"));
+		assertEquals(null, ((javax.swing.JMenuItem) menu.getComponent(0)).getClientProperty("html"));
+
+		List<String> many = new java.util.ArrayList<>(Arrays.asList("<html>a", "b"));
+		for (int i = 0; i < 59; i++) {
+			many.add("v" + i);
+		}
+		picture.show(many, Collections.emptySet());
+		assertTrue(picture.placed().arrows.isEmpty());
+		assertTrue(picture.getAccessibleContext().getAccessibleDescription().contains("60"));
+	}
+
 	/** Set {@code -Dlearning.pictures=<folder>} to look at the card and the page. */
 	@Test
 	public void pictures() throws Exception {
@@ -218,6 +270,28 @@ public class KnownOnThePageTest {
 			tall = 900; // the whole picture
 			write(eight, new File(folder, (others ? "known-others" : "known-five") + end));
 			tall = 720;
+		}
+
+		// the middle of a drag, and more variables than are drawn
+		for (int variables : new int[] { 4, 61 }) {
+			String[] names = new String[variables];
+			for (int i = 0; i < variables; i++) {
+				names[i] = i < 4 ? new String[] { "Asia", "Tuberculosis", "Smoking", "Cancer" }[i] : "v" + i;
+			}
+			LearnStep drag = new LearnStep(words, () -> LearningRequest.of(data(names)));
+			LearningPage dragged = started(words, drag);
+			((AbstractButton) find(dragged, "addKnown")).doClick();
+			File file = new File(folder, (variables > 4 ? "known-many" : "known-drag") + end);
+			write(dragged, file);
+			if (variables == 4) {
+				KnownPicture picture = drag.knownPanel.picture;
+				java.awt.Point a = middle(picture, "Asia"), b = middle(picture, "Cancer");
+				picture.dispatchEvent(new java.awt.event.MouseEvent(picture, java.awt.event.MouseEvent.MOUSE_PRESSED, 0,
+						java.awt.event.InputEvent.BUTTON1_DOWN_MASK, a.x, a.y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+				picture.dispatchEvent(new java.awt.event.MouseEvent(picture, java.awt.event.MouseEvent.MOUSE_DRAGGED, 0,
+						java.awt.event.InputEvent.BUTTON1_DOWN_MASK, b.x, b.y, 0, false));
+				write(dragged, file);
+			}
 		}
 
 		// the four steps with Back, a narrow window and can't point to all the others
