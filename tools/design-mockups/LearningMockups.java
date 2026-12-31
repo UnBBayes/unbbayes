@@ -68,7 +68,7 @@ public final class LearningMockups {
 			s.put("03-gaps", () -> unsaved(() -> PlugInKit.steps(t("Learning: contact-lenses_missing", "Aprendizagem: contact-lenses_missing"), t("Learn a network", "Aprender uma rede"), "contact-lenses_missing.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 0, gaps(),
 					t("12 values are missing, in 5 columns.", "12 valores estão faltando, em 5 colunas."), next(t("Continue to Variables", "Continuar para Variáveis")))));
 			s.put("04-variables", () -> own(1, variables(), t("8 of 8 variables will be learned.", "8 de 8 variáveis serão aprendidas."), next(t("Continue to Learn", "Continuar para Aprender"))));
-			s.put("05-learn", () -> own(2, learn(0), t("Ready to learn from 1,000 rows.", "Pronto para aprender de 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("05-learn", () -> own(2, learn(0), t("Ready to learn from 1,000 rows.", "Pronto para aprender com 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("06-known", () -> own(2, known(), t("1 arc required, 2 rules about order.", "1 arco exigido, 2 regras de ordem."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("07-order", () -> own(2, learn(2), t("K2 needs an order. Yours is the order of the file.", "O K2 precisa de uma ordem. A sua é a ordem do arquivo."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("08-running", () -> own(2, running(), t("You can keep working in the other tabs.", "Você pode continuar trabalhando nas outras abas."), DesignKit.button(t("Cancel", "Cancelar"))));
@@ -79,8 +79,8 @@ public final class LearningMockups {
 			s.put("13-learned", LearningMockups::learned);
 			s.put("14-update", () -> update(0, updateData(), t("500 new rows, the same 8 columns.", "500 linhas novas, as mesmas 8 colunas."), DesignKit.primary(t("Update the network", "Atualizar a rede"))));
 			s.put("15-update-review", () -> update(1, updateReview(), t("2 arcs added, none removed.", "2 arcos adicionados, nenhum removido."), DesignKit.button(t("Back", "Voltar")), DesignKit.button(t("Discard", "Descartar")), DesignKit.primary(t("Save as…", "Salvar como…"))));
-			s.put("19-more-settings", () -> own(2, learn(4), t("Ready to learn from 1,000 rows.", "Pronto para aprender de 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
-			s.put("18-from-settings", () -> fromFile(fromSettings(), t("Ready to learn from 1,012 rows.", "Pronto para aprender de 1.012 linhas."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("19-more-settings", () -> own(2, learn(4), t("Ready to learn from 1,000 rows.", "Pronto para aprender com 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("18-from-settings", () -> fromFile(fromSettings(), t("Ready to learn from 1,012 rows.", "Pronto para aprender com 1.012 linhas."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("16-classifier", () -> unsaved(() -> PlugInKit.steps(t("Learning: contact-lenses", "Aprendizagem: contact-lenses"), t("Learn a classifier", "Aprender um classificador"), "contact-lenses.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 1, classifier(), t("4 clues, 1 variable to predict.", "4 pistas, 1 variável a prever."), DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Continue to Learn", "Continuar para Aprender")))));
 			s.put("17-review-pt", () -> { // the page shows it as the Portuguese window, so it is that in every run; the last one, because the language stays
 				DesignKit.pt = true;

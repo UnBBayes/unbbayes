@@ -92,7 +92,7 @@ each arc comes back can't be checked, because resampling needs complete rows. In
 | *Has no values* | no row has a value | can't be ticked: grey, with a dash |
 | *Has only one state* | every row says the same | starts unticked |
 | *Many numbers: 73* | numbers, more than 10 different ones | starts unticked |
-| *Every row is different* | each value appears once | starts unticked |
+| *Every row is different* | more than 10 different values, and each appears once | starts unticked |
 | *Only 10 rows with Visit* | fewer than 30 rows | ticked |
 
 - **Select all** ticks everything that can be ticked, also what starts unticked. With nothing ticked, the next step is off, and the status line says *Tick at least one variable.*
@@ -144,7 +144,7 @@ each arc comes back can't be checked, because resampling needs complete rows. In
 - *Share to keep*, *Least gain for one more parent*, *Significance level* and *No limit (may be slow)* belong to the choice of the method, so they stand in the card without opening *More settings*. MMHC shows its *Significance level* there too.
 - **A setting that was changed** shows when the card is closed: *More settings (2 changed)*. **Use the recommended settings** is there only then, also for the settings that stand in the card of the method. It sets them all back, and the focus goes to **Fewer settings**.
 - ***Resamples* keeps two numbers:** one for the check (200) and one for the averaged method (50).
-- **Thousands are written without a comma or a point,** because the two languages use them differently. The reason beside the field shows how: *Write thousands without a comma or a point: 1000.*
+- **Thousands are written without a comma or a point,** because the two languages use them differently. The reason beside the field shows how: *Write thousands without a comma or a point: 1000.* In Portuguese, a comma may also be the decimal one, so for `1,500` no number is proposed: *Escreva os milhares sem ponto nem vírgula.*
 - **A number that can't be used** keeps its field red, with the reason in place of the line beside it. The reason is the *Takes* of its row, in the [words](#words): *A whole number, 1 or more.* **Learn the network** is off until it is right, and its tooltip names the field.
 - ***Resamples* is off while nothing is checked:** when *Check how often each arc comes back* isn't ticked, or is off because values are missing. It keeps its number. That box says whether to check, so the field doesn't take 0, although the program does: there, 0 means no check.
 
@@ -188,7 +188,7 @@ takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as t
 - **A line under the buttons** says how the three differ, because the first one doesn't stop the run: *Looking at the arcs doesn't stop the check. Stop here keeps the arcs and the 120 resamples that are done. Cancel keeps only your choices.* It names only the buttons that are there. For the averaged method: *Stop here finds the arcs from the 30 resamples that are done.*
 - The tab can be left while it works. When it ends, its name gets a dot, and the status line of the other tab says *Learning: Chest_Clinic is ready.*
 - **If it fails,** the title is *The run stopped*, and the part that failed says why in one sentence, with **Try again**, **Copy the details** and **Back to the choices**. The choices are kept. Without enough memory, it says that and not the error.
-- **Afterwards,** the title is *The network is learned*, and step 3 opens with the choices again.
+- **Afterwards,** the title is *The network is learned*, and this view stays until **Back to the choices** is pressed or step 3 is opened again. Both show the choices as they were.
 - **If some resamples fail,** the percentages count the others, and the legend on Review says so: *connected in 73% of 197 resamples; 3 failed*. If all of them fail, the arcs stay and there are no percentages, as below.
 
 ## 4. Review
@@ -505,7 +505,9 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | Rows that the prior is worth | Linhas que a distribuição a priori vale |
 | A whole number, {0} or more. · Empty, or a whole number, {0} or more. · A whole number. | Um número inteiro, {0} ou mais. · Vazio, ou um número inteiro, {0} ou mais. · Um número inteiro. |
 | A number more than 0. · A number, 0 or more. · A number more than 0 and less than 1. · 0% or more, and less than 100%. | Um número maior que 0. · Um número, 0 ou mais. · Um número maior que 0 e menor que 1. · 0% ou mais, e menos de 100%. |
+| Ready to learn from {0} rows. | Pronto para aprender com {0} linhas. |
 | Write thousands without a comma or a point: {0}. | Escreva os milhares sem ponto nem vírgula: {0}. |
+| Write thousands without a comma or a point. | Escreva os milhares sem ponto nem vírgula. |
 | Significance level · a lower number leaves out more arcs | Nível de significância · um número menor deixa mais arcos de fora |
 | Share to keep · an arc stays when more than this share of the runs has it | Parcela a manter · um arco fica quando aparece em mais do que esta parcela das vezes |
 | Least gain for one more parent · a higher number leaves out more arcs | Ganho mínimo por um pai a mais · um número maior deixa mais arcos de fora |
