@@ -131,6 +131,18 @@ public class LearnOnThePageTest {
 	}
 
 	@Test
+	public void itSaysWhenANetworkIsLearned() {
+		int[] said = new int[1];
+		step.whenLearned(() -> said[0]++);
+
+		button("act").doClick();
+		assertEquals(0, said[0]);
+		work.remove(0).run();
+
+		assertEquals(1, said[0]);
+	}
+
+	@Test
 	public void cancelGoesBackToTheChoices() {
 		button("act").doClick();
 

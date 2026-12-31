@@ -145,6 +145,36 @@ public class WindowTabsTest {
 		assertSame(frame, desktop.getSelectedFrame());
 	}
 
+	/** A page that finishes behind another tab says so on its tab and in the status line in front. */
+	@Test
+	public void aReadyPageHasADotUntilItsTabIsInFront() throws Exception {
+		List<String> told = new ArrayList<String>();
+		JInternalFrame page = open("page"), other = open("other");
+		tabs.tell = (frame, sentence) -> told.add(frame.getTitle() + ": " + sentence);
+
+		step(() -> page.putClientProperty(PageWindow.READY, "It is ready."));
+		assertEquals("[other: It is ready.]", told.toString());
+		assertTrue(tabNamed("page. It is ready."));
+
+		step(() -> page.setSelected(true));
+		assertNull(page.getClientProperty(PageWindow.READY));
+		assertTrue(tabNamed("page"));
+
+		// in front already: nothing to tell
+		step(() -> page.putClientProperty(PageWindow.READY, "It is ready."));
+		assertNull(page.getClientProperty(PageWindow.READY));
+		assertEquals(1, told.size());
+	}
+
+	private boolean tabNamed(String name) {
+		for (Component part : ((Container) tabs.getComponent(0)).getComponents()) {
+			if (part instanceof PartButton && name.equals(part.getAccessibleContext().getAccessibleName())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	@Test
 	public void theStartPageHasTheFirstTabAndNoFrameIsSelectedWhileItShows() throws Exception {
 		openWithStart();

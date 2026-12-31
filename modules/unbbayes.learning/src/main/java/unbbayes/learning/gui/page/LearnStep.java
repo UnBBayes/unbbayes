@@ -110,6 +110,7 @@ public class LearnStep implements LearningStep {
 	private boolean showOthers, showMore, updating;
 	private String selected;
 	private RunningView view;
+	private Runnable whenLearned = () -> { };
 	/** Makes the view of a run; a test makes one that runs on its thread. */
 	BiFunction<LearningRequest, RunningView.Outcome, RunningView> views;
 	private Runnable changed = () -> { };
@@ -195,6 +196,11 @@ public class LearnStep implements LearningStep {
 		}
 	}
 
+	/** @param then what to do each time a network is learned, such as saying so when the tab isn't in front */
+	public void whenLearned(Runnable then) {
+		whenLearned = then;
+	}
+
 	@Override
 	public String status() {
 		if (view != null) {
@@ -260,6 +266,7 @@ public class LearnStep implements LearningStep {
 			@Override
 			public void learned(LearningResult result, ProbabilisticNetwork network) {
 				changed.run(); // the step Review will take the result (#1096)
+				whenLearned.run();
 			}
 
 			@Override
