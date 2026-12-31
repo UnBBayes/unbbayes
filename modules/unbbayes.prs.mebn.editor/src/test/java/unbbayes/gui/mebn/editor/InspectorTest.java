@@ -227,6 +227,20 @@ public class InspectorTest {
 		click("removeArgument", 2);
 		assertEquals(Arrays.asList("t", "s"), names(danger.getOrdinaryVariableList()));
 		assertEquals("the page stays", 1, all("argumentsPage").size());
+
+		// each of the three is a step of Undo (#5033)
+		on(() -> editor.getCanvas().undo());
+		assertEquals(Arrays.asList("t", "s", "st"), names(danger.getOrdinaryVariableList()));
+		on(() -> editor.getCanvas().undo());
+		assertEquals(Arrays.asList("t", "s"), names(danger.getOrdinaryVariableList()));
+		on(() -> editor.getCanvas().undo());
+		assertEquals(Arrays.asList("s", "t"), names(danger.getOrdinaryVariableList()));
+		assertFalse(editor.getCanvas().canUndo());
+		on(() -> editor.getCanvas().redo());
+		assertEquals(Arrays.asList("t", "s"), names(danger.getOrdinaryVariableList()));
+		on(() -> editor.getCanvas().redo());
+		on(() -> editor.getCanvas().redo());
+		assertEquals(Arrays.asList("t", "s"), names(danger.getOrdinaryVariableList()));
 		click("back");
 		assertEquals(1, all("nodePanel").size());
 	}
@@ -439,7 +453,12 @@ public class InspectorTest {
 	public void aVariableGetsAnotherType() throws Exception {
 		OrdinaryVariable st = mfrag.getOrdinaryVariableByName("st");
 		select(st);
+		Object before = st.getValueType();
 		choose("variableType", "Zone");
+		assertEquals("Zone", ((ObjectEntity) model.getObjectEntityContainer().getObjectEntityByType(st.getValueType())).getName());
+		on(() -> editor.getCanvas().undo());
+		assertSame(before, st.getValueType());
+		on(() -> editor.getCanvas().redo());
 		assertEquals("Zone", ((ObjectEntity) model.getObjectEntityContainer().getObjectEntityByType(st.getValueType())).getName());
 	}
 

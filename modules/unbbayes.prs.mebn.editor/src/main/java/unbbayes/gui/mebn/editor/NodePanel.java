@@ -271,7 +271,7 @@ class NodePanel extends PartPanel {
 		type.onChoice(() -> {
 			ObjectEntity chosen = type.getChosen();
 			if (chosen != null && chosen.getType() != variable.getValueType()
-					&& !host.edit(edits.questionBeforeChanging(variable), words.get("change"), () -> edits.setType(variable, chosen),
+					&& !host.editKept(variable, "stepType", edits.questionBeforeChanging(variable), words.get("change"), () -> edits.setType(variable, chosen),
 							words.get("typeChanged", variable.getName(), chosen.getName()))) {
 				refresh();
 			}

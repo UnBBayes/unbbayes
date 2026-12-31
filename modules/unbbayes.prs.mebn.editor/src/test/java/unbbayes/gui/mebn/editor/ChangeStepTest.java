@@ -209,6 +209,14 @@ public class ChangeStepTest {
 		oneStep(() -> rename(model, model.getName() + "X"));
 		oneStep(() -> editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag()));
 		conditionAndInputSteps();
+		editor.getController().residents().stream().filter(one -> one.getOrdinaryVariableList().size() > 1).findFirst()
+				.ifPresent(node -> {
+					try {
+						oneStep(() -> editor.getPartHost().editKept(node, "stepArguments", () -> node.moveArgument(0, 1), "moved"));
+					} catch (Exception e) {
+						throw new IllegalStateException(e);
+					}
+				});
 		editor.setConfirm(question -> true);
 		oneStep(() -> editor.getModelTree().getCommands().addMFrag());
 		// the one with the most nodes, of those that no formula needs: a model with a broken formula is not saved
