@@ -76,7 +76,7 @@ class ArgumentsPage extends PartPanel {
 			row.add(new Text(Part.label(alias, words), Font.BOLD, 0, false), BorderLayout.CENTER);
 			JButton remove = Look.link("removeAlias", words.get("remove"));
 			remove.getAccessibleContext().setAccessibleName(words.get("removeSpoken", alias.getName()));
-			remove.addActionListener(e -> host.edit(null, null, () -> node.removeEquivalentNode(alias),
+			remove.addActionListener(e -> host.editKept(node, "stepAliases", () -> node.removeEquivalentNode(alias),
 					words.get("aliasRemoved", alias.getName(), node.getName())));
 			row.add(remove, BorderLayout.EAST);
 			addTo(aliases, 0, row);
@@ -96,7 +96,7 @@ class ArgumentsPage extends PartPanel {
 		head.add(new Text(String.valueOf(variable.getValueType()), Font.PLAIN, 0, true), BorderLayout.CENTER);
 		JButton remove = Look.link("removeArgument", words.get("remove"));
 		remove.getAccessibleContext().setAccessibleName(words.get("removeSpoken", variable.getName()));
-		remove.addActionListener(e -> host.edit(edits.questionBeforeRemoving(node, variable), words.get("remove"),
+		remove.addActionListener(e -> host.editKept(node, "stepArguments", edits.questionBeforeRemoving(node, variable), words.get("remove"),
 				() -> edits.removeArgument(node, variable), words.get("argumentRemoved", variable.getName(), node.getName())));
 		head.add(remove, BorderLayout.EAST);
 		box.add(head, BorderLayout.NORTH);
@@ -113,14 +113,14 @@ class ArgumentsPage extends PartPanel {
 		JButton move = Look.link(key, words.get(key));
 		move.setEnabled(can);
 		move.getAccessibleContext().setAccessibleName(words.get(key) + ": " + variable.getName());
-		move.addActionListener(e -> host.edit(null, null, () -> node.moveArgument(from, to),
+		move.addActionListener(e -> host.editKept(node, "stepArguments", () -> node.moveArgument(from, to),
 				words.get("argumentMoved", variable.getName(), to + 1, node.getOrdinaryVariableList().size())));
 		return move;
 	}
 
 	private void addArgument() {
 		OrdinaryVariable chosen = more.getChosen();
-		if (chosen != null && !host.edit(edits.questionBeforeAdding(node, chosen), words.get("add"),
+		if (chosen != null && !host.editKept(node, "stepArguments", edits.questionBeforeAdding(node, chosen), words.get("add"),
 				() -> edits.addArgument(node, chosen), words.get("argumentAdded", chosen.getName(), node.getName()))) {
 			refresh();
 		}
@@ -128,7 +128,7 @@ class ArgumentsPage extends PartPanel {
 
 	private void addAlias() {
 		ResidentNode chosen = moreAliases.getChosen();
-		if (chosen != null && !host.edit(null, null, () -> node.addEquivalentNode(chosen),
+		if (chosen != null && !host.editKept(node, "stepAliases", () -> node.addEquivalentNode(chosen),
 				words.get("aliasAdded", chosen.getName(), node.getName()))) {
 			refresh();
 		}

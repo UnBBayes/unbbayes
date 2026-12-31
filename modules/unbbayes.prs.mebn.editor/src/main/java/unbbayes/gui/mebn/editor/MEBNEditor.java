@@ -1723,7 +1723,18 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public boolean editKept(Node node, String step, Runnable change, String said) {
-			if (!mayEdit(null, null)) {
+			return editKept(node, step, null, null, change, said);
+		}
+
+		@Override
+		public boolean editKept(Node node, String step, String question, String action, Runnable change, String said) {
+			if (question != null) {
+				question = withUndo(question);
+				if (!question.contains(words.get("undoBringsBack"))) {
+					question += "\n" + words.get("undoBringsBack");
+				}
+			}
+			if (!mayEdit(question, action)) {
 				return false;
 			}
 			KeptModel before = KeptModel.of(controller.getModel());
@@ -1774,21 +1785,24 @@ public class MEBNEditor extends JPanel {
 
 		/** Makes a change. @param before the model before it @return what differs after it */
 		private KeptModel kept(KeptModel before, Runnable change) {
+			boolean forGood = controller.isEditedForGood();
 			try {
 				change.run();
 			} catch (RuntimeException e) {
 				controller.editedElsewhere(); // half changed: no older step fits it
 				throw e;
 			}
+			controller.keepSteps(forGood); // a step takes it back
 			return before.again();
 		}
 
 		/** @param states the model before the change and after it, which a visit to a field still replaces */
 		private ChangeStep addKept(Node node, String step, KeptModel[] states, String said) {
-			MFrag mfrag = ((IMultiEntityNode) node).getMFrag();
+			MFrag mfrag = mfragOf(node);
 			// a context node's label is its condition, which this step changes: the step names the MFrag
 			String name = words.get(step, node instanceof ContextNode ? mfrag.getName() : shortName(node));
-			ChangeStep added = elementStep(mfrag, Collections.singletonList(node), name, said, () -> states[0].restore(), () -> states[1].restore());
+			// the node stays, so what is typed in its table stays too
+			ChangeStep added = elementStep(mfrag, Collections.singletonList(node), Collections.emptyList(), name, said, () -> states[0].restore(), () -> states[1].restore());
 			status.setText(said);
 			canvas.offerUndo(said);
 			return added;
@@ -3132,7 +3146,13 @@ public class MEBNEditor extends JPanel {
 
 	/** A step that puts nodes and arcs back, or takes them out: it opens their MFrag and selects the nodes that are there. */
 	ChangeStep elementStep(MFrag mfrag, List<?> elements, String name, String said, Runnable back, Runnable forth) {
-		ChangeStep added = new ChangeStep(name, said, mfrag, () -> redrawn(mfrag, elements, back), () -> redrawn(mfrag, elements, forth), (step, undone) -> {
+		return elementStep(mfrag, elements, elements, name, said, back, forth);
+	}
+
+	/** @param goes those of the elements that the change takes out or puts back */
+	private ChangeStep elementStep(MFrag mfrag, List<?> elements, List<?> goes, String name, String said, Runnable back,
+			Runnable forth) {
+		ChangeStep added = new ChangeStep(name, said, mfrag, () -> redrawn(mfrag, goes, back), () -> redrawn(mfrag, goes, forth), (step, undone) -> {
 			restored(step, undone);
 			List<Node> there = mfrag.getNodes().stream().filter(node -> elements.stream().anyMatch(one -> one == node))
 					.collect(Collectors.toList());

@@ -1,6 +1,5 @@
 package unbbayes.io.mebn.prowl2.owlapi.renamer;
 
-import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -9,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
-import org.apache.commons.beanutils.PropertyUtils;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
@@ -108,22 +106,9 @@ public class NestedNodeRenamer extends AbstractSSBNNodeRenamer {
 		// if this is a nested command, then handle tags like ${<some attribute>}
 		if (parent != null) {
 
-			// obtain all attributes we can read from parent
-			Map<String, Object> properties = null;
-			try {
-				properties = PropertyUtils.describe(parent);
-			} catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
-				throw new RuntimeException("Failed to extract getter/setter from parent name mapper: " + parent, e);
-			}
-			if (properties == null) {
-				throw new RuntimeException("No getter/setter found in parent name mapper: " + parent);
-			}
-
-			// iterate on properties in order to substitute all the variables with actual
-			// values. A LinkedHashMap is sorted in insertion order.
+			// fill the marks of the parent, ${node} and ${arg}; no other property of the parent has a mark.
+			// A LinkedHashMap is sorted in insertion order.
 			LinkedHashMap<String, Object> propertiesToIterate = new LinkedHashMap<String, Object>();
-//			Collection<Entry<String, Object>> propertiesToIterate = new ArrayList<>(properties.entrySet());
-			// include special parameters:
 			propertiesToIterate.putAll(
 					Collections.singletonMap("node", (Object) parent.getSSBNNode().getProbNode().getName()));
 			int matchingIndex = parent.getMatchingArgumentIndex(parent.getSSBNNode());
