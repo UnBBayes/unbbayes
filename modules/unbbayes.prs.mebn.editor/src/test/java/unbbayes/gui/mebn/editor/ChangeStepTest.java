@@ -122,15 +122,19 @@ public class ChangeStepTest {
 	}
 
 	/** Does a change that must be one step, takes it back and makes it again. */
+	/** What the last step left, so that the next one needn't save the model again; null after anything else. */
+	private String left;
+
 	private void oneStep(Step change) throws Exception {
-		String before = content();
+		String before = left != null ? left : content();
 		on(change);
 		String after = content();
 		assertFalse("nothing changed", before.equals(after));
 		on(() -> editor.getCanvas().undo());
 		assertEquals("undone", before, content());
 		on(() -> editor.getCanvas().redo());
-		assertEquals("redone", after, content());
+		left = content();
+		assertEquals("redone", after, left);
 	}
 
 	private String said() {
@@ -165,6 +169,7 @@ public class ChangeStepTest {
 
 	private void everyStep(File file) throws Exception {
 		open(file);
+		left = null;
 		ResidentNode valued = withStates(editor.getController().residents());
 		List<ObjectEntityInstance> about = entitiesFor(valued); // not a step, so before the first one
 		String start = content();
