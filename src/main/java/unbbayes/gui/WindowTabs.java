@@ -31,6 +31,7 @@ import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -136,6 +137,11 @@ class WindowTabs extends JPanel {
 	private final Row row = new Row();
 	private final More more;
 	private boolean syncWaits;
+	/**
+	 * The frames of the desktop in the order in which they were added to it. New tabs stand in this order: the desktop itself
+	 * lists its frames from front to back, which says nothing about which was opened first (#4887).
+	 */
+	private final List<JInternalFrame> added = new ArrayList<JInternalFrame>();
 	private Arrangement arrangement = Arrangement.TABS;
 	private boolean canTile;
 	/** The start page and its tab, or null; see {@link #setStart(JComponent, String)}. */
@@ -183,6 +189,7 @@ class WindowTabs extends JPanel {
 			public void componentAdded(ContainerEvent e) {
 				if (e.getChild() instanceof JInternalFrame) {
 					listenTo((JInternalFrame) e.getChild());
+					arrived((JInternalFrame) e.getChild());
 				}
 				syncLater();
 			}
@@ -192,8 +199,10 @@ class WindowTabs extends JPanel {
 				syncLater();
 			}
 		});
-		for (JInternalFrame frame : desktop.getAllFrames()) {
-			listenTo(frame);
+		JInternalFrame[] there = desktop.getAllFrames();
+		for (int i = there.length - 1; i >= 0; i--) { // of the frames already there, only the order from back to front is known
+			listenTo(there[i]);
+			arrived(there[i]);
 		}
 		sync();
 	}
@@ -639,6 +648,13 @@ class WindowTabs extends JPanel {
 		}
 	}
 
+	/** Notes when a frame came to the desktop; one that is noted already keeps its place. */
+	private void arrived(JInternalFrame frame) {
+		if (!added.contains(frame)) {
+			added.add(frame);
+		}
+	}
+
 	/** Brings the tabs in line with the frames when the event of now has ended; many changes make one update. */
 	void syncLater() {
 		if (!syncWaits) {
@@ -667,9 +683,10 @@ class WindowTabs extends JPanel {
 			}
 		}
 		boolean opened = !open.isEmpty();
-		// the desktop lists the frame in front first, so the one opened first is the last
-		for (int i = open.size() - 1; i >= 0; i--) {
-			Tab tab = new Tab(open.get(i));
+		added.retainAll(Arrays.asList(desktop.getAllFrames())); // a frame added again later counts as new
+		open.sort(Comparator.comparingInt(added::indexOf));
+		for (JInternalFrame frame : open) {
+			Tab tab = new Tab(frame);
 			tabs.add(tab);
 			row.add(tab, row.getComponentCount() - 1); // before the menu
 			row.add(tab.close, row.getComponentCount() - 1);
