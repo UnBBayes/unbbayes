@@ -1157,7 +1157,9 @@ public class UnBBayesFrame extends JFrame {
 		chooser = new SaveFileChooser(fileHistoryController.getCurrentDirectory(), resource,
 				chosen -> replacedFiles(window, chosen, formats == null ? window == null ? null : window.getIO() : formats.getChosen()));
 		chooser.setMultiSelectionEnabled(false);
-		chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+		// a folder is never taken as the file, so that opening one keeps the name in the box (#5133)
+		chooser.setFileSelectionMode(writesIntoFolder(window, formats == null ? null : formats.getChosen())
+				? JFileChooser.FILES_AND_DIRECTORIES : JFileChooser.FILES_ONLY);
 		// chooser.setDialogTitle(dialogueTitle);
 
 		chooser.setFileView(new FileIcon(UnBBayesFrame.this));
@@ -1184,6 +1186,21 @@ public class UnBBayesFrame extends JFrame {
 			return file;
 		}
 		return null;
+	}
+
+	/**
+	 * Whether the format writes its files into a folder, as the MSBN plug-in's do, so that <i>Save as</i> lets the user
+	 * choose one. Such a format names no ending to save with.
+	 *
+	 * @param chosen the format chosen in the list of formats, or null for the window's own
+	 */
+	static boolean writesIntoFolder(UnBBayesModule window, BaseIO chosen) {
+		BaseIO writer = chosen != null || window == null ? chosen : window.getIO();
+		if (writer == null) {
+			return false;
+		}
+		String[] endings = writer.getSupportedFileExtensions(false);
+		return endings == null || endings.length == 0;
 	}
 
 	/**
