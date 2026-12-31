@@ -1586,8 +1586,8 @@ public class PNEditionPane extends JPanel {
 	 */
 	void commitRow() {
 		Node node = rowNode;
-		if (node == null || netWindow.getController() == null || !(netWindow.getController().getGraph() instanceof Network)
-				|| !((Network) netWindow.getController().getGraph()).getNodes().contains(node)) {
+		if (node == null || controller == null || !(controller.getGraph() instanceof Network)
+				|| !((Network) controller.getGraph()).getNodes().contains(node)) {
 			return;
 		}
 		String name = txtName.getText();
