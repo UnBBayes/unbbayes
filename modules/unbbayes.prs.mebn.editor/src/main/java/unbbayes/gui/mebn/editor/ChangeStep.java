@@ -18,7 +18,8 @@ class ChangeStep extends AbstractUndoableEdit {
 	/** The most letters of a step's name that the menu has after <i>Undo</i>. */
 	private static final int MENU_LETTERS = 40;
 
-	private final String name, said;
+	private final String name;
+	private String said;
 	private final transient Runnable back, forth;
 	private final transient Object shown;
 	private final transient Host host;
@@ -58,6 +59,11 @@ class ChangeStep extends AbstractUndoableEdit {
 
 	String getWholeName() {
 		return name;
+	}
+
+	/** A visit to a field that goes on changes what the status line says after <i>Redo</i>. */
+	void setSaid(String said) {
+		this.said = said;
 	}
 
 	String getSaid() {

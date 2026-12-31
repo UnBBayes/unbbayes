@@ -393,6 +393,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"stepDistribution", "distribui\u00e7\u00e3o de {0}"},
 			{"stepTable", "tabela de {0}"},
 			{"stepPaste", "colagem de {0}"},
+			{"stepCondition", "condi\u00e7\u00e3o em {0}"},
+			{"stepInput", "n\u00f3 de entrada {0}"},
 			{"stepPasteMany", "colagem de {0} n\u00f3s"},
 			{"stepNewNode", "novo n\u00f3 {0}"},
 			{"stepNewInput", "novo n\u00f3 de entrada"},

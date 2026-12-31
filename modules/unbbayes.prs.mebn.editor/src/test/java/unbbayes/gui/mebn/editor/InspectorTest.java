@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -7,6 +8,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import unbbayes.prs.mebn.context.NodeFormulaTree;
+import java.awt.event.FocusListener;
+import java.awt.event.FocusEvent;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -279,6 +283,104 @@ public class InspectorTest {
 		on(() -> assertFalse(find("newState").getParent().getParent().isVisible()));
 		click("valuesTRUE_FALSE");
 		assertSame(NodeEdits.Values.TRUE_FALSE, NodeEdits.valuesOf(danger));
+	}
+
+	/** What an input node stands for, and each argument, are steps of <i>Undo</i> (#4820). */
+	@Test
+	public void theCopiedNodeAndItsArgumentAreSteps() throws Exception {
+		InputNode input = mfrag.getInputNodeList().get(0);
+		Object before = input.getInputInstanceOf();
+		select(input);
+		click("chooseCopied");
+		on(() -> ((JTextComponent) find("filterResidents")).setText("starshipcl"));
+		click("useResident");
+		Object after = input.getInputInstanceOf();
+		on(() -> editor.getCanvas().undo());
+		assertSame(before, input.getInputInstanceOf());
+		on(() -> editor.getCanvas().redo());
+		assertSame(after, input.getInputInstanceOf());
+		assertSame(input, ((ResidentNode) after).getInputInstanceFromList().stream().filter(one -> one == input).findFirst().orElse(null));
+
+		OrdinaryVariable chosen = input.getResidentNodePointer().getArgument(0);
+		choose("inputArgument", "s");
+		assertEquals("s", input.getResidentNodePointer().getArgument(0).getName());
+		on(() -> editor.getCanvas().undo());
+		assertSame(chosen, input.getResidentNodePointer().getArgument(0));
+		on(() -> editor.getCanvas().redo());
+		assertEquals("s", input.getResidentNodePointer().getArgument(0).getName());
+	}
+
+	/** Choosing the variable an argument has already adds no step, and <i>Redo</i> stays. */
+	@Test
+	public void theSameArgumentAgainIsNoStep() throws Exception {
+		InputNode input = mfrag.getInputNodeList().get(0);
+		select(input);
+		OrdinaryVariable chosen = input.getResidentNodePointer().getArgument(0);
+		choose("inputArgument", "s");
+		on(() -> editor.getCanvas().undo());
+		choose("inputArgument", chosen.getName());
+		assertTrue(editor.getCanvas().canRedo());
+		assertFalse(editor.getCanvas().canUndo());
+	}
+
+	/** One visit to the condition field is one step, whatever valid texts were typed on the way. */
+	@Test
+	public void aVisitToTheConditionIsOneStep() throws Exception {
+		ContextNode context = mfrag.getContextNodeList().get(0);
+		select(context);
+		NodeFormulaTree before = context.getFormulaTree();
+		typeCondition("(s = s)", "(st = st)");
+		NodeFormulaTree after = context.getFormulaTree();
+		assertTrue(after.getFormulaViewText(), after.getFormulaViewText().contains("st"));
+		String said = editor.getStatus().getText();
+		on(() -> editor.getCanvas().undo());
+		assertSame(before, context.getFormulaTree());
+		assertTrue(editor.getStatus().getText(), editor.getStatus().getText().contains(mfrag.getName()));
+		assertFalse(editor.getCanvas().canUndo());
+		on(() -> editor.getCanvas().redo());
+		assertSame(after, context.getFormulaTree());
+		assertEquals("what the last text made it say", said, editor.getStatus().getText());
+	}
+
+	/** Typing on and then back to what was there leaves no step. */
+	@Test
+	public void aConditionTypedBackIsNoStep() throws Exception {
+		ContextNode context = mfrag.getContextNodeList().get(0);
+		select(context);
+		String text = ((JTextComponent) find("condition")).getText();
+		String before = context.getFormulaTree().getFormulaViewText();
+		typeCondition("(s = s)", text);
+		assertEquals(before, context.getFormulaTree().getFormulaViewText());
+		assertFalse(editor.getCanvas().canUndo());
+	}
+
+	private void typeCondition(String... texts) throws Exception {
+		on(() -> {
+			JTextComponent field = (JTextComponent) find("condition");
+			for (String text : texts) {
+				field.setText(text);
+			}
+			for (FocusListener listener : field.getFocusListeners()) {
+				listener.focusLost(new FocusEvent(field, FocusEvent.FOCUS_LOST));
+			}
+		});
+	}
+
+	/** A condition is a step of <i>Undo</i> (#4820). */
+	@Test
+	public void aConditionIsAStep() throws Exception {
+		ContextNode context = mfrag.getContextNodeList().get(0);
+		select(context);
+		NodeFormulaTree before = context.getFormulaTree();
+		String text = before.getFormulaViewText();
+		typeCondition("(s = s)");
+		NodeFormulaTree after = context.getFormulaTree();
+		assertNotSame(before, after);
+		on(() -> editor.getCanvas().undo());
+		assertSame(before, context.getFormulaTree());
+		assertEquals(text, context.getFormulaTree().getFormulaViewText());
+		on(() -> editor.getCanvas().redo());
+		assertSame(after, context.getFormulaTree());
 	}
 
 	@Test

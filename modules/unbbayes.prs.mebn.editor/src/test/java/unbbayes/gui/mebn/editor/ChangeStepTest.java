@@ -5,6 +5,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import unbbayes.prs.mebn.InputNode;
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.util.clipboard.InternalClipboard;
+import java.lang.reflect.Field;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -202,6 +206,7 @@ public class ChangeStepTest {
 		oneStep(() -> rename(mfrag, mfrag.getName() + "X"));
 		oneStep(() -> rename(model, model.getName() + "X"));
 		oneStep(() -> editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag()));
+		conditionAndInputSteps();
 		ResidentNode deleted = mostUsed(editor.getController().residents()); // the one with the most to bring back
 		editor.setConfirm(question -> true);
 		oneStep(() -> editor.getModelTree().getCommands().delete(deleted));
@@ -215,6 +220,33 @@ public class ChangeStepTest {
 			on(() -> editor.getCanvas().redo());
 		}
 		assertEquals("all redone", end, content());
+	}
+
+	/** The condition of one context node, and what one input node stands for, where the model has such nodes. */
+	private void conditionAndInputSteps() throws Exception {
+		PartHost host = editor.getPartHost();
+		Conditions conditions = editor.getNodeEdits().getConditions();
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			if (!mfrag.getContextNodeList().isEmpty() && !mfrag.getOrdinaryVariableList().isEmpty()) {
+				ContextNode context = mfrag.getContextNodeList().get(0);
+				String variable = mfrag.getOrdinaryVariableList().get(0).getName();
+				Conditions.Checked checked = conditions.check("(" + variable + " = " + variable + ")", mfrag);
+				if (checked.isCondition() && !conditions.isSame(context, checked)) {
+					oneStep(() -> host.editKept(context, "stepCondition", () -> conditions.set(context, checked), "changed"));
+					break;
+				}
+			}
+		}
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			for (InputNode input : mfrag.getInputNodeList()) {
+				ResidentNode other = editor.getController().residents().stream()
+						.filter(one -> one != input.getInputInstanceOf() && one.getMFrag() != mfrag).findFirst().orElse(null);
+				if (other != null && input.getChildren().isEmpty()) {
+					oneStep(() -> host.editKept(input, "stepInput", () -> editor.getNodeEdits().setCopied(input, other), "changed"));
+					return;
+				}
+			}
+		}
 	}
 
 	/** An observation put and taken back, the changes of the page <i>States</i> and a table applied, all to one node. */
@@ -400,6 +432,41 @@ public class ChangeStepTest {
 			assertTrue(question, question.indexOf("brings everything back.") >= 0);
 			assertEquals(question, question.indexOf("brings everything back."), question.lastIndexOf("brings everything back."));
 		}
+	}
+
+	/** A paste that fails half way leaves what it made so far, so no older step is offered. */
+	@Test
+	public void aPasteThatFailsEmptiesTheList() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		ResidentNode node = model.getDomainResidentNode("StarshipClass");
+		on(() -> {
+			show(node.getMFrag());
+			editor.getCanvas().setShapeStateAll(UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(node).setState(UShape.STATE_SELECTED, null);
+			editor.getCanvas().copySelection();
+			editor.getModelTree().getCommands().addNode(Part.RESIDENT, node.getMFrag());
+		});
+		assertTrue(editor.getCanvas().canUndo());
+
+		// spoil what was copied, so that the paste fails after it made the node
+		Object held = InternalClipboard.getInstance().getFromClipboard();
+		Object copy = ((List<?>) field(held, "copies")).get(0);
+		@SuppressWarnings("unchecked")
+		List<Object> states = (List<Object>) field(copy, "states");
+		states.add(null);
+		int nodes = node.getMFrag().getResidentNodeList().size();
+		on(() -> editor.getCanvas().pasteFromClipboard());
+
+		assertEquals("made before it failed", nodes + 1, node.getMFrag().getResidentNodeList().size());
+		on(() -> {
+		});
+		assertFalse(editor.getCanvas().canUndo());
+	}
+
+	private static Object field(Object of, String name) throws Exception {
+		Field field = of.getClass().getDeclaredField(name);
+		field.setAccessible(true);
+		return field.get(of);
 	}
 
 	@Test
