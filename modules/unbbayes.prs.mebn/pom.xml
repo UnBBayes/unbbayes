@@ -6,7 +6,7 @@
 	<name>Multi-Entity Bayesian Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>2.0.0-SNAPSHOT</version>
+	<version>2.0.0</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -151,7 +151,7 @@
 		<unbbayes.core.release>5.0.0-SNAPSHOT</unbbayes.core.release>
 		<!-- The core of every other build and of the tests: main's own (#1438), which "mvn install" of the repository root puts in the local
 		     repository. The "release" profile sets it to unbbayes.core.release. set_versions.py moves it with the core's version. -->
-		<unbbayes.core.version>5.0.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>5.0.0-rc1</unbbayes.core.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- The time of every entry of the jar and of the plug-in ZIP, so that the same commit always gives the same ZIP
 		     (#3058). It is not the release's date and never needs to change. -->
@@ -333,7 +333,7 @@
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- test scope only, from the reactor's core, because the pages that it checks are this checkout's. The release profile excludes exactly this artifact. -->
-			<version>5.0.0-SNAPSHOT</version>
+			<version>5.0.0-rc1</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
