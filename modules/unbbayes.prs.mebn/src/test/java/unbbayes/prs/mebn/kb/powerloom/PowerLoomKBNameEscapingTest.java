@@ -165,6 +165,33 @@ public class PowerLoomKBNameEscapingTest {
 		}
 	}
 
+	/** A file saved before has or as a bare word; it is that instance still, and the file's own "not" stays (#5064). */
+	@Test
+	public void aFileSavedWithABareOperatorAsANameStillLoads() throws Exception {
+		for (String name : new String[] { "or", "and", "forall", "exists" }) {
+			setUp();
+			ResidentNode rnx = addNonBooleanResident("rn x", "high");
+			ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+			insertInstance(myType, name);
+			File file = File.createTempFile("old", ".plm");
+			file.deleteOnExit();
+			kb.saveFindings(mebn, file);
+			String now = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+			String old = now.replaceAll("~U00[0-9A-F]{2}~" + name.substring(1).toUpperCase(), name.toUpperCase())
+					+ System.lineSeparator() + "( ASSERT ( not (= (|rn x| " + name + ") HIGH)))";
+			assertTrue(now, !old.startsWith(now));
+			Files.write(file.toPath(), old.getBytes(StandardCharsets.ISO_8859_1));
+
+			kb = PowerLoomKB.getNewInstanceKB();
+			kb.createGenerativeKnowledgeBase(mebn);
+			kb.loadModule(file, true);
+
+			List<String> listed = kb.getEntityByType("my type_label");
+			assertEquals(name + " in " + listed, 1, listed.size());
+			assertTrue(name + " in " + listed, listed.get(0).equalsIgnoreCase(name));
+		}
+	}
+
 	/** With an instance and a state called not, "= false" is taken, read back, saved and loaded, and "not" still negates. */
 	@Test
 	public void negationStaysWithAStateAndAnInstanceCalledNot() throws Exception {

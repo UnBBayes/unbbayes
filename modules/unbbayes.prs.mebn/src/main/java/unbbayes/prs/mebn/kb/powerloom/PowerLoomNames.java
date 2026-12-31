@@ -67,7 +67,7 @@ public final class PowerLoomNames {
 
 	/**
 	 * PowerLoom's operators. An instance or a state of such a name takes the operator away: with one called not, no false
-	 * observation was accepted (#5064). A file's own operators must stay, so these are not among {@link #OTHER_WORDS}.
+	 * observation was accepted (#5064). A file's own operators, which follow a parenthesis, must stay.
 	 */
 	private static final Set<String> OPERATORS = Set.of("AND", "EXISTS", "FORALL", "NOT", "OR");
 
@@ -142,11 +142,21 @@ public final class PowerLoomNames {
 		StringBuffer changed = new StringBuffer(text.substring(0, first));
 		while (found.find()) {
 			String word = found.group(1) == null ? "" : found.group(1).toUpperCase(Locale.ROOT);
-			String instead = OTHER_WORDS.contains(word) ? value(found.group())
+			String instead = OTHER_WORDS.contains(word) || OPERATORS.contains(word) && !word.equals("NOT") && !followsParenthesis(changed, found, text, first)
+					? value(found.group())
 					: word.equals("CONCEPT") && conceptIsClass ? value("Class") : found.group();
 			found.appendReplacement(changed, Matcher.quoteReplacement(instead));
 		}
 		return found.appendTail(changed).toString();
+	}
+
+	/** @return whether only spaces are between the match and an opening parenthesis: the word is then an operator */
+	private static boolean followsParenthesis(StringBuffer changed, Matcher found, String text, int first) {
+		int before = first + found.start() - 1;
+		while (before >= 0 && Character.isWhitespace(text.charAt(before))) {
+			before--;
+		}
+		return before >= 0 && text.charAt(before) == '(';
 	}
 
 	/**
