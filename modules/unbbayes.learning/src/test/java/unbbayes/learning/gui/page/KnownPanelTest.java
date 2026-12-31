@@ -126,6 +126,16 @@ public class KnownPanelTest {
 	}
 
 	@Test
+	public void anUnfinishedLineSaysThatItDoesNotCountYet() {
+		known.lines.add(new Line("Asia", Kind.MUST, null));
+		KnownPanel panel = panel();
+		assertTrue(panel.unfinished.isVisible());
+
+		panel.shown.get(0).second.setSelectedItem("Smoking");
+		assertFalse(panel.unfinished.isVisible());
+	}
+
+	@Test
 	public void aVariableThatWasLeftOutStaysInItsLine() {
 		known.lines.add(new Line("XRay", Kind.MUST, "Asia"));
 		assertEquals("XRay", panel().shown.get(0).first.getSelectedItem());

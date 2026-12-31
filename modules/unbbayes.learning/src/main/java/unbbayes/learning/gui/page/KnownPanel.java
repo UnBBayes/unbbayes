@@ -39,6 +39,8 @@ class KnownPanel extends JPanel {
 	final List<Row> shown = new ArrayList<Row>();
 	final JButton add = new JButton();
 	final LearnStep.Warning warning = new LearnStep.Warning();
+	/** Shows while a line has a box that nothing was chosen in */
+	final LearnStep.Text unfinished = new LearnStep.Text();
 	/** Where the focus was last sent; a test has no window to give it. */
 	Component focused;
 
@@ -71,6 +73,9 @@ class KnownPanel extends JPanel {
 		under.setOpaque(false);
 		under.add(add, java.awt.BorderLayout.WEST);
 		card.add(under);
+		unfinished.setName("unfinished");
+		unfinished.setText(words.getString("knownUnfinished"));
+		card.add(unfinished);
 		add(card, row(0));
 		warning.setName("knownWarning");
 		add(warning, row(1));
@@ -92,6 +97,12 @@ class KnownPanel extends JPanel {
 
 	/** Says whether the lines can all hold, and marks those that can't. */
 	private void mark() {
+		boolean empty = false;
+		for (KnownLines.Line line : known.lines) {
+			empty |= line.first == null || line.second == null;
+		}
+		unfinished.setVisible(empty);
+		unfinished.setForeground(CanvasPalette.current().mutedText());
 		List<String> names = variables.get();
 		StructureConstraints facts = known.constraints(names);
 		List<String> both = null;

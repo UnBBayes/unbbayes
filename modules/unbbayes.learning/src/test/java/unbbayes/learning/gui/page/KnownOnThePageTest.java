@@ -165,6 +165,8 @@ public class KnownOnThePageTest {
 		write(shown, new File(folder, "known-card" + end));
 		((AbstractButton) find(shown, "addKnown")).doClick();
 		write(shown, new File(folder, "known-lines" + end));
+		learn.choices.known.lines.add(new KnownLines.Line("A variable with a very long name, as some columns have",
+				KnownLines.Kind.CANT, null));
 		learn.choices.known.lines.add(new KnownLines.Line("Tuberculosis", KnownLines.Kind.MUST, "Asia"));
 		learn.reload();
 		write(shown, new File(folder, "known-circle" + end));

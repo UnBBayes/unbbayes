@@ -261,6 +261,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "known.status.CANT", "{0,choice,1#1 arco proibido|1<{0,number,integer} arcos proibidos}" },
 				{ "known.status.BEFORE", "{0,choice,1#1 regra de ordem|1<{0,number,integer} regras de ordem}" },
 				{ "knownSameVariable", "Uma linha precisa de duas vari\u00e1veis diferentes." },
+				{ "knownUnfinished", "Uma linha com um campo vazio ainda n\u00e3o conta." },
 		};
 	}
 }
