@@ -344,6 +344,22 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		ontology.getOWLOntologyManager().addAxioms(ontology, new HashSet<OWLAxiom>(axioms));
 	}
 
+	/** The arguments of a node by number, as the values of a finding are: the node may hold them in another order. */
+	private static List<Argument> byNumber(ResidentNode node) {
+		List<Argument> arguments = new ArrayList<Argument>(node.getArgumentList());
+		Collections.sort(arguments, new Comparator<Argument>() {
+			public int compare(Argument one, Argument other) {
+				return one.getArgNumber() - other.getArgNumber();
+			}
+		});
+		return arguments;
+	}
+
+	/** Writes what states one observation. */
+	protected void addFindingAxioms(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
+		write(axioms);
+	}
+
 	/**
 	 * This method cleans all internal cache.
 	 * Use this method if you find out that the cache contains old elements that should be removed.
@@ -691,8 +707,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				// extract the OWL properties associated with each argument by isSubjectIn and isObjectOf
 				int numArgumentsMappedWithMainProperty = 0;	// this will count how many arguments were using (mapped with) the main property.
 				
-				List<Argument> argumentList = randomVariableFinding.getNode().getArgumentList();
+				List<Argument> argumentList = byNumber(randomVariableFinding.getNode());
 				Collection<OWLAxiom> nTupleAxioms = new ArrayList<OWLAxiom>();		// set of axioms for this n-tuple
+				// the individual is found again by this and what is said about it, whatever its name
+				nTupleAxioms.add(factory.getOWLClassAssertionAxiom(factory.getOWLThing(), nTupleIndividual));
 				for (int i = 0; i < argumentList.size(); i++) {
 					Argument argument = argumentList.get(i);
 					
@@ -816,8 +834,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLObjectProperty mainProperty = factory.getOWLObjectProperty(iri);
 			
 			// extract the OWL properties associated with each argument by isSubjectIn and isObjectOf
-			List<Argument> argumentList = randomVariableFinding.getNode().getArgumentList();
+			List<Argument> argumentList = byNumber(randomVariableFinding.getNode());
 			Collection<OWLAxiom> nTupleAxioms = new ArrayList<OWLAxiom>();		// set of axioms for this n-tuple
+			// the individual is found again by this and what is said about it, whatever its name
+			nTupleAxioms.add(factory.getOWLClassAssertionAxiom(factory.getOWLThing(), nTupleIndividual));
 			for (int i = 0; i < argumentList.size(); i++) {
 				Argument argument = argumentList.get(i);
 				
@@ -902,7 +922,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 		// add axioms and apply changes
 		if (!axiomsToInclude.isEmpty()) {
-			write(axiomsToInclude);
+			addFindingAxioms(randomVariableFinding, axiomsToInclude);
 			Debug.println(this.getClass(), "Added finding " + randomVariableFinding + " to property " + iri + " and subject " + subject);
 		} else {
 			Debug.println(this.getClass(), "No axiom could be generated from random variable finding " + randomVariableFinding);

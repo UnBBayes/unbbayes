@@ -3,6 +3,10 @@
  */
 package unbbayes.prs.mebn.kb.extension.ontology.protege;
 
+import unbbayes.prs.mebn.RemovedObservations;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import org.semanticweb.owlapi.model.OWLAxiom;
+import java.util.Arrays;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -63,6 +67,12 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 */
 	private MultiEntityBayesianNetwork mtheoryWithOntologyFindings;
 
+	/** Takes out of the ontology the observations that the user removed (#4947). */
+	private final OntologyObservations observations = new OntologyObservations();
+
+	/** While not null, what would be written for an observation is put here instead. */
+	private Set<OWLAxiom> collected;
+
 	/**
 	 * @deprecated use {@link #getInstance(MultiEntityBayesianNetwork, IMEBNMediator)} instead
 	 */
@@ -91,6 +101,8 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			return;
 		}
 		mtheoryWithOntologyFindings = mebn;
+		// what the user removed isn't read again; a load that the user asks for reads it
+		List<RandomVariableFinding> removed = RemovedObservations.of(mebn).get();
 		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
 			try {
 				fillFindings(resident);
@@ -99,6 +111,61 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 				Debug.println(getClass(), "Could not read the findings of " + resident + " from the ontology", e);
 			}
 		}
+		removed.forEach(one -> one.getNode().getRandomVariableFindingList().removeIf(one::equals));
+	}
+
+	/** A fact about an entity that the model doesn't have, such as after Clear, gives no observation. */
+	@Override
+	public void fillFindings(ResidentNode resident) {
+		super.fillFindings(resident);
+		resident.getRandomVariableFindingList()
+				.removeIf(one -> one.getState() == null || Arrays.asList(one.getArguments()).contains(null));
+	}
+
+	@Override
+	public void takeOutRemovedFindings(MultiEntityBayesianNetwork mebn, List<RandomVariableFinding> removed) {
+		setDefaultMEBN(mebn); // also before the first question
+		observations.takeOut(mebn, removed, RemovedObservations.of(mebn)::original, this::axiomsOf, getDefaultOWLReasoner(), () -> {
+			setIsToResetCache(true); // or a removed observation is still found in what was read before
+			resetCache();
+		});
+	}
+
+	private Set<OWLAxiom> axiomsOf(RandomVariableFinding finding) {
+		Set<OWLAxiom> axioms = new HashSet<OWLAxiom>();
+		collected = axioms;
+		try {
+			insertRandomVariableFinding(finding);
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Nothing is written for " + finding, e);
+		} finally {
+			collected = null;
+		}
+		return axioms;
+	}
+
+	@Override
+	protected void addFindingAxioms(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
+		if (collected != null) {
+			collected.addAll(axioms);
+			return;
+		}
+		for (OWLOntology ontology : getDefaultOWLReasoner().getRootOntology().getImportsClosure()) {
+			if (!observations.statements.of(ontology, axioms).isEmpty()) {
+				return; // it is stated already, maybe by an individual with another name
+			}
+		}
+		super.addFindingAxioms(finding, axioms);
+	}
+
+	/**
+	 * Empties the caches at each question, whatever happened before: nothing is written for observations that the ontology states
+	 * already, so a change since the last question may not show in the ontology, and the question before would answer (#4947).
+	 */
+	@Override
+	public void clearKnowledgeBase() {
+		setIsToResetCache(true);
+		super.clearKnowledgeBase();
 	}
 
 	/**
