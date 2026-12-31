@@ -24,6 +24,8 @@ import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
+import com.formdev.flatlaf.FlatLightLaf;
+
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
@@ -67,6 +69,8 @@ public class ModelFormatsSaveAsTest {
 	@Before
 	public void openAPrOwl2Model() throws Exception {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		// the program's look: the Mac's own has another save window
+		SwingUtilities.invokeAndWait(FlatLightLaf::setup);
 		// the main window first: it wants the application's own plug-ins
 		SwingUtilities.invokeAndWait(() -> {
 			frame = new MainController().getScreen();
@@ -192,7 +196,14 @@ public class ModelFormatsSaveAsTest {
 		tell.setAccessible(true);
 		List<Window> answered = new ArrayList<Window>();
 		SwingUtilities.invokeAndWait(() -> {
-			Timer user = new Timer(100, event -> answer(answered));
+			long limit = System.currentTimeMillis() + 30000;
+			Timer user = new Timer(100, event -> {
+				if (System.currentTimeMillis() > limit) {
+					closeAll(); // fails the test instead of waiting forever (#5119)
+				} else {
+					answer(answered);
+				}
+			});
 			user.start();
 			try {
 				String problem = (String) write.invoke(frame, window, saveAs, false);
@@ -205,6 +216,16 @@ public class ModelFormatsSaveAsTest {
 				user.stop();
 			}
 		});
+	}
+
+	/** Closes every dialog that is still open and notes its title. */
+	private void closeAll() {
+		for (Window open : Window.getWindows()) {
+			if (open instanceof JDialog && open.isShowing()) {
+				dialogs.add("still open after the time limit: " + ((JDialog) open).getTitle());
+				open.dispose();
+			}
+		}
 	}
 
 	/** A file window takes a format's name and then a file, or null to close it; a question takes its button. */

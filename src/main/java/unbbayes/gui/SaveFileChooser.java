@@ -47,6 +47,11 @@ public class SaveFileChooser extends JFileChooser {
 		setAccessory(list);
 		filterBy(list);
 		list.onChange(() -> {
+			if (!(getUI() instanceof BasicFileChooserUI)) {
+				// The Mac's own look, which a plug-in may switch to, doesn't say what is typed. A new file filter could
+				// empty the box, so leave it: Save gives the name the format's ending anyway (#5119).
+				return;
+			}
 			String typed = getTypedName(); // another file filter empties the box
 			filterBy(list);
 			setTypedName(list.renamed(typed));
