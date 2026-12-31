@@ -9,6 +9,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import java.awt.event.FocusListener;
 import java.awt.event.FocusEvent;
 import java.awt.Color;
@@ -245,6 +247,31 @@ public class InspectorTest {
 		assertEquals(1, all("nodePanel").size());
 	}
 
+	/** Adding and removing an alias are steps of <i>Undo</i> (#5033). */
+	@Test
+	public void anAliasIsAStep() throws Exception {
+		click("editArguments");
+		ResidentNode[] alias = new ResidentNode[1];
+		on(() -> {
+			JComboBox<?> choice = (JComboBox<?>) find("addAlias");
+			int at = choice.getItemAt(0) == null ? 1 : 0;
+			alias[0] = (ResidentNode) choice.getItemAt(at);
+			choice.setSelectedIndex(at);
+		});
+		assertTrue(danger.hasEquivalentNode(alias[0]));
+		on(() -> editor.getCanvas().undo());
+		assertFalse(danger.hasEquivalentNode(alias[0]));
+		on(() -> editor.getCanvas().redo());
+		assertTrue(danger.hasEquivalentNode(alias[0]));
+
+		click("removeAlias", 0);
+		assertFalse(danger.hasEquivalentNode(alias[0]));
+		on(() -> editor.getCanvas().undo());
+		assertTrue(danger.hasEquivalentNode(alias[0]));
+		on(() -> editor.getCanvas().redo());
+		assertFalse(danger.hasEquivalentNode(alias[0]));
+	}
+
 	@Test
 	public void statesAreAddedOpenedAndRemoved() throws Exception {
 		click("editStates");
@@ -451,13 +478,31 @@ public class InspectorTest {
 
 	@Test
 	public void aVariableGetsAnotherType() throws Exception {
-		OrdinaryVariable st = mfrag.getOrdinaryVariableByName("st");
+		ResidentNode observed = model.getDomainResidentNode("StarshipClass");
+		OrdinaryVariable st = observed.getOrdinaryVariableList().get(0);
 		select(st);
 		Object before = st.getValueType();
+		// an observation that names an entity of the type the variable has
+		List<ObjectEntityInstance> about = new ArrayList<>();
+		on(() -> {
+			for (OrdinaryVariable argument : observed.getOrdinaryVariableList()) {
+				String name = "entityOfUndo" + about.size();
+				editor.getController().getModelController().createEntityInstance(
+						model.getObjectEntityContainer().getObjectEntityByType(argument.getValueType()), name);
+				about.add(model.getObjectEntityContainer().getEntityInstanceByName(name));
+			}
+			assertNull(editor.getEvidenceCommands().add(observed, about, observed.getPossibleValueList().get(0)));
+		});
+		List<RandomVariableFinding> findings = new ArrayList<>(observed.getRandomVariableFindingList());
+		List<String> asked = new ArrayList<>();
+		editor.setConfirm(question -> asked.add(question));
 		choose("variableType", "Zone");
+		assertTrue(asked.toString(), asked.get(0).contains("Undo brings everything back."));
+		assertEquals("the observation goes", findings.size() - 1, observed.getRandomVariableFindingList().size());
 		assertEquals("Zone", ((ObjectEntity) model.getObjectEntityContainer().getObjectEntityByType(st.getValueType())).getName());
 		on(() -> editor.getCanvas().undo());
 		assertSame(before, st.getValueType());
+		assertEquals("the observation is back", findings, observed.getRandomVariableFindingList());
 		on(() -> editor.getCanvas().redo());
 		assertEquals("Zone", ((ObjectEntity) model.getObjectEntityContainer().getObjectEntityByType(st.getValueType())).getName());
 	}
