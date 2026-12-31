@@ -193,11 +193,6 @@ public interface BaseIO {
 	}
 
 	/**
-	 * @return the words of the one box that this format adds to <i>Save as</i>, or null if it has nothing to offer for
-	 * this network (the default)
-	 * @since 5.0.0
-	 */
-	/**
 	 * Asked when the user chooses, in <i>Save as</i>, to write over the model's files with this format, which is not the
 	 * one the model was read with.
 	 * 
@@ -209,6 +204,11 @@ public interface BaseIO {
 		return null;
 	}
 
+	/**
+	 * @return the words of the one box that this format adds to <i>Save as</i>, or null if it has nothing to offer for
+	 * this network (the default)
+	 * @since 5.0.0
+	 */
 	public default String getSaveOption(Graph graph) {
 		return null;
 	}
