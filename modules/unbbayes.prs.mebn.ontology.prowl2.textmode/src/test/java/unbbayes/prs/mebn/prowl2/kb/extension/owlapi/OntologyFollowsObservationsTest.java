@@ -657,6 +657,20 @@ public class OntologyFollowsObservationsTest {
 				.findFirst().get();
 	}
 
+	/** This model has individuals called not, and and or: MEBN's own knowledge base takes a false observation anyway. */
+	@Test
+	public void mebnsOwnKnowledgeBaseTakesAFalseObservation() throws Exception {
+		unbbayes.prs.mebn.kb.powerloom.PowerLoomKB own = unbbayes.prs.mebn.kb.powerloom.PowerLoomKB.getNewInstanceKB();
+		own.createGenerativeKnowledgeBase(model);
+		for (ObjectEntityInstance instance : model.getObjectEntityContainer().getListEntityInstances()) {
+			own.insertEntityInstance(instance);
+		}
+		ResidentNode node = model.getDomainResidentNode("isFirstTimeStep");
+		own.insertRandomVariableFinding(new unbbayes.prs.mebn.RandomVariableFinding(node,
+				new ObjectEntityInstance[] { model.getObjectEntityContainer().getEntityInstanceByName("T1") },
+				model.getBooleanStatesEntityContainer().getFalseStateEntity(), model));
+	}
+
 	private ModelController controller() {
 		ModelController controller = new ModelController(model);
 		controller.setKnowledgeBase(knowledgeBase);

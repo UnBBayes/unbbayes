@@ -1,0 +1,4 @@
+==== release-notes/unbbayes.simulation.likelihoodweighting.inference/4350.fix.md
+In a Java program, the file of samples that `backupSamplesToFile` writes has the probabilities that likelihood weighting calculates; with a finding, rare cases were missing from it and others were written too often, without a message.
+==== release-notes/unbbayes.simulation.likelihoodweighting.inference/4325.fix.md
+Second-order likelihood weighting now gives the right probabilities and standard deviations with findings: each drawn table counts as much as the findings speak for it, and a node shows the answer of all tables, not that of the last one. Before, a rare cause or small counts could give a far wrong answer.

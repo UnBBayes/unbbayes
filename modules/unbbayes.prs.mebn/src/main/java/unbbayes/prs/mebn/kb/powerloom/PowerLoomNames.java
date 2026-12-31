@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -65,6 +66,12 @@ public final class PowerLoomNames {
 			"IDL-USER-THEORY", "KIF-FRAME-ONTOLOGY", "LOGIC", "LOOM-API", "PL-ANONYMOUS", "PL-KERNEL-KB", "PL-USER", "PLI",
 			"ROOT-MODULE", "STELLA");
 
+	/**
+	 * PowerLoom's operators. An instance or a state of such a name takes the operator away: with one called not, no false
+	 * observation was accepted (#5064). A file's own operators, which follow a parenthesis, must stay.
+	 */
+	private static final Set<String> OPERATORS = Set.of("AND", "EXISTS", "FORALL", "NOT", "OR");
+
 	private PowerLoomNames() {
 		// static helpers only
 	}
@@ -112,7 +119,8 @@ public final class PowerLoomNames {
 	 * @return the name, safe to concatenate into a command
 	 */
 	public static String value(String name) {
-		if (name != null && OTHER_WORDS.contains(name.toUpperCase(Locale.ROOT))) {
+		if (name != null && (OTHER_WORDS.contains(name.toUpperCase(Locale.ROOT))
+				|| OPERATORS.contains(name.toUpperCase(Locale.ROOT)))) {
 			return String.format("~U%04X~%s", (int) Character.toUpperCase(name.charAt(0)), name.substring(1));
 		}
 		return symbol(name);
@@ -124,9 +132,10 @@ public final class PowerLoomNames {
 	 *
 	 * @param text a file of assertions
 	 * @param conceptIsClass whether a bare Concept stands for Class, because the model has the name Class and no name Concept
+	 * @param spellings where an operator's name is put as the file has it, by the name in small letters, to be read back so
 	 * @return the text, so that each name is the one that a command gives it
 	 */
-	static String withOtherWords(String text, boolean conceptIsClass) {
+	static String withOtherWords(String text, boolean conceptIsClass, Map<String, String> spellings) {
 		int first = text.toUpperCase(Locale.ROOT).indexOf("(ASSERT");
 		if (first < 0) {
 			return text;
@@ -135,11 +144,35 @@ public final class PowerLoomNames {
 		StringBuffer changed = new StringBuffer(text.substring(0, first));
 		while (found.find()) {
 			String word = found.group(1) == null ? "" : found.group(1).toUpperCase(Locale.ROOT);
-			String instead = OTHER_WORDS.contains(word) ? value(found.group())
+			String instead = OTHER_WORDS.contains(word) || OPERATORS.contains(word) && !followsParenthesis(changed, found, text, first)
+					? value(found.group())
 					: word.equals("CONCEPT") && conceptIsClass ? value("Class") : found.group();
+			if (OPERATORS.contains(word) && !instead.equals(found.group())) {
+				spellings.putIfAbsent(word.toLowerCase(Locale.ROOT), found.group());
+			}
 			found.appendReplacement(changed, Matcher.quoteReplacement(instead));
 		}
 		return found.appendTail(changed).toString();
+	}
+
+	/** A line up to where its comment starts: a ; that is not in a string or between bars. */
+	private static final Pattern UP_TO_COMMENT = Pattern.compile("(?:\"(?:\\\\.|[^\"\\\\])*\"|\\|(?:\\\\.|[^|\\\\])*\\||[^;\"|])*+;");
+
+	/** @return whether only spaces and comments are between the match and an opening parenthesis: the word is then an operator */
+	private static boolean followsParenthesis(StringBuffer changed, Matcher found, String text, int first) {
+		int before = first + found.start() - 1;
+		while (before >= 0) {
+			if (Character.isWhitespace(text.charAt(before))) {
+				before--;
+				continue;
+			}
+			Matcher comment = UP_TO_COMMENT.matcher(text).region(text.lastIndexOf('\n', before) + 1, before + 1);
+			if (!comment.lookingAt()) {
+				break;
+			}
+			before = comment.end() - 2; // what is before the comment
+		}
+		return before >= 0 && text.charAt(before) == '(';
 	}
 
 	/**
