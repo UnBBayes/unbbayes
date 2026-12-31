@@ -16,7 +16,6 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Line2D;
-import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.text.MessageFormat;
@@ -186,8 +185,8 @@ class KnownPicture extends JComponent {
 	private String said(KnownLayout.Arrow arrow) {
 		StringBuilder said = new StringBuilder();
 		for (KnownLines.Kind kind : arrow.kinds) {
-			said.append(said.length() == 0 ? "" : ", ").append(arrow.from.text).append(' ')
-					.append(words.getString("line." + kind.name())).append(' ').append(arrow.to.text);
+			said.append(said.length() == 0 ? "" : ", ").append(shortened(arrow.from.text)).append(' ')
+					.append(words.getString("line." + kind.name())).append(' ').append(shortened(arrow.to.text));
 		}
 		if (arrow.wrong) {
 			said.append(" (").append(words.getString("knownCannotHold")).append(')');
@@ -206,7 +205,8 @@ class KnownPicture extends JComponent {
 		if (layout == null || width != placedFor) {
 			FontMetrics metrics = getFontMetrics(getFont().deriveFont(Font.BOLD));
 			List<String> variables = tooMany() ? new ArrayList<String>() : names;
-			layout = new KnownLayout(words, variables, known.lines, wrong, metrics::stringWidth, width);
+			layout = new KnownLayout(words, variables, known.lines, wrong,
+					text -> metrics.stringWidth(shortened(text)), width);
 			placedFor = width;
 		}
 		return layout;
