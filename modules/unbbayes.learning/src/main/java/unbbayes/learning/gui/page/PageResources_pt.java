@@ -45,7 +45,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "tickOne", "Marque pelo menos uma vari\u00e1vel." },
 				{ "share", "Parcela" },
 				{ "rareStateWithGaps", "{0} das {1} linhas com valor dizem {2}. Com t\u00e3o poucas, um arco aqui pode passar despercebido mesmo que exista." },
-				{ "manyNumbersNote", "O UnBBayes ainda n\u00e3o aprende com tantos n\u00fameros diferentes. Para usar esta coluna, junte os n\u00fameros em faixas no arquivo, como 20-29, e escolha o arquivo de novo." },
+				{ "manyNumbersNote", "Cada um dos {0} n\u00fameros seria um estado, com poucas linhas em cada. Muitas vezes \u00e9 melhor junt\u00e1-los em faixas no arquivo, como 20-29, e escolher o arquivo de novo." },
 				{ "noValuesNote", "Nenhuma linha tem valor aqui, ent\u00e3o n\u00e3o h\u00e1 com o que aprender." },
 				{ "oneStateNote", "Uma coluna que nunca muda n\u00e3o diz nada sobre as outras." },
 				{ "allDifferentNote", "Cada valor aparece uma vez s\u00f3, ent\u00e3o n\u00e3o mostra o que anda junto com o qu\u00ea." },

@@ -60,7 +60,7 @@ public class VariablesStep implements LearningStep {
 
 	/** A state with fewer rows than this is pointed out. */
 	static final int RARE = 30;
-	/** A column of numbers with more different values than this can't be learned yet. */
+	/** A column of numbers with more different values than this starts unticked: each number would be a state. */
 	static final int MOST_NUMBERS = 10;
 	private static final int STATES_NAMED = 3, STATES_IN_PANEL = 12, PANEL_WIDTH = 280, STATES_IN_TOOLTIP = 30, NARROWEST_WITH_PANEL = 700, WIDEST_WORTH = 220, WIDEST_NAME = 140;
 
@@ -76,6 +76,8 @@ public class VariablesStep implements LearningStep {
 		/** What the last column says, or null. */
 		String worth;
 		boolean tickedAtFirst = true, canBeTicked = true;
+		/** <i>Select all</i> leaves it as it is; the person may still tick it. */
+		boolean leftOutOfAll;
 		/** What the panel says below the states, and what it says after that; null for neither. */
 		String note, next;
 		/** The texts of the states and of their shares, made when first needed. */
@@ -230,7 +232,7 @@ public class VariablesStep implements LearningStep {
 		button.addActionListener(e -> {
 			follow();
 			for (Column column : columns) {
-				if (column.canBeTicked) {
+				if (column.canBeTicked && !(ticked && column.leftOutOfAll)) {
 					choices.put(column.name, ticked);
 				}
 			}
@@ -308,9 +310,9 @@ public class VariablesStep implements LearningStep {
 			column.tickedAtFirst = false;
 		} else if (states > MOST_NUMBERS && column.states.stream().allMatch(s -> s.matches("-?\\d+([._]\\d+)?"))) {
 			column.worth = MessageFormat.format(words.getString("manyNumbers"), states);
-			column.note = words.getString("manyNumbersNote");
+			column.note = MessageFormat.format(words.getString("manyNumbersNote"), states);
 			column.tickedAtFirst = false;
-			column.canBeTicked = false;
+			column.leftOutOfAll = true;
 		} else if (states > MOST_NUMBERS && states == column.total) { // cases, not lines: a file may count them
 			column.worth = words.getString("allDifferent");
 			column.note = words.getString("allDifferentNote");

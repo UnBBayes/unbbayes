@@ -45,7 +45,7 @@ public class PageResources extends ListResourceBundle {
 				{ "tickOne", "Tick at least one variable." },
 				{ "share", "Share of rows" },
 				{ "rareStateWithGaps", "{0} of the {1} rows with a value say {2}. With so few, an arc here can be missed even if it is real." },
-				{ "manyNumbersNote", "UnBBayes can't learn from so many different numbers yet. To use this column, put its numbers into groups in the file, such as 20-29, and choose the file again." },
+				{ "manyNumbersNote", "Each of the {0} numbers would be a state of its own, with few rows each. It is often better to put them into groups in the file, such as 20-29, and choose the file again." },
 				{ "noValuesNote", "No row has a value here, so there is nothing to learn from." },
 				{ "oneStateNote", "A column that never changes says nothing about the others." },
 				{ "allDifferentNote", "Each value appears only once, so it can't show what goes with what." },

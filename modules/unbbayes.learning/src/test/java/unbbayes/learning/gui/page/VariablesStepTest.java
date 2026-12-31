@@ -80,7 +80,7 @@ public class VariablesStepTest {
 		assertEquals("Has only one state", table.getValueAt(2, 4));
 		assertEquals("Only 1 row with yes", table.getValueAt(3, 4));
 		assertEquals("only the last starts ticked", Arrays.asList("smoker"), step.getVariables());
-		assertEquals("numbers can't be learned", false, table.isCellEditable(0, 0));
+		assertEquals("numbers can still be ticked", true, table.isCellEditable(0, 0));
 		assertEquals("1 of 4 variables", step.line());
 		assertEquals("1 of 4 variables will be learned.", step.status());
 		assertEquals(false, step.hasChanges());
@@ -159,12 +159,26 @@ public class VariablesStepTest {
 	}
 
 	@Test
-	public void aFileOfNumbersSaysThatNothingCanBeLearnedYet() throws Exception {
-		StringBuilder text = new StringBuilder("a,b\n");
-		for (int row = 0; row < 12; row++) {
-			text.append(row).append(',').append(row * 2).append('\n');
+	public void aColumnOfManyNumbersCanBeTickedButSelectAllLeavesItOut() throws Exception {
+		StringBuilder text = new StringBuilder("month,smoker\n");
+		for (int row = 0; row < 48; row++) {
+			text.append(1 + row % 12).append(row % 3 == 0 ? ",yes\n" : ",no\n");
 		}
 		read(text.toString());
+		VariablesStep step = step();
+
+		((javax.swing.JButton) find(step.component(), "selectAll")).doClick();
+		assertEquals(Arrays.asList("smoker"), step.getVariables());
+
+		table(step).setValueAt(true, 0, 0);
+
+		assertEquals(Arrays.asList("month", "smoker"), step.request().build().getVariables());
+		assertEquals(true, sentence(step, 0).startsWith("Each of the 12 numbers would be a state of its own"));
+	}
+
+	@Test
+	public void aFileOfEmptyColumnsSaysThatNothingCanBeLearnedYet() throws Exception {
+		read("a,b\n?,?\n?,?\n");
 
 		assertEquals("No column of this file can be learned yet.", step().problem());
 		assertEquals("No column of this file can be learned yet.", step().status());
