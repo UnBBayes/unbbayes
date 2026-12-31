@@ -35,8 +35,8 @@ public class FileExtensionIODelegator implements BaseIO {
 	private File lastSaveFile;
 	private BaseIO lastSaveIO;
 
-	/** See {@link #setChoosingAnew}. */
-	private boolean choosingAnew;
+	/** See {@link #setKeepingFormat}. */
+	private boolean keepingFormat;
 	/** Whether the reader of that call was picked by the file's content, among several. */
 	private boolean pickedByContent;
 
@@ -202,7 +202,7 @@ public class FileExtensionIODelegator implements BaseIO {
 		if (!needed.isEmpty()) {
 			writers = needed;
 		}
-		BaseIO last = writers.size() > 1 ? writtenLast(output) : null;
+		BaseIO last = keepingFormat && writers.size() > 1 ? writtenLast(output) : null;
 		// Save keeps the format of the file: there is nothing to ask when that one is among several
 		return last != null && writers.contains(last) ? new ArrayList<BaseIO>(java.util.Collections.singletonList(last)) : writers;
 	}
@@ -213,19 +213,25 @@ public class FileExtensionIODelegator implements BaseIO {
 	 * @since 5.0.0
 	 */
 	protected BaseIO writtenLast(File file) {
-		if (file == null || choosingAnew) {
+		if (file == null) {
 			return null;
 		}
-		return lastSaveIO != null && file.equals(lastSaveFile) ? lastSaveIO : remembered(this.getDelegators(), ReaderChoices.inUse(file));
+		if (lastSaveIO != null && file.equals(lastSaveFile)) {
+			return lastSaveIO;
+		}
+		BaseIO used = remembered(this.getDelegators(), ReaderChoices.inUse(file));
+		// a reader picked by the content is recorded nowhere else
+		return used == null && file.equals(lastLoadFile) ? lastLoadIO : used;
 	}
 
 	/**
-	 * While true, {@link #save} doesn't settle for the format that the file has: <i>Save as</i> lets the user choose.
+	 * While true, {@link #save} and {@link #getFilesWritten} take the format that the file has, among several that could
+	 * write it: a plain <i>Save</i> to the model's own file asks nothing. Where a file was chosen, they don't.
 	 *
 	 * @since 5.0.0
 	 */
-	public void setChoosingAnew(boolean choosing) {
-		this.choosingAnew = choosing;
+	public void setKeepingFormat(boolean keeping) {
+		this.keepingFormat = keeping;
 	}
 
 	/**

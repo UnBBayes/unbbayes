@@ -241,8 +241,8 @@ public class UnBBayesFrame extends JFrame {
 	private JFileChooser chooser;
 	/** The list of formats of the Save window that was just closed with Save, until the file is written; else null. */
 	private SaveFormatPanel chosenFormats;
-	/** Whether the file being written was asked for with Save as. */
-	private boolean choosingAnew;
+	/** Whether the file being written is the window's own, and no file window was opened for it: a plain Save. */
+	private boolean plainSave;
 
 	private FileHistoryController fileHistoryController;
 
@@ -1581,8 +1581,8 @@ public class UnBBayesFrame extends JFrame {
 			}
 		}
 		chosenFormats = null;
-		choosingAnew = saveAs;
-		if (file == null || saveAs || !supports) {
+		plainSave = !(file == null || saveAs || !supports);
+		if (!plainSave) {
 			file = chooseFile(window.getSupportedFilesDescription(false), window.getSupportedFileExtensions(false));
 			if (file != null) {
 				window.setFile(file);
@@ -1675,14 +1675,14 @@ public class UnBBayesFrame extends JFrame {
 				if (formats == null) {
 					FileExtensionIODelegator all = io instanceof FileExtensionIODelegator ? (FileExtensionIODelegator) io : null;
 					if (all != null) {
-						all.setChoosingAnew(choosingAnew);
+						all.setKeepingFormat(plainSave);
 					}
 					try {
 						controller.saveNet(file, currentWindow);
 					} finally {
-						choosingAnew = false;
+						plainSave = false;
 						if (all != null) {
-							all.setChoosingAnew(false);
+							all.setKeepingFormat(false);
 						}
 					}
 				} else { // the user chose the format, so there is nothing left to ask
