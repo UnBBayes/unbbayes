@@ -59,7 +59,6 @@ fi
 # JAVA_OPTS is deliberately unquoted so that it can hold several options
 # shellcheck disable=SC2086
 exec "$java_cmd" -Xms128M -Xmx1024M \
-	-Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer \
 	"-Dunbbayes.home=$UNBBAYES_HOME" \
 	$log_config \
 	$JAVA_OPTS \

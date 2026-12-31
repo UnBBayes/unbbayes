@@ -30,7 +30,7 @@ import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
  *
  */
 public class IRIAwareMultiEntityBayesianNetwork extends
-		MultiEntityBayesianNetwork {
+		MultiEntityBayesianNetwork implements unbbayes.prs.mebn.OwlLinkedNetwork {
 
 	/** The property with what a knowledge base wrote into the model's ontology: a set of {@link OWLAxiom}. */
 	private static final String KNOWLEDGE_BASE_AXIOMS = IRIAwareMultiEntityBayesianNetwork.class.getName() + ".knowledgeBaseAxioms";

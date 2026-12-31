@@ -4,7 +4,7 @@
 <plugin id="unbbayes.prs.mebn.editor" version="2.0.0">
     <requires>
         <!-- newer controls of the core than the MEBN plug-in needs, so an older core runs MEBN with the classic editor alone -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.55.0" match="compatible"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
         <import plugin-id="unbbayes.prs.mebn" plugin-version="2.0.0" match="greater-or-equal"/>
     </requires>
     <runtime>

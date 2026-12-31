@@ -106,7 +106,8 @@ A partir do UnBBayes 5.0, uma descrição que ainda é o nome antigo do nó muda
 Para excluir um nó, selecione-o e tecle **Delete**, ou use **Deletar Item**.
 
 Clique em um nó com o botão direito para ver mais comandos: ajustar o tamanho ao texto, mudar a cor, alinhar e
-distribuir os nós, mostrar a barra de crença e abrir as **Propriedades...**.
+distribuir os nós, mostrar a barra de crença e abrir as **Propriedades...**. A janela nova do UnBBayes 5.0 não tem **Propriedades...**: o texto de
+explicação do nó fica em **Notas**, no painel à direita, e só um nó de explicação tem **Frases da explicação…** neste menu.
 
 Na janela nova do UnBBayes 5.0, um nó pode aparecer maior do que foi salvo, para mostrar o nome inteiro. Se você mudar o tamanho
 dele, o tamanho que você vê passa a ser o do nó; por isso, um pequeno arrasto pode ser um grande passo para o nó.
@@ -172,6 +173,14 @@ depois disso ficava com os números mudados.
 Os comandos estão no menu **Editar**. Copiar `A` e colar dá um nó `A_1`. Excluir, recortar e colar também mudam as
 tabelas dos nós vizinhos: veja [O que editar faz com as tabelas](editar-tabelas.md). **Editar > Desfazer** (Ctrl+Z)
 devolve a rede como estava, com todas as tabelas.
+
+### O que o Desfazer cobre
+
+No modo de edição, cada mudança na rede é um passo de **Desfazer** (Ctrl+Z), e **Refazer** (Ctrl+Shift+Z) a faz de
+novo: incluir, excluir, colar e mover nós e arcos, mudar o tamanho, alinhar e distribuir os nós, a cor, as
+propriedades e frases de explicação, as tabelas, as notas e o que você faz em **Grupos de nós**.
+
+O Desfazer não cobre o modo como a rede é mostrada, como a espessura e o estilo das linhas, nem as **Opções globais**.
 
 ### Opções globais
 
@@ -304,6 +313,9 @@ estão em [Avaliar uma rede](avaliacao.md).
   **Cancelar**. O que vale é o conteúdo: mudar algo e voltar atrás não conta, nem compilar ou informar evidências.
 - **Quando um formato não guarda uma mudança**, a pergunta volta depois de salvar e diz o que falta. Um arquivo `.net`,
   por exemplo, não guarda o tamanho de um só nó; **Salvar como...** com `.xml` guarda.
+- **As notas ficam num arquivo `.net`** (também `.net.gz`). Salvar como `.xml` ou `.fg` deixa de fora as notas da rede
+  e dos nós (a explicação de um nó de explanação é guardada no `.xml`): uma linha abaixo da rede avisa, e ao fechar a
+  janela o programa pergunta, citando as notas, mesmo que você não tenha mudado nada.
 - **Sair** faz uma só pergunta, com a lista das redes que têm mudanças, cada uma com a opção **Salvar** marcada. O
   botão diz **Salvar e sair**, ou **Sair sem
   salvar** se nenhuma estiver marcada; **Continuar trabalhando** volta.

@@ -27,7 +27,7 @@ import unbbayes.util.Debug;
  * This class runs UnBBayes in text-mode
  * Currently, it works only for UnBBayes-MEBN and PR-OWL 2 by
  * loading a UBF version 2 (i.e. UBF + PR-OWL 2), 
- * generating SSBN using Laskey algorithm and HermiT,
+ * generating SSBN using Laskey algorithm and the text mode's structural reasoner,
  * and printing into sysout the result.
  * 
  * It may not be useful now, but it might a good sample as API.
@@ -85,7 +85,7 @@ public class PROWL2TextModeRunner extends TextModeRunner {
 	
 
 	/**
-	 * Reads a UBF + PR-OWL 2, and executes a query using laskey's algorithm + HermiT
+	 * Reads a UBF + PR-OWL 2, and executes a query using laskey's algorithm and the structural reasoner
 	 * @param args : ubfVer2File queryNodeName [argumentsOfQuery]+
 	 */
 	public static void main(String[] args) {

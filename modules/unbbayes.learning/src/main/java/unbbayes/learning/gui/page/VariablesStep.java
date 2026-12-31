@@ -1,0 +1,840 @@
+package unbbayes.learning.gui.page;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Graphics;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.text.MessageFormat;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.ResourceBundle;
+import java.util.function.Supplier;
+
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellRenderer;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.CanvasPalette;
+import unbbayes.learning.api.LearningData;
+import unbbayes.learning.api.LearningRequest;
+
+/**
+ * Step 2 of <i>Learn a network</i> (#3134): one row for each column of the file, with a box, its states, their shares of
+ * the rows and at most one thing worth knowing. It follows the data: after step 1 reads the file again, a choice the
+ * person made stays with the column of the same name.
+ */
+public class VariablesStep implements LearningStep {
+
+	/** A state with fewer rows than this is pointed out. */
+	static final int RARE = 30;
+	/** A column of numbers with more different values than this starts unticked: each number would be a state. */
+	static final int MOST_NUMBERS = 10;
+	private static final int STATES_NAMED = 3, STATES_IN_PANEL = 12, PANEL_WIDTH = 280, STATES_IN_TOOLTIP = 30, NARROWEST_WITH_PANEL = 700, WIDEST_WORTH = 220, WIDEST_NAME = 140;
+
+	/** One column of the file, as the table shows it. */
+	private static final class Column {
+		String name;
+		List<String> states;
+		/** How many cases have each state; a missing value counts for none. */
+		long[] cases;
+		long total;
+		/** The state with the most cases, and the one with the fewest. */
+		int common, rarest;
+		/** What the last column says, or null. */
+		String worth;
+		boolean tickedAtFirst = true, canBeTicked = true;
+		/** What the panel says below the states, and what it says after that; null for neither. */
+		String note, next;
+		/** The texts of the states and of their shares, made when first needed. */
+		String statesText, sharesText;
+	}
+
+	private final ResourceBundle words;
+	private final Supplier<LearningData> source;
+	private final Supplier<LearningRequest.Builder> builder;
+	/** The boxes the person ticked or unticked, by name. */
+	private final Map<String, Boolean> choices = new HashMap<String, Boolean>();
+	private List<Column> columns = new ArrayList<Column>();
+	private LearningData shown;
+	private Runnable changed = () -> {
+	};
+
+	private final JPanel panel = new JPanel(new BorderLayout(UIScale.scale(12), UIScale.scale(8))) {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			style(); // the theme changed
+		}
+	};
+	private final JLabel title = new JLabel();
+	private final JLabel subtitle = new JLabel();
+	private final JButton all = new JButton(), none = new JButton();
+	private final Rows rows;
+	private final JTable table;
+	private final LearnStep.Card side = new LearnStep.Card();
+	/** The panel's sentence, under the table where the panel doesn't fit. */
+	private final LearnStep.Text under = new LearnStep.Text();
+
+	public VariablesStep(ResourceBundle words, Supplier<LearningData> data, Supplier<LearningRequest.Builder> builder) {
+		this.words = words;
+		this.source = data;
+		this.builder = builder;
+		rows = new Rows();
+		table = new JTable(rows); // after the words, which name its columns
+		build();
+		follow();
+	}
+
+	private void build() {
+		title.setText(words.getString("variablesTitle"));
+		title.setName("variablesTitle");
+		subtitle.setText(words.getString("variablesHint"));
+		link(all, "selectAll", true);
+		link(none, "selectNone", false);
+
+		table.setName("variableRows");
+		table.getAccessibleContext().setAccessibleName(words.getString("variablesStep"));
+		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+		table.setRowHeight(UIScale.scale(32));
+		table.setShowVerticalLines(false);
+		table.setDefaultRenderer(Object.class, new Cells());
+		table.getColumnModel().getColumn(0).setCellRenderer(new Box());
+		// the columns are named at the left, over their texts, and in full in a tooltip
+		table.setTableHeader(new JTableHeader(table.getColumnModel()) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public String getToolTipText(MouseEvent e) {
+				int column = columnAtPoint(e.getPoint());
+				return column <= 0 ? null : rows.getColumnName(table.convertColumnIndexToModel(column));
+			}
+		});
+		table.getTableHeader().setReorderingAllowed(false);
+		table.getColumnModel().getColumn(3).setHeaderValue(words.getString("share"));
+		// wide enough for its name in a narrow window too
+		table.getColumnModel().getColumn(3).setMinWidth(
+				table.getTableHeader().getFontMetrics(table.getTableHeader().getFont()).stringWidth(words.getString("share"))
+						+ UIScale.scale(16));
+		int[] widths = { 36, 115, 225, 110, 200 };
+		for (int c = 0; c < widths.length; c++) {
+			table.getColumnModel().getColumn(c).setPreferredWidth(UIScale.scale(widths[c]));
+		}
+		table.getColumnModel().getColumn(0).setMaxWidth(UIScale.scale(widths[0]));
+		DataStep.tabLeaves(table);
+		// Space ticks the box of the selected row, from any column
+		table.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "tick");
+		table.getActionMap().put("tick", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				int row = table.getSelectedRow();
+				if (row >= 0 && columns.get(row).canBeTicked) {
+					rows.setValueAt(!isTicked(columns.get(row)), row, 0);
+				}
+			}
+		});
+		table.getSelectionModel().addListSelectionListener(e -> showSelected());
+
+		JPanel heading = new JPanel(new java.awt.GridLayout(0, 1, 0, UIScale.scale(4)));
+		heading.setOpaque(false);
+		heading.add(title);
+		heading.add(subtitle);
+		JPanel links = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		links.setOpaque(false);
+		links.add(all);
+		links.add(none);
+		heading.add(links);
+
+		side.setName("variableDetails");
+		JScrollPane sideScroll = new JScrollPane(new DataStep.Fitted(side), JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+				JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+		sideScroll.setBorder(null);
+		sideScroll.setOpaque(false);
+		sideScroll.getViewport().setOpaque(false);
+		sideScroll.getVerticalScrollBar().setUnitIncrement(UIScale.scale(16));
+		sideScroll.setPreferredSize(new Dimension(UIScale.scale(PANEL_WIDTH), 0));
+
+		panel.setOpaque(false);
+		panel.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(12), UIScale.scale(20), UIScale.scale(12),
+				UIScale.scale(20)));
+		panel.add(heading, BorderLayout.NORTH);
+		JPanel middle = new JPanel(new BorderLayout(0, UIScale.scale(8)));
+		middle.setOpaque(false);
+		middle.add(new JScrollPane(table), BorderLayout.CENTER);
+		under.setName("variableUnder");
+		under.setVisible(false);
+		middle.add(under, BorderLayout.SOUTH);
+		panel.add(middle, BorderLayout.CENTER);
+		panel.add(sideScroll, BorderLayout.EAST);
+		// in a narrow window the table needs the room; the tooltips still have the shares
+		panel.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized(ComponentEvent e) {
+				boolean wide = panel.getWidth() >= UIScale.scale(NARROWEST_WITH_PANEL);
+				if (wide != sideScroll.isVisible()) {
+					sideScroll.setVisible(wide);
+					showSelected();
+					panel.revalidate();
+				}
+			}
+		});
+		// the keyboard starts in the table, where Space ticks the selected row
+		table.addHierarchyListener(e -> {
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && table.isShowing()) {
+				SwingUtilities.invokeLater(table::requestFocusInWindow);
+			}
+		});
+		style();
+	}
+
+	private void link(JButton button, String key, boolean ticked) {
+		button.setName(key);
+		button.setText(words.getString(key));
+		button.putClientProperty("JButton.buttonType", "borderless");
+		button.addActionListener(e -> {
+			follow();
+			for (Column column : columns) {
+				if (column.canBeTicked) {
+					choices.put(column.name, ticked);
+				}
+			}
+			rows.fireTableRowsUpdated(0, Math.max(0, columns.size() - 1));
+			changed.run();
+		});
+	}
+
+	/** Reads the columns again when step 1 has new data. */
+	private void follow() {
+		LearningData data = source.get();
+		if (data == shown) {
+			return;
+		}
+		int selected = table.getSelectedRow();
+		String name = selected < 0 || selected >= columns.size() ? null : columns.get(selected).name;
+		shown = data;
+		columns = data == null ? new ArrayList<Column>() : read(data);
+		rows.fireTableDataChanged();
+		// what is worth knowing is read in full; the states make room, naming fewer
+		FontMetrics metrics = table.getFontMetrics(table.getFont());
+		FontMetrics bold = table.getFontMetrics(table.getFont().deriveFont(Font.BOLD));
+		int widest = 0, longest = bold.stringWidth(words.getString("variable"));
+		for (Column column : columns) {
+			longest = Math.max(longest, bold.stringWidth(column.name));
+			widest = column.worth == null ? widest : Math.max(widest, metrics.stringWidth(column.worth));
+		}
+		table.getColumnModel().getColumn(1).setMinWidth(Math.min(UIScale.scale(WIDEST_NAME), longest + UIScale.scale(12)));
+		table.getColumnModel().getColumn(4).setMinWidth(Math.min(UIScale.scale(WIDEST_WORTH), widest + UIScale.scale(32)));
+		if (!columns.isEmpty()) {
+			int row = 0;
+			for (int i = 0; i < columns.size(); i++) {
+				if (columns.get(i).name.equals(name)) {
+					row = i;
+				}
+			}
+			table.setRowSelectionInterval(row, row);
+		}
+		showSelected();
+	}
+
+	private List<Column> read(LearningData data) {
+		List<Column> read = new ArrayList<Column>();
+		for (String name : data.getNames()) {
+			Column column = new Column();
+			column.name = name;
+			column.states = data.getStates(name);
+			read.add(column);
+		}
+		for (Column column : read) {
+			column.cases = data.getStateCounts(column.name);
+			for (long cases : column.cases) {
+				column.total += cases;
+			}
+			for (int s = 1; s < column.cases.length; s++) {
+				column.common = column.cases[s] > column.cases[column.common] ? s : column.common;
+				column.rarest = column.cases[s] < column.cases[column.rarest] ? s : column.rarest;
+			}
+			judge(column, data.getCaseCount());
+		}
+		return read;
+	}
+
+	/** The one thing worth knowing about a column, the first that applies. */
+	private void judge(Column column, long cases) {
+		int states = column.states.size();
+		if (states == 0) {
+			column.worth = words.getString("noValues");
+			column.note = words.getString("noValuesNote");
+			column.tickedAtFirst = false;
+			column.canBeTicked = false;
+		} else if (states == 1) {
+			column.worth = words.getString("oneState");
+			column.note = words.getString("oneStateNote");
+			column.tickedAtFirst = false;
+		} else if (states > MOST_NUMBERS && column.states.stream().allMatch(s -> s.matches("-?\\d+([._]\\d+)?"))) {
+			column.worth = MessageFormat.format(words.getString("manyNumbers"), states);
+			column.note = MessageFormat.format(words.getString("manyNumbersNote"), states);
+			column.tickedAtFirst = false;
+		} else if (states > MOST_NUMBERS && states == column.total) { // cases, not lines: a file may count them
+			column.worth = words.getString("allDifferent");
+			column.note = words.getString("allDifferentNote");
+			column.tickedAtFirst = false;
+		} else if (column.cases[column.rarest] < RARE) {
+			column.worth = MessageFormat.format(words.getString("onlyRows"), column.cases[column.rarest],
+					column.states.get(column.rarest));
+			column.note = MessageFormat.format(words.getString(column.total < cases ? "rareStateWithGaps" : "rareState"),
+					column.cases[column.rarest], column.total, column.states.get(column.rarest));
+			column.next = words.getString("addInNext");
+		}
+	}
+
+	private boolean isTicked(Column column) {
+		Boolean choice = choices.get(column.name);
+		return column.canBeTicked && (choice == null ? column.tickedAtFirst : choice);
+	}
+
+	/** @return the names of the columns whose box is ticked */
+	List<String> getVariables() {
+		follow();
+		List<String> ticked = new ArrayList<String>();
+		for (Column column : columns) {
+			if (isTicked(column)) {
+				ticked.add(column.name);
+			}
+		}
+		return ticked;
+	}
+
+	/** @return a new request for the ticked columns, or null while there is a {@link #problem()} */
+	public LearningRequest.Builder request() {
+		if (problem() != null) {
+			return null;
+		}
+		LearningRequest.Builder request = builder.get();
+		return request == null ? null : request.variables(getVariables());
+	}
+
+	@Override
+	public String name() {
+		return words.getString("variablesStep");
+	}
+
+	@Override
+	public JComponent component() {
+		follow();
+		return panel;
+	}
+
+	@Override
+	public String line() {
+		int ticked = getVariables().size();
+		if (shown == null) {
+			return null;
+		}
+		return MessageFormat.format(words.getString(ticked == columns.size() ? "allVariables" : "someVariables"), ticked,
+				columns.size());
+	}
+
+	@Override
+	public String status() {
+		int ticked = getVariables().size();
+		if (ticked == 0 && problem() != null) {
+			return problem();
+		}
+		return MessageFormat.format(words.getString("willBeLearned"), ticked, columns.size());
+	}
+
+	@Override
+	public String problem() {
+		if (!getVariables().isEmpty()) {
+			return null;
+		}
+		boolean any = columns.isEmpty() || columns.stream().anyMatch(column -> column.canBeTicked);
+		return words.getString(any ? "tickOne" : "noneCanBeLearned");
+	}
+
+	@Override
+	public boolean hasChanges() {
+		follow();
+		for (Column column : columns) {
+			if (isTicked(column) != column.tickedAtFirst) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Override
+	public void onChange(Runnable listener) {
+		changed = listener;
+	}
+
+	/** @return the share as a percentage with one digit, never 0 or 100 unless it is exactly so */
+	static String share(long cases, long total) {
+		return share(percent(), cases, total);
+	}
+
+	private static NumberFormat percent() {
+		NumberFormat percent = NumberFormat.getPercentInstance();
+		percent.setMinimumFractionDigits(1);
+		percent.setMaximumFractionDigits(1);
+		return percent;
+	}
+
+	private static String share(NumberFormat percent, long cases, long total) {
+		double share = total == 0 ? 0 : (double) cases / total;
+		if (cases > 0 && share < 0.0005) {
+			return "<" + percent.format(0.001);
+		}
+		if (cases < total && share >= 0.9995) {
+			return ">" + percent.format(0.999);
+		}
+		return percent.format(share);
+	}
+
+	private String statesText(Column column) {
+		StringBuilder text = new StringBuilder();
+		for (int s = 0; s < Math.min(STATES_NAMED, column.states.size()); s++) {
+			text.append(s == 0 ? "" : ", ").append(column.states.get(s));
+		}
+		if (column.states.size() > STATES_NAMED) {
+			text.append(' ').append(MessageFormat.format(words.getString("andMore"), column.states.size() - STATES_NAMED));
+		}
+		return text.toString();
+	}
+
+	/** @return every state with its share, up to a number that a tooltip can show */
+	private String sharesText(Column column) {
+		if (column.sharesText == null) {
+			NumberFormat percent = percent();
+			StringBuilder text = new StringBuilder();
+			for (int s = 0; s < Math.min(STATES_IN_TOOLTIP, column.states.size()); s++) {
+				text.append(s == 0 ? "" : ", ").append(column.states.get(s)).append(' ')
+						.append(share(percent, column.cases[s], column.total));
+			}
+			if (column.states.size() > STATES_IN_TOOLTIP) {
+				text.append(' ').append(
+						MessageFormat.format(words.getString("andMore"), column.states.size() - STATES_IN_TOOLTIP));
+			}
+			column.sharesText = text.toString();
+		}
+		return column.sharesText;
+	}
+
+	/** Fills the panel at the right with the selected column. */
+	private void showSelected() {
+		side.removeAll();
+		int row = table.getSelectedRow();
+		boolean wide = panel.getWidth() == 0 || panel.getWidth() >= UIScale.scale(NARROWEST_WITH_PANEL);
+		side.setVisible(row >= 0 && row < columns.size());
+		if (side.isVisible()) {
+			Column column = columns.get(row);
+			Font base = UIManager.getFont("Label.font");
+			JLabel name = new JLabel(column.name);
+			name.putClientProperty("html.disable", Boolean.TRUE);
+			name.setFont(base.deriveFont(Font.BOLD, base.getSize2D() + 2f));
+			side.add(name);
+			// with more states than the panel lists, the sentence below them would be out of view
+			boolean above = column.states.size() > STATES_IN_PANEL;
+			if (above) {
+				addSentence(column);
+			}
+			for (int s = 0; s < Math.min(STATES_IN_PANEL, column.states.size()); s++) {
+				side.add(new StateLine(column, s));
+			}
+			if (column.states.size() > STATES_IN_PANEL) {
+				side.add(new JLabel(MessageFormat.format(words.getString("andMore"), column.states.size() - STATES_IN_PANEL)));
+			}
+			if (!above) {
+				addSentence(column);
+			}
+		}
+		Column selected = row >= 0 && row < columns.size() ? columns.get(row) : null;
+		under.setText(selected == null || selected.note == null ? ""
+				: selected.note + (selected.next == null ? "" : " " + selected.next));
+		under.setVisible(!wide && !under.getText().isEmpty());
+		side.revalidate();
+		side.repaint();
+	}
+
+	/** The column's sentence in the panel, and what to do about it. */
+	private void addSentence(Column column) {
+		if (column.note != null) {
+			LearnStep.Text note = new LearnStep.Text();
+			note.setName("variableNote");
+			note.setText(column.note);
+			side.add(note);
+		}
+		if (column.next != null) {
+			LearnStep.Text next = new LearnStep.Text();
+			next.setText(column.next);
+			next.setForeground(CanvasPalette.current().mutedText());
+			side.add(next);
+		}
+	}
+
+	private void style() {
+		if (subtitle == null || side == null) {
+			return; // not while the panel is being made
+		}
+		CanvasPalette p = CanvasPalette.current();
+		Font base = UIManager.getFont("Label.font");
+		if (base != null) {
+			title.setFont(base.deriveFont(Font.BOLD, base.getSize2D() + 6f));
+		}
+		title.setForeground(p.text());
+		subtitle.setForeground(p.mutedText());
+		all.setForeground(p.accent());
+		none.setForeground(p.accent());
+		// pale, so that the most common state's square and bar stay visible on the selected row
+		Color back = UIManager.getColor("Table.background"), fill = p.selectionFill();
+		if (back != null) {
+			int a = fill.getAlpha();
+			table.setSelectionBackground(new Color((fill.getRed() * a + back.getRed() * (255 - a)) / 255,
+					(fill.getGreen() * a + back.getGreen() * (255 - a)) / 255,
+					(fill.getBlue() * a + back.getBlue() * (255 - a)) / 255));
+			table.setSelectionForeground(p.text());
+		}
+		TableCellRenderer header = table.getTableHeader().getDefaultRenderer();
+		if (header instanceof DefaultTableCellRenderer) {
+			((DefaultTableCellRenderer) header).setHorizontalAlignment(SwingConstants.LEFT);
+		}
+		showSelected();
+	}
+
+	/**
+	 * @return how many of the states, up to three, fit in {@code room} pixels together with the words for the others; 0
+	 *         when not even the first one does
+	 */
+	int statesThatFit(List<String> states, FontMetrics metrics, int room) {
+		for (int named = Math.min(STATES_NAMED, states.size()); named > 0; named--) {
+			int width = 0;
+			for (int s = 0; s < named; s++) {
+				width += UIScale.scale(13) + metrics.stringWidth(states.get(s)) + (s == 0 ? 0 : UIScale.scale(12));
+			}
+			if (states.size() > named) {
+				width += UIScale.scale(12)
+						+ metrics.stringWidth(MessageFormat.format(words.getString("andMore"), states.size() - named));
+			}
+			if (width <= room) {
+				return named;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * The parts of the bar of shares, as {@code {from, width, 1 for the most common state}}, painted in this order. Up to
+	 * three states narrower than {@code least} are widened to it, and the widest one gives up that width. With more than
+	 * three, every state goes from its true start to its true end, with no spaces; the most common one keeps a pixel.
+	 */
+	static List<int[]> bar(long[] cases, int common, long total, int wide, int gap, int least) {
+		List<int[]> parts = new ArrayList<int[]>();
+		// with more states than could all be wide enough, there is no need to count the narrow ones
+		boolean many = cases.length > wide / (least + gap) + 3;
+		double[] widths = many ? null : new double[cases.length];
+		if (!many) {
+			int narrow = 0, widest = 0;
+			double added = 0;
+			for (int s = 0; s < cases.length; s++) {
+				widths[s] = (double) wide * cases[s] / total;
+				widest = widths[s] > widths[widest] ? s : widest;
+			}
+			for (int s = 0; s < cases.length; s++) {
+				if (widths[s] - gap < least) {
+					narrow++;
+					added += least + gap - widths[s];
+					widths[s] = least + gap;
+				}
+			}
+			many = narrow > 3;
+			widths[widest] -= added;
+		}
+		if (many) {
+			long before = 0;
+			for (int s = 0; s < common; s++) {
+				before += cases[s];
+			}
+			int from = (int) Math.round((double) wide * before / total);
+			int width = Math.max(1, (int) Math.round((double) wide * (before + cases[common]) / total) - from);
+			parts.add(new int[] { 0, wide, 0 });
+			parts.add(new int[] { Math.min(from, wide - width), width, 1 });
+			return parts;
+		}
+		double before = 0;
+		for (int s = 0; s < cases.length; s++) {
+			int from = (int) Math.round(before);
+			before += widths[s];
+			parts.add(new int[] { from, Math.max(1, (int) Math.round(before) - from - gap), s == common ? 1 : 0 });
+		}
+		return parts;
+	}
+
+	/** @return {@code text}, or as much of it as fits in {@code room} pixels, ending in an ellipsis */
+	private static String cut(String text, FontMetrics metrics, int room) {
+		if (metrics.stringWidth(text) <= room) {
+			return text;
+		}
+		int end = text.length();
+		while (end > 0 && metrics.stringWidth(text.substring(0, end) + "\u2026") > room) {
+			end--;
+		}
+		return text.substring(0, end) + "\u2026";
+	}
+
+	/** The box of a column, off where the column can't be ticked, with the reason. */
+	private final class Box extends JCheckBox implements TableCellRenderer {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Component getTableCellRendererComponent(JTable in, Object value, boolean selected, boolean focus, int row,
+				int col) {
+			Column column = columns.get(row);
+			setSelected(Boolean.TRUE.equals(value));
+			setEnabled(column.canBeTicked);
+			// a greyed box with a dash, as the theme's own disabled box looks much like an empty one
+			Icon icon = column.canBeTicked ? null : new Off();
+			setIcon(icon);
+			setDisabledIcon(icon);
+			setHorizontalAlignment(SwingConstants.CENTER);
+			setOpaque(true);
+			setBackground(selected ? in.getSelectionBackground() : in.getBackground());
+			setToolTipText(column.canBeTicked ? null : column.note);
+			getAccessibleContext().setAccessibleName(column.name);
+			getAccessibleContext().setAccessibleDescription(column.canBeTicked ? null : column.note);
+			return this;
+		}
+	}
+
+	/** A state in the panel: its name, its share and a bar of that length. */
+	private static final class StateLine extends JPanel {
+		private static final long serialVersionUID = 1L;
+		private final double share;
+		private final boolean common;
+
+		StateLine(Column column, int state) {
+			super(new BorderLayout(UIScale.scale(8), 0));
+			setOpaque(false);
+			share = column.total == 0 ? 0 : (double) column.cases[state] / column.total;
+			common = state == column.common;
+			JLabel name = new JLabel(column.states.get(state));
+			name.putClientProperty("html.disable", Boolean.TRUE);
+			name.setToolTipText(column.states.get(state));
+			if (common) {
+				name.setFont(name.getFont().deriveFont(Font.BOLD));
+			}
+			add(name, BorderLayout.CENTER);
+			add(new JLabel(share(column.cases[state], column.total)), BorderLayout.EAST);
+			setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(8), 0));
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			CanvasPalette p = CanvasPalette.current();
+			int height = UIScale.scale(5), y = getHeight() - height;
+			g.setColor(p.divider());
+			g.fillRect(0, y, getWidth(), height);
+			g.setColor(common ? p.accent() : p.mutedText());
+			g.fillRect(0, y, share > 0 ? Math.max(UIScale.scale(2), (int) Math.round(getWidth() * share)) : 0, height);
+		}
+	}
+
+	/** A box that can't be ticked. */
+	private static final class Off implements Icon {
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y) {
+			CanvasPalette p = CanvasPalette.current();
+			int size = getIconWidth(), arc = UIScale.scale(4);
+			g.setColor(p.divider());
+			g.fillRoundRect(x, y, size, size, arc, arc);
+			g.setColor(p.mutedText());
+			g.fillRect(x + size / 4, y + size / 2 - 1, size - 2 * (size / 4), UIScale.scale(2));
+		}
+
+		@Override
+		public int getIconWidth() {
+			return UIScale.scale(14);
+		}
+
+		@Override
+		public int getIconHeight() {
+			return UIScale.scale(14);
+		}
+	}
+
+	/** The warning sign: a triangle with a mark in it. */
+	private static final class Sign implements Icon {
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y) {
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setColor(CanvasPalette.current().warning());
+			int w = getIconWidth(), h = getIconHeight();
+			g2.drawPolygon(new int[] { x + w / 2, x + w - 1, x }, new int[] { y, y + h - 1, y + h - 1 }, 3);
+			g2.fillRect(x + w / 2, y + h / 3, 1, h / 3);
+			g2.fillRect(x + w / 2, y + h * 3 / 4, 1, 2);
+			g2.dispose();
+		}
+
+		@Override
+		public int getIconWidth() {
+			return UIScale.scale(14);
+		}
+
+		@Override
+		public int getIconHeight() {
+			return UIScale.scale(13);
+		}
+	}
+
+	private final class Rows extends AbstractTableModel {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public int getRowCount() {
+			return columns.size();
+		}
+
+		@Override
+		public int getColumnCount() {
+			return 5;
+		}
+
+		@Override
+		public String getColumnName(int column) {
+			return column == 0 ? ""
+					: words.getString(new String[] { "variable", "states", "shareOfRows", "worthKnowing" }[column - 1]);
+		}
+
+		@Override
+		public Class<?> getColumnClass(int column) {
+			return column == 0 ? Boolean.class : Object.class;
+		}
+
+		@Override
+		public boolean isCellEditable(int row, int column) {
+			return column == 0 && columns.get(row).canBeTicked;
+		}
+
+		@Override
+		public Object getValueAt(int row, int column) {
+			Column c = columns.get(row);
+			switch (column) {
+			case 0:
+				return isTicked(c);
+			case 1:
+				return c.name;
+			case 2:
+				return statesText(c);
+			case 3:
+				return sharesText(c);
+			default:
+				return c.worth == null ? "" : c.worth;
+			}
+		}
+
+		@Override
+		public void setValueAt(Object value, int row, int column) {
+			choices.put(columns.get(row).name, (Boolean) value);
+			fireTableCellUpdated(row, column);
+			changed.run();
+		}
+	}
+
+	/** The text cells: the name in bold, the states with a square each, the bar of their shares, the warning sign. */
+	private final class Cells extends DefaultTableCellRenderer {
+		private static final long serialVersionUID = 1L;
+		private Column column;
+		private int at;
+
+		@Override
+		public Component getTableCellRendererComponent(JTable in, Object value, boolean selected, boolean focus, int row,
+				int col) {
+			super.getTableCellRendererComponent(in, value, selected, focus, row, col);
+			column = columns.get(row);
+			at = in.convertColumnIndexToModel(col);
+			putClientProperty("html.disable", Boolean.TRUE);
+			setFont(at == 1 ? in.getFont().deriveFont(Font.BOLD) : in.getFont());
+			setIcon(at == 4 && column.worth != null ? new Sign() : null);
+			setIconTextGap(UIScale.scale(8));
+			setToolTipText(value.toString().isEmpty() ? null : at == 2 || at == 3 ? sharesText(column) : value.toString());
+			getAccessibleContext().setAccessibleName(value.toString());
+			if (at == 2 || at == 3) {
+				setText(""); // painted
+			}
+			return this;
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			CanvasPalette p = CanvasPalette.current();
+			int x = UIScale.scale(4), box = UIScale.scale(9), middle = getHeight() / 2;
+			if (at == 2) {
+				FontMetrics metrics = g.getFontMetrics(getFont());
+				int baseline = middle + (metrics.getAscent() - metrics.getDescent()) / 2;
+				int room = getWidth() - UIScale.scale(8);
+				int fit = statesThatFit(column.states, metrics, room), named = Math.max(fit, 1);
+				String more = column.states.size() > named
+						? MessageFormat.format(words.getString("andMore"), column.states.size() - named)
+						: "";
+				g.setFont(getFont());
+				for (int s = 0; s < Math.min(named, column.states.size()); s++) {
+					g.setColor(s == column.common ? p.accent() : p.mutedText());
+					g.fillRect(x, middle - box / 2, box, box);
+					x += box + UIScale.scale(4);
+					String state = column.states.get(s);
+					if (fit == 0) {
+						state = cut(state, metrics, room - x - metrics.stringWidth(more) - UIScale.scale(12));
+					}
+					g.setColor(getForeground());
+					g.drawString(state, x, baseline);
+					x += metrics.stringWidth(state) + UIScale.scale(12);
+				}
+				g.setColor(getForeground());
+				g.drawString(more, x, baseline);
+			} else if (at == 3 && column.total > 0) {
+				int wide = getWidth() - UIScale.scale(16), gap = UIScale.scale(2), height = UIScale.scale(7);
+				for (int[] part : bar(column.cases, column.common, column.total, wide, gap, UIScale.scale(3))) {
+					g.setColor(part[2] != 0 ? p.accent() : p.mutedText());
+					g.fillRect(x + part[0], middle - height / 2, part[1], height);
+				}
+			}
+		}
+	}
+}

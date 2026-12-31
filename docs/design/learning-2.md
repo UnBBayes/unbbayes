@@ -23,6 +23,8 @@ and can correct it. Someone who knows the algorithms still finds every setting.
 
 **Added on 2026-12-30:** the pictures of [More settings](#more-settings) and of [Save the settings…](#save-the-settings), and what comes with Core 5.0 and what waits for 2.1 ([the ruling](https://github.com/UnBBayes/unbbayes/issues/1438#issuecomment-8225893337)). *Compare…* is one of those that wait, so its button left the pictures of step 4.
 
+**Settled while steps 1 to 3 were built (2026-12-30):** the rules and words of *Data*, *Variables*, *Learn* and *While it learns* now say what the design reviews of [#4956](https://github.com/UnBBayes/unbbayes/pull/4956), [#4976](https://github.com/UnBBayes/unbbayes/pull/4976), [#4951](https://github.com/UnBBayes/unbbayes/pull/4951) and [#4972](https://github.com/UnBBayes/unbbayes/pull/4972) agreed. The largest change: a column with many numbers can be learned, with each number as a state.
+
 ## What Rommel decided
 
 "Yes to all three" (2026-12-23, [#1768](https://github.com/UnBBayes/unbbayes/issues/1768)):
@@ -37,12 +39,14 @@ default method (D2), the warning for K2 without an order (D4), and hiding what d
 
 ## Rules for every page
 
-- The tab is named *Learning: {file}*. Its steps are at the left, each with one line about what was chosen. A step that is done has a check mark and opens with a click.
+- The tab is named *Learning: {file}*. Its steps are at the left, each with one line about what was chosen, such as *5 of 10 variables*. A step that is done has a check mark and opens with a click.
 - **Changing an earlier step** keeps every later choice that still makes sense. A result that no longer matches the choices stays visible, with the line *These arcs are from before your last change.* and the button **Learn again**.
 - The status line says what is true now. The buttons are at the bottom right: **Back**, then the next step by its name (*Continue to Variables*). The first step has no **Back**; **Start page** is there for that.
 - **Start page** goes back to the four tasks. **Help** opens this plug-in's page on the site.
 - **Save on the tool bar is off** in a learning tab, with the tooltip *Open the network first, then save it.* The learned network is saved from its own tab, and an update with **Save as…** on its page.
-- Closing the tab while it learns, or with a network that was not opened or saved, asks as Core does (*Closing and quitting*).
+- Closing the tab while it learns, or with a network that was not opened or saved, asks as Core does (*Closing and quitting*). Before that it asks only when a choice was changed: *Leave Learn a network?*
+- **Another data file while a task is open** asks only when something would be lost: *Learn from another file?* **Start page** loses nothing: the page has **Back to {file}** then.
+- **The panel at the right** is 280 px wide and scrolls when its text doesn't fit. In *Data* it stays beside the table in the smallest window too.
 - Names and states appear as they are in the file. The numbers follow Core's rule for beliefs. Percentages of resamples are whole numbers, with *<1%* and *>99%*; *0%* and *100%* only when it is exactly none or all.
 
 ## Start
@@ -61,16 +65,16 @@ default method (D2), the warning for K2 without an order (D4), and hiding what d
 ![Data: the first rows, and how the file was read](../assets/design/learning-2/light/02-data.png#only-light)
 ![Data: the first rows, and how the file was read](../assets/design/learning-2/dark/02-data.png#only-dark)
 
-- The file is read at once, and **How it was read** shows what was assumed: the separator, whether the first row has the names, and the
-  values that mean *missing* (`?`, an empty cell, and any code the person adds, such as -99). A change reads the file again.
-- **One column counts repeated rows** is a box, not a question. Ticked, a list next to it names the column. It is ticked by itself when the last column has only whole numbers and is named `count`, `freq` or `frequency`.
-- **An error stays on this page,** with the line and the reason: *Line 14 has 7 values, but there are 8 columns.*
-- **A column of numbers** with more than 10 different values can't be learned yet. It starts unticked in the next step, with *Too many different numbers: 412*. Learning from numbers is outside 2.0.
+- The file is read at once, and **How it was read** shows what was assumed: the separator (spaces or tabs, comma, semicolon or tab), whether the first row has the names, and the values that mean *missing*. `?` and an empty cell always count, and the person can add codes such as -99. A change reads the file again. Enter in a box that wasn't changed does nothing.
+- **One column counts repeated rows** is a box, not a question. Ticked, a list next to it names the column. It is ticked by itself when the last column has only whole numbers and is named `count`, `freq` or `frequency`, and looked for again after another separator or other names. The line below the table then says *200 rows, which count as 1,000*.
+- **An error stays on this page,** with the line and the reason: *Line 14 has 7 values, but there are 8 columns.* The separator box shows what the file was read by, so it can be changed. A column that can't be the count keeps the table in view, and only the next step is off.
+- **The table shows up to 100 rows.** Tab leaves it, and doesn't go from cell to cell.
+- **A column of numbers** can be learned, with each number as a state. With more than 10 different numbers it starts unticked in the next step, with the reason. Groups of numbers are made in the file: making them here is outside 2.0.
 
 ![Data with missing values](../assets/design/learning-2/light/03-gaps.png#only-light)
 ![Data with missing values](../assets/design/learning-2/dark/03-gaps.png#only-dark)
 
-**Missing values** are marked in the table and counted by column. The panel says that the recommended method still uses every row, and that how often
+**Missing values** are marked in the table and counted by column: the panel lists the five columns with the most, and says *and 3 more*. It also says that the recommended method still uses every row, and that how often
 each arc comes back can't be checked, because resampling needs complete rows. In step 3, *Keep only the arcs that keep coming back* is off, with that reason. *Test for independence* and MMHC stay on, with the line *Each test skips the rows with a gap in its columns*.
 
 ## 2. Variables
@@ -79,10 +83,22 @@ each arc comes back can't be checked, because resampling needs complete rows. In
 ![Variables: what to learn](../assets/design/learning-2/dark/04-variables.png#only-dark)
 
 - One row for each column: a box, the name, the states and their share of the rows. The panel shows the selected one.
-- **The bar and the states have the same order.** The most common state has the accent colour, in the bar, beside its name and in the panel; the others are grey, with a small space between them. With more than three states, the row names the first three and says *and 4 more*. The tooltip has every state with its share.
-- **Worth knowing** has at most one line for each variable, the first that applies: *Has only one state* (starts unticked), *Every row is different* (starts unticked),
-  *Too many different numbers* (starts unticked), *Only {n} rows with {state}* (fewer than 30 rows).
-- A rare state is not an error. The panel says what it means: *10 of the 1,000 rows say Visit. With so few, an arc here can be missed even if it is real.*
+- **The bar and the states have the same order.** The most common state has the accent colour, in the bar, beside its name and in the panel; the others are grey, with a small space between them. The row names as many states as fit, up to three, and says *and 4 more*. The tooltip has up to 30 states with their share, and the panel 12.
+- **A bar stays honest with rare states.** Up to three states narrower than 3 px get 3 px, and the widest state gives up that width. With more narrow states than that, every part has its true place, without spaces, and the most common one is at least 1 px wide.
+- **Worth knowing** has at most one line for each variable, the first that applies. The panel says what it means for the selected one:
+
+| Line | When | Its box |
+|---|---|---|
+| *Has no values* | no row has a value | can't be ticked: grey, with a dash |
+| *Has only one state* | every row says the same | starts unticked |
+| *Many numbers: 73* | numbers, more than 10 different ones | starts unticked |
+| *Every row is different* | more than 10 different values, and each appears once | starts unticked |
+| *Only 10 rows with Visit* | fewer than 30 rows | ticked |
+
+- **Select all** ticks everything that can be ticked, also what starts unticked. With nothing ticked, the next step is off, and the status line says *Tick at least one variable.*
+- **Many numbers** is a warning, not a stop: *Each number becomes a state of its own: 73 states. The more states, the fewer rows for each. Groups such as 20-29 often work better: make them in the file, then choose it again.* When the panel has more than 12 states, this sentence stands above them.
+- **In a window too narrow for the panel** (the step has less than 700 px), its sentence stands under the table, and the shares are in the tooltips.
+- A rare state is not an error. The panel says what it means: *10 of the 1,000 rows say Visit. With so few, an arc here can be missed even if it is real.* When the column has gaps, it counts only *the rows with a value*.
 
 ## 3. Learn
 
@@ -97,7 +113,8 @@ each arc comes back can't be checked, because resampling needs complete rows. In
 | **Test for independence** | PC-stable | Significance level (0.05), and *No limit (may be slow)* for sparse tests |
 | Four more methods | MMHC, Tabu, Hill climbing, B | Their own settings |
 
-- **The score** says what it does in words. BIC is the default. A score that doesn't suit the method isn't offered: with K2 or GH, the open directions that GES shows would be wrong, because those scores don't rate them equally.
+- **The score** says what it does in words. BIC is the default. A score that doesn't suit the method isn't offered: with K2, GH or GHS, the open directions that GES shows would be wrong, because those scores don't rate them equally.
+- **The line under the title** says where the person stands: *The recommended choices are already set*, *Your choices are set*, or, in the warning colour, what stops the run. **Learn the network** can be pressed in the first two cases.
 - **Check how often each arc comes back** is ticked, and stays as the person leaves it. It is off, with the reason beside it, when values are missing, and not shown for the averaged method, which has its own resamples.
 
 #### More settings
@@ -125,7 +142,9 @@ each arc comes back can't be checked, because resampling needs complete rows. In
 | In the card: **Least gain for one more parent** | 1 | a number, 0 or more | K2 |
 
 - *Share to keep*, *Least gain for one more parent*, *Significance level* and *No limit (may be slow)* belong to the choice of the method, so they stand in the card without opening *More settings*. MMHC shows its *Significance level* there too.
-- **A setting that was changed** shows when the card is closed: *More settings (2 changed)*. **Use the recommended settings**, the last line of the open card, sets them all back.
+- **A setting that was changed** shows when the card is closed: *More settings (2 changed)*. **Use the recommended settings** is there only then, also for the settings that stand in the card of the method. It sets them all back, keeps the method, the score and the order, and the focus goes to **Fewer settings**.
+- ***Resamples* keeps two numbers:** one for the check (200) and one for the averaged method (50).
+- **Thousands are written without a comma or a point,** because the two languages use them differently. The reason beside the field shows how: *Write thousands without a comma or a point: 1000.* In Portuguese, a comma may also be the decimal one, so for `1,500` no number is proposed: *Escreva os milhares sem ponto nem vírgula.*
 - **A number that can't be used** keeps its field red, with the reason in place of the line beside it. The reason is the *Takes* of its row, in the [words](#words): *A whole number, 1 or more.* **Learn the network** is off until it is right, and its tooltip names the field.
 - ***Resamples* is off while nothing is checked:** when *Check how often each arc comes back* isn't ticked, or is off because values are missing. It keeps its number. That box says whether to check, so the field doesn't take 0, although the program does: there, 0 means no check.
 
@@ -152,7 +171,7 @@ Lines that can't all hold are marked before the run: *These three lines form a c
 #### The order
 
 It appears only for K2, and the line under the title says that this method needs it. While nobody has set it, the page says so and offers **Use the recommended method**. **This order is right**
-takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as the buttons do. One variable is always selected.
+takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as the buttons do. One variable is always selected: bold, with the accent line and the pale fill. The focus stays on the button that was pressed, and goes to the variable when that button turns off. After **Use the recommended method** it goes to that method. A move counts as setting the order. The order stays while it has every variable that is ticked: ticking one that it doesn't have asks again.
 
 ![The method that needs an order](../assets/design/learning-2/light/07-order.png#only-light)
 ![The method that needs an order](../assets/design/learning-2/dark/07-order.png#only-dark)
@@ -162,13 +181,14 @@ takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as t
 ![While it learns](../assets/design/learning-2/light/08-running.png#only-light)
 ![While it learns](../assets/design/learning-2/dark/08-running.png#only-dark)
 
-- The four parts are listed with their time. The time that is left is shown only in the third part, from the resamples that are done: *About 40 seconds left*.
+- The four parts are listed with their time, *under 0.1 s* for the fastest. The time that is left is shown only in the third part, from the resamples that are done: *About 40 seconds left*.
 - **Look at the arcs now** comes as soon as the arcs are found, and opens Review without waiting for the rest. The percentages come in there when they are ready, and the person's changes stay. Until then the status line says *Resample 120 of 200*, with **Stop here and use the 120** beside it, and *Leave out arcs* is off. The averaged method doesn't have this button, because its arcs are known only at the end.
 - **Stop here and use the {n}** keeps the arcs and the resamples that are done. It shows from the 20th resample on. Later, the percentages say *of 120 resamples*.
 - **Cancel** goes back to step 3, with nothing learned and every choice kept.
-- **A line under the buttons** says how the three differ, because the first one doesn't stop the run: *Looking at the arcs doesn't stop the check. Stop here keeps the arcs and the 120 resamples that are done. Cancel keeps only your choices.* It names only the buttons that are there.
+- **A line under the buttons** says how the three differ, because the first one doesn't stop the run: *Looking at the arcs doesn't stop the check. Stop here keeps the arcs and the 120 resamples that are done. Cancel keeps only your choices.* It names only the buttons that are there. For the averaged method: *Stop here finds the arcs from the 30 resamples that are done.*
 - The tab can be left while it works. When it ends, its name gets a dot, and the status line of the other tab says *Learning: Chest_Clinic is ready.*
-- **If it fails,** the part that failed says why in one sentence, with **Try again** and **Copy the details**.
+- **If it fails,** the title is *The run stopped*, and the part that failed says why in one sentence, with **Try again**, **Copy the details** and **Back to the choices**. The choices are kept. Without enough memory, it says that and not the error.
+- **Afterwards,** the title is *The network is learned*, and this view stays until **Back to the choices** is pressed or step 3 is opened again. Both show the choices as they were.
 - **If some resamples fail,** the percentages count the others, and the legend on Review says so: *connected in 73% of 197 resamples; 3 failed*. If all of them fail, the arcs stay and there are no percentages, as below.
 
 ## 4. Review
@@ -348,7 +368,7 @@ Every planned function of Learning has a place here, or the reason why it has no
 | *No limit* sends two values ([#2279](https://github.com/UnBBayes/unbbayes/issues/2279)), and *CSV data files* is only in English ([#2386](https://github.com/UnBBayes/unbbayes/issues/2386)) | Both go with their windows. They are worth repairing only in a 1.x release |
 | *Incremental Learning* stays in English in the Portuguese menu ([#4316](https://github.com/UnBBayes/unbbayes/issues/4316)) | Goes with the menu entry, in Core 5.0 |
 
-**Outside this page:** columns of numbers, benchmarks, speed, faults without a screen, and the issues that only prepare a release.
+**Outside this page:** groups made from columns of numbers, benchmarks, speed, faults without a screen, and the issues that only prepare a release.
 
 ## How it is built
 
@@ -415,9 +435,9 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 |---|---|---|---|
 | 1 | Built: the request, the run and the result, with stop and keep, and resamples that obey the facts (1, 2 and 8) | — | None |
 | 2 | Built: directions, competing arcs and contradicting facts (3, 4 and 5) | 1 | None |
-| 3 | The page in a tab: start page, steps at the left, title, buttons and status line | Core 5.0's tabs | Status line. **New:** the steps |
-| 4 | Steps 1 and 2: Data and Variables | 1, 3 | None. The table with boxes and small bars is built here, in Learning |
-| 5 | Step 3: method, settings, order, and *While it learns* | 1, 3 | None |
+| 3 | Built: the page in a tab, with the start page, steps at the left, title, buttons and status line | Core 5.0's tabs | Status line. **New:** the steps |
+| 4 | Built: steps 1 and 2, Data and Variables | 1, 3 | None. The table with boxes and small bars is built here, in Learning |
+| 5 | Built: step 3, with method, settings, order and *While it learns* | 1, 3 | None |
 | 6 | *What you already know* | 2, 5 | Canvas with *Arc*, as in Core's *Model* |
 | 7 | Step 4: Review with directions | 2, 5 | Tool with a word, right panel, number formatter. **New:** arc labels and dashed arcs |
 | 8 | Opening the network, and *Learned from* in its panel, with **Save the settings…** and its text file (9), and the counts (10) | 7 | A section that a plug-in adds to the right panel |
@@ -450,7 +470,28 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | Fill in the tables of a network · Learn a classifier | Preencher as tabelas de uma rede · Aprender um classificador |
 | Data · Variables · Learn · Review | Dados · Variáveis · Aprender · Revisar |
 | One column counts repeated rows | Uma coluna conta linhas repetidas |
-| Values that mean “missing” | Valores que significam “faltando” |
+| Your data · Check that the columns came out right. | Seus dados · Confira se as colunas saíram certas. |
+| Some values are missing. Check that they really are. | Alguns valores estão faltando. Confira se faltam mesmo. |
+| Only one column came out. Is the separator right? | Saiu só uma coluna. O separador está certo? |
+| Choose another… | Escolher outro… |
+| Other values that mean “missing” · ? and an empty cell count already. Add codes such as -99, with commas between them. | Outros valores que significam “faltando” · ? e uma célula vazia já contam. Acrescente códigos como -99, separados por vírgulas. |
+| The recommended method still uses every row. How often each arc comes back can't be checked: that needs complete rows. | O método recomendado ainda usa todas as linhas. Não dá para conferir quantas vezes cada arco se repete: para isso, as linhas precisam estar completas. |
+| {0} rows, which count as {1} | {0} linhas, que contam como {1} |
+| {0} rows, {1} variables. Nothing to fix. · {0} values are missing, in {1} columns. | {0} linhas, {1} variáveis. Nada a corrigir. · {0} valores estão faltando, em {1} colunas. |
+| {0} can't be read. Check that the file is still there and that you can open it. | Não foi possível ler {0}. Veja se o arquivo ainda está lá e se você pode abri-lo. |
+| Leave {0}? · The choices you made there will be lost. · Leave | Sair de {0}? · As escolhas que você fez ali serão perdidas. · Sair |
+| The run will stop, and the choices you made there will be lost. | O aprendizado vai parar, e as escolhas que você fez ali serão perdidas. |
+| Learn from another file? · Your choices for {0} will be lost. · Choose a file… | Aprender com outro arquivo? · Suas escolhas para {0} serão perdidas. · Escolher um arquivo… |
+| Back to {0} | Voltar para {0} |
+| Has no values · Has only one state · Every row is different · Many numbers: {0} · Only {0} rows with {1} | Não tem valores · Tem um estado só · Cada linha é diferente · Muitos números: {0} · Só {0} linhas com {1} |
+| No row has a value here, so there is nothing to learn from. | Nenhuma linha tem valor aqui, então não há com o que aprender. |
+| A column that never changes says nothing about the others. | Uma coluna que nunca muda não diz nada sobre as outras. |
+| Each value appears only once, so it can't show what goes with what. | Cada valor aparece uma vez só, então não mostra o que anda junto com o quê. |
+| Each number becomes a state of its own: {0} states. The more states, the fewer rows for each. Groups such as 20-29 often work better: make them in the file, then choose it again. | Cada número vira um estado: {0} estados. Quanto mais estados, menos linhas para cada um. Faixas como 20-29 costumam funcionar melhor: crie-as no arquivo e escolha-o de novo. |
+| {0} of the {1} rows say {2}. With so few, an arc here can be missed even if it is real. | {0} das {1} linhas dizem {2}. Com tão poucas, um arco aqui pode passar despercebido mesmo que exista. |
+| {0} of the {1} rows with a value say {2}. | {0} das {1} linhas com valor dizem {2}. |
+| Tick at least one variable. · No column of this file has a value. | Marque pelo menos uma variável. · Nenhuma coluna deste arquivo tem valores. |
+| The recommended choices are already set. You can press Learn the network now. · Your choices are set. You can press Learn the network now. | As escolhas recomendadas já estão feitas. Você já pode apertar Aprender a rede. · Suas escolhas estão feitas. Você já pode apertar Aprender a rede. |
 | Method · Score · More settings · Fewer settings | Método · Pontuação · Mais ajustes · Menos ajustes |
 | More settings ({0} changed) · Use the recommended settings | Mais ajustes ({0} mudados) · Usar os ajustes recomendados |
 | Most parents for one variable · more parents need many more rows | Máximo de pais por variável · mais pais precisam de muito mais linhas |
@@ -464,6 +505,18 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | Rows that the prior is worth | Linhas que a distribuição a priori vale |
 | A whole number, {0} or more. · Empty, or a whole number, {0} or more. · A whole number. | Um número inteiro, {0} ou mais. · Vazio, ou um número inteiro, {0} ou mais. · Um número inteiro. |
 | A number more than 0. · A number, 0 or more. · A number more than 0 and less than 1. · 0% or more, and less than 100%. | Um número maior que 0. · Um número, 0 ou mais. · Um número maior que 0 e menor que 1. · 0% ou mais, e menos de 100%. |
+| Ready to learn from {0} rows. | Pronto para aprender com {0} linhas. |
+| Write thousands without a comma or a point: {0}. | Escreva os milhares sem ponto nem vírgula: {0}. |
+| Write thousands without a comma or a point. | Escreva os milhares sem ponto nem vírgula. |
+| Significance level · a lower number leaves out more arcs | Nível de significância · um número menor deixa mais arcos de fora |
+| Share to keep · an arc stays when more than this share of the runs has it | Parcela a manter · um arco fica quando aparece em mais do que esta parcela das vezes |
+| Least gain for one more parent · a higher number leaves out more arcs | Ganho mínimo por um pai a mais · um número maior deixa mais arcos de fora |
+| BIC: rewards fit, and charges for every extra number in a table | BIC: premia o ajuste e cobra por cada número a mais em uma tabela |
+| AIC: rewards fit, and charges less than BIC for every extra number | AIC: premia o ajuste e cobra menos que o BIC por cada número a mais |
+| BDeu: how likely the data are, after a prior that is spread evenly | BDeu: quão prováveis são os dados, com uma distribuição a priori repartida por igual |
+| K2: how likely the data are, after a prior that counts every state once | K2: quão prováveis são os dados, com uma distribuição a priori que conta cada estado uma vez |
+| MDL: the same formula as BIC, in logarithms of base 10 | MDL: a mesma fórmula do BIC, em logaritmos de base 10 |
+| GH: the same formula as K2, in logarithms of base 10 · GHS: like GH, with a quick approximation for counts above 100 | GH: a mesma fórmula do K2, em logaritmos de base 10 · GHS: como o GH, com uma aproximação rápida para contagens acima de 100 |
 | Find the arcs from the data | Encontrar os arcos a partir dos dados |
 | Keep only the arcs that keep coming back | Manter só os arcos que se repetem |
 | I know the order of the variables | Eu sei a ordem das variáveis |
@@ -480,6 +533,10 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | must point to · can't point to · comes before | precisa apontar para · não pode apontar para · vem antes de |
 | Look at the arcs now · Stop here and use the 120 | Ver os arcos agora · Parar aqui e usar as 120 |
 | Looking at the arcs doesn't stop the check. Stop here keeps the arcs and the 120 resamples that are done. Cancel keeps only your choices. | Ver os arcos não interrompe a conferência. Parar aqui mantém os arcos e as 120 reamostras já feitas. Cancelar mantém só as suas escolhas. |
+| Stop here finds the arcs from the 30 resamples that are done. Cancel keeps only your choices. | Parar aqui encontra os arcos com as 30 reamostras já feitas. Cancelar mantém só as suas escolhas. |
+| The network is learned · The run stopped · Back to the choices · under 0.1 s | A rede foi aprendida · O aprendizado parou · Voltar às escolhas · menos de 0,1 s |
+| An error stopped this part: {0}. Your choices are kept. If it happens again, copy the details and report it. | Um erro interrompeu esta parte: {0}. Suas escolhas foram mantidas. Se acontecer de novo, copie os detalhes e relate o problema. |
+| There isn't enough memory for this run. Your choices are kept. | Não há memória suficiente para este aprendizado. Suas escolhas foram mantidas. |
 | Open the network first, then save it. | Abra a rede primeiro e depois salve. |
 | required · either way | exigido · qualquer lado |
 | Leave out arcs · None · Below 50% | Deixar arcos de fora · Nenhum · Abaixo de 50% |
@@ -501,10 +558,10 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | The choices come from {0}. | As escolhas vêm de {0}. |
 | Your changes in Review · They are made again after learning. You can still change them. | Suas mudanças em Revisar · Elas são feitas de novo depois do aprendizado. Você ainda pode mudá-las. |
 | Directions you chose · Arcs you added · Arcs you removed | Direções que você escolheu · Arcos que você adicionou · Arcos que você removeu |
-| This file isn't a settings file of Learning. | Este arquivo não é um arquivo de ajustes do Aprendizado. |
+| This file isn't a settings file of Learning. | Este arquivo não é um arquivo de ajustes da Aprendizagem. |
 | These data have no column {0}, which the settings need. Choose other data. · Choose the data… | Estes dados não têm a coluna {0}, de que os ajustes precisam. Escolha outros dados. · Escolher os dados… |
 | These aren't the rows that the settings were saved with, so the network can be another one. | Estas não são as linhas com que os ajustes foram salvos, então a rede pode ser outra. |
-| The settings were saved with Learning 2.0.0. This is 2.1.0, which can find other arcs. | Os ajustes foram salvos com o Aprendizado 2.0.0. Este é o 2.1.0, que pode encontrar outros arcos. |
+| The settings were saved with Learning 2.0.0. This is 2.1.0, which can find other arcs. | Os ajustes foram salvos com a Aprendizagem 2.0.0. Esta é a 2.1.0, que pode encontrar outros arcos. |
 | With the columns in another order, this method can find other arcs. | Com as colunas em outra ordem, este método pode encontrar outros arcos. |
 
 ![Review in Portuguese](../assets/design/learning-2/light/17-review-pt.png#only-light)
@@ -512,7 +569,7 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 
 ## Accessibility
 
-- **Keyboard:** F6 goes between the steps, the page, the panel and the buttons. On the canvas, Tab goes from arc to arc and selects it. Enter goes to its panel, where the arrow keys choose a direction, and Esc comes back. Delete removes the arc. Everything on the canvas is also in the panel.
+- **Keyboard:** F6 goes between the steps, the page, the panel and the buttons. On the canvas, Tab goes from arc to arc and selects it. Enter goes to its panel, where the arrow keys choose a direction, and Esc comes back. Delete removes the arc and selects the next one, or the one before it, so the next Delete goes on from there; with none left, the canvas has the focus. Everything on the canvas is also in the panel.
 - **Screen readers:** an arc reads *From Cancer to Dyspnoea; share of resamples: connected in 51% of 200 resamples*, then *direction not certain* if it is dashed, and *changed by you*. The progress is announced once for each part, and every 25%.
 - **Never colour alone:** dashed, **+**, **×**, *you*, *only here* and the warning sign all have a shape or a word.
 - **Contrast** follows Core's colours: 4.5:1 for text and 3:1 for lines. A left-out arc in the update is the only thing below that, and the list names it.
@@ -542,6 +599,6 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 
 ## About the pictures
 
-They are Swing components painted off screen, not a working program. The data are the plug-in's own examples. The file of today has Portuguese names. The English pictures already show the
+They are Swing components painted off screen, not a working program. In the built steps, the line of *Variables* at the left says how many are ticked, in place of *What to learn*, and the line of *Learn* names the method. The data are the plug-in's own examples. The file of today has Portuguese names. The English pictures already show the
 English files, which are still to be made: *Tuberculosis, Smoking, Cancer, TbOrCa* (tuberculosis or cancer), *Bronchitis* and *Dyspnoea* (short breath). Learning 1.17.0 calculated the arcs, probabilities and percentages: GES and MMHC with BIC on the 1,000 rows of `Chest_Clinic.txt`, and 200 resamples with seed 1. The update has the numbers of the incremental learning tutorial. *contact-lenses_missing.txt* really has the 12 gaps in 10 rows.
 Illustrative: the state of the running page, the recent list, and the wait. Source: `tools/design-mockups/LearningMockups.java`.

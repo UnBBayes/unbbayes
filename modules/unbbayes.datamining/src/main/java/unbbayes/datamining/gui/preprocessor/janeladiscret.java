@@ -242,9 +242,9 @@ public class janeladiscret extends JFrame {
 					;
 					discretizador.dowh = peso.isSelected();
 					discretizador.SetController(geti());
-					discretizador.setLimitePerda(new Float(jProgressBar
+					discretizador.setLimitePerda(Float.valueOf(jProgressBar
 							.getValue())
-							/ (new Float(100)));
+							/ (Float.valueOf(100)));
 					discretizador.setPriority(Thread.MIN_PRIORITY);
 					discretizador.start();
 

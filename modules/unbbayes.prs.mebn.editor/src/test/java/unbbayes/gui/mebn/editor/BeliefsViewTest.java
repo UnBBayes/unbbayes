@@ -1,5 +1,13 @@
 package unbbayes.gui.mebn.editor;
 
+import org.w3c.dom.NodeList;
+import javax.swing.UIManager;
+import java.awt.Color;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.metadata.IIOMetadataNode;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.ImageReader;
+import java.awt.Graphics2D;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -1562,6 +1570,84 @@ public class BeliefsViewTest {
 		});
 	}
 
+	/** A picture is for other people: it shows no selection, and the view keeps the one it had (#3868). */
+	@Test
+	public void savedPicturesShowNoSelection() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			BeliefCanvas beliefsCanvas = beliefs().getCanvas();
+			Node shown = beliefsCanvas.getSelectedNode(); // the node asked about
+			editor.getHeader().views.setSelectedIndex(2);
+			beliefsCanvas.setSelectedNode(null);
+			layOut(editor);
+			BufferedImage plain = image(AnswerFiles.pictureOf(beliefsCanvas, 0));
+			beliefsCanvas.setSelectedNode(shown);
+			assertSameImage(plain, image(AnswerFiles.pictureOf(beliefsCanvas, 0)));
+			assertEquals(shown, beliefsCanvas.getSelectedNode());
+
+			editor.getHeader().views.setSelectedIndex(0);
+			layOut(editor);
+			UShape shape = Arrays.stream(editor.getCanvas().getComponents()).filter(each -> each instanceof UShape && ((UShape) each).getNode() != null)
+					.map(each -> (UShape) each).findFirst().get();
+			shape.setState(UShape.STATE_NONE, null);
+			plain = image(AnswerFiles.pictureOf(editor.getCanvas(), 0));
+			shape.setState(UShape.STATE_SELECTED, null);
+			assertSameImage(plain, image(AnswerFiles.pictureOf(editor.getCanvas(), 0)));
+			assertEquals(UShape.STATE_SELECTED, shape.getState());
+			return null;
+		});
+	}
+
+	private static BufferedImage image(JComponent picture) {
+		BufferedImage image = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		picture.paint(g);
+		g.dispose();
+		return image;
+	}
+
+	private static void assertSameImage(BufferedImage expected, BufferedImage actual) {
+		assertEquals(expected.getWidth(), actual.getWidth());
+		assertEquals(expected.getHeight(), actual.getHeight());
+		int width = expected.getWidth(), height = expected.getHeight();
+		assertArrayEquals(expected.getRGB(0, 0, width, height, null, 0, width), actual.getRGB(0, 0, width, height, null, 0, width));
+	}
+
+	/** The Map's picture says how many dots an inch has, and is light and on white in the dark theme too (#4745). */
+	@Test
+	public void theMapsPictureIsReadyForAPaper() throws Exception {
+		File file = new File(folder.getRoot(), "map.png");
+		on(() -> {
+			beliefs().getFiles().setChoose(chooser -> file);
+			editor.getHeader().views.setSelectedIndex(1);
+			layOut(editor);
+			JComponent map = editor.getMap().picture();
+			BufferedImage light = image(map);
+			assertEquals("the margin is white", 0xffffffff, light.getRGB(0, 0));
+			Object window = UIManager.put("Panel.background", Color.BLACK); // what makes the drawing dark
+			try {
+				assertSameImage(light, image(editor.getMap().picture()));
+			} finally {
+				UIManager.put("Panel.background", window);
+			}
+			saveAsPicture();
+			BufferedImage saved = ImageIO.read(file);
+			double onPage = Math.min(468.0 / map.getWidth(), 600.0 / map.getHeight()); // in points
+			double dpi = saved.getWidth() * 72 / (map.getWidth() * onPage);
+			assertTrue(dpi + " dots per inch", dpi >= 299);
+			try (ImageInputStream in = ImageIO.createImageInputStream(file)) {
+				ImageReader reader = ImageIO.getImageReaders(in).next();
+				reader.setInput(in);
+				IIOMetadata data = reader.getImageMetadata(0);
+				NodeList size = ((IIOMetadataNode) data.getAsTree("javax_imageio_png_1.0")).getElementsByTagName("pHYs");
+				IIOMetadataNode says = (IIOMetadataNode) size.item(0);
+				assertEquals("meter", says.getAttribute("unitSpecifier"));
+				assertEquals("the file says it", dpi / 0.0254, Double.parseDouble(says.getAttribute("pixelsPerUnitXAxis")), 2);
+			}
+			return null;
+		});
+	}
+
 	/** <i>Save as picture…</i> is one command of the menu, and saves what shows: the canvas, the map or the answer. */
 	@Test
 	public void eachViewSavesItsOwnPicture() throws Exception {
@@ -1578,8 +1664,10 @@ public class BeliefsViewTest {
 				assertTrue(file.delete());
 			}
 			assertEquals(2 * beliefs().getCanvas().getContentBounds().width, pictures.get(0).getWidth());
-			assertEquals(2 * editor.getMap().picture().getWidth(), pictures.get(1).getWidth());
-			assertEquals(2 * editor.getMap().picture().getHeight(), pictures.get(1).getHeight());
+			// the Map's picture is for a paper: 300 dots per inch or more where it fills a page of 16.5 by 21 cm (#4745)
+			JComponent map = editor.getMap().picture();
+			assertTrue(pictures.get(1).getWidth() >= 2 * map.getWidth());
+			assertTrue("at most 40 million pixels", (long) pictures.get(1).getWidth() * pictures.get(1).getHeight() <= 40_000_000);
 			assertEquals(2 * AnswerFiles.pictureOf(editor.getCanvas(), UIScale.scale(24)).getWidth(), pictures.get(2).getWidth());
 			for (BufferedImage image : pictures) {
 				assertTrue("something is drawn", Arrays.stream(image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()))
@@ -1685,7 +1773,10 @@ public class BeliefsViewTest {
 				beliefs().getFiles().setRoom(() -> Long.MAX_VALUE);
 				saveAsPicture();
 				BufferedImage sharp = ImageIO.read(file);
-				int width = sharp.getWidth() / 2, height = sharp.getHeight() / 2;
+				// its own size: the Map's is not saved at twice that but with the dots per inch of a paper (#4745)
+				JComponent own = view == 1 ? editor.getMap().picture() : null;
+				int width = own != null ? own.getWidth() : sharp.getWidth() / 2,
+						height = own != null ? own.getHeight() : sharp.getHeight() / 2;
 				beliefs().getFiles().setRoom(() -> 4L * width * height);
 				assertTrue(file.delete());
 				saveAsPicture();
@@ -1702,6 +1793,34 @@ public class BeliefsViewTest {
 						+ words.number(height) + " pixels, and there isn't enough memory for it."), warnings);
 				warnings.clear();
 			}
+			return null;
+		});
+	}
+
+	/** A write that runs out of memory keeps the file that was to be replaced and leaves nothing else (#3889). */
+	@Test
+	public void aPictureThatFailsWhileItIsWrittenKeepsTheOldFile() throws Exception {
+		File file = new File(folder.newFolder("pictures"), "old.gif");
+		Files.write(file.toPath(), "the old picture".getBytes(StandardCharsets.UTF_8));
+		on(() -> {
+			List<String> warnings = new ArrayList<>();
+			editor.setWarn(warnings::add);
+			editor.setConfirm(question -> true);
+			beliefs().getFiles().setChoose(chooser -> file);
+			beliefs().getFiles().setEncoder((image, ending, out) -> {
+				Files.write(out.toPath(), new byte[] {'G', 'I', 'F'});
+				throw new OutOfMemoryError("for the test");
+			});
+			saveAsPicture();
+			assertEquals("the old picture", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+			assertEquals(Arrays.asList(file.getName()), Arrays.asList(file.getParentFile().list()));
+			assertEquals(1, warnings.size());
+			assertTrue(warnings.get(0), warnings.get(0).contains("there isn't enough memory for it"));
+
+			beliefs().getFiles().setEncoder(ImageIO::write);
+			saveAsPicture();
+			assertNotNull("a write that works replaces it", ImageIO.read(file));
+			assertEquals(Arrays.asList(file.getName()), Arrays.asList(file.getParentFile().list()));
 			return null;
 		});
 	}

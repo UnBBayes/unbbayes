@@ -131,12 +131,16 @@ class Evidence {
 	/**
 	 * @param uncertain the key of the sentence for an uncertain observation
 	 * @param plain     the key of the one for a plain observation
-	 * @return the sentence with the observation in it, such as "Added StarshipClass(ST3)=Cruiser."
+	 * @return the sentence with the observation in it, such as "Added StarshipClass(ST3) = Cruiser."
 	 */
 	String say(RandomVariableFinding observation, String uncertain, String plain) {
-		return isUncertain(observation) ? words.get(uncertain, observation.getNode().getName() + "(" + about(observation) + ")")
-				: observation.getState() instanceof NumberEntity ? words.get(plain, observation.getNode().getName() + "(" + about(observation) + ")="
-						+ valueOf(observation)) : words.get(plain, observation);
+		String about = about(observation), node = observation.getNode().getName() + (about.isEmpty() ? "" : "(" + about + ")");
+		if (isUncertain(observation)) {
+			return words.get(uncertain, node);
+		}
+		// by name: an entity writes its type after it, as in "Ana (Patient)"
+		return words.get(plain, node + " = "
+				+ (observation.getState() instanceof NumberEntity ? valueOf(observation) : observation.getState().getName()));
 	}
 
 	/** @return the numbers of an uncertain observation and what they say, such as "How probable each state should be in the answer: Cruiser 20%, Frigate 80%" */
@@ -221,6 +225,6 @@ class Evidence {
 	}
 
 	void remove(RandomVariableFinding observation) {
-		observation.getNode().getRandomVariableFindingList().removeIf(one -> one == observation);
+		commands.removeFinding(observation);
 	}
 }

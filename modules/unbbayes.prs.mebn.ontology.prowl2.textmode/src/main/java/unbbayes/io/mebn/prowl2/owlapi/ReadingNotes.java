@@ -16,7 +16,8 @@ import unbbayes.prs.mebn.ResidentNode;
 
 /**
  * The reader's warnings on the model's page of the MEBN editor, under <i>Missing in the file</i>, in the place of the
- * window that the classic editor still opens (#4794).
+ * window that the classic editor still opens (#4794). A warning about something that is all in the file goes after those, under
+ * <i>To look at</i> (#4267).
  */
 public class ReadingNotes implements ModelNotes {
 
@@ -28,6 +29,7 @@ public class ReadingNotes implements ModelNotes {
 		if (reading == null) {
 			return notes;
 		}
+		List<ModelNote> toLookAt = new ArrayList<ModelNote>(); // nothing is missing in the file for these
 		for (LoadWarning warning : reading.warnings) {
 			Object[] names = warning instanceof ReadingWarnings.Found ? ((ReadingWarnings.Found) warning).names() : null;
 			boolean order = names != null && ReadingWarnings.ORDER_INCOMPLETE.equals(warning.getCode());
@@ -45,7 +47,9 @@ public class ReadingNotes implements ModelNotes {
 			} else if (names != null && ReadingWarnings.DECISION_NODES.equals(warning.getCode())) {
 				one = !String.valueOf(names[0]).contains(", ");
 			}
-			ModelNote note = new ModelNote(ReadingWarnings.text("noteHeading"),
+			boolean look = ReadingWarnings.SEVERAL_NAMES.equals(warning.getCode())
+					|| ReadingWarnings.FACTS_NOT_USED.equals(warning.getCode());
+			ModelNote note = new ModelNote(ReadingWarnings.text(look ? "noteHeading.look" : "noteHeading"),
 					names == null ? warning.getMessage() : ReadingWarnings.text(one ? key + ".one" : key, names)).asWarning();
 			if (order) {
 				note = note.with(ReadingWarnings.text(one ? "noteOrder.one" : "noteOrder"), context::showEntities);
@@ -54,10 +58,11 @@ public class ReadingNotes implements ModelNotes {
 			if (isIn(model, node)) {
 				note = note.about(node);
 			}
-			notes.add(note);
+			(look ? toLookAt : notes).add(note);
 		}
+		notes.addAll(toLookAt);
 		if (!notes.isEmpty()) {
-			notes.add(ModelNote.link(ReadingWarnings.text("noteHeading"), ReadingWarnings.text("noteDetails"),
+			notes.add(ModelNote.link(notes.get(notes.size() - 1).getHeading(), ReadingWarnings.text("noteDetails"),
 					() -> ReadingWarnings.showDialog(reading.file, reading.warnings)));
 		}
 		ReadingWarnings.saidOnThePage(reading); // only now: notes that fail to build leave the window to say them

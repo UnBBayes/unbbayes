@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -33,6 +34,7 @@ import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.mebn.NumberFindings;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
@@ -96,6 +98,7 @@ public class ModelController {
 	private static final int MOST_LINES = 10;
 	private final Set<String> leftOut = new LinkedHashSet<String>();
 	private final List<String> unusableNames = new ArrayList<String>();
+	private final List<String> notRead = new ArrayList<String>();
 	/** Words the file format or the knowledge base keeps for itself. */
 	private final List<String> reservedWords = new MEBNFactoryImpl().getReservedWords();
 	private KnowledgeBase knowledgeBase;
@@ -157,12 +160,40 @@ public class ModelController {
 		}
 	}
 
-	/** Removes every finding and every entity from the model, and empties the knowledge base. */
+	/** Removes an observation that the user takes out, and records it for the knowledge base (#4947). */
+	public void removeFinding(RandomVariableFinding finding) {
+		RemovedObservations.of(model).record(finding);
+		finding.getNode().getRandomVariableFindingList().removeIf(one -> one == finding);
+	}
+
+	/** Has the knowledge base take out what the user removed: called right before a question and before saving (#4947). */
+	public void takeOutRemovedFindings() {
+		List<RandomVariableFinding> removed = RemovedObservations.of(model).get();
+		if (!removed.isEmpty()) {
+			try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+				getKnowledgeBase().takeOutRemovedFindings(model, removed);
+			}
+		}
+	}
+
+	/** The user's Clear: removes every finding and every entity, records the findings, and empties the knowledge base. */
 	public void clearFindings() {
+		removeAll(true);
+	}
+
+	/** Like {@link #clearFindings()}, to put other observations in their place: nothing is recorded as removed. */
+	public void emptyFindings() {
+		removeAll(false);
+	}
+
+	private void removeAll(boolean record) {
 		// held from the start: when the engine is busy, the model keeps its findings too
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			for (MFrag mfrag : model.getDomainMFragList()) {
 				for (IResidentNode residentNode : mfrag.getResidentNodeList()) {
+					if (record && residentNode instanceof ResidentNode) {
+						((ResidentNode) residentNode).getRandomVariableFindingList().forEach(RemovedObservations.of(model)::record);
+					}
 					residentNode.cleanRandomVariableFindingList();
 				}
 			}
@@ -187,6 +218,7 @@ public class ModelController {
 	/** Fills the knowledge base from the model, then writes the findings. */
 	public void saveFindings(File file) {
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			takeOutRemovedFindings();
 			resetKnowledgeBase();
 			getKnowledgeBase().saveFindings(model, file);
 		}
@@ -199,8 +231,8 @@ public class ModelController {
 	 * The entities that the file names become part of the model. They are in that file, so a model without unsaved changes
 	 * still has none after it (#3068).
 	 * <p>
-	 * If the model has another value for the same entities, that one stays. {@link #getLeftOut()} says so, also of two values in the file (#3873). It can't
-	 * say what else the file has that wasn't loaded: use {@link #readFindings(File)}, which tells (#3388).
+	 * If the model has another value for the same entities, that one stays. {@link #getLeftOut()} says so, also of two values in the file (#3873). {@link #getNotRead()}
+	 * says which other lines of the file aren't in the model (#4948).
 	 *
 	 * @param file the file, or null for a knowledge base that isn't in a file
 	 * @return true if the findings of every node were read
@@ -209,10 +241,21 @@ public class ModelController {
 		boolean changed = model.hasUnsavedChanges();
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			leftOut.clear();
+			notRead.clear();
+			FindingsLoad reading = readingOf(file); // before the load: it resets the knowledge base
 			resetKnowledgeBase();
 
 			long initialTime = System.currentTimeMillis();
-			getKnowledgeBase().loadModule(file, true);
+			try {
+				getKnowledgeBase().loadModule(file, true);
+			} catch (RuntimeException e) {
+				if (reading == null) {
+					throw e;
+				}
+				Debug.println(getClass(), "The file is loaded without the lines that can't be read", e);
+				resetKnowledgeBase();
+				reading.loadWhatCanBeRead(getKnowledgeBase());
+			}
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (without time to load on GUI)");
 
@@ -225,6 +268,8 @@ public class ModelController {
 					allRead = false;
 				}
 			}
+			List<RandomVariableFinding> read = new ArrayList<RandomVariableFinding>(); // before some are left out
+			model.getDomainResidentNodes().forEach(resident -> read.addAll(resident.getRandomVariableFindingList()));
 			FindingsFile lines = linesOf(file);
 			keepFirstFindings(lines);
 			unusableNames.clear();
@@ -238,6 +283,10 @@ public class ModelController {
 					unusableNames.add(say(problem.getReason() == FindingsLoad.Reason.CANT_BE_ASKED ? "nameCantBeAsked" : "nameNotLoaded", name));
 				}
 			}
+			if (reading != null) {
+				reportNotRead(reading.getProblems(), read);
+			}
+			RemovedObservations.of(model).forget(read); // once nothing can fail
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (with time to load on GUI)");
 			return allRead;
@@ -246,6 +295,91 @@ public class ModelController {
 				model.markSaved();
 			}
 		}
+	}
+
+	/**
+	 * @return the file as {@link #readFindings(File)} reads it, to tell what {@link #loadFindings(File)} can't; null if it can't be read
+	 *         that way
+	 * @throws MEBNException with a sentence for the user if the file stops making sense: nothing is loaded from it
+	 */
+	private FindingsLoad readingOf(File file) throws MEBNException {
+		if (file == null) {
+			return null;
+		}
+		try {
+			return FindingsLoad.read(model, getKnowledgeBase(), file);
+		} catch (FindingsFile.UnreadableException e) {
+			throw new MEBNException(say("findingsStopMakingSense", file.getName(), String.valueOf(e.getLine())));
+		} catch (UBIOException | RuntimeException e) {
+			Debug.println(getClass(), "Can't tell which lines of the file can't be read", e);
+		}
+		return null;
+	}
+
+	/** Notes the observations of the file that the model doesn't have; other messages say the ones kept at their first value, and the names. */
+	private void reportNotRead(List<FindingsLoad.Problem> problems, List<RandomVariableFinding> read) {
+		Set<String> loaded = new HashSet<String>();
+		Set<String> observed = new HashSet<String>(); // the same, without the values
+		for (RandomVariableFinding finding : read) {
+			List<String> arguments = new ArrayList<String>();
+			for (ObjectEntityInstance argument : finding.getArguments()) {
+				arguments.add(argument.getName());
+			}
+			loaded.add(new FindingsFile.Statement(0, finding.getNode().getName(), arguments, finding.getState().getName()).toString()
+					.toLowerCase(Locale.ROOT));
+			observed.add((finding.getNode().getName() + "(" + String.join(", ", arguments) + ")").toLowerCase(Locale.ROOT));
+		}
+		for (FindingsLoad.Problem problem : problems) {
+			if (problem.getReason() == FindingsLoad.Reason.TWO_VALUES) {
+				// kept at one of its values, getLeftOut() says so; without any, it is said here
+				if (!observed.contains(problem.getObservation().toLowerCase(Locale.ROOT))) {
+					notRead.add(say("findingsTwoValuesNotLoaded", problem.getObservation()));
+				}
+				continue;
+			}
+			boolean aName = !problem.getDetails().isEmpty() && problem.getDetails().get(0).equals(problem.getObservation());
+			if (problem.isLeftOut() && !aName && problem.getReason() != FindingsLoad.Reason.VARIABLE && !loaded.contains(problem.getObservation().toLowerCase(Locale.ROOT))) {
+				notRead.add(say("findingsLineNotLoaded", String.valueOf(problem.getLines().get(0)), problem.getObservation()));
+			}
+		}
+	}
+
+	/**
+	 * @return sentences for the user about the lines of the file of the last {@link #loadFindings(File)} that aren't in the model (#4948);
+	 *         empty if all are
+	 */
+	public List<String> getNotRead() {
+		return Collections.unmodifiableList(new ArrayList<String>(notRead));
+	}
+
+	/**
+	 * @param header the sentence that says that the file was loaded, but not all of it
+	 * @return what the last {@link #loadFindings(File)} has to tell the user, one sentence per line; empty if nothing
+	 */
+	public String describeLoadProblems(String header) {
+		List<String> lines = new ArrayList<String>();
+		if (!leftOut.isEmpty() || !notRead.isEmpty()) {
+			lines.add(header);
+		}
+		for (String part : new String[] { describeLeftOut(), describeNotRead(), describeUnusableNames() }) {
+			if (!part.isEmpty()) {
+				lines.add(part);
+			}
+		}
+		return String.join("\n", lines);
+	}
+
+	/** @return what {@link #getNotRead()} says, for a message: at most ten lines, and how many more there are; empty if nothing */
+	public String describeNotRead() {
+		return atMostTen(notRead);
+	}
+
+	private static String atMostTen(List<String> all) {
+		List<String> lines = new ArrayList<String>(all.subList(0, Math.min(MOST_LINES, all.size())));
+		if (all.size() > MOST_LINES) {
+			lines.add(say("findingsLeftOutMore", all.size() - MOST_LINES));
+		}
+		return String.join("\n", lines);
 	}
 
 	/**
@@ -280,6 +414,8 @@ public class ModelController {
 			} else if (load.hadFindings()) {
 				load.complete(getKnowledgeBase()); // it has only what was read
 			}
+			RemovedObservations.of(model).forget(load.getRead(choice)); // after what can fail
+			load.getReplaced(choice).forEach(RemovedObservations.of(model)::record);
 		} finally {
 			keepSaved(changed);
 		}
@@ -349,6 +485,7 @@ public class ModelController {
 	public SSBN query(List<Query> queries, BooleanSupplier cancelled) throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
 			try {
+				takeOutRemovedFindings();
 				resetKnowledgeBase();
 				return generateSSBN(queries, null, cancelled);
 			} finally {
@@ -1101,6 +1238,7 @@ public class ModelController {
 	 * @see #removeOrderableEntityInstance(ObjectEntityInstanceOrdereable)
 	 */
 	public void removeEntityInstance(ObjectEntityInstance instance) {
+		RemovedObservations.of(model).record(instance); // a Clear doesn't come here, so it deletes nothing from an ontology
 		model.getObjectEntityContainer().removeEntityInstance(instance);
 		model.getNamesUsed().remove(instance.getName());
 	}

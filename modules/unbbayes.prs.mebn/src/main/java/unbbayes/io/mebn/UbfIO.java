@@ -26,6 +26,7 @@ import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.OwlLinkedNetwork;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
@@ -914,8 +915,9 @@ public class UbfIO implements MebnIO {
 	public static void refuseNumbers(MultiEntityBayesianNetwork mebn) throws IOException {
 		List<String> names = NumberLines.numbers(mebn);
 		if (!names.isEmpty()) {
-			throw new IOException(MessageFormat.format(unbbayes.util.ResourceController.newInstance().getBundle(
-					unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("NumbersNotSaved"), String.join(", ", names)));
+			throw new unbbayes.io.SaveRefusedException(MessageFormat.format(unbbayes.util.ResourceController.newInstance().getBundle(
+					unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("NumbersNotSaved"), String.join(", ", names)),
+					UbfIO.class);
 		}
 	}
 
@@ -1101,7 +1103,7 @@ public class UbfIO implements MebnIO {
 			throw e; // it says what the user can repair
 		} catch(Exception e) {
 			e.printStackTrace();
-			throw new IOException(e.getLocalizedMessage() + " : " + this.resource.getString("UnknownPrOWLError"));
+			throw new IOException(this.resource.getString("UnknownPrOWLError"), e);
 		}
 		
 		SafeSave.print(file, out -> writeUbf(out, prowlFile.getName(), mebn));
@@ -1577,5 +1579,24 @@ public class UbfIO implements MebnIO {
 			files.addAll(io instanceof PrOwlIO ? ((PrOwlIO) io).getFilesWritten(prowlFile, graph) : Collections.singletonList(prowlFile));
 		}
 		return files;
+	}
+
+	/** Choosing this format over a PR-OWL 2 model's own files loses the ontology's OWL properties and facts (#2223). */
+	@Override
+	public String getSaveOverQuestion(Graph graph) {
+		// not for the PR-OWL 2 formats, which extend this class and keep the ontology
+		return getClass() == UbfIO.class && graph instanceof unbbayes.prs.mebn.OwlLinkedNetwork
+				? unbbayes.util.ResourceController.newInstance()
+						.getBundle(unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("SaveOverOwl")
+				: null;
+	}
+
+	/**
+	 * A line for <i>Save as</i> only where something would be lost: the model is linked with an OWL ontology. The
+	 * readers that keep the ontology say their own line instead.
+	 */
+	@Override
+	public String getSaveSummary(Graph graph) {
+		return graph instanceof OwlLinkedNetwork ? resource.getString("SaveSummaryWithoutOwl") : null;
 	}
 }

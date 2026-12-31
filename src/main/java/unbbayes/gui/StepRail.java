@@ -1,11 +1,13 @@
 package unbbayes.gui;
 
 import java.awt.BasicStroke;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.KeyboardFocusManager;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
@@ -138,16 +140,27 @@ public class StepRail extends JPanel {
 		return steps.get(step).done ? State.DONE : State.NOT_YET;
 	}
 
+	/** Gives the focus to the current step, or to the one line that stands for the list. */
+	@Override
+	public boolean requestFocusInWindow() {
+		return (compact ? summary : steps.get(current)).requestFocusInWindow();
+	}
+
 	/**
 	 * Shows the steps as one line, <i>Step 4 of 4: Review</i>, that opens the list, or as the list. For a window too narrow
 	 * for the list; the design asks for it below 800 pixels.
 	 */
 	public void setCompact(boolean compact) {
+		Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		boolean focused = owner != null && isAncestorOf(owner);
 		this.compact = compact;
 		for (StepButton button : steps) {
 			button.setVisible(!compact);
 		}
 		summary.setVisible(compact);
+		if (focused) { // what had it may be hidden now
+			(compact ? summary : steps.get(current)).requestFocusInWindow();
+		}
 		pad();
 		revalidate();
 		repaint();
@@ -303,7 +316,8 @@ public class StepRail extends JPanel {
 		public Dimension getPreferredSize() {
 			// room for the name and two lines
 			int text = getFontMetrics(font(Font.BOLD, 0.5f)).getHeight() + 2 * getFontMetrics(font(Font.PLAIN, -2f)).getHeight();
-			return new Dimension(scaled(LIST_WIDTH) - 1, Math.max(scaled(58), text + scaled(12)));
+			// 6 px above and below the text, inside the outline, which is 4 px in
+			return new Dimension(scaled(LIST_WIDTH) - 1, Math.max(scaled(58), text + scaled(20)));
 		}
 
 		@Override
@@ -341,7 +355,7 @@ public class StepRail extends JPanel {
 			mark(g, p, state, middle);
 			Font nameFont = font(state == State.CURRENT ? Font.BOLD : Font.PLAIN, 0.5f);
 			Font lineFont = font(Font.PLAIN, -2f);
-			int left = scaled(52), room = getWidth() - left - scaled(10);
+			int left = scaled(52), room = getWidth() - left - scaled(16); // within the card, not at its edge
 			g.setFont(nameFont);
 			g.setColor(state == State.NOT_YET ? p.mutedText() : p.text());
 			FontMetrics nameMetrics = g.getFontMetrics(), lineMetrics = g.getFontMetrics(lineFont);

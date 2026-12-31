@@ -36,10 +36,10 @@ public class EvaluationResource_pt extends ListResourceBundle {
 		{"model","Modelo "},
 		{"fileExtensionNotKnown","Extensão de arquivo não conhecida"},
 		{"numericAttributesException","Este programa não manipula atributos numéricos - Discretização necessária"},
-		{"fileMnemonic",new Character('A')},
-		{"helpMnemonic",new Character('U')},
-		{"helpTopicsMnemonic",new Character('T')},
-		{"fileExitMnemonic",new Character('R')},
-		{"openModelMnemonic",new Character('M')},
+		{"fileMnemonic",Character.valueOf('A')},
+		{"helpMnemonic",Character.valueOf('U')},
+		{"helpTopicsMnemonic",Character.valueOf('T')},
+		{"fileExitMnemonic",Character.valueOf('R')},
+		{"openModelMnemonic",Character.valueOf('M')},
 	};
 }

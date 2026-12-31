@@ -53,8 +53,6 @@ public class UnBMinerFrame extends JFrame {
 
 	private ImageIcon metalIcon;
 
-	private ImageIcon motifIcon;
-
 	private ImageIcon windowsIcon;
 
 	private ImageIcon cascadeIcon;
@@ -96,8 +94,6 @@ public class UnBMinerFrame extends JFrame {
 
 	private JButton metal = new JButton();
 
-	private JButton motif = new JButton();
-
 	private JButton windows = new JButton();
 
 	private JButton tile = new JButton();
@@ -133,8 +129,6 @@ public class UnBMinerFrame extends JFrame {
 	private ActionListener alTbHelp;
 
 	private ActionListener alMetal;
-
-	private ActionListener alMotif;
 
 	private ActionListener alWindows;
 
@@ -199,7 +193,6 @@ public class UnBMinerFrame extends JFrame {
 		openDefaultOptions();
 
 		metalIcon = iconController.getMetalIcon();
-		motifIcon = iconController.getMotifIcon();
 		windowsIcon = iconController.getWindowsIcon();
 		cascadeIcon = iconController.getCascadeIcon();
 		tileIcon = iconController.getTileIcon();
@@ -222,8 +215,6 @@ public class UnBMinerFrame extends JFrame {
 		Options.getInstance().setConfidenceLimit(confidenceLimit);
 		if (defaultLaf.equals("Metal")) {
 			setLnF("javax.swing.plaf.metal.MetalLookAndFeel");
-		} else if (defaultLaf.equals("Motif")) {
-			setLnF("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
 		} else if (defaultLaf.equals("Windows")) {
 			setLnF("com.sun.java.swing.plaf.windows.WindowsLookAndFeel");
 		}
@@ -264,8 +255,6 @@ public class UnBMinerFrame extends JFrame {
 				if ((laf.substring(0, 16)).equals("Look and Feel = ")) {
 					laf = laf.substring(16);
 					if (laf.equals("Metal")) {
-						defaultLaf = laf;
-					} else if (laf.equals("Motif")) {
 						defaultLaf = laf;
 					} else if (laf.equals("Windows")) {
 						defaultLaf = laf;
@@ -530,16 +519,6 @@ public class UnBMinerFrame extends JFrame {
 
 		};
 
-		// create an ActionListener for choosing Motif Look and Feel
-		alMotif = new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
-				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-			}
-
-		};
-
 		// create an ActionListener for choosing Windows Look and Feel
 		alWindows = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
@@ -665,7 +644,6 @@ public class UnBMinerFrame extends JFrame {
 
 		// /////////
 		JMenuItem metalItem = new JMenuItem("Metal", metalIcon);
-		JMenuItem motifItem = new JMenuItem("Motif", motifIcon);
 		JMenuItem windowsItem = new JMenuItem("Windows", windowsIcon);
 		JMenuItem cascadeItem = new JMenuItem(resource.getString("cascade"),
 				cascadeIcon);
@@ -702,7 +680,6 @@ public class UnBMinerFrame extends JFrame {
 
 		// ////////////
 		metalItem.setMnemonic('M');
-		motifItem.setMnemonic('O');
 		windowsItem.setMnemonic('W');
 		cascadeItem.setMnemonic(((Character) resource
 				.getObject("cascadeMnemonic")).charValue());
@@ -749,7 +726,6 @@ public class UnBMinerFrame extends JFrame {
 		batchEvaluationItem.addActionListener(alBatchEvaluation);
 		bayesianItem.addActionListener(alBayesianLearning);
 		metalItem.addActionListener(alMetal);
-		motifItem.addActionListener(alMotif);
 		windowsItem.addActionListener(alWindows);
 		cascadeItem.addActionListener(alCascade);
 		tileItem.addActionListener(alTile);
@@ -769,7 +745,6 @@ public class UnBMinerFrame extends JFrame {
 		programMenu.add(discretizeItem);
 		programMenu.add(batchEvaluationItem);
 		lafMenu.add(metalItem);
-		lafMenu.add(motifItem);
 		lafMenu.add(windowsItem);
 		tbMenu.add(tbView);
 		tbMenu.add(tbPreferences);
@@ -812,7 +787,6 @@ public class UnBMinerFrame extends JFrame {
 
 		// add their buttons
 		jtbView.add(metal);
-		jtbView.add(motif);
 		jtbView.add(windows);
 		jtbPreferences.add(preferences);
 		jtbWindow.add(cascade);
@@ -831,7 +805,6 @@ public class UnBMinerFrame extends JFrame {
 	 */
 	public void createButtons() {
 		createButton(metal, metalIcon, "", alMetal);
-		createButton(motif, motifIcon, "", alMotif);
 		createButton(windows, windowsIcon, "", alWindows);
 		createButton(tile, tileIcon, "", alTile);
 		createButton(cascade, cascadeIcon, "", alCascade);

@@ -41,8 +41,8 @@ public class UShapeSizeBtn extends UShape implements MouseMotionListener, MouseL
 	{ 
         Graphics2D g2 = (Graphics2D)g;
   
-        if (ellipse == null) {
-        	return;
+        if (ellipse == null || getCanvas() != null && getCanvas().isPaintingFile()) {
+        	return; // a picture for a file or the printer has no handles
         }
         // Same colour as the selection frame (CanvasPalette accent), with a ring in the
         // canvas colour so a handle stays visible where it overlaps an arc or the frame.

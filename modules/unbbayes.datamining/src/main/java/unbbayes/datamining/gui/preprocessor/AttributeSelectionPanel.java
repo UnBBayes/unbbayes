@@ -85,8 +85,8 @@ public class AttributeSelectionPanel extends JPanel
      */
     public Object getValueAt(int row, int column)
     { switch (column)
-      {   case 0:   return new Integer(row + 1);
-          case 1:   return new Boolean(m_Selected[row]);
+      {   case 0:   return Integer.valueOf(row + 1);
+          case 1:   return Boolean.valueOf(m_Selected[row]);
           case 2:   return m_Instances.getAttribute(row).getAttributeName();
           default:  return null;
       }

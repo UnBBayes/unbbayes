@@ -51,6 +51,111 @@ public class ClassWithoutItsParentTest {
 		assertTrue(io.getLoadWarnings().get(0).getMessage().contains(": A1, A2."));
 	}
 
+	/** Two names of one individual are read as two entities, and a message names them, also through a third name (#4267). */
+	@Test(timeout = TIME_LIMIT)
+	public void severalNamesOfOneIndividual() throws Exception {
+		ObjectEntityContainer entities = open(individual("#North") + individual("#Nord") + individual("#Norte")
+				+ same("#North", "#Nord") + same("#Norte", "#Nord"));
+		assertNotNull(entities.getEntityInstanceByName("North"));
+		assertNotNull(entities.getEntityInstanceByName("Nord"));
+		assertEquals(Collections.singletonList(ReadingWarnings.SEVERAL_NAMES), codes());
+		assertTrue(io.getLoadWarnings().get(0).getMessage().contains(": Nord = Norte = North."));
+	}
+
+	/** A link through a name that is no entity counts; names that differ only in case are one entity (#4267). */
+	@Test(timeout = TIME_LIMIT)
+	public void namesThroughAnotherAndInAnotherCase() throws Exception {
+		open(individual("#North") + individual("#Nord") + individual("#East") + individual("#EAST")
+				+ same("#North", "#Hidden") + same("#Hidden", "#Nord") + same("#East", "#EAST"));
+		assertEquals(Collections.singletonList(ReadingWarnings.SEVERAL_NAMES), codes());
+		assertTrue(io.getLoadWarnings().get(0).getMessage().contains(": Nord = North."));
+	}
+
+	/** A long group is cut, as other lists are. */
+	@Test(timeout = TIME_LIMIT)
+	public void manyNamesOfOneIndividual() throws Exception {
+		StringBuilder axioms = new StringBuilder(individual("#R10"));
+		for (int i = 11; i < 30; i++) {
+			axioms.append(individual("#R" + i)).append(same("#R10", "#R" + i));
+		}
+		open(axioms.toString());
+		assertTrue(io.getLoadWarnings().get(0).getMessage().contains("R19 = R20 and 9 more"));
+	}
+
+	private static String individual(String name) {
+		return "<Declaration><NamedIndividual IRI=\"" + name + "\"/></Declaration>\n<ClassAssertion><Class IRI=\"#Region\"/>"
+				+ "<NamedIndividual IRI=\"" + name + "\"/></ClassAssertion>\n";
+	}
+
+	private static String same(String one, String other) {
+		return "<SameIndividual><NamedIndividual IRI=\"" + one + "\"/><NamedIndividual IRI=\"" + other + "\"/></SameIndividual>\n";
+	}
+
+	/** The statements that the text mode draws no facts from are named in one warning (#4994). */
+	@Test(timeout = TIME_LIMIT)
+	public void statementsThatQuestionsDoNotUseAreNamed() throws Exception {
+		open(classes("Car", "Auto", "Owner", "Driver") + properties("owns", "uses", "in", "p", "s")
+				+ "<EquivalentClasses><Class IRI=\"#Car\"/><Class IRI=\"#Auto\"/></EquivalentClasses>\n"
+				+ "<EquivalentClasses><Class IRI=\"#Owner\"/><ObjectSomeValuesFrom><ObjectProperty IRI=\"#owns\"/><Class IRI=\"#Car\"/>"
+				+ "</ObjectSomeValuesFrom></EquivalentClasses>\n"
+				+ "<SubClassOf><ObjectSomeValuesFrom><ObjectProperty IRI=\"#uses\"/><Class IRI=\"#Car\"/></ObjectSomeValuesFrom>"
+				+ "<Class IRI=\"#Driver\"/></SubClassOf>\n"
+				+ "<SubObjectPropertyOf><ObjectProperty IRI=\"#owns\"/><ObjectProperty IRI=\"#uses\"/></SubObjectPropertyOf>\n"
+				+ "<TransitiveObjectProperty><ObjectProperty IRI=\"#in\"/></TransitiveObjectProperty>\n"
+				+ "<SubObjectPropertyOf><ObjectPropertyChain><ObjectProperty IRI=\"#p\"/><ObjectProperty IRI=\"#owns\"/>"
+				+ "</ObjectPropertyChain><ObjectProperty IRI=\"#s\"/></SubObjectPropertyOf>\n");
+		int at = codes().indexOf(ReadingWarnings.FACTS_NOT_USED);
+		assertTrue(codes().toString(), at >= 0);
+		String message = io.getLoadWarnings().get(at).getMessage();
+		assertTrue(message, message.contains(" about Auto, Car, Driver, in, Owner, s, uses."));
+	}
+
+	/** A disjoint union, equivalent data properties, and two names that differ only in case (#4994). */
+	@Test(timeout = TIME_LIMIT)
+	public void theOtherRulesAreNamedToo() throws Exception {
+		open(classes("Vehicle", "Car", "Bike", "Owner") + properties("owner")
+				+ "<DisjointUnion><Class IRI=\"#Vehicle\"/><Class IRI=\"#Car\"/><Class IRI=\"#Bike\"/></DisjointUnion>\n"
+				+ "<Declaration><DataProperty IRI=\"#n\"/></Declaration>\n<Declaration><DataProperty IRI=\"#m\"/></Declaration>\n"
+				+ "<EquivalentDataProperties><DataProperty IRI=\"#n\"/><DataProperty IRI=\"#m\"/></EquivalentDataProperties>\n"
+				+ "<TransitiveObjectProperty><ObjectProperty IRI=\"#owner\"/></TransitiveObjectProperty>\n"
+				+ "<EquivalentClasses><Class IRI=\"#Owner\"/><Class IRI=\"#Car\"/></EquivalentClasses>\n");
+		int at = codes().indexOf(ReadingWarnings.FACTS_NOT_USED);
+		assertTrue(codes().toString(), at >= 0);
+		String message = io.getLoadWarnings().get(at).getMessage();
+		assertTrue(message, message.contains(" about Car, m, n, Owner, owner, Vehicle."));
+	}
+
+	/** No warning for what is used, for OWL's top property, or for domains and ranges, which nearly every ontology states. */
+	@Test(timeout = TIME_LIMIT)
+	public void otherStatementsGiveNoWarning() throws Exception {
+		open(classes("Car", "Vehicle") + properties("owns", "has", "ownedBy", "next")
+				+ "<SubClassOf><Class IRI=\"#Car\"/><Class IRI=\"#Vehicle\"/></SubClassOf>\n"
+				+ "<InverseObjectProperties><ObjectProperty IRI=\"#owns\"/><ObjectProperty IRI=\"#ownedBy\"/></InverseObjectProperties>\n"
+				+ "<EquivalentObjectProperties><ObjectProperty IRI=\"#owns\"/><ObjectProperty IRI=\"#has\"/></EquivalentObjectProperties>\n"
+				+ "<SymmetricObjectProperty><ObjectProperty IRI=\"#next\"/></SymmetricObjectProperty>\n"
+				+ "<SubObjectPropertyOf><ObjectProperty IRI=\"#owns\"/><ObjectProperty IRI=\"http://www.w3.org/2002/07/owl#topObjectProperty\"/>"
+				+ "</SubObjectPropertyOf>\n"
+				+ "<ObjectPropertyDomain><ObjectProperty IRI=\"#owns\"/><Class IRI=\"#Car\"/></ObjectPropertyDomain>\n"
+				+ "<ObjectPropertyRange><ObjectProperty IRI=\"#owns\"/><Class IRI=\"#Vehicle\"/></ObjectPropertyRange>\n");
+		assertEquals(Collections.emptyList(), codes());
+	}
+
+	private static String classes(String... names) {
+		StringBuilder ret = new StringBuilder();
+		for (String name : names) {
+			ret.append("<Declaration><Class IRI=\"#" + name + "\"/></Declaration>\n");
+		}
+		return ret.toString();
+	}
+
+	private static String properties(String... names) {
+		StringBuilder ret = new StringBuilder();
+		for (String name : names) {
+			ret.append("<Declaration><ObjectProperty IRI=\"#" + name + "\"/></Declaration>\n");
+		}
+		return ret.toString();
+	}
+
 	/** The classes of PR-OWL 2 Decision describe nodes: they aren't types of the model. */
 	@Test(timeout = TIME_LIMIT)
 	public void theClassesOfDecisionsAreNotTypes() throws Exception {

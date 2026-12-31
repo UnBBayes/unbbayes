@@ -353,6 +353,28 @@ public class NetworkBeliefsTest {
 		});
 	}
 
+	/** Model can change the states of a node, and the cards that were closed must not read the numbers of before (#4703). */
+	@Test
+	public void aStateAddedInModelDoesNotBreakThePaintingOfTheCards() throws Throwable {
+		open(load(ASIA));
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> {
+			named(window, "beliefsToModel").doClick(0);
+			window.getGraphPane().selectNode(node("S"));
+		});
+		runQueued();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetWindowEdition().getBtnAddState().doClick(0);
+			assertEquals(3, node("S").getStatesSize());
+			JComponent canvas = beliefs().getCanvas();
+			BufferedImage image = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+			canvas.printAll(image.createGraphics());
+		});
+		runQueued();
+		seeBeliefs();
+		EdtTestSupport.runOnEdt(() -> assertNotNull(beliefs().getMostLikelyText(node("S"))));
+	}
+
 	@Test
 	public void todaysWindowHasNoCards() throws Throwable {
 		open("classic", new FlatLightLaf(), load(ASIA));

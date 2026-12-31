@@ -45,6 +45,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
@@ -529,7 +530,9 @@ public class EvidenceTest {
 			press(part("addObservation"));
 			assertEquals(1, node.getRandomVariableFindingList().size());
 		});
-		String added = node.getRandomVariableFindingList().get(0).toString();
+		RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+		// without the entity's type, which its toString writes (#4757)
+		String added = "StarshipClass(" + first.getArguments()[0].getName() + ") = " + first.getState().getName();
 		on(() -> {
 			assertEquals("Added " + added + ".", editor.getStatus().getText());
 			assertEquals("Knowledge base: 1 observation", button().getText());
@@ -1107,7 +1110,7 @@ public class EvidenceTest {
 			((JTextField) part("number")).postActionEvent(); // Enter
 		});
 		on(() -> {
-			assertEquals("Added Reading(S3)=29.3 \u00b0C.", editor.getStatus().getText());
+			assertEquals("Added Reading(S3) = 29.3 \u00b0C.", editor.getStatus().getText());
 			assertEquals(Arrays.asList("S1 = 28.4 \u00b0C", "S2 = 27.1 \u00b0C", "S3 = 29.3 \u00b0C"), observations());
 			assertEquals("the field is ready for the next one", "", ((JTextField) part("number")).getText());
 			assertFalse(part("numberReason").isVisible());
@@ -1124,7 +1127,7 @@ public class EvidenceTest {
 			typeNumber("20");
 			assertEquals("S1 already has the value 28.4 \u00b0C. Remove it first.", text("numberReason"));
 			press(part("removeObservation"));
-			assertEquals("Removed Reading(S1)=28.4 \u00b0C.", editor.getStatus().getText());
+			assertEquals("Removed Reading(S1) = 28.4 \u00b0C.", editor.getStatus().getText());
 		});
 		on(() -> {
 			assertFalse("S1 has no value now", part("numberReason").isVisible());
@@ -1506,6 +1509,7 @@ public class EvidenceTest {
 	public void theExamplesSetsReplaceOneAnotherWithoutAsking() throws Exception {
 		File second = new File(FOLDER, "KnowledgeBase_Simple_HP_ST4_T1.plm");
 		String[] held = new String[2];
+		List<RandomVariableFinding> replaced = new ArrayList<>();
 		on(() -> {
 			assertTrue("no section without sets", all(editor.knowledgeBaseMenu(), "exampleEvidence0").isEmpty());
 			load(second);
@@ -1528,6 +1532,7 @@ public class EvidenceTest {
 			assertTrue(ticked(0));
 			assertFalse(ticked(1));
 			asked.clear();
+			model.getDomainResidentNodes().forEach(node -> replaced.addAll(node.getRandomVariableFindingList()));
 			choose("exampleEvidence1");
 		});
 		on(() -> {
@@ -1535,6 +1540,9 @@ public class EvidenceTest {
 			assertEquals("nothing of the first set stays", held[1], held());
 			assertTrue(ticked(1));
 			assertTrue("nothing of the user's is lost: " + asked, asked.isEmpty());
+			model.getDomainResidentNodes().forEach(node -> replaced.removeAll(node.getRandomVariableFindingList()));
+			assertFalse(replaced.isEmpty());
+			assertTrue("what the set replaced is removed", RemovedObservations.of(model).get().containsAll(replaced));
 		});
 	}
 
@@ -1605,6 +1613,7 @@ public class EvidenceTest {
 		});
 		on(() -> {
 			assertEquals("the file can't be read", changed[0], held());
+			assertTrue("nothing was removed", RemovedObservations.of(model).get().isEmpty());
 			assertEquals(1, warned.size());
 			assertTrue(ticked(0));
 			choose("exampleEvidence0");

@@ -251,6 +251,7 @@ class ConditionPanel extends JPanel {
 
 	/** Shows the condition as the canvas does, when it has no problem. */
 	private void tidy() {
+		host.typedKept(); // the field is left: what is typed next is another step
 		if (check().isCondition() && conditions.draftOf(node) == null && !field.getText().equals(shown)) {
 			show(shown);
 			check();
@@ -266,8 +267,10 @@ class ConditionPanel extends JPanel {
 		if (checked.isCondition() && conditions.isSame(node, checked)) {
 			conditions.keepDraft(node, null);
 		} else if (checked.isCondition()) {
-			host.edit(null, null, () -> {
-				conditions.set(node, checked);
+			host.typeKept(node, "stepCondition", () -> {
+				if (!conditions.isSame(node, checked)) { // typed back to what the visit began with
+					conditions.set(node, checked);
+				}
 				conditions.keepDraft(node, null);
 				shown = conditions.textOf(node); // before the editor asks this panel to read the model again
 			}, words.get("conditionNow", conditions.textOfChecked(checked)));

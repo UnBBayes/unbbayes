@@ -70,8 +70,5 @@ public class PageFilePersistent extends PageFile {
 	void close() {
 	}
 	 
-	protected void finalize() {
-	}
-	 
 }
  

@@ -1,12 +1,13 @@
 package unbbayes.gui;
 
+import unbbayes.prs.undo.ExplanationEdit;
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
@@ -16,6 +17,7 @@ import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -23,6 +25,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.border.Border;
 import javax.swing.border.TitledBorder;
 
@@ -56,7 +59,6 @@ public class ExplanationProperties extends JDialog
   private JPanel evidencePhraseBottomPanel = new JPanel();
   private JLabel evidenceNodeLabel = new JLabel();
   private JComboBox<String> evidenceNodeComboBox = new JComboBox<String>();
-  private TitledBorder titledBorder1;
   private JPanel notUsedPanel = new JPanel();
   private JPanel exclusivePanel = new JPanel();
   private JPanel necessaryPanel = new JPanel();
@@ -93,6 +95,12 @@ public class ExplanationProperties extends JDialog
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
 			unbbayes.gui.resources.GuiResources.class.getName(), Locale.getDefault(), ExplanationProperties.class.getClassLoader());
 
+  /** The node's explanation when the window opened: what OK records a step against, and Cancel puts back. */
+  private ExplanationEdit.State before;
+  private boolean closed;
+  /** Whether the window shows the phrases alone: the new window's <i>Explanation phrases</i>, where the text is in <i>Notes</i>. */
+  private final boolean phrasesOnly = WindowStyle.current() == WindowStyle.NEW;
+
   public ExplanationProperties(NetworkWindow netWindow,SingleEntityNetwork net)
   { this.netWindow = netWindow;
     this.net = net;
@@ -109,13 +117,29 @@ public class ExplanationProperties extends JDialog
   {
     this.setSize(550, 470);
     this.setResizable(false);
-    this.setTitle(resource.getString("properties"));
+    this.setTitle(phrasesOnly ? resource.getString("explanationPhrases").replace("\u2026", "") : resource.getString("properties"));
+    // modal, so that nothing else changes the node (Notes, Undo, Groups) between opening and OK or Cancel
+    this.setModal(true);
+    // closing the window is Cancel
+    this.setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+    this.addWindowListener(new java.awt.event.WindowAdapter()
+    {
+      public void windowClosing(java.awt.event.WindowEvent e)
+      {
+        cancelButton_actionPerformed(null);
+      }
+    });
+
+    // Esc is Cancel, as closing is: the window stops everything else while it is open
+    getRootPane().registerKeyboardAction(e -> cancelButton_actionPerformed(e),
+        KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
 
     // Cria bordas
     border1 = BorderFactory.createEmptyBorder(0,10,0,10);
     border2 = BorderFactory.createEmptyBorder(20,20,20,20);
-    titledBorder1 = new TitledBorder(BorderFactory.createEtchedBorder(Color.white,new Color(148, 145, 140)), resource.getString("typeLabel"));
-    evidenceTypeBorder = BorderFactory.createCompoundBorder(new TitledBorder(BorderFactory.createEtchedBorder(Color.white,new Color(148, 145, 140)), resource.getString("typeLabel")),BorderFactory.createEmptyBorder(0,10,0,0));
+    // the look and feel draws the frame, so it has the theme's colour
+    evidenceTypeBorder = BorderFactory.createCompoundBorder(new TitledBorder(resource.getString("phraseKinds")),
+        BorderFactory.createEmptyBorder(0,10,0,0));
 
     // Muda propriedades do botao ok
     okButton.setMaximumSize(new Dimension(85, 27));
@@ -134,11 +158,11 @@ public class ExplanationProperties extends JDialog
     explanationPanel.setLayout(new GridLayout(2,0,0,10));
     explanationTopPanel.setLayout(new BorderLayout(0,10));
     evidencePhrasePanel.setLayout(new BorderLayout(0,5));
-    evidenceNodeLabel.setText(resource.getString("addConditionsSoftEvidence"));
+    evidenceNodeLabel.setText(resource.getString("phraseAbout"));
     evidenceNodePanel.setLayout(new BorderLayout());
     evidenceTypePanel.setBorder(evidenceTypeBorder);
     evidenceTypePanel.setLayout(new GridLayout(2,3,10,0));
-    triggerRadioButton.setText("Trigger");
+    triggerRadioButton.setText(resource.getString("phraseKindTrigger"));
     triggerRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -146,7 +170,7 @@ public class ExplanationProperties extends JDialog
         evidenceRadioButton_actionPerformed(e);
       }
     });
-    complementaryRadioButton.setText("Complementar");
+    complementaryRadioButton.setText(resource.getString("phraseKindComplementary"));
     complementaryRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -154,7 +178,7 @@ public class ExplanationProperties extends JDialog
         evidenceRadioButton_actionPerformed(e);
       }
     });
-    naRadioButton.setText("N/A");
+    naRadioButton.setText(resource.getString("phraseKindNone"));
     naRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -162,7 +186,7 @@ public class ExplanationProperties extends JDialog
         evidenceRadioButton_actionPerformed(e);
       }
     });
-    necessaryRadioButton.setText("Essential");
+    necessaryRadioButton.setText(resource.getString("phraseKindEssential"));
     necessaryRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -170,7 +194,7 @@ public class ExplanationProperties extends JDialog
         evidenceRadioButton_actionPerformed(e);
       }
     });
-    exclusiveRadioButton.setText("Excludent");
+    exclusiveRadioButton.setText(resource.getString("phraseKindExcluding"));
     exclusiveRadioButton.addActionListener(new java.awt.event.ActionListener()
     {
       public void actionPerformed(ActionEvent e)
@@ -184,7 +208,7 @@ public class ExplanationProperties extends JDialog
     necessaryPanel.setLayout(new BorderLayout());
     exclusivePanel.setLayout(new BorderLayout());
     notUsedPanel.setLayout(new BorderLayout());
-    evidencePhraseLabel.setText(resource.getString("probabilisticExplanationNodeColorLabel") + ": ");
+    evidencePhraseLabel.setText(resource.getString("phraseLabel"));
     evidencePhraseTopPanel.setLayout(new BorderLayout());
     evidencePhraseBottomPanel.setLayout(new BorderLayout());
     cancelButton.setText(resource.getString("cancelLabel"));
@@ -261,7 +285,15 @@ public class ExplanationProperties extends JDialog
     jTabbedPane.setBorder(border1);
     jTabbedPane.add(descriptionPanel, resource.getString("probabilisticDescriptionNodeColorLabel"));
     jTabbedPane.add(explanationPanel, resource.getString("probabilisticExplanationNodeColorLabel"));
-    this.getContentPane().add(jTabbedPane,  BorderLayout.CENTER);
+    if (phrasesOnly)
+    {
+      jTabbedPane.remove(explanationPanel);
+      this.getContentPane().add(explanationPanel,  BorderLayout.CENTER);
+    }
+    else
+    {
+      this.getContentPane().add(jTabbedPane,  BorderLayout.CENTER);
+    }
     ArrayList<Node> nodes = net.getNodes();
     //ArrayList<Node> nodes = net.getDescriptionNodes();
     int size = nodes.size();
@@ -274,11 +306,19 @@ public class ExplanationProperties extends JDialog
     for (i=0; i<size; i++)
     {   evidenceNodeComboBox.addItem(stringNodes[i]);
     }
+    fitKindsOfEvidence();
+  }
+
+  /** Widens the window, which can't be resized, as far as the words of the kinds of evidence need in this language (#5029). */
+  void fitKindsOfEvidence()
+  {   // the borders around the kinds, the tabs' and the window's take less than 100: the rest is room for wider fonts
+      setSize(Math.max(550, evidenceTypePanel.getPreferredSize().width + 120), getHeight());
   }
 
   public void setProbabilisticNode(ProbabilisticNode node)
   {
     this.node = node;
+    before = ExplanationEdit.capture(node);
     explanationNodeTextArea.setText(node.getExplanationDescription());
     if (evidenceNodeComboBox.getItemCount() != 0)
     {
@@ -289,12 +329,27 @@ public class ExplanationProperties extends JDialog
   }
 
   void okButton_actionPerformed(ActionEvent e)
-  {   node.setExplanationDescription(explanationNodeTextArea.getText());
+  {   if (!phrasesOnly)
+      {   node.setExplanationDescription(explanationNodeTextArea.getText());
+      }
+      closed = true;
+      GraphPane pane = netWindow.getGraphPane();
+      ExplanationEdit edit = ExplanationEdit.between(node, before,
+          resource.getString(phrasesOnly ? "editPhrasesStep" : "editPropertiesStep"), pane.getStepRefresh());
+      if (edit != null)
+      {   pane.recordStep(edit);
+      }
       dispose();
   }
 
   void cancelButton_actionPerformed(ActionEvent e)
-  {   dispose();
+  {   closed = true;
+      // a phrase is written to the node as soon as its field is left: take it back
+      ExplanationEdit edit = ExplanationEdit.between(node, before, "", null);
+      if (edit != null)
+      {   edit.undo();
+      }
+      dispose();
   }
 
   void evidenceNodeComboBox_actionPerformed(ActionEvent evt)
@@ -335,7 +390,10 @@ public class ExplanationProperties extends JDialog
   }
 
   private void addEvidence(AWTEvent e)
-  {   ExplanationPhrase explanationPhrase = new ExplanationPhrase();
+  {   if (closed)
+      {   return; // the field loses the focus once more as the window goes
+      }
+      ExplanationPhrase explanationPhrase = new ExplanationPhrase();
       explanationPhrase.setNode(evidenceNodeComboBox.getSelectedItem().toString());
       if (triggerRadioButton.isSelected())
       {   explanationPhrase.setEvidenceType(ExplanationPhrase.TRIGGER_EVIDENCE_TYPE);
@@ -353,6 +411,12 @@ public class ExplanationProperties extends JDialog
       {   explanationPhrase.setEvidenceType(ExplanationPhrase.NA_EVIDENCE_TYPE);
       }
       explanationPhrase.setPhrase(evidencePhraseTextArea.getText());
+      // a field left untyped is not a phrase: don't add an empty one, which would be a step with nothing to see
+      if (explanationPhrase.getPhrase().length() == 0
+          && explanationPhrase.getEvidenceType() == ExplanationPhrase.NA_EVIDENCE_TYPE
+          && node.getPhrasesMap().get(explanationPhrase.getNode()) == null)
+      {   return;
+      }
       node.addExplanationPhrase(explanationPhrase);
   }
 }

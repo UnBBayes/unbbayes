@@ -184,7 +184,11 @@ public class NodeEdit extends AbstractUndoableEdit {
 				}
 			}
 			// now every table has the saved size again: put the saved values back
-			tables.restore();
+			tables.restoreTables();
+			if (countBefore != states.size()) {
+				// only then were the continuous children started again (#4974)
+				tables.restoreDistributions();
+			}
 		}
 	}
 
@@ -317,6 +321,10 @@ public class NodeEdit extends AbstractUndoableEdit {
 	private void apply(State state) {
 		try {
 			state.restore();
+			// the step changed a continuous node's numbers, e.g. a typed mean (#4974)
+			if (!before.tables.sameDistributions(after.tables)) {
+				state.tables.restoreDistributions();
+			}
 		} finally {
 			if (refresh != null) {
 				refresh.run();

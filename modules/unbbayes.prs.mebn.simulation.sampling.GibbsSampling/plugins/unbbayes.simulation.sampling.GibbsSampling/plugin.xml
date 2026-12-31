@@ -3,7 +3,7 @@
 <!-- This is a plugin descriptor for Gibbs Sampling and inference module -->
 <plugin id="unbbayes.simulation.sampling.GibbsSampling" version="1.1.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
         <import plugin-id="unbbayes.simulation.montecarlo.sampling"/>
     </requires>
     <runtime>

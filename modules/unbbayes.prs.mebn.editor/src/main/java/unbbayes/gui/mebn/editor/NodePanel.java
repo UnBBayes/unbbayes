@@ -80,7 +80,7 @@ class NodePanel extends PartPanel {
 		add(18, title(words.get("description"), null));
 		description = new Description(words.get("description"),
 				words.get(part == Part.MODEL ? "descriptionModel" : part == Part.MFRAG ? "descriptionMFrag" : "descriptionNode"),
-				text -> EditorController.setDescription(element, text), host::described);
+				text -> host.describe(element, text), host::described);
 		add(6, description);
 		refresh();
 	}
@@ -248,7 +248,7 @@ class NodePanel extends PartPanel {
 			choice.setToolTipText(fitting.isEmpty() ? words.get("noVariableOfType", type) : null);
 			choice.onChoice(() -> {
 				OrdinaryVariable chosen = choice.getChosen();
-				if (chosen != null && !host.edit(null, null, () -> edits.setArgument(node, at, chosen),
+				if (chosen != null && !host.editKept(node, "stepInput", () -> edits.setArgument(node, at, chosen),
 						words.get("argumentSet", Part.label(node, words)))) {
 					refresh();
 				}
@@ -271,7 +271,7 @@ class NodePanel extends PartPanel {
 		type.onChoice(() -> {
 			ObjectEntity chosen = type.getChosen();
 			if (chosen != null && chosen.getType() != variable.getValueType()
-					&& !host.edit(edits.questionBeforeChanging(variable), words.get("change"), () -> edits.setType(variable, chosen),
+					&& !host.editKept(variable, "stepType", edits.questionBeforeChanging(variable), words.get("change"), () -> edits.setType(variable, chosen),
 							words.get("typeChanged", variable.getName(), chosen.getName()))) {
 				refresh();
 			}

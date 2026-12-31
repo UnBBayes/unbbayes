@@ -7,6 +7,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -31,6 +33,8 @@ public final class LearningData {
 	/** How often each row occurs; null when no column says so. */
 	private final int[] counts;
 	private final int[] missing;
+	/** The column of each name, so that looking one up doesn't take longer with more columns. */
+	private final Map<String, Integer> columnOf = new HashMap<String, Integer>();
 	private final boolean fromFile;
 	private final LearningDataReader reader;
 	private final char separator;
@@ -49,6 +53,9 @@ public final class LearningData {
 		this.fromFile = fromFile;
 		this.reader = reader;
 		this.separator = separator;
+		for (int c = 0; c < this.names.size(); c++) {
+			columnOf.putIfAbsent(this.names.get(c), c);
+		}
 		missing = new int[names.size()];
 		for (int[] row : rows) {
 			for (int c = 0; c < row.length; c++) {
@@ -58,8 +65,8 @@ public final class LearningData {
 	}
 
 	/**
-	 * Reads a file with the names in its first row. A comma in that row means that commas separate the values, otherwise
-	 * blanks and tabs do. {@code ?} and an empty cell are missing values. No column is taken as the count of the rows;
+	 * Reads a file with the names in its first row. A comma in that row means that commas separate the values, else a
+	 * semicolon that semicolons do, otherwise blanks and tabs do. {@code ?} and an empty cell are missing values. No column is taken as the count of the rows;
 	 * see {@link #getSuggestedCountColumn()}.
 	 *
 	 * @throws LearningDataException if the file isn't such a table; it names the line
@@ -153,6 +160,19 @@ public final class LearningData {
 		return state < 0 ? Optional.<String>empty() : Optional.of(states.get(column).get(state));
 	}
 
+	/** @return how many cases have each of the {@link #getStates(String) states} of a variable; a missing value counts for none */
+	public long[] getStateCounts(String name) {
+		int column = indexOf(name);
+		long[] cases = new long[states.get(column).size()];
+		for (int r = 0; r < rows.length; r++) {
+			int state = rows[r][column];
+			if (state >= 0) {
+				cases[state] += getCount(r);
+			}
+		}
+		return cases;
+	}
+
 	/**
 	 * @return in how many rows a variable's value is missing
 	 * @throws IllegalArgumentException if there is no such variable
@@ -195,8 +215,8 @@ public final class LearningData {
 	}
 
 	int indexOf(String name) {
-		int index = names.indexOf(name);
-		if (index < 0) {
+		Integer index = columnOf.get(name);
+		if (index == null) {
 			throw new IllegalArgumentException("No variable is named " + name);
 		}
 		return index;

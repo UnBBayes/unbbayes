@@ -20,23 +20,13 @@ import unbbayes.util.SerializablePoint2D;
 /**
  * A class representing a generic node containing graphical/visual information.
  * <p>
- * <b>Equality and hashing (issue #37).</b> Two nodes are {@link #equals(Object) equal} when
- * they have the same {@linkplain #getName() name}, and {@link #hashCode()} is the hash of the
- * name. The name is mutable ({@link #setName(String)}), so:
- * <ul>
- * <li>do not rename a node while it is a key of a {@link java.util.HashMap}, an element of a
- * {@link java.util.HashSet} or of any other hash-based collection: after the rename it sits
- * in the bucket of its old name, and lookups, {@code contains} and {@code remove} miss it;</li>
- * <li>two different node objects with the same name (a deleted node and the node that took
- * its name, a node and its clone in another network) are equal, so a hash map keyed by
- * nodes keeps only one of them;</li>
- * <li>for a map or set that means "this very node object" (shapes, undo snapshots, paste
- * bookkeeping), use {@link java.util.IdentityHashMap} or
- * {@code Collections.newSetFromMap(new IdentityHashMap<>())}, or compare with {@code ==};</li>
- * <li>where matching by name is the point (e.g. finding the node with the same name in a
- * cloned network), say so with {@link SameName}: from Core 5.0 on a node is to be equal only
- * to itself.</li>
- * </ul>
+ * <b>Equality and hashing (issue #37).</b> A node is {@link #equals(Object) equal} only to itself, and
+ * {@link #hashCode()} never changes, so a node can be renamed while it is in a
+ * {@link java.util.HashMap} or a {@link java.util.HashSet}. Two nodes with one name (a deleted
+ * node and the node that took its name, a node and its clone in another network) are two nodes.
+ * Where matching by name is the point (e.g. finding the node with the same name in a cloned
+ * network), say so with {@link SameName}. Before Core 5.0, nodes with one name were equal.
+ * <p>
  * {@link Network} keeps its own name index up to date through
  * {@link NodeNameChangedListener}; other caches keyed by nodes must either be rebuilt
  * after a rename or be keyed by identity.
@@ -55,10 +45,6 @@ public abstract class Node implements Serializable,
 	 * 
 	 */
 	private static final long serialVersionUID = 6852804931629660275L;
-	
-	static {
-		EqualByName.start();
-	}
 	
 	private String description;
 	protected String name;
@@ -232,10 +218,6 @@ public abstract class Node implements Serializable,
 
 	/**
 	 * Set the node's name. It also causes the nodeNameChanged event to be fired.
-	 * <p>
-	 * The name is what {@link #equals(Object)} and {@link #hashCode()} use, so renaming a
-	 * node changes its hash code: do not call this while the node is a key of a hash-based
-	 * map or an element of a hash-based set (see the class comment, issue #37).
 	 * 
 	 * @param name
 	 *            Node's name.
@@ -243,7 +225,6 @@ public abstract class Node implements Serializable,
 	public void setName(String name) {
 		NodeNameChangedEvent event = new NodeNameChangedEvent(this.name, name);
 		this.name = name;
-		this.nameHash = name.hashCode();
 		try {
 			// reset label
 			this.setLabel(null);	
@@ -629,57 +610,14 @@ public abstract class Node implements Serializable,
 	
 
 	/**
-	 * Two nodes are equal if they are the same object or if both are nodes with the same
-	 * {@linkplain #getName() name} (the node type, states and network are not compared).
-	 * <p>
-	 * Because the name can change ({@link #setName(String)}), this equality is not stable
-	 * over a node's life. Use identity ({@code ==}, {@link java.util.IdentityHashMap}) where
-	 * "this very node object" is meant; see the class comment (issue #37).
+	 * A node is equal only to itself (issue #37). To ask whether two nodes have one name, use
+	 * {@link SameName#same(INode, INode)}.
 	 * 
 	 * @see java.lang.Object#equals(java.lang.Object)
 	 */
+	@Override
 	public boolean equals(Object obj) {
-		// immediate cases
-//		if (obj == this) {
-//			return true;
-//		}
-//		if (obj == null) {
-//			return false;
-//		}
-////		
-////		if((obj != null)&&(obj instanceof Node)){
-////		   Node node = (Node) obj;
-////		   return (node.name.equals(this.name));
-////		}
-//		
-//		// using if-then-else can be faster than using stack operation (lots of boolean operations) in most of machines using lookup program counter
-//		if (!(obj instanceof Node)) {
-//			return false;
-//		}
-//		// also make hash check, to reduce mean time for comparison
-//		if (nameHash != ((Node) obj).nameHash) {
-//			return false;
-//		}
-//		
-//		// the last check is the name (identificator) comparison
-//		return ((Node) obj).name.equals(this.name); //obj == null && this != null 
-		
-		// the above code can be faster than the below, if the VM uses techniques like program counter lookahead and when stack machine operations in boolean op is slower.
-		// However, in most of windows+intel architectures and Java 6, the following has shown to be faster in general
-		
-		// the following check is supposedly equivalent to the above.
-		// it will be faster in VM which uses fast operations in boolean operations
-		if (obj == this) {
-			return true;
-		}
-		boolean sameName = (obj instanceof Node)
-				&& (nameHash == ((Node) obj).nameHash)		// this is just to get better result in the mean case (most of nodes are different each other when there are lots of nodes)
-				&& (((Node) obj).name.equals(this.name));	// the last resort is to compare the id
-		if (sameName) {
-			EqualByName.found();	// does nothing unless somebody counts these places (#37)
-		}
-		return sameName;
-		
+		return this == obj;
 	}
 
 	public int compareTo(Node arg0) {
@@ -886,9 +824,6 @@ public abstract class Node implements Serializable,
 	
 	protected List<NodeNameChangedListener> nodeNameChangedListenerList = new ArrayList<NodeNameChangedListener>();
 
-	/** The hash of the name is stored for faster comparison in {@link #equals(Object)}. This is changed in {@link #setName(String)} */
-	private int nameHash = 0;
-
 	public void addNodeNameChangedListener(NodeNameChangedListener listener) {
 		nodeNameChangedListenerList.add(listener);
 	}
@@ -1065,16 +1000,24 @@ public abstract class Node implements Serializable,
 	}
 
 	/**
-	 * This is a hash of {@link Node#name}, which is changed in {@link Node#setName(String)}.
-	 * <p>
-	 * So the hash code changes when the node is renamed: a node renamed while it is in a
-	 * hash-based collection can no longer be found there. See the class comment (issue #37).
+	 * The hash of the name that the node had when it was first asked for, and it stays when the node is renamed (#37). It comes
+	 * from the name, and not from the object, so that a hashed set or map of nodes is walked in the same order in every run:
+	 * some code takes the first it meets, such as an alias of a resident node. A node without a name yet has the hash of the
+	 * object.
 	 * 
 	 * @see java.lang.Object#hashCode()
 	 */
+	@Override
 	public int hashCode() {
-		return nameHash;
+		if (hash == 0) {
+			int first = name == null || name.isEmpty() ? super.hashCode() : name.hashCode();
+			hash = first == 0 ? 1 : first;
+		}
+		return hash;
 	}
+
+	/** What {@link #hashCode()} answered first; 0 until then. */
+	private int hash;
 
 	/**
 	 * @param state

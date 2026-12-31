@@ -1010,15 +1010,20 @@ public abstract class LearningToolkit{
     
     protected int getTotalParentStateSize(List<Node> list) {
         Node variable;
-        int qi = 1;
+        long qi = 1;
         if(list != null){
             int length  = list.size();
             for (int i = 0; i < length; i++ ){
                 variable  = list.get(i); 
                 qi = qi* getStateSize(variable);
+                if (qi > Integer.MAX_VALUE) {
+                	// counted on as an int it would wrap, and rows would be counted in the wrong place
+                	throw new IllegalStateException("A variable has too many parents: its parents have more than "
+                			+ Integer.MAX_VALUE + " combinations of states");
+                }
             }
         }
-        return qi;
+        return (int) qi;
     }
 
     protected int getStateSize(Node variable) {

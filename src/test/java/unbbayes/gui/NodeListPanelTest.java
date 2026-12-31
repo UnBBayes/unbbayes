@@ -2,6 +2,7 @@ package unbbayes.gui;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -292,12 +293,12 @@ public class NodeListPanelTest {
 		assertNull("not one of its nodes", panel.getSelectedNode());
 	}
 
-	/** Two nodes with the same name are equal, as after a paste, and only one is meant. */
+	/** Two nodes may have the same name, as after a paste, and only one is meant. */
 	@Test
 	public void nodesWithTheSameNameAreToldApart() {
 		Node first = node(new ProbabilisticNode(), "A", "One");
 		Node second = node(new ProbabilisticNode(), "A", "Two");
-		assertEquals(first, second);
+		assertNotEquals(first, second);
 		NodeListPanel panel = panel(Arrays.asList(first, second));
 		panel.setSelectedNode(second);
 		assertEquals(1, panel.getList().getSelectedIndex());

@@ -1297,4 +1297,10 @@ public class UbfIO2 extends UbfIO {
 		this.ubfFileExtension = ubfFileExtension;
 	}
 
+
+	/** The ontology written beside the {@code .ubf} holds the model, so the line says that and not the {@code .ubf}'s. */
+	@Override
+	public String getSaveSummary(Graph graph) {
+		return graph instanceof MultiEntityBayesianNetwork ? resource.getString("SaveSummaryOwl") : null;
+	}
 }

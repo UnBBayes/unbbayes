@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.editor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -291,7 +292,7 @@ public class MEBNEditorTest {
 		return ((DefaultMutableTreeNode) path.getLastPathComponent()).getUserObject();
 	}
 
-	/** Nodes with the same name are equal, and a model from elsewhere can have two. */
+	/** A model from elsewhere can have two nodes with one name. */
 	@Test
 	public void twoNodesWithOneNameAreTwoNodes() throws Exception {
 		open(1280);
@@ -303,7 +304,7 @@ public class MEBNEditorTest {
 			two.setName("Danger");
 			variable.setName("Danger");
 			input.setName("Danger");
-			assertEquals(one, two);
+			assertNotEquals(one, two);
 			editor.getModelTree().setModel(starTrek);
 			editor.getCanvas().resetGraph();
 		});
@@ -516,7 +517,7 @@ public class MEBNEditorTest {
 					+ ": its probability table and 1 observation\n"));
 			assertTrue(question, question.contains("These tables use what you delete, and will have a problem until you correct them: "
 					+ "DangerToSelf, CloakMode, StarshipClass."));
-			assertTrue(question, question.contains("This can't be undone."));
+			assertTrue(question, question.contains("Undo brings everything back."));
 			editor.getCanvas().cutSelection();
 			assertEquals("Cut keeps the table, which Paste brings back", question.replace("its probability table and ", ""),
 					asked.get(1));

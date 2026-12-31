@@ -73,7 +73,7 @@ public class PROWL2KnowledgeBaseOptionPanelBuilderTest {
 
 	@Test
 	public void itNamesTheReasonerAndHasNoFrames() {
-		assertEquals("The program that reasons about the ontology is HermiT, which comes with this plug-in.",
+		assertEquals("Questions use the facts that the ontology states, with the members of classes below and the values of inverse properties. They don't use what only follows from a class defined by a condition or equivalent to another, a property below another, a transitive property, a chain of properties, the domain or range of a property, or two names of one individual. If a question needs such a fact, state it in the ontology.",
 				((JTextComponent) find(options, "reasoner")).getText());
 		assertNoFrames(options);
 	}

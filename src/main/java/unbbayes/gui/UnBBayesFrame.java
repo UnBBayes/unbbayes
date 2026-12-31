@@ -1,5 +1,10 @@
 package unbbayes.gui;
 
+import javax.swing.event.InternalFrameListener;
+import javax.swing.event.InternalFrameEvent;
+import javax.swing.event.InternalFrameAdapter;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerAdapter;
 import com.formdev.flatlaf.util.UIScale;
 import java.awt.Rectangle;
 import java.awt.Insets;
@@ -30,6 +35,7 @@ import java.beans.PropertyVetoException;
 import java.beans.VetoableChangeListener;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -81,10 +87,12 @@ import unbbayes.controller.FileHistoryController;
 import unbbayes.util.ApplicationDirectory;
 import unbbayes.controller.IconController;
 import unbbayes.controller.LongPropagation;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
 import unbbayes.io.BaseIO;
+import unbbayes.io.SaveRefusedException;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.LoadWarning;
 import unbbayes.util.Debug;
@@ -144,6 +152,8 @@ public class UnBBayesFrame extends JFrame {
 	private JButton openNet;
 
 	private JButton saveNet;
+	/** <i>Save</i> and <i>Save as</i> of the <i>File</i> menu, which the classic window switches with its windows. */
+	private JMenuItem saveMenuItem, saveAsMenuItem;
 
 	// private JButton learn;
 	private JButton metal;
@@ -232,6 +242,16 @@ public class UnBBayesFrame extends JFrame {
 	// private ActionListener alGibbs;
 
 	private JFileChooser chooser;
+	/** The list of formats of the Save window that was just closed with Save, until the file is written; else null. */
+	private SaveFormatPanel chosenFormats;
+
+	/** After a save was refused: the class of the format that would keep what was refused, or null. */
+	private Class<? extends BaseIO> refusedFormatKeeper;
+
+	/** The format that the file window starts on, only for the Save as that follows a refusal in the same window. */
+	private Class<? extends BaseIO> offeredFormat;
+	/** Whether the file being written is the window's own, and no file window was opened for it: a plain Save. */
+	private boolean plainSave;
 
 	private FileHistoryController fileHistoryController;
 
@@ -585,6 +605,19 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
+	 * @return why the window in front isn't saved, or null when it can be saved, when there is no window, or when it is a
+	 *         page that gives no reason
+	 */
+	private String saveOffReason() {
+		JInternalFrame selected = getSelectedWindow();
+		if (selected instanceof PageWindow) {
+			return ((PageWindow) selected).getSaveOffReason();
+		}
+		return selected == null || canSaveWindowInFront() ? null
+				: resource.getString(windowTabs != null ? "saveOffNoFile" : "saveOffNoFileClassic");
+	}
+
+	/**
 	 * Adds a new window.
 	 * 
 	 * @param newWindow
@@ -630,9 +663,73 @@ public class UnBBayesFrame extends JFrame {
 		return false;
 	}
 
-	/** @return whether the window in front is a model, which <i>Save</i> would save: there is one, and it isn't a page */
-	boolean hasModelInFront() {
-		return getSelectedWindow() != null && !(getSelectedWindow() instanceof PageWindow);
+	/**
+	 * Whether <i>Save</i> has something to save in the window in front: it is a module with a file format (see
+	 * {@link IPersistenceAwareWindow#getIO()}) and not a page, or the case table of a network, which saves the network.
+	 */
+	boolean canSaveWindowInFront() {
+		JInternalFrame selected = getSelectedWindow();
+		if (selected != null && selected.isClosed()) {
+			return false;
+		}
+		if (selected instanceof CasesWindow) {
+			return true;
+		}
+		return selected instanceof UnBBayesModule && !(selected instanceof PageWindow)
+				&& ((UnBBayesModule) selected).getIO() != null;
+	}
+
+	/**
+	 * The classic window has no menu listener and no timer that would look at the window in front, so <i>Save</i> follows
+	 * the windows as they are selected and closed (#4871).
+	 */
+	private void followSaveWithWindows() {
+		final InternalFrameListener follow = new InternalFrameAdapter() {
+			public void internalFrameActivated(InternalFrameEvent e) {
+				switchSave();
+			}
+
+			public void internalFrameDeactivated(InternalFrameEvent e) {
+				switchSave();
+			}
+
+			public void internalFrameClosed(InternalFrameEvent e) {
+				switchSave();
+			}
+		};
+		desktop.addContainerListener(new ContainerAdapter() {
+			public void componentAdded(ContainerEvent e) {
+				if (e.getChild() instanceof JInternalFrame) {
+					JInternalFrame window = (JInternalFrame) e.getChild();
+					window.removeInternalFrameListener(follow); // it comes back after it was an icon
+					window.addInternalFrameListener(follow);
+					switchSave();
+				}
+			}
+
+			public void componentRemoved(ContainerEvent e) {
+				switchSave();
+			}
+		});
+		switchSave();
+	}
+
+	/**
+	 * Switches the classic window's <i>Save</i> entries and button on or off for the window in front. With no window they
+	 * stay on, as they always have there.
+	 */
+	private void switchSave() {
+		JInternalFrame selected = getSelectedWindow();
+		boolean on = selected == null || selected.isClosed() || canSaveWindowInFront();
+		String reason = on ? null : saveOffReason();
+		for (AbstractButton save : new AbstractButton[] { saveMenuItem, saveAsMenuItem }) {
+			save.setEnabled(on);
+			save.setToolTipText(reason);
+		}
+		if (saveNet != null) {
+			saveNet.setEnabled(on);
+			saveNet.setToolTipText(reason != null ? reason : resource.getString("saveToolTip"));
+		}
 	}
 
 	/**
@@ -1054,8 +1151,11 @@ public class UnBBayesFrame extends JFrame {
 
 		JInternalFrame selected = desktop.getSelectedFrame();
 		UnBBayesModule window = selected instanceof UnBBayesModule ? (UnBBayesModule) selected : null;
+		File present = window == null || window.getFile() == null ? new File("model") : window.getFile();
+		SaveFormatPanel formats = window == null ? null
+				: SaveFormatPanel.of(window.getIO(), present, window.getPersistingGraph(), resource, offeredFormat);
 		chooser = new SaveFileChooser(fileHistoryController.getCurrentDirectory(), resource,
-				chosen -> replacedFiles(window, chosen));
+				chosen -> replacedFiles(window, chosen, formats == null ? window == null ? null : window.getIO() : formats.getChosen()));
 		chooser.setMultiSelectionEnabled(false);
 		chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
 		// chooser.setDialogTitle(dialogueTitle);
@@ -1064,14 +1164,23 @@ public class UnBBayesFrame extends JFrame {
 		SimpleFileFilter fileFilter = new SimpleFileFilter(nets, filterMessage);
 		chooser.addChoosableFileFilter(fileFilter);
 		chooser.setFileFilter(fileFilter);	// make sure chooser selected the default file filter
+		if (formats != null) {
+			if (offeredFormat != null) {
+				formats.choose(offeredFormat);
+			}
+			((SaveFileChooser) chooser).setFormats(formats);
+		}
 		File suggested = suggestedFileForExample(desktop.getSelectedFrame());
 		if (suggested != null) {
 			chooser.setCurrentDirectory(suggested.getParentFile());
-			chooser.setSelectedFile(suggested);
+			// the offered name takes the ending of the chosen format
+			chooser.setSelectedFile(formats == null ? suggested
+					: new File(suggested.getParentFile(), formats.renamed(suggested.getName())));
 		}
 		int option = chooser.showSaveDialog(null);
 		if (option == JFileChooser.APPROVE_OPTION) {
 			file = chooser.getSelectedFile();
+			chosenFormats = formats;
 			return file;
 		}
 		return null;
@@ -1084,15 +1193,20 @@ public class UnBBayesFrame extends JFrame {
 	 * and a model that isn't a single network: such a format writes into the folder, as the MSBN plug-in does.
 	 */
 	static List<File> replacedFiles(UnBBayesModule window, File chosen) {
-		if (window == null || window.getIO() == null) {
+		return replacedFiles(window, chosen, window == null ? null : window.getIO());
+	}
+
+	/** As {@link #replacedFiles(UnBBayesModule, File)}, for the format that is going to write. */
+	static List<File> replacedFiles(UnBBayesModule window, File chosen, BaseIO writer) {
+		if (window == null || writer == null) {
 			return existingFiles(Collections.singletonList(chosen), Collections.emptyList());
 		}
 		unbbayes.prs.Graph graph = window.getPersistingGraph();
-		List<File> written = new ArrayList<File>(window.getIO().getFilesWritten(chosen, graph));
+		List<File> written = new ArrayList<File>(writer.getFilesWritten(chosen, graph));
 		boolean intoFolder = chosen.isDirectory() && graph != null && !(graph instanceof unbbayes.prs.bn.SingleEntityNetwork);
-		String[] extensions = window.getSupportedFileExtensions(false);
+		String[] extensions = writer == window.getIO() ? window.getSupportedFileExtensions(false) : writer.getSupportedFileExtensions(false);
 		if (!intoFolder && written.equals(Collections.singletonList(chosen)) && chosen.getName().indexOf('.') < 0 && extensions != null
-				&& extensions.length > 0 && window.getIO().supports(chosen, false)) {
+				&& extensions.length > 0 && writer.supports(chosen, false)) {
 			written.add(new File(chosen.getPath() + "." + extensions[0]));
 		}
 		return existingFiles(written, ownFiles(window));
@@ -1333,6 +1447,34 @@ public class UnBBayesFrame extends JFrame {
 		return copy;
 	}
 
+	/**
+	 * Opens a network that was just made and has no file, such as a learned one (#3137): the new window shows its beliefs.
+	 * It counts as unsaved until it is saved, so closing it asks.
+	 *
+	 * @param network the network, with its probabilities and positions; no other window may hold it
+	 * @param name    the name for the network and its tab, which <i>Save</i> offers as the file's; where a tab has it
+	 *                already, a number follows: <i>clinic 2</i>
+	 * @param folder  where <i>Save</i> starts, or null for the current one
+	 * @return the window of the network
+	 */
+	public NetworkWindow openUnsaved(ProbabilisticNetwork network, String name, File folder) {
+		String title = name;
+		for (int i = 2; hasWindow(title); i++) {
+			title = name + " " + i;
+		}
+		network.setName(title); // the panel of the network shows it
+		NetworkWindow window = new NetworkWindow(network);
+		window.putClientProperty(EXAMPLE_TITLE, title);
+		window.putClientProperty(EXAMPLE_FILE_NAME, title.replaceAll("[\\\\/:]", "_") + ".net");
+		window.putClientProperty(COPY_FOLDER, folder);
+		window.updateTitle();
+		addWindow(window);
+		window.markUnsavedCopy();
+		showAnswers(window);
+		fileChanged();
+		return window;
+	}
+
 	/** @return "asia" for asia.net, and for the copies of it, also after they were saved under the name that Save offered */
 	private static String nameForCopies(NetworkWindow original) {
 		String offered = (String) original.getClientProperty(EXAMPLE_FILE_NAME);
@@ -1447,18 +1589,20 @@ public class UnBBayesFrame extends JFrame {
 
 	/** File > Save and File > Save as: saves the window in front, and says how it went. */
 	void saveSelectedWindow(boolean saveAs) {
+		// the menu entries stay on while the menu is closed, so the shortcut arrives here on any window (#4871)
+		if (!canSaveWindowInFront()) {
+			Debug.println(this.getClass(), "No focused window to save.");
+			return;
+		}
 		JInternalFrame selected = desktop.getSelectedFrame();
 		if (selected instanceof CasesWindow) {
 			((CasesWindow) selected).toNetwork(); // the table is a part of that window's network
 			selected = desktop.getSelectedFrame();
 		}
-		if (!(selected instanceof UnBBayesModule) || selected instanceof PageWindow) {
-			Debug.println(this.getClass(), "No focused window to save.");
-			return;
-		}
 		setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
-			showSaveResult(saveModule((UnBBayesModule) selected, saveAs, false));
+			UnBBayesModule module = (UnBBayesModule) selected;
+			showSaveResult(module, saveModule(module, saveAs, false), false);
 		} finally {
 			setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		}
@@ -1479,7 +1623,9 @@ public class UnBBayesFrame extends JFrame {
 				Debug.println(getClass(), e.getMessage(), e);
 			}
 		}
-		if (file == null || saveAs || !supports) {
+		chosenFormats = null;
+		plainSave = !(file == null || saveAs || !supports);
+		if (!plainSave) {
 			file = chooseFile(window.getSupportedFilesDescription(false), window.getSupportedFileExtensions(false));
 			if (file != null) {
 				window.setFile(file);
@@ -1495,6 +1641,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @return as {@link #writeModule(UnBBayesModule, File, List)}
 	 */
 	private String saveModule(UnBBayesModule module, boolean saveAs, boolean closes) {
+		refusedFormatKeeper = null;
 		applyTypedText(module);
 		if (module instanceof NetworkWindow && ((NetworkWindow) module).getRefusedName() != null) {
 			// nothing is saved while a refused name stands in the panel
@@ -1505,14 +1652,14 @@ public class UnBBayesFrame extends JFrame {
 		}
 		File before = module.getFile();
 		List<File> own = ownFiles(module);
-		File file = fileToSave(module, saveAs);
+		File file = fileToSaveAfterAsking(module, saveAs);
 		if (file == null) {
 			return "";
 		}
 		String problem = writeModule(module, file, own);
 		if (problem == null && module instanceof NetworkWindow) {
 			saveQuestions.saved((NetworkWindow) module);
-			if (WindowStyle.current() == WindowStyle.NEW && ((NetworkWindow) module).notesLeftOut(fileOnDisk(file))) {
+			if (((NetworkWindow) module).notesLeftOut(fileOnDisk(file))) {
 				((NetworkWindow) module).setStatus(resource.getString("notesNotKept"));
 			}
 		}
@@ -1521,6 +1668,107 @@ public class UnBBayesFrame extends JFrame {
 			fileChanged();
 		}
 		return problem;
+	}
+
+	/**
+	 * As {@link #fileToSave(UnBBayesModule, boolean)}, asking first what the window wants asked before the file that was
+	 * read is written over ({@link UnBBayesModule#getSaveOverQuestion(BaseIO)}).
+	 * @return the file, or null if the user cancelled; then the window keeps the file it had
+	 */
+	private File fileToSaveAfterAsking(UnBBayesModule module, boolean saveAs) {
+		File read = module.getFile();
+		// taken before a file is chosen: the window takes the chosen one
+		List<File> readFiles = filesOfTheModel(module);
+		BaseIO readBy = module.getIO() instanceof FileExtensionIODelegator && read != null
+				? ((FileExtensionIODelegator) module.getIO()).getPresentFormat(read) : null;
+		boolean chooses = saveAs;
+		while (true) {
+			File file = fileToSave(module, chooses);
+			if (file == null) {
+				return null;
+			}
+			BaseIO writer = chosenFormats == null ? module.getIO() : chosenFormats.getChosen();
+			// without a list, the delegator stands for the format: it has nothing of its own to say
+			String question = saveOverQuestion(module, writer, chosenFormats == null ? null : readBy);
+			if (question == null || !writesOver(module, writer, file, readFiles)) {
+				return file;
+			}
+			int answer = askToSaveOver(question);
+			if (answer == 1) {
+				return file;
+			}
+			module.setFile(read);
+			fileChanged();
+			if (answer != 0) { // Cancel, Esc or the close button of the question
+				chosenFormats = null;
+				plainSave = false;
+				return null;
+			}
+			chooses = true;
+		}
+	}
+
+	/**
+	 * @param writer the format that is going to write
+	 * @param readBy the format that the model was read with, or null if unknown
+	 * @return what to ask before this format writes over the model's files: the window's question, else that of a format
+	 * that is not the model's own, else null
+	 */
+	private static String saveOverQuestion(UnBBayesModule module, BaseIO writer, BaseIO readBy) {
+		String question = module.getSaveOverQuestion(writer);
+		if (question == null && readBy != null && writer.getFormatClass() != readBy.getFormatClass()) {
+			question = writer.getSaveOverQuestion(module.getPersistingGraph());
+		}
+		return question;
+	}
+
+	/** @return 0 for <i>Save as…</i>, 1 for <i>Save over it</i>, another number for <i>Cancel</i> */
+	private int askToSaveOver(String question) {
+		Object[] answers = { resource.getString("saveOverSaveAs"), resource.getString("saveOverReplace"),
+				resource.getString("closeCancel") };
+		return JOptionPane.showOptionDialog(this, question, resource.getString("saveOverTitle"),
+				JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, answers, answers[0]);
+	}
+
+	/** @return the file that the window was read from, with those that its format writes beside it */
+	private static List<File> filesOfTheModel(UnBBayesModule module) {
+		List<File> files = new ArrayList<File>();
+		File read = module.getFile();
+		if (read != null) {
+			files.add(fileOnDisk(read));
+			BaseIO io = module.getIO();
+			if (io instanceof FileExtensionIODelegator) {
+				// the delegator says nothing when two formats could write the file
+				io = ((FileExtensionIODelegator) io).getPresentFormat(read);
+			}
+			if (io != null) {
+				files.addAll(io.getFilesWritten(read, module.getPersistingGraph()));
+			}
+		}
+		return files;
+	}
+
+	/** @return whether writing the chosen file with this format would write over one of the model's files */
+	private static boolean writesOver(UnBBayesModule module, BaseIO writer, File chosen, List<File> model) {
+		List<File> written = new ArrayList<File>(writer.getFilesWritten(chosen, module.getPersistingGraph()));
+		written.add(chosen);
+		String[] endings = writer.getSupportedFileExtensions(false);
+		if (chosen.getName().indexOf('.') < 0 && endings != null && endings.length > 0) {
+			written.add(new File(chosen.getPath() + "." + endings[0])); // a format may add it
+		}
+		for (File file : written) {
+			for (File own : model) {
+				try {
+					if (file.exists() && own.exists() && Files.isSameFile(file.toPath(), own.toPath())) {
+						return true;
+					}
+				} catch (IOException e) {
+					Debug.println(UnBBayesFrame.class, e.getMessage(), e);
+					return true; // better one question too many than a file lost
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1541,20 +1789,42 @@ public class UnBBayesFrame extends JFrame {
 	 * @param file file to save the module.
 	 */
 	protected void saveNetwork(UnBBayesModule currentWindow, File file) {
-		showSaveResult(writeModule(currentWindow, file, ownFiles(currentWindow)));
+		showSaveResult(currentWindow, writeModule(currentWindow, file, ownFiles(currentWindow)), false);
 	}
 
-	/** Tells the user what came of saving, as returned by {@link #writeModule(UnBBayesModule, File, List)}. */
-	private void showSaveResult(String problem) {
-		if (problem == null) {
-			JOptionPane.showMessageDialog(UnBBayesFrame.this,
-					resource.getString("saveSucess"),
-					resource.getString("sucess"),
-					JOptionPane.INFORMATION_MESSAGE);
-		} else if (problem.length() > 0) {
-			JOptionPane.showMessageDialog(UnBBayesFrame.this, problem,
-					resource.getString("error"), JOptionPane.ERROR_MESSAGE);
+	/**
+	 * Tells the user what came of saving, as returned by {@link #writeModule(UnBBayesModule, File, List)}. Beside what
+	 * went wrong there is <i>Save as…</i> (#2223), unless a refused name stands in the panel.
+	 * @param closes whether the window closes once it is saved; then a save that works says nothing
+	 * @return whether the window is saved
+	 */
+	private boolean showSaveResult(UnBBayesModule module, String problem, boolean closes) {
+		while (problem != null && problem.length() > 0) {
+			if (module instanceof NetworkWindow && ((NetworkWindow) module).getRefusedName() != null) {
+				JOptionPane.showMessageDialog(this, problem, resource.getString("error"), JOptionPane.ERROR_MESSAGE);
+				return false; // Save as would only fail the same way
+			}
+			Object[] answers = { resource.getString("saveOverSaveAs"), resource.getString("closeCancel") };
+			if (JOptionPane.showOptionDialog(this, problem, resource.getString("error"), JOptionPane.YES_NO_OPTION,
+					JOptionPane.ERROR_MESSAGE, null, answers, answers[0]) != 0) {
+				return false;
+			}
+			bringToFront(module); // the file window offers the formats of the window in front
+			offeredFormat = refusedFormatKeeper;
+			try {
+				problem = saveModule(module, true, closes);
+			} finally {
+				offeredFormat = null;
+			}
 		}
+		if (problem != null) {
+			return false;
+		}
+		if (!closes) {
+			JOptionPane.showMessageDialog(this, resource.getString("saveSucess"), resource.getString("sucess"),
+					JOptionPane.INFORMATION_MESSAGE);
+		}
+		return true;
 	}
 
 	/**
@@ -1564,10 +1834,38 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	private String writeModule(UnBBayesModule currentWindow, File file, List<File> own) {
 		applyTypedText(currentWindow);
+		refusedFormatKeeper = null;
+		boolean plain = plainSave;
 		try {
 			BaseIO io = currentWindow.getIO();
+			SaveFormatPanel formats = chosenFormats;
+			chosenFormats = null;
 			try {
-				controller.saveNet(file, currentWindow);
+				if (formats == null) {
+					FileExtensionIODelegator all = io instanceof FileExtensionIODelegator ? (FileExtensionIODelegator) io : null;
+					if (all != null) {
+						all.setKeepingFormat(plainSave);
+					}
+					try {
+						controller.saveNet(file, currentWindow);
+					} finally {
+						plainSave = false;
+						if (all != null) {
+							all.setKeepingFormat(false);
+						}
+					}
+				} else { // the user chose the format, so there is nothing left to ask
+					io = formats.getChosen();
+					formats.applyOption();
+					try {
+						controller.saveNet(file, io, currentWindow.getPersistingGraph());
+						if (currentWindow.getIO() instanceof FileExtensionIODelegator) {
+							((FileExtensionIODelegator) currentWindow.getIO()).savedBy(file, io); // so Save keeps the format
+						}
+					} finally {
+						formats.resetOption();
+					}
+				}
 			} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException more) {
 				// Loading treats this in the module, because only the module knows its formats. Saving treats it here,
 				// because the window to save is known: ask the user which format to write.
@@ -1584,10 +1882,25 @@ public class UnBBayesFrame extends JFrame {
 				io = FileExtensionIODelegator.findIOByName(more.getIOs(), selectedValue);
 				// only now is it known which files this writes, so the file window could not ask (#3047)
 				List<File> written = io.getFilesWritten(file, currentWindow.getPersistingGraph());
-				if (!SaveFileChooser.confirmsReplacing(this, resource, existingFiles(written, own))) {
+				// nor what this format replaces, which can be asked about only now (#2223)
+				BaseIO readBy = currentWindow.getIO() instanceof FileExtensionIODelegator
+						? ((FileExtensionIODelegator) currentWindow.getIO()).getPresentFormat(file) : null;
+				String question = saveOverQuestion(currentWindow, io, readBy);
+				if (question != null && writesOver(currentWindow, io, file, plain ? filesOfTheModel(currentWindow) : own)) {
+					int answer = askToSaveOver(question);
+					if (answer == 0) {
+						return saveModule(currentWindow, true, false);
+					}
+					if (answer != 1) {
+						return "";
+					}
+				} else if (!SaveFileChooser.confirmsReplacing(this, resource, existingFiles(written, own))) {
 					return "";
 				}
 				controller.saveNet(file, io, currentWindow.getPersistingGraph());
+				if (currentWindow.getIO() instanceof FileExtensionIODelegator) {
+					((FileExtensionIODelegator) currentWindow.getIO()).savedBy(file, io); // so Save keeps the format
+				}
 			}
 			showSavedFileName(currentWindow, file);
 			if (currentWindow instanceof NetworkWindow) {
@@ -1597,6 +1910,9 @@ public class UnBBayesFrame extends JFrame {
 			return null;
 		} catch (Exception e) {
 			Debug.println(getClass(), "Could not save Bayesian Network", e);
+			if (e instanceof SaveRefusedException) {
+				refusedFormatKeeper = ((SaveRefusedException) e).getFormatThatKeeps();
+			}
 			return e.getMessage() == null || e.getMessage().length() == 0 ? e.toString() : e.getMessage();
 		}
 	}
@@ -1620,6 +1936,19 @@ public class UnBBayesFrame extends JFrame {
 	private static void applyTypedText(UnBBayesModule module) {
 		if (module instanceof NetworkWindow) {
 			((NetworkWindow) module).applyTypedText();
+		} else if (module != null) {
+			commitRows(module.getContentPane()); // an editor that shows the pane of another window, as OOBN's (#5054)
+		}
+	}
+
+	/** Applies what is typed in the row above the canvas of each editor pane inside. */
+	private static void commitRows(Container in) {
+		for (Component each : in.getComponents()) {
+			if (each instanceof PNEditionPane) {
+				((PNEditionPane) each).commitRow();
+			} else if (each instanceof Container) {
+				commitRows((Container) each);
+			}
 		}
 	}
 
@@ -1684,8 +2013,11 @@ public class UnBBayesFrame extends JFrame {
 		// Like Edit: off only while the menu is open, because an entry that is off takes its shortcut with it
 		fileMenu.addMenuListener(new MenuListener() {
 			public void menuSelected(MenuEvent e) {
-				save.setEnabled(hasModelInFront());
-				saveAs.setEnabled(hasModelInFront());
+				boolean canSave = canSaveWindowInFront();
+				save.setEnabled(canSave);
+				saveAs.setEnabled(canSave);
+				save.setToolTipText(saveOffReason());
+				saveAs.setToolTipText(saveOffReason());
 				print.setEnabled(PrintChoice.canPrint(getSelectedWindow()));
 				picture.setEnabled(print.isEnabled());
 				recent.removeAll();
@@ -1808,6 +2140,9 @@ public class UnBBayesFrame extends JFrame {
 	 * @return whether the window can close: it has no changes, they were saved, or the user does not want them
 	 */
 	private boolean confirmClose(UnBBayesModule module) {
+		if (module instanceof PageWindow) {
+			return confirmLeave(module);
+		}
 		applyTypedText(module);
 		while (hasUnsavedChanges(module)) {
 			bringToFront(module);
@@ -1828,8 +2163,7 @@ public class UnBBayesFrame extends JFrame {
 				return false;
 			}
 			String problem = saveModule(module, notKept != null, true);
-			if (problem != null) {
-				showSaveResult(problem);
+			if (problem != null && !showSaveResult(module, problem, true)) {
 				return false; // not saved, so the window stays
 			}
 			if (!hasUnsavedChanges(module)) {
@@ -1841,6 +2175,18 @@ public class UnBBayesFrame extends JFrame {
 		}
 		bringToFront(module);
 		return saveQuestions.closesWithMarks((NetworkWindow) module);
+	}
+
+	/** @return whether a page may close: there is nothing to lose in it, or the person says so */
+	private boolean confirmLeave(UnBBayesModule page) {
+		PageWindow.CloseQuestion question = ((PageWindow) page).getCloseQuestion();
+		if (question == null) {
+			return true;
+		}
+		bringToFront(page);
+		Object[] answers = { question.getLeave(), resource.getString("closeCancel") };
+		return JOptionPane.showOptionDialog(this, question.getText(), question.getTitle(), JOptionPane.YES_NO_OPTION,
+				JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) == 0;
 	}
 
 	/** Ends the program, after {@link #confirmQuit()}. */
@@ -1932,6 +2278,11 @@ public class UnBBayesFrame extends JFrame {
 		boolean isNew = windowTabs != null;
 		if (!isNew && refuseToCloseWhileCompiling()) {
 			return false;
+		}
+		for (JInternalFrame window : desktop.getAllFrames()) {
+			if (window instanceof UnBBayesModule && window instanceof PageWindow && !confirmLeave((UnBBayesModule) window)) {
+				return false;
+			}
 		}
 		List<QuitDialog.Line> lines = Collections.<QuitDialog.Line>emptyList();
 		while (true) {
@@ -2149,6 +2500,11 @@ public class UnBBayesFrame extends JFrame {
 		JMenuItem openItem = new JMenuItem(resource.getString("openItem"),
 				iconController.getOpenIcon());
 		JMenuItem galleryItem = new JMenuItem(resource.getString("galleryOpenItem"));
+		JMenuItem openAsItem = new JMenuItem(OpenAs.text("openAsTitle"));
+		OpenFileUsingModulesActionListener alOpenAs = new OpenFileUsingModulesActionListener(null);
+		alOpenAs.asks = true;
+		openAsItem.addActionListener(alOpenAs);
+		openAsItem.setMnemonic(OpenAs.text("openAsItemMn").charAt(0));
 		galleryItem.setMnemonic(resource.getString("galleryOpenItemMn").charAt(0));
 		galleryItem.addActionListener(ev -> showGallery());
 		JMenuItem exampleItem = new JMenuItem(resource.getString("exampleOpenItem"));
@@ -2256,6 +2612,8 @@ public class UnBBayesFrame extends JFrame {
 		// newMEBN.addActionListener(alNewMEBN);
 		// newOOBN.addActionListener(alNewOOBN);
 		openItem.addActionListener(alOpen);
+		saveMenuItem = saveItem;
+		saveAsMenuItem = saveAsItem;
 		saveItem.addActionListener(alSave);
 		saveAsItem.addActionListener(alSaveAs);
 		exitItem.addActionListener(alExit);
@@ -2348,6 +2706,7 @@ public class UnBBayesFrame extends JFrame {
 			lafMenu.add(motifItem);
 			lafMenu.add(homeItem);
 		}
+		fileMenu.insert(openAsItem, java.util.Arrays.asList(fileMenu.getMenuComponents()).indexOf(openItem) + 1);
 
 		tbMenu.add(tbNewProject);
 		tbMenu.add(tbFile);
@@ -2974,6 +3333,8 @@ public class UnBBayesFrame extends JFrame {
 			return;
 		}
 
+		followSaveWithWindows();
+
 		// add their buttons
 		jtbNew.add(newNet);
 		// jtbNew.add(newMsbn);
@@ -3010,11 +3371,12 @@ public class UnBBayesFrame extends JFrame {
 	 * and {@link #getPluginToolBar()}, which stand at its right end.
 	 */
 	private void createMainToolBar() {
-		mainToolBar = new MainToolBar(resource, () -> editMenu, this::hasModelInFront, topPanel);
+		mainToolBar = new MainToolBar(resource, () -> editMenu, this::canSaveWindowInFront, topPanel);
 		mainToolBar.setWordsFrom(EditorColumns.LIST_FOLDS); // with the list, the words go (#2994)
 		mainToolBar.onNew(alNewBN);
 		mainToolBar.onOpen(alOpen);
 		mainToolBar.onSave(alSave);
+		mainToolBar.setSaveOff(this::saveOffReason);
 		mainToolBar.addThemes(alMetal, alMotif, alHomeSystem);
 		mainToolBar.addGuide(alHelp);
 		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
@@ -3492,6 +3854,8 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	public class OpenFileUsingModulesActionListener implements ActionListener {
 		private File file = null;
+		/** Whether this is <i>File &gt; Open as</i>, which asks for the reader even if it is known. */
+		private boolean asks;
 		/** What {@link #file} is an example of; null for the user's own files. */
 		private ExampleLibrary.Example example = null;
 
@@ -3633,6 +3997,9 @@ public class UnBBayesFrame extends JFrame {
 
 				try {
 					// loading network
+					if (asks) {
+						unbbayes.io.ReaderChoices.askAgain(currentFile);
+					}
 					UnBBayesModule mod = example == null ? controller.loadNet(currentFile, selectedModule)
 							: loadCopy(currentFile, selectedModule, example.getName());
 

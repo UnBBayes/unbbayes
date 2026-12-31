@@ -2,6 +2,7 @@ package unbbayes.util.extension.install;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -54,6 +55,18 @@ public class WaitingChangesTest {
 		assertEquals("base -> 1.0.0, user -> 1.0.0", all(folder.waiting())); // it is saved
 		assertEquals("nothing is there yet", "", folder.installed());
 		assertTrue(folder.files().isEmpty());
+	}
+
+	/** An update of a plug-in that came with UnBBayes is told as one, though the user's folder had no copy of it (#4943). */
+	@Test
+	public void anUpdateOfOneThatUnBBayesBringsKeepsTheVersionBefore() throws Exception {
+		Folder.unzip(folder.program, "alone-1.0.0", Folder.manifest("alone", "1.0.0", "5.0.0"));
+		WaitingChange added = folder.add(list(), "alone 2.0.0").get("alone");
+		assertNull("the user's folder has none", added.getFrom());
+		assertEquals("1.0.0", added.getVersionBefore());
+		assertEquals("it is saved", "1.0.0", folder.waiting().get("alone").getVersionBefore());
+		PluginStart.run(folder.plugins, folder.program, null, Folder.CORE);
+		assertEquals("1.0.0", StartMemory.read(folder.plugins).getChanged().get("alone").from());
 	}
 
 	// ---- Undo

@@ -1,0 +1,220 @@
+package unbbayes.learning.gui.page;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.nio.file.Files;
+import java.io.File;
+import java.awt.Container;
+import java.awt.Cursor;
+import java.awt.Component;
+import java.awt.GraphicsEnvironment;
+import java.util.Locale;
+
+import javax.swing.JLabel;
+import javax.swing.AbstractButton;
+import javax.swing.JFrame;
+import javax.swing.JInternalFrame;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Test;
+
+import unbbayes.gui.PanelSection;
+import unbbayes.gui.NetworkWindow;
+import unbbayes.controller.MainController;
+import unbbayes.gui.PageWindow;
+import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.WindowStyle;
+import unbbayes.learning.gui.extension.LearningModule;
+import unbbayes.learning.gui.extension.LearningPageModule;
+import unbbayes.util.extension.UnBBayesModule;
+
+/** <i>Tools › Learning</i> in the new window opens one tab with the page (#1155). Needs a display. */
+public class LearningTabTest {
+
+	private String style;
+	private final Locale locale = Locale.getDefault();
+	private UnBBayesFrame frame;
+
+	@Before
+	public void newWindow() throws Exception {
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
+		Locale.setDefault(Locale.US);
+		style = System.getProperty(WindowStyle.PROPERTY);
+		System.setProperty(WindowStyle.PROPERTY, "new");
+		SwingUtilities.invokeAndWait(() -> {
+			frame = new MainController().getScreen();
+			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+		});
+	}
+
+	@After
+	public void close() throws Exception {
+		if (frame == null) {
+			return;
+		}
+		SwingUtilities.invokeAndWait(frame::dispose);
+		Locale.setDefault(locale);
+		if (style == null) {
+			System.clearProperty(WindowStyle.PROPERTY);
+		} else {
+			System.setProperty(WindowStyle.PROPERTY, style);
+		}
+	}
+
+	@Test
+	public void learningOpensOnePageAndSaveIsOffThere() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			frame.addWindow((UnBBayesModule) new LearningModule());
+			LearningPageModule first = (LearningPageModule) frame.getSelectedWindow();
+			assertNotNull(first.getPage());
+			assertTrue(first.isVisible());
+			assertEquals("Learning", first.getTitle());
+			assertEquals("Open the network first, then save it.", ((PageWindow) first).getSaveOffReason());
+
+			frame.addWindow((UnBBayesModule) new LearningModule());
+			int windows = 0;
+			for (JInternalFrame window : frame.getDesktop().getAllFrames()) {
+				windows += window instanceof LearningModule || window instanceof LearningPageModule ? 1 : 0;
+			}
+			assertEquals("one page, and the module that opened it is gone", 1, windows);
+			assertEquals(first, frame.getSelectedWindow());
+
+			assertNull("nothing to lose yet", first.getCloseQuestion());
+			first.open(new java.io.File("no-such-file.txt"));
+			assertNull("a file was chosen and nothing was changed", first.getCloseQuestion());
+		});
+	}
+
+	/** The module is what gives the button something to do (#3137). */
+	@Test
+	public void openTheNetworkOpensATabNamedAfterTheDataFile() throws Exception {
+		File data = File.createTempFile("clinic", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b", "x x", "y y", "x x", "y x"));
+		LearningPageModule[] module = new LearningPageModule[1];
+		SwingUtilities.invokeAndWait(() -> {
+			frame.addWindow((UnBBayesModule) new LearningModule());
+			module[0] = (LearningPageModule) frame.getSelectedWindow();
+			module[0].open(data);
+		});
+
+		// the file is read away from the window's thread, so Continue and Learn come on when they can
+		for (String button : new String[] { "next", "next", "act", "act" }) {
+			boolean[] clicked = new boolean[1];
+			for (long end = System.currentTimeMillis() + 20000; !clicked[0] && System.currentTimeMillis() < end; Thread.sleep(50)) {
+				SwingUtilities.invokeAndWait(() -> {
+					AbstractButton found = (AbstractButton) find(module[0].getPage(), button);
+					if (found.isEnabled() && !"Cancel".equals(found.getText())) {
+						found.doClick();
+						clicked[0] = true;
+					}
+				});
+			}
+			assertTrue(button, clicked[0]);
+		}
+
+		String name = data.getName().replace(".txt", "");
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(Arrays.stream(frame.getDesktop().getAllFrames())
+					.anyMatch(window -> window instanceof NetworkWindow && name.equals(window.getTitle())));
+		});
+
+		SwingUtilities.invokeAndWait(() -> {
+			NetworkWindow network = (NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
+					.filter(window -> window instanceof NetworkWindow && name.equals(window.getTitle())).findFirst().get();
+			PanelSection from = network.getPanelSection();
+			assertEquals("Learned from", from.getTitle());
+			assertEquals(data.getName(), ((JLabel) ((Container) from.getContent(null)).getComponent(0)).getText());
+
+			from.getHeadingAction(null).actionPerformed(null);
+
+			AbstractButton act = (AbstractButton) find(module[0].getPage(), "act");
+			assertEquals("Learn the network", act.getText());
+			assertNotNull("edited choices alone take no link away", from.getHeadingAction(null));
+			act.doClick();
+		});
+
+		PanelSection[] first = new PanelSection[1];
+		SwingUtilities.invokeAndWait(() -> first[0] = ((NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
+				.filter(window -> window instanceof NetworkWindow && name.equals(window.getTitle())).findFirst().get())
+						.getPanelSection());
+		boolean[] learned = new boolean[1];
+		for (long end = System.currentTimeMillis() + 20000; !learned[0] && System.currentTimeMillis() < end; Thread.sleep(50)) {
+			SwingUtilities.invokeAndWait(() -> {
+				AbstractButton act = (AbstractButton) find(module[0].getPage(), "act");
+				learned[0] = "Open the network".equals(act.getText());
+			});
+		}
+
+		SwingUtilities.invokeAndWait(() -> {
+			assertNull("it would lead to the choices of the newer network", first[0].getHeadingAction(null));
+			((AbstractButton) find(module[0].getPage(), "act")).doClick();
+			NetworkWindow other = (NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
+					.filter(window -> window instanceof NetworkWindow && (name + " 2").equals(window.getTitle()))
+					.findFirst().get();
+			PanelSection second = other.getPanelSection();
+			assertNotNull(second.getHeadingAction(null));
+			int listeners = other.getInternalFrameListeners().length;
+			module[0].dispose();
+			assertNull("no steps to go back to", second.getHeadingAction(null));
+			assertEquals("the network no longer holds on to the closed tab", listeners - 1,
+					other.getInternalFrameListeners().length);
+		});
+	}
+
+	/** <i>File &rsaquo; Open…</i> and a dropped file come this way (#3137). */
+	@Test
+	public void anOpenedDataFileGoesToTheStepData() throws Exception {
+		File data = File.createTempFile("opened", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b", "x x", "y y"));
+
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				frame.addWindow(new LearningModule().openFile(data));
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+			LearningPageModule tab = (LearningPageModule) frame.getSelectedWindow();
+			assertEquals("Learning: " + data.getName().replace(".txt", ""), tab.getTitle());
+		});
+	}
+
+	@Test
+	public void theWaitCursorShowsWhileAFileIsReadAndGoesAfterAnError() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			int[] during = new int[1];
+			try {
+				DataStep.waiting(frame, () -> {
+					during[0] = frame.getCursor().getType();
+					throw new IllegalStateException("the file can't be read");
+				});
+				fail("the error goes on");
+			} catch (IllegalStateException expected) {
+				assertEquals(Cursor.WAIT_CURSOR, during[0]);
+				assertEquals(Cursor.DEFAULT_CURSOR, frame.getCursor().getType());
+			}
+		});
+	}
+
+	private static Component find(Container in, String name) {
+		for (Component part : in.getComponents()) {
+			if (name.equals(part.getName())) {
+				return part;
+			}
+			Component found = part instanceof Container ? find((Container) part, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+}

@@ -334,7 +334,7 @@ public class AttributeTypeChooserController {
 				} else {
 					chooserData[row][col] = value;
 					if (row == 0 && value != "nominal") {
-						setValueAt(new Boolean(false), 1, col);
+						setValueAt(Boolean.valueOf(false), 1, col);
 					}
 				}
 

@@ -66,8 +66,7 @@ Unzip the dist zip (or a release) and, in the unzipped folder, run
 java -jar unbbayes-<version>.jar
 ```
 
-The launchers add `-Xms128M -Xmx1024M` and
-`-Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer`,
+The launchers add `-Xms128M -Xmx1024M`
 and name the jar of the version they were built with; run them from the
 unzipped folder.
 

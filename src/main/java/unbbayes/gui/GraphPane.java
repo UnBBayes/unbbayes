@@ -592,6 +592,15 @@ public class GraphPane extends UCanvas {
 		return selectedShape;
 	}
 
+	/** Draws one node again, as after its name changed; the selection stays as it is. */
+	void redraw(Node node) {
+		UShape shape = getNodeUShape(node);
+		if (shape != null) {
+			shape.update();
+		}
+		repaint();
+	}
+
 	public void updateSelectedNode() {
 		getSelectedShape().update();
 	}
@@ -735,6 +744,10 @@ public class GraphPane extends UCanvas {
 			// the if below fixes the problem that selecting ContinuousNode was
 			// not updating name and description text field
 			if (this.controller.getScreen() != null) {
+				PNEditionPane row = this.controller.getScreen().getNetWindowEdition();
+				if (row != null) {
+					row.commitRow(); // before its fields are filled for this node (#5054)
+				}
 				if (this.controller.getScreen().getTxtName() != null) {
 					this.controller.getScreen().getTxtName()
 							.setText(newNode.getName());
@@ -742,6 +755,9 @@ public class GraphPane extends UCanvas {
 				if (this.controller.getScreen().getTxtDescription() != null) {
 					this.controller.getScreen().getTxtDescription()
 							.setText(newNode.getDescription());
+				}
+				if (row != null) {
+					row.rowShows(newNode);
 				}
 			}
 			if (controller.getGraph() instanceof SingleEntityNetwork) {
@@ -886,11 +902,8 @@ public class GraphPane extends UCanvas {
 					toolListener.toolUsed();
 				}
 				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
-					javax.swing.JTextField name = controller.getScreen().getTxtName();
-					SwingUtilities.invokeLater(() -> {
-						name.requestFocusInWindow();
-						name.selectAll();
-					});
+					PNEditionPane editor = controller.getScreen().getNetWindowEdition();
+					SwingUtilities.invokeLater(editor::startNaming);
 				}
 			}
 		}
@@ -2643,6 +2656,39 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	/** <i>Align</i> and the equal gaps of <i>Distribute</i> are one step each, like a drag (#4973). */
+	@Override
+	public void onAlignNodes(String how) {
+		asOneMove(() -> super.onAlignNodes(how));
+	}
+
+	/** Spreading the chosen nodes across, so that none covers another, is one step (#4973). */
+	@Override
+	public void redistributeUShapeProbabilisticNode() {
+		asOneMove(super::redistributeUShapeProbabilisticNode);
+	}
+
+	/** Spreading the chosen nodes down is one step (#4973). */
+	@Override
+	public void redistributeUShapeProbabilisticNodeVertically() {
+		asOneMove(super::redistributeUShapeProbabilisticNodeVertically);
+	}
+
+	/**
+	 * Runs a command that moves nodes and records it as one "Move" step: it is reported as a gesture. A command that moves nothing
+	 * records nothing. A canvas that records such a command itself (the MEBN editor's) overrides this to only run it.
+	 *
+	 * @param command what moves the nodes
+	 */
+	protected void asOneMove(Runnable command) {
+		onGestureStarted(null);
+		try {
+			command.run();
+		} finally {
+			onGestureEnded(null);
+		}
+	}
+
 	/**
 	 * Records that the user just added {@code node} with one of the "add node" tools, so
 	 * Edit → Undo removes it again. Nothing is recorded if the node did not end up in the
@@ -3007,7 +3053,7 @@ public class GraphPane extends UCanvas {
 	/** In the new window, <i>Colour…</i> in the canvas menu is one step of <i>Undo</i>, as the node's panel is (#2986). */
 	@Override
 	public void onShapeColorChanged(Color color) {
-		if (WindowStyle.current() != WindowStyle.NEW || !isStructureEditable()) {
+		if (!isStructureEditable()) {
 			super.onShapeColorChanged(color);
 			return;
 		}
@@ -3025,6 +3071,9 @@ public class GraphPane extends UCanvas {
 			}
 		}
 		step.end();
+		if (WindowStyle.current() != WindowStyle.NEW) {
+			super.onShapeColorChanged(color); // the classic window also colours a chosen shape that has no node
+		}
 		if (step.canUndo() && step.isSignificant()) {
 			undoManager.addEdit(step);
 			showColours();
@@ -3071,6 +3120,20 @@ public class GraphPane extends UCanvas {
 		node.setColorRGB(rgb);
 		return NodeColorEdit.between(node, before, unbbayes.util.ResourceController.newInstance()
 				.getBundle(unbbayes.actions.resources.ActionResources.class.getName()).getString("nodeColorEdit"), this::showColours);
+	}
+
+	/**
+	 * Records a step made in a window beside the canvas, such as <i>Properties</i> or <i>Groups of nodes</i> (#4973).
+	 *
+	 * @param edit the step, already done
+	 */
+	void recordStep(UndoableEdit edit) {
+		record(edit);
+	}
+
+	/** @return what shows the network again after such a step is undone or done again */
+	Runnable getStepRefresh() {
+		return afterUndoOrRedo;
 	}
 
 	/**

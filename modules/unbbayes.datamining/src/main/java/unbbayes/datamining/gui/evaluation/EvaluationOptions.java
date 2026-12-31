@@ -38,7 +38,7 @@ public class EvaluationOptions
       });*/
       int size = classNode.getStatesSize();
       for (int i=0;i<size;i++)
-      {   comboBox.addItem(new Integer(i));
+      {   comboBox.addItem(Integer.valueOf(i));
       }
       TableColumnModel columnModel = statesTable.getColumnModel();
       TableColumn priorityColumn = columnModel.getColumn(0);
@@ -87,7 +87,7 @@ public class EvaluationOptions
           statesSize = classNode.getStatesSize();
           cells = new Object[statesSize][3];
           for (int row = 0; row < statesSize; row++)
-          {   cells [row][0] = new Integer(row);
+          {   cells [row][0] = Integer.valueOf(row);
               cells [row][1] = classNode.getStateAt(row);
               cells [row][2] = ""+classNode.getMarginalAt(row);
           }

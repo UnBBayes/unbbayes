@@ -31,10 +31,12 @@ import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 import javax.accessibility.Accessible;
@@ -124,11 +126,22 @@ class WindowTabs extends JPanel {
 	private final Function<JInternalFrame, String> nameOf;
 	private final Function<JInternalFrame, File> fileOf;
 	private final Function<JInternalFrame, Boolean> hasUnsavedChanges;
+	/** Says a sentence in a frame's status line, where it has one. */
+	BiConsumer<JInternalFrame, String> tell = (frame, sentence) -> {
+		if (frame instanceof NetworkWindow) {
+			((NetworkWindow) frame).setStatus(sentence);
+		}
+	};
 	private final ResourceBundle words;
 	private final List<Tab> tabs = new ArrayList<Tab>();
 	private final Row row = new Row();
 	private final More more;
 	private boolean syncWaits;
+	/**
+	 * The frames of the desktop in the order in which they were added to it. New tabs stand in this order: the desktop itself
+	 * lists its frames from front to back, which says nothing about which was opened first (#4887).
+	 */
+	private final List<JInternalFrame> added = new ArrayList<JInternalFrame>();
 	private Arrangement arrangement = Arrangement.TABS;
 	private boolean canTile;
 	/** The start page and its tab, or null; see {@link #setStart(JComponent, String)}. */
@@ -176,6 +189,7 @@ class WindowTabs extends JPanel {
 			public void componentAdded(ContainerEvent e) {
 				if (e.getChild() instanceof JInternalFrame) {
 					listenTo((JInternalFrame) e.getChild());
+					arrived((JInternalFrame) e.getChild());
 				}
 				syncLater();
 			}
@@ -185,8 +199,10 @@ class WindowTabs extends JPanel {
 				syncLater();
 			}
 		});
-		for (JInternalFrame frame : desktop.getAllFrames()) {
-			listenTo(frame);
+		JInternalFrame[] there = desktop.getAllFrames();
+		for (int i = there.length - 1; i >= 0; i--) { // of the frames already there, only the order from back to front is known
+			listenTo(there[i]);
+			arrived(there[i]);
 		}
 		sync();
 	}
@@ -596,11 +612,46 @@ class WindowTabs extends JPanel {
 			}
 			if ("UI".equals(what) && tabOf(frame) != null) {
 				place(tabOf(frame)); // a change of theme made a new title bar
-			} else if (JInternalFrame.TITLE_PROPERTY.equals(what) || JInternalFrame.IS_SELECTED_PROPERTY.equals(what)
+			} else if (PageWindow.READY.equals(what)) {
+				ready(frame);
+				return;
+			}
+			if (JInternalFrame.IS_SELECTED_PROPERTY.equals(what) && Boolean.TRUE.equals(e.getNewValue())) {
+				frame.putClientProperty(PageWindow.READY, null); // its tab is in front: it was seen
+			}
+			if (JInternalFrame.TITLE_PROPERTY.equals(what) || JInternalFrame.IS_SELECTED_PROPERTY.equals(what)
 					|| JInternalFrame.IS_CLOSED_PROPERTY.equals(what) || JInternalFrame.IS_ICON_PROPERTY.equals(what)
 					|| JInternalFrame.IS_MAXIMUM_PROPERTY.equals(what) || "closable".equals(what)) {
 				syncLater();
 			}
+		}
+	}
+
+	/** A page has something ready, or it was seen: see {@link PageWindow#READY}. */
+	private void ready(JInternalFrame frame) {
+		Tab tab = tabOf(frame);
+		if (tab == null) {
+			return;
+		}
+		String sentence = (String) frame.getClientProperty(PageWindow.READY);
+		Tab front = shown();
+		if (sentence != null && front == tab) {
+			frame.putClientProperty(PageWindow.READY, null);
+			return;
+		}
+		tab.ready = sentence;
+		tab.update();
+		row.revalidate();
+		row.repaint();
+		if (sentence != null && front != null) {
+			tell.accept(front.frame, sentence);
+		}
+	}
+
+	/** Notes when a frame came to the desktop; one that is noted already keeps its place. */
+	private void arrived(JInternalFrame frame) {
+		if (!added.contains(frame)) {
+			added.add(frame);
 		}
 	}
 
@@ -632,9 +683,10 @@ class WindowTabs extends JPanel {
 			}
 		}
 		boolean opened = !open.isEmpty();
-		// the desktop lists the frame in front first, so the one opened first is the last
-		for (int i = open.size() - 1; i >= 0; i--) {
-			Tab tab = new Tab(open.get(i));
+		added.retainAll(Arrays.asList(desktop.getAllFrames())); // a frame added again later counts as new
+		open.sort(Comparator.comparingInt(added::indexOf));
+		for (JInternalFrame frame : open) {
+			Tab tab = new Tab(frame);
 			tabs.add(tab);
 			row.add(tab, row.getComponentCount() - 1); // before the menu
 			row.add(tab.close, row.getComponentCount() - 1);
@@ -959,6 +1011,7 @@ class WindowTabs extends JPanel {
 		private String folder;
 		private String fullName = "";
 		private boolean unsaved;
+		private String ready;
 
 		Tab(JInternalFrame frame) {
 			super("", null, 12.5f, SIDE, 7, AccessibleRole.PAGE_TAB);
@@ -974,10 +1027,11 @@ class WindowTabs extends JPanel {
 			fullName = folder == null ? name : name + dash + folder;
 			String text = shorten(name, LONGEST_NAME) + (folder == null ? "" : dash + shorten(folder, LONGEST_FOLDER));
 			setText(text);
-			setToolTipText(text.equals(fullName) ? null : fullName);
-			setIcon(unsaved ? new Dot() : null);
-			getAccessibleContext().setAccessibleName(unsaved
-					? MessageFormat.format(words.getString("windowTabUnsaved"), fullName) : fullName);
+			// what is ready is said here too: not every page in front has a status line
+			setToolTipText(ready != null ? ready : text.equals(fullName) ? null : fullName);
+			setIcon(unsaved || ready != null ? new Dot() : null);
+			String said = unsaved ? MessageFormat.format(words.getString("windowTabUnsaved"), fullName) : fullName;
+			getAccessibleContext().setAccessibleName(ready == null ? said : said + ". " + ready);
 			String closes = MessageFormat.format(words.getString("windowTabClose"), fullName);
 			for (Close button : Arrays.asList(close, title.close)) {
 				button.setToolTipText(closes);

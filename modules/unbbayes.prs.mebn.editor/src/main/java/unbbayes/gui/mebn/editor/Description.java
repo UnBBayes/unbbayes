@@ -10,6 +10,12 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.util.function.Consumer;
 
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import javax.swing.AbstractAction;
+import javax.swing.KeyStroke;
+import javax.swing.text.AbstractDocument;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.event.DocumentEvent;
@@ -18,6 +24,7 @@ import javax.swing.event.DocumentListener;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.gui.util.Shortcuts;
 
 /**
  * The field for a description, at the bottom of the inspector. The model has each letter at once, so that saving or closing in the
@@ -28,6 +35,8 @@ class Description extends JScrollPane {
 	private static final long serialVersionUID = 1L;
 
 	private final JTextArea field;
+	/** What <i>Ctrl</i> or <i>Cmd</i> and <i>Z</i> take back in the field: the typing, as in the table. */
+	private final transient ScriptHistory history;
 	private final transient Consumer<String> use;
 	private String shown = "";
 	/** On while the model is shown. */
@@ -79,6 +88,11 @@ class Description extends JScrollPane {
 				}
 			}
 		});
+		history = new ScriptHistory((AbstractDocument) field.getDocument());
+		int menu = Shortcuts.menuMask();
+		on(KeyStroke.getKeyStroke(KeyEvent.VK_Z, menu), "undoTyping", () -> goTo(history.undo()));
+		on(KeyStroke.getKeyStroke(KeyEvent.VK_Z, menu | InputEvent.SHIFT_DOWN_MASK), "redoTyping", () -> goTo(history.redo()));
+		on(KeyStroke.getKeyStroke(KeyEvent.VK_Y, menu), "redoTyping", () -> goTo(history.redo()));
 		field.getDocument().addDocumentListener(new DocumentListener() {
 			@Override
 			public void insertUpdate(DocumentEvent e) {
@@ -98,6 +112,25 @@ class Description extends JScrollPane {
 		setViewportView(field);
 	}
 
+	private void on(KeyStroke key, String name, Runnable run) {
+		field.getInputMap().put(key, name);
+		field.getActionMap().put(name, new AbstractAction() {
+
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				run.run();
+			}
+		});
+	}
+
+	private void goTo(int place) {
+		if (place >= 0) {
+			field.setCaretPosition(place);
+		}
+	}
+
 	private void use() {
 		if (!quiet) {
 			shown = field.getText();
@@ -115,6 +148,7 @@ class Description extends JScrollPane {
 			quiet = true;
 			field.setText(now);
 			quiet = false;
+			history.clear(); // another text
 			field.setCaretPosition(0);
 		}
 	}

@@ -23,13 +23,13 @@ public class BatchEvaluationResource extends ListResourceBundle {
 		{"welcome", "Welcome"},
 		{"exit", "Exit"},
 		
-		{"fileMnemonic", new Character('F')},
-		{"helpMnemonic", new Character('H')},
-		{"helpTopicsMnemonic", new Character('T')},
-		{"fileExitMnemonic", new Character('E')},
-		{"openScriptMnemonic", new Character('O')},
-		{"saveScriptMnemonic", new Character('S')},
-		{"runScriptMnemonic", new Character('R')},
+		{"fileMnemonic", Character.valueOf('F')},
+		{"helpMnemonic", Character.valueOf('H')},
+		{"helpTopicsMnemonic", Character.valueOf('T')},
+		{"fileExitMnemonic", Character.valueOf('E')},
+		{"openScriptMnemonic", Character.valueOf('O')},
+		{"saveScriptMnemonic", Character.valueOf('S')},
+		{"runScriptMnemonic", Character.valueOf('R')},
 
 		/* Open and save script dialog window */
 		{"openScriptDialog", "Open script"},

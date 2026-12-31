@@ -3302,7 +3302,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 					Node oldParentToBeMoralized = oldNet.getNode(parentToBeMoralized.getName());
 					if (oldParentToBeMoralized != null) {
 						// check if they have had some children in common. If so, they were already moralized in old net (so we don't need new moral arc)
-						// use an array list, so that internal comparison uses Object#equals(Object), because it will do name comparison
+						// both lists hold nodes of the old network, where each node is one object
 						List<Node> childrenInCommon = new ArrayList<Node>((List)oldParent.getChildNodes());
 						childrenInCommon.retainAll((List)oldParentToBeMoralized.getChildNodes());
 						if (!childrenInCommon.isEmpty()) {

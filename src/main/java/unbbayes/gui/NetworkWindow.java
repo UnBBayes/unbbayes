@@ -456,6 +456,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/** Applies text that was typed in a field of the node that is shown, as when the field is left (issue #2804). */
 	void applyTypedText() {
+		if (getNetWindowEdition() != null) { // an OOBN class's editor keeps its pane to itself
+			getNetWindowEdition().commitRow(); // the name and description in the row above the canvas (#5054)
+		}
 		if (pnEditionPane != null) {
 			pnEditionPane.getNumbers().applyTypedText();
 			if (pnEditionPane.getModelColumns() != null) {
@@ -1144,23 +1147,27 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 
 	/**
 	 * Call after the network was saved. If the user changed something, it reads the file again, because a format may not
-	 * hold everything: what the file did not keep still counts as an unsaved change.
+	 * hold everything: what the file did not keep still counts as an unsaved change. So do the notes that the format drops,
+	 * also when nothing was changed, so that closing asks (#5079).
 	 * @param io the reader of the format that was written
 	 * @param written the file
 	 */
 	void markSaved(BaseIO io, File written) {
 		unsavedCopy = false;
 		NetworkContent now = content();
+		Set<String> notes = now != null && notesLeftOut(written) ? now.noteParts() : Collections.<String>emptySet();
 		if (now == null || savedContent == null || now.equals(savedContent)) {
-			savedContent = now;
-			notKept = Collections.emptySet();
+			savedContent = now == null ? null : now.without(notes);
+			notKept = notes;
 			return;
 		}
 		try {
 			NetworkContent reopened = NetworkContent.of((SingleEntityNetwork) io.load(written),
 					Collections.<INode>emptyList());
-			notKept = now.lost(savedContent, reopened);
-			savedContent = now.withPartsOf(savedContent, notKept);
+			Set<String> lost = new java.util.TreeSet<String>(now.lost(savedContent, reopened));
+			savedContent = now.withPartsOf(savedContent, lost).without(notes);
+			lost.addAll(notes);
+			notKept = lost;
 		} catch (Exception e) {
 			// not known to be saved, so the old content stays and closing asks
 			Debug.println(getClass(), "Could not check what " + written + " kept", e);
@@ -1423,7 +1430,8 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 * @see unbbayes.gui.IPersistenceAwareWindow#getIO()
 	 */
 	public BaseIO getIO() {
-		return this.getController().getBaseIO();
+		// a subclass made with the empty constructor has no controller, and nothing to save with
+		return this.getController() == null ? null : this.getController().getBaseIO();
 	}
 
 	/*

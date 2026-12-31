@@ -1194,6 +1194,7 @@ public class BeliefCanvas extends UCanvas {
 			CanvasPalette palette = CanvasPalette.current();
 			Point shift = shift();
 			g.translate(shift.x, shift.y);
+			boolean picture = isPaintingFile(); // which shows no selection, focus or pointer
 			for (int pass = 0; pass < 2; pass++) { // those of the selected node last, so that no other arc covers them
 				for (BeliefLayout.Arc each : layout.arcs) {
 					if (!shows(each.parent) || !shows(each.child)) {
@@ -1202,7 +1203,7 @@ public class BeliefCanvas extends UCanvas {
 					BeliefLayout.Arc arc = isStraight(each)
 							// to the cards as they are now, which can be lower than their room
 							? BeliefLayout.Arc.straight(each.parent, each.child, getCard(each.parent), getCard(each.child)) : each;
-					boolean marked = !onPaper && (isSelected(arc.child) || isSelected(arc.parent));
+					boolean marked = !picture && (isSelected(arc.child) || isSelected(arc.parent));
 					if (marked == (pass == 1)) {
 						g.setColor(marked ? palette.accent() : palette.arc());
 						g.setStroke(NodeStyle.ARC_STROKE);
@@ -1236,11 +1237,11 @@ public class BeliefCanvas extends UCanvas {
 				Rectangle box = getCard(node);
 				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
 					if (shapes.contains(node)) {
-						card.paintShape(g, node, box, shapeText.apply(node), !onPaper && isSelected(node));
+						card.paintShape(g, node, box, shapeText.apply(node), !picture && isSelected(node));
 					} else {
-						card.paint(g, node, box, !onPaper && isSelected(node), !onPaper && node == hovered ? hoveredState : -1);
+						card.paint(g, node, box, !picture && isSelected(node), !picture && node == hovered ? hoveredState : -1);
 					}
-					if (focusShown && !onPaper && node == selected) {
+					if (focusShown && !picture && node == selected) {
 						card.paintFocus(g, node, box, focusedState); // without words, its states have the focus in NodeBars
 					}
 				}
@@ -1250,7 +1251,7 @@ public class BeliefCanvas extends UCanvas {
 				Rectangle all = g.getClipBounds();
 				g.fill(all != null ? all : new Rectangle(-shift.x, -shift.y, getWidth(), getHeight()));
 			}
-			if (band != null && !onPaper) {
+			if (band != null && !picture) {
 				g.translate(-shift.x, -shift.y);
 				g.setColor(palette.selectionFill());
 				g.fill(band);

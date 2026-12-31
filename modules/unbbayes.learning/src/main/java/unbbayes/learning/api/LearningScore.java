@@ -20,7 +20,7 @@ public enum LearningScore {
 	K2(METRICS.K2, false),
 	/** Cooper and Herskovits' score, in logarithms of base 10. */
 	GH(METRICS.GH, false),
-	/** {@link #GH} with a penalty for large tables. */
+	/** {@link #GH}, with Stirling's approximation for counts above 100. */
 	GHS(METRICS.GHS, false);
 
 	private final METRICS metric;

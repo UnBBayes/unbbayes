@@ -61,8 +61,8 @@ public class NumericData implements Serializable {
 	 */
 	public void addData(double cut, double gain, float[] instancesBelow, float[] instancesAbove)
 	{
-		cuts.add(new Double(cut));
-		gains.add(new Double(gain));
+		cuts.add(Double.valueOf(cut));
+		gains.add(Double.valueOf(gain));
 		this.instancesBelow.add(instancesBelow);
 		this.instancesAbove.add(instancesAbove);
 	}

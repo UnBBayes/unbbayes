@@ -76,7 +76,7 @@ public class EditorChoiceTest {
 
 				EditorChoice.setClassic(false);
 				UnBBayesModule made = new MEBNWindowBuilder().buildUnBBayesModule();
-				assertEquals(MEBNEditorWindow.class, made.getClass());
+				assertEquals("New shows the page New MTheory (#4747)", "NewModelPage", made.getClass().getSimpleName());
 				// the way the program opens a file: with the window that the builder makes
 				UnBBayesModule fromBuilder = made.openFile(model);
 				assertEquals(MEBNEditorWindow.class, fromBuilder.getClass());

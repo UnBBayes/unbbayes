@@ -140,6 +140,10 @@ public class PluginExchangeTest {
 
 		private final int last;
 		private int steps;
+		private int moves;
+		/** The step, and the move, that puts the first new folder where the old one was; 0 before it. */
+		private int swap;
+		private int swapMove;
 
 		/** @param last the first step that isn't done; 0 to do all of them */
 		StoppingDisk(int last) {
@@ -160,6 +164,11 @@ public class PluginExchangeTest {
 
 		@Override
 		void move(Path from, Path to) throws IOException {
+			moves++;
+			if (swap == 0 && from.toString().contains(PluginInstaller.READY)) {
+				swap = steps + 1;
+				swapMove = moves;
+			}
 			step(() -> super.move(from, to));
 		}
 
@@ -206,7 +215,7 @@ public class PluginExchangeTest {
 		assertTrue("a move for each folder and note, and what is written for each group: " + counter.steps, counter.steps > 30);
 
 		AtomicInteger nextStarts = new AtomicInteger();
-		eachInParallel(1, counter.steps, step -> {
+		eachInParallel(Steps.of(counter.steps, counter.swap), step -> {
 			Folder stopped = new Folder(new File(root.getRoot(), "stopped-" + step));
 			copyTo(original, stopped);
 			stop(stopped, new StoppingDisk(step));
@@ -244,7 +253,7 @@ public class PluginExchangeTest {
 				assertFalse(where, new File(each.plugins, ".arriving/exchange.json").exists());
 			}
 		});
-		assertTrue("the next start was stopped too", nextStarts.get() > counter.steps / 2);
+		assertTrue("the next start was stopped too", nextStarts.get() > Steps.of(counter.steps, counter.swap).length / 2);
 	}
 
 	/**
@@ -262,7 +271,7 @@ public class PluginExchangeTest {
 		finished.restart(counter);
 		Map<String, String> now = byPlugin(finished.files());
 		AtomicInteger begun = new AtomicInteger();
-		eachInParallel(1, counter.steps, step -> {
+		eachInParallel(Steps.of(counter.steps, counter.swap), step -> {
 			String where = "stopped before step " + step;
 			Folder one = new Folder(new File(root.getRoot(), "deleted-" + step));
 			copyTo(original, one);
@@ -284,7 +293,7 @@ public class PluginExchangeTest {
 			}
 			assertEquals(where + ": base and user belong together", one.installed().contains("base 1.0.0"), one.installed().contains("user 1.0.0"));
 		});
-		assertTrue("stopped in the middle " + begun + " times", begun.get() > 10);
+		assertTrue("stopped in the middle " + begun + " times", begun.get() > (Steps.ALL ? 10 : 2));
 	}
 
 	private interface Case {
@@ -292,8 +301,8 @@ public class PluginExchangeTest {
 	}
 
 	/** Runs cases that have folders of their own at the same time: most of their time is spent on the disk. */
-	private static void eachInParallel(int first, int last, Case each) {
-		IntStream.rangeClosed(first, last).parallel().forEach(number -> {
+	private static void eachInParallel(int[] numbers, Case each) {
+		IntStream.of(numbers).parallel().forEach(number -> {
 			try {
 				each.run(number);
 			} catch (Exception e) {
@@ -314,6 +323,28 @@ public class PluginExchangeTest {
 		} catch (Stopped e) {
 			return true;
 		}
+	}
+
+	/** A plug-in that UnBBayes brings is still there when its update stops halfway, so it isn't named as missing (#4943). */
+	@Test
+	public void anUpdateOfOneThatUnBBayesBringsNamesNothingAsMissing() throws Exception {
+		Folder.unzip(folder.program, "alone-1.0.0", Folder.manifest("alone", "1.0.0", "5.0.0"));
+		folder.add(Folder.list("alone, 1.0.0", "alone, 2.0.0"), "alone 2.0.0");
+		int told = 0;
+		for (int step = 1; step < 100; step++) {
+			Folder stopped = new Folder(new File(root.getRoot(), "halfway-" + step));
+			copyTo(folder.plugins.getParentFile().toPath(), stopped);
+			Folder.unzip(stopped.program, "alone-1.0.0", Folder.manifest("alone", "1.0.0", "5.0.0"));
+			if (!stop(stopped, new StoppingDisk(step))) {
+				break;
+			}
+			PluginExchange.Trouble trouble = PluginExchange.getTrouble(stopped.plugins);
+			if (trouble != null) {
+				told++;
+				assertEquals("stopped before step " + step, Collections.emptyList(), trouble.getMissing());
+			}
+		}
+		assertTrue("no stop left anything to tell", told > 0);
 	}
 
 	// ---- a file is in use
@@ -351,8 +382,12 @@ public class PluginExchangeTest {
 	public void eachMoveFails() throws Exception {
 		prepareAll();
 		Path original = root.getRoot().toPath().resolve("5");
-		boolean failed = true;
-		for (int i = 1; failed; i++) {
+		Folder whole = new Folder(new File(root.getRoot(), "whole"));
+		copyTo(original, whole);
+		StoppingDisk counter = new StoppingDisk(0);
+		whole.restart(counter);
+		// one move more than there are: then nothing fails
+		for (int i : Steps.of(counter.moves + 1, counter.swapMove)) {
 			int bad = i;
 			int[] count = { 0 };
 			Folder one = new Folder(new File(root.getRoot(), "one-" + i));
@@ -366,7 +401,7 @@ public class PluginExchangeTest {
 					super.move(from, to);
 				}
 			});
-			failed = count[0] >= bad;
+			boolean failed = count[0] >= bad;
 			assertEquals("move " + i, 5, result.getDone().size() + result.getNotDone().size());
 			assertEquals("move " + i, !failed, result.getNotDone().isEmpty());
 			assertTrue("something else is done", result.getDone().size() > 0);
@@ -446,7 +481,10 @@ public class PluginExchangeTest {
 		prepareAll();
 		Path original = root.getRoot().toPath().resolve("5");
 		int journals = 0;
-		for (int first = 2; first <= 14; first++) {
+		for (int first : Steps.of(14)) {
+			if (first < 2) {
+				continue; // nothing was moved yet
+			}
 			Folder one = new Folder(new File(root.getRoot(), "from-" + first));
 			copyTo(original, one);
 			int from = first;
@@ -477,7 +515,7 @@ public class PluginExchangeTest {
 			assertEquals("moves failing from " + first, AFTER, one.installed());
 			assertEquals("moves failing from " + first, 1, PluginCopy.readUserFolder(one.plugins).stream().filter(each -> each.getName().equals("base")).count());
 		}
-		assertTrue(journals + " times", journals > 5);
+		assertTrue(journals + " times", journals > (Steps.ALL ? 5 : 1));
 	}
 
 	/**
@@ -540,7 +578,7 @@ public class PluginExchangeTest {
 		String[] names = { "aa", "bb", "cc", "dd", "ee" };
 		AtomicInteger starts = new AtomicInteger();
 		AtomicInteger stopping = new AtomicInteger();
-		int rounds = Integer.getInteger("exchange.rounds", 12);
+		int rounds = Integer.getInteger("exchange.rounds", Steps.ALL ? 12 : 3);
 		for (int round = 0; round < rounds; round++) {
 			List<String> releases = new ArrayList<String>();
 			for (int i = 0; i < names.length; i++) {
@@ -575,7 +613,7 @@ public class PluginExchangeTest {
 			copyTo(original, finished);
 			finished.restart(new StoppingDisk(0));
 			int number = round;
-			eachInParallel(0, folders.size() - 1, index -> {
+			eachInParallel(IntStream.range(0, folders.size()).toArray(), index -> {
 				String busy = folders.get(index);
 				Folder one = new Folder(new File(root.getRoot(), "busy-" + number + "-" + busy));
 				copyTo(original, one);

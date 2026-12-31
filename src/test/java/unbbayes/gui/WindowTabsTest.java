@@ -111,6 +111,14 @@ public class WindowTabsTest {
 	}
 
 	private JInternalFrame open(String title) throws Exception {
+		JInternalFrame frame = frame(title);
+		step(() -> desktop.add(frame));
+		step(() -> resize(tabs.getWidth(), tabs.getHeight()));
+		return frame;
+	}
+
+	/** A frame as a module opens it, not yet on the desktop. */
+	private JInternalFrame frame(String title) {
 		JInternalFrame frame = new JInternalFrame(title, true, true, true, true) {
 			private static final long serialVersionUID = 1L;
 
@@ -121,8 +129,6 @@ public class WindowTabsTest {
 		};
 		frame.setDefaultCloseOperation(JInternalFrame.DISPOSE_ON_CLOSE);
 		frame.add(new JTextArea());
-		step(() -> desktop.add(frame));
-		step(() -> resize(tabs.getWidth(), tabs.getHeight()));
 		return frame;
 	}
 
@@ -143,6 +149,46 @@ public class WindowTabsTest {
 		assertFalse(tabs.isStartShown());
 		assertFalse(page.isVisible());
 		assertSame(frame, desktop.getSelectedFrame());
+	}
+
+	/** A page that finishes behind another tab says so on its tab and in the status line in front. */
+	@Test
+	public void aReadyPageHasADotUntilItsTabIsInFront() throws Exception {
+		List<String> told = new ArrayList<String>();
+		JInternalFrame page = open("page"), other = open("other");
+		tabs.tell = (frame, sentence) -> told.add(frame.getTitle() + ": " + sentence);
+
+		step(() -> page.putClientProperty(PageWindow.READY, "It is ready."));
+		assertEquals("[other: It is ready.]", told.toString());
+		assertTrue(tabNamed("page. It is ready."));
+		assertEquals("It is ready.", tooltip("page. It is ready."));
+
+		step(() -> page.setSelected(true));
+		assertNull(page.getClientProperty(PageWindow.READY));
+		assertTrue(tabNamed("page"));
+		assertNull(tooltip("page"));
+
+		// in front already: nothing to tell
+		step(() -> page.putClientProperty(PageWindow.READY, "It is ready."));
+		assertNull(page.getClientProperty(PageWindow.READY));
+		assertEquals(1, told.size());
+	}
+
+	private boolean tabNamed(String name) {
+		return tab(name) != null;
+	}
+
+	private String tooltip(String name) {
+		return tab(name).getToolTipText();
+	}
+
+	private PartButton tab(String name) {
+		for (Component part : ((Container) tabs.getComponent(0)).getComponents()) {
+			if (part instanceof PartButton && name.equals(part.getAccessibleContext().getAccessibleName())) {
+				return (PartButton) part;
+			}
+		}
+		return null;
 	}
 
 	@Test
@@ -311,6 +357,18 @@ public class WindowTabsTest {
 		for (JInternalFrame frame : Arrays.asList(a, b, c)) {
 			assertFills(frame);
 		}
+	}
+
+	@Test
+	public void framesAddedInOneEventGetTabsInTheOrderOfAddingWhicheverIsInFront() throws Exception {
+		JInternalFrame original = frame("original"), learned = frame("learned");
+		step(() -> {
+			desktop.add(original);
+			desktop.add(learned);
+			original.moveToFront();
+			original.setSelected(true);
+		});
+		assertEquals(Arrays.asList("original", "learned"), tabs.names());
 	}
 
 	@Test

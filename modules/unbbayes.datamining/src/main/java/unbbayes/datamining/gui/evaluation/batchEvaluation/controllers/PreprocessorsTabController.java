@@ -32,7 +32,7 @@ public class PreprocessorsTabController {
 
 	public void insertData(final int row) {
 		Object[] dataTableEntry = new Object[] {
-				new Boolean(true),
+				Boolean.valueOf(true),
 				data.getPreprocessorNames()[0],
 		};
 		String[] preprocessorNames = data.getPreprocessorNames();

@@ -24,8 +24,12 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -88,6 +92,39 @@ public class MEBNControllerQueryTest {
 		assertEquals(1f, node.getMarginalAt(node.getStateIndex("true")), 0.00005f);
 		assertEquals(ready(), statusText());
 		assertEquals(Cursor.DEFAULT_CURSOR, controller.getScreen().getCursor().getType());
+	}
+
+	/** Both question paths have the knowledge base take out what was removed (#4947). */
+	@Test
+	public void theKnowledgeBaseIsAskedBeforeBothKindsOfQuestion() throws Exception {
+		final int[] asked = new int[1];
+		controller.setKnowledgeBase(new PowerLoomKB(990004) {
+			@Override
+			public void takeOutRemovedFindings(MultiEntityBayesianNetwork model, List<RandomVariableFinding> removed) {
+				asked[0]++;
+			}
+		});
+		ResidentNode observed = mebn.getDomainResidentNodes().stream()
+				.filter(node -> !node.getRandomVariableFindingList().isEmpty()).findFirst().get();
+		controller.removeFinding(observed.getRandomVariableFindingList().get(0));
+		controller.setSSBNGenerator(new LaskeySSBNGenerator(new LaskeyAlgorithmParameters()) {
+			@Override
+			public SSBN generateSSBN(List<Query> queryList, KnowledgeBase knowledgeBase) throws ImplementationRestrictionException {
+				// one that both paths pass on: any other exception gets a message from the second, which would wait for a click
+				throw new ImplementationRestrictionException("only the call before the question counts");
+			}
+		});
+		List<Query> query = Collections.singletonList(new MEBNQueryService().createQuery(mebn, "RX1", "a", "b", "c"));
+		try {
+			controller.executeQuery(query);
+		} catch (Exception expected) {
+		}
+		assertEquals(1, asked[0]);
+		try {
+			controller.executeQueryLaskeyAlgorithm(query);
+		} catch (Exception expected) {
+		}
+		assertEquals(2, asked[0]);
 	}
 
 	@Test

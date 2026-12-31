@@ -15,6 +15,7 @@ import java.awt.dnd.DragSourceDragEvent;
 import java.awt.dnd.DragSourceDropEvent;
 import java.awt.dnd.DragSourceEvent;
 import java.awt.dnd.DragSourceListener;
+import java.util.function.Supplier;
 import java.awt.dnd.DropTarget;
 import java.awt.dnd.DropTargetDragEvent;
 import java.awt.dnd.DropTargetDropEvent;
@@ -83,6 +84,15 @@ public class HierarchicTree extends JTree implements DropTargetListener,
 
 	/** enables this component to be a Drag Source */
 	private DragSource dragSource = null;
+
+	/** Starts a step of Undo for a drag from this tree and gives what ends it; see {@link #setDragStep}. */
+	private Supplier<Runnable> dragStep;
+	private Runnable endDrag;
+
+	/** @param dragStep run when a drag starts from this tree; what it returns is run when the drag has ended (#4973) */
+	void setDragStep(Supplier<Runnable> dragStep) {
+		this.dragStep = dragStep;
+	}
 
 	protected IconController iconController = IconController.getInstance();
 
@@ -545,6 +555,7 @@ public class HierarchicTree extends JTree implements DropTargetListener,
 			Node node = getNodeInformation(selectedNode);
 			if (node != null) {
 				StringSelection text = new StringSelection(node.getName());
+				endDrag = dragStep == null ? null : dragStep.get();
 				// as the name suggests, starts the dragging
 				dragSource.startDrag(event, DragSource.DefaultMoveDrop, text,
 						this);
@@ -560,6 +571,10 @@ public class HierarchicTree extends JTree implements DropTargetListener,
 		if (event.getDropSuccess()) {
 			((DefaultTreeModel) getModel())
 					.removeNodeFromParent((DefaultMutableTreeNode) getLastSelectedPathComponent());
+		}
+		if (endDrag != null) {
+			endDrag.run(); // the drop and this removal are one step; nothing changed records nothing
+			endDrag = null;
 		}
 	}
 

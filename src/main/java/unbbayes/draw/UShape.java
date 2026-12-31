@@ -1,5 +1,6 @@
 package unbbayes.draw;
 
+import unbbayes.gui.util.Shortcuts;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
@@ -700,12 +701,23 @@ public class UShape extends JComponent implements ActionListener,
 
 	/** True while the mouse is over this shape (it then draws with the legacy hover red). */
 	protected boolean isHovered() {
-		return CanvasPalette.LEGACY_HOVER.equals(drawColor);
+		// a picture for a file or the printer shows no mark of the mouse
+		return CanvasPalette.LEGACY_HOVER.equals(drawColor) && !isPaintingFile();
+	}
+
+	/** @return whether the shape is painted for a picture, see {@link UCanvas#isPaintingFile()} */
+	protected boolean isPaintingFile() {
+		return getCanvas() != null && getCanvas().isPaintingFile();
 	}
 
 	/** True if this shape is selected ({@link #STATE_SELECTED}). */
 	protected boolean isSelectedState() {
 		return STATE_SELECTED.equals(getState());
+	}
+
+	/** @return whether to draw the marks of the selection now: a picture to save or print doesn't have them */
+	protected boolean isShownSelected() {
+		return getUseSelection() && isSelectedState() && !isPaintingFile();
 	}
 
 	/**
@@ -724,7 +736,7 @@ public class UShape extends JComponent implements ActionListener,
 		Graphics2D g2 = (Graphics2D) g;
 		java.awt.geom.Rectangle2D.Double b = NodeStyle.body(getWidth(), getHeight());
 		java.awt.Shape outline = NodeStyle.outline(kind, b.x, b.y, b.width, b.height);
-		boolean selected = getUseSelection() && isSelectedState();
+		boolean selected = isShownSelected();
 		boolean hovered = isHovered();
 		Color fill = getPaintBackColor();
 		if (fill == null) {
@@ -779,7 +791,7 @@ public class UShape extends JComponent implements ActionListener,
 		java.awt.geom.Rectangle2D.Double b = NodeStyle.body(getWidth(), getHeight());
 		java.awt.Shape outline = kind == NodeStyle.Kind.CHANCE ? NodeStyle.card(b.x, b.y, b.width, b.height)
 				: NodeStyle.outline(kind, b.x, b.y, b.width, b.height);
-		boolean selected = getUseSelection() && isSelectedState();
+		boolean selected = isShownSelected();
 		boolean emphasised = selected || isHovered();
 		boolean explanation = node != null && node.getInformationType() == Node.EXPLANATION_TYPE;
 		CanvasPalette.MFragNode pair = explanation ? CanvasPalette.MFragNode.INPUT
@@ -1217,7 +1229,7 @@ public class UShape extends JComponent implements ActionListener,
 			// by young 1/23/2010
 			// if this shape is using selection mode, can use selecting line.
 			if (getUseSelection() == true) {
-				if (getState() == STATE_SELECTED) {
+				if (isShownSelected()) {
 					paintSelectionFrame(g);
 				}
 			}
@@ -1996,8 +2008,10 @@ public class UShape extends JComponent implements ActionListener,
 			getCanvas().add(this);
 		}
 
-		// For selection
-		if (getCanvas().getState() == UCanvas.STATE_CTRL) {
+		// For selection. The click itself says whether ⌘ or Ctrl is down: the canvas forgets it when something changes above
+		// it between two clicks, as the table that opens for the first node does (#4501)
+		if (getCanvas().getState() == UCanvas.STATE_CTRL
+				|| SwingUtilities.isLeftMouseButton(arg0) && Shortcuts.isMenuShortcutOrCtrlDown(arg0)) {
 			if (getState() != STATE_SELECTED) {
 				setState(STATE_SELECTED, null);
 				getCanvas().onShapeChanged(this);

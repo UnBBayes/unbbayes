@@ -135,6 +135,7 @@ with the core on `main` on 29 December 2026. These work differently, and a plug-
 
 | What | Until 4.54 | In 5.0 | What to do |
 |---|---|---|---|
+| `Node.equals` and `hashCode` | two nodes with one name were equal, and a rename changed the hash code | a node is equal only to itself, and its hash code stays ([#37](https://github.com/UnBBayes/unbbayes/issues/37)) | Where you mean the node with this name in another network or a copy, use `unbbayes.prs.SameName`. Look for `contains`, `indexOf`, `remove`, map lookups and edges between nodes of two networks |
 | `JunctionTreeAlgorithm.run()` | took tables whose columns don't add up to 1 | throws `TablesRefusedException`, which names the column. Small rounding is still accepted ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | If your plug-in makes tables, call `new NormalizeTableFunction().applyFunction(table)` for each probability table first. Not for a utility table: it would change the utilities |
 | `ProbabilisticNetwork.compile()`, tables | refused them already, also rounded ones such as 0.333 and 0.666 | accepts small rounding. For the others it still throws an `Exception`, now with the `TablesRefusedException` as its cause ([#4250](https://github.com/UnBBayes/unbbayes/issues/4250)) | To find out which column it is, look at `getCause()`: a `catch (TablesRefusedException e)` around `compile()` catches nothing |
 | `ProbabilisticNetwork.compile()`, influence diagrams | could give wrong expected utilities with several decisions | gives those of `JunctionTreeAlgorithm.run()` ([#4148](https://github.com/UnBBayes/unbbayes/issues/4148)). 4.54.1 does so too | If you kept results from it, calculate them again |
@@ -203,6 +204,7 @@ Old names that had a replacement also go. None of the plug-ins here used them; t
 | `NodeList` | `java.util.List<Node>` |
 | `unbbayes.gui.undo.NodeEdit`, `NodeGroupEdit` | the classes of the same name in `unbbayes.prs.undo` |
 | `UShapeState.getStandardDeviation`, `setStandardDeviation` (no longer public) | `getStateStatistics()` and `setStateStatistics(..)` |
+| `UShape.finalize()`, `UShapeLine.finalize()`, which the canvas called when a shape left it | override `detach()`: a `finalize()` of yours still compiles, but nothing calls it |
 | `EvidenceTree.getTextOutputMode`, `setTextOutputMode`, the field `strTextOutputMode` and the two `TEXTOUTPUTMODEMODE_*` | `GraphPane.setLabelUpdaterChain(..)` |
 | `GraphPane.useNameAllShape`, `useDescAllShape` | `setLabelUpdaterChain(..)` and `update()` |
 | `GraphPane.updateAllNodesName` | `setLabelUpdaterChain(..)` |
@@ -214,6 +216,10 @@ Old names that had a replacement also go. None of the plug-ins here used them; t
 | `JunctionTree.distributeEvidences(Clique)` | `distributeEvidences(Clique, boolean)` with `true` |
 | `JunctionTreeAlgorithm.isDecisionLinksLeftOut` | nothing: no link is left out |
 | `DebuggingObjectOutputStream` | no replacement: it could not load on Java 17 or newer |
+| `unbbayes.util.XalanIndentNumberBugFixer` | nothing: Java's own XML transformer takes `indent-number` ([#5009](https://github.com/UnBBayes/unbbayes/issues/5009)) |
+
+**The core brings no Xalan any more.** If your plug-in uses `org.apache.xalan` or `org.apache.xpath`, declare Xalan in your
+own `pom.xml` and pack it with the plug-in.
 
 **If your class extends `LikelihoodWeightingSampling`** and has its own `simulate(int)`: call `sampleWithEvidence` for a node
 with uncertain evidence or a finding *not this state*, and `weighDependentEvidence` at the end of each trial

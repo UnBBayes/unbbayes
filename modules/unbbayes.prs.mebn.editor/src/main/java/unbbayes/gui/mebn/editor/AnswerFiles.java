@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -14,6 +15,12 @@ import java.awt.image.BufferedImage;
 import java.awt.print.PageFormat;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -26,6 +33,7 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 
 import javax.imageio.ImageIO;
+import java.util.zip.CRC32;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -36,6 +44,7 @@ import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
+import javax.swing.UIManager;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.prs.mebn.ssbn.NumberNetwork;
@@ -69,6 +78,13 @@ final class AnswerFiles {
 
 	private static final int BYTES_OF_A_PIXEL = 4;
 
+	/** A picture for a paper: the page it is made for, 16.5 by 21 cm in points, its dots per inch and its most pixels. */
+	private static final double PAGE_WIDTH = 468, PAGE_HEIGHT = 600, PRINT_DPI = 300, POINTS_OF_AN_INCH = 72;
+	private static final long MOST_PIXELS = 40_000_000;
+
+	/** Marks a picture of the Map, which goes into papers. */
+	private static final String FOR_PAPER = "forPaper";
+
 	private static final List<String> PICTURES = Arrays.asList("png", "jpg", "jpeg", "gif", "bmp");
 
 	private final Words words;
@@ -77,6 +93,14 @@ final class AnswerFiles {
 	private Function<JFileChooser, File> choose = this::ask;
 	private Consumer<JDialog> open = dialog -> dialog.setVisible(true);
 	private LongSupplier room = AnswerFiles::freeMemory;
+
+	private Encoder encode = ImageIO::write;
+
+	/** Writes an image to a file, as {@link ImageIO#write(java.awt.image.RenderedImage, String, File)} does. */
+	interface Encoder {
+		/** @return false if there is no writer for this ending */
+		boolean write(BufferedImage image, String ending, File file) throws IOException;
+	}
 
 	/** @param window what the dialogs belong to */
 	AnswerFiles(Words words, Component window, Host host) {
@@ -128,10 +152,43 @@ final class AnswerFiles {
 		JFileChooser chooser = chooser("savePicture", name + ".png");
 		chooser.setFileFilter(new SimpleFileFilter(PICTURES.toArray(new String[0]), words.get("pictureFiles")));
 		save(chooser, file -> {
-			if (!PICTURES.contains(ending(file)) || !ImageIO.write(paint(picture), ending(file), file)) {
+			if (!PICTURES.contains(ending(file))) {
 				throw new IOException(words.get("savePictureEndings"));
 			}
+			writePicture(picture, file);
 		}, "png");
+	}
+
+	/**
+	 * Paints the picture and writes it beside the file first, so that a write that fails, for lack of memory or anything
+	 * else, leaves no broken file and keeps the one that was to be replaced (#3889).
+	 */
+	private void writePicture(JComponent picture, File file) throws IOException {
+		BufferedImage painted = paint(picture);
+		boolean dated = isForPaper(picture) && ending(file).equals("png");
+		Path target = file.exists() ? file.toPath().toRealPath() : file.toPath().toAbsolutePath(); // a link stays a link
+		Path part = Files.createTempFile(target.getParent(), "picture", ".part");
+		try {
+			boolean written;
+			try {
+				written = encode.write(painted, ending(file), part.toFile());
+			} catch (OutOfMemoryError e) { // some formats need a second copy of the picture
+				throw tooLarge(picture, e);
+			}
+			if (!written) {
+				throw new IOException(words.get("savePictureEndings"));
+			}
+			if (dated) { // so that a word processor gives it the width of the page
+				writeDotsPerInch(part, painted.getWidth() * POINTS_OF_AN_INCH / (picture.getWidth() * onPage(picture)));
+			}
+			try {
+				Files.move(part, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(part);
+		}
 	}
 
 	/**
@@ -139,6 +196,7 @@ final class AnswerFiles {
 	 * @return what paints all the nodes of a canvas at 100%, whatever its zoom and wherever it is scrolled to, without the dots behind them
 	 */
 	static JComponent pictureOf(UCanvas canvas, int margin) {
+		boolean map = canvas instanceof FullCanvas || canvas instanceof MapCanvas; // light and on white in any theme
 		Rectangle all = canvas.getContentBounds();
 		JComponent picture = new JComponent() {
 
@@ -146,8 +204,25 @@ final class AnswerFiles {
 
 			@Override
 			public void paint(Graphics g) {
+				// the palette follows the window's background, so a picture of the Map says that it is white while it is painted
+				Object window = map ? UIManager.put("Panel.background", Color.WHITE) : null;
+				boolean opaque = canvas.isOpaque(); // or the canvas fills itself with the colour of the theme that the window has
+				if (map) {
+					canvas.setOpaque(false);
+				}
+				try {
+					paintCanvas(g);
+				} finally {
+					if (map) {
+						UIManager.put("Panel.background", window);
+						canvas.setOpaque(opaque);
+					}
+				}
+			}
+
+			private void paintCanvas(Graphics g) {
 				Graphics2D g2 = (Graphics2D) g.create();
-				g2.setColor(CanvasPalette.current().canvas());
+				g2.setColor(map ? Color.WHITE : CanvasPalette.current().canvas());
 				g2.fillRect(0, 0, getWidth(), getHeight());
 				canvas.setGridSuppressed(true);
 				try {
@@ -170,6 +245,9 @@ final class AnswerFiles {
 			}
 		};
 		picture.setSize(all.width + 2 * margin, all.height + 2 * margin);
+		if (map) {
+			picture.putClientProperty(FOR_PAPER, Boolean.TRUE);
+		}
 		return picture;
 	}
 
@@ -180,9 +258,14 @@ final class AnswerFiles {
 		if (own > pixels) {
 			throw tooLarge(picture, null);
 		}
-		int sharp = own * SHARP * SHARP <= pixels ? SHARP : 1;
+		double sharp = own * SHARP * SHARP <= pixels ? SHARP : 1;
+		if (isForPaper(picture)) { // at least 300 dots per inch on a page, as far as the pixels go
+			sharp = Math.max(SHARP, PRINT_DPI / POINTS_OF_AN_INCH * onPage(picture));
+			sharp = Math.min(sharp, Math.sqrt((double) Math.min(pixels, MOST_PIXELS) / own));
+		}
 		try {
-			BufferedImage painted = new BufferedImage(picture.getWidth() * sharp, picture.getHeight() * sharp, BufferedImage.TYPE_INT_RGB);
+			BufferedImage painted = new BufferedImage((int) (picture.getWidth() * sharp), (int) (picture.getHeight() * sharp),
+					BufferedImage.TYPE_INT_RGB);
 			Graphics2D g = painted.createGraphics();
 			g.scale(sharp, sharp);
 			picture.paint(g);
@@ -250,6 +333,32 @@ final class AnswerFiles {
 		return chooser.showSaveDialog(window) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
 	}
 
+	private static boolean isForPaper(JComponent picture) {
+		return Boolean.TRUE.equals(picture.getClientProperty(FOR_PAPER));
+	}
+
+	/** @return how many points one pixel of the drawing is when the picture fills the page */
+	private static double onPage(JComponent picture) {
+		return Math.min(PAGE_WIDTH / picture.getWidth(), PAGE_HEIGHT / picture.getHeight());
+	}
+
+	/** Adds the chunk that says a PNG's dots per inch, after the header, which is always the first 33 bytes. */
+	private static void writeDotsPerInch(Path png, double dpi) throws IOException {
+		byte[] plain = Files.readAllBytes(png);
+		int perMetre = (int) Math.ceil(dpi / 0.0254), header = 33;
+		byte[] type = { 'p', 'H', 'Y', 's' };
+		ByteBuffer chunk = ByteBuffer.allocate(21);
+		chunk.putInt(9).put(type).putInt(perMetre).putInt(perMetre).put((byte) 1);
+		CRC32 check = new CRC32();
+		check.update(chunk.array(), 4, 13);
+		chunk.putInt((int) check.getValue());
+		try (OutputStream out = Files.newOutputStream(png)) {
+			out.write(plain, 0, header);
+			out.write(chunk.array());
+			out.write(plain, header, plain.length - header);
+		}
+	}
+
 	/** Opens today's preview, from which the network is printed. */
 	void print(UCanvas canvas, String title) {
 		JDialog dialog = dialog(words.get("print"), new PrintPreviewer(new PrintNet(title, canvas, canvas.getContentBounds(), new PageFormat()), 0));
@@ -315,6 +424,11 @@ final class AnswerFiles {
 	/** Answers instead of the file dialog, for tests. */
 	void setChoose(Function<JFileChooser, File> choose) {
 		this.choose = choose;
+	}
+
+	/** Changes what writes the picture, for tests. */
+	void setEncoder(Encoder encode) {
+		this.encode = encode;
 	}
 
 	/** Says how many bytes a picture may have, for tests. */

@@ -105,7 +105,8 @@ To delete a node, select it and press **Delete**, or use **Delete Item**.
 Right-click a node for more commands: **Resize to fit text**, **Color Change**, **Auto distribute
 horizontally**, **Auto distribute vertically**, **Node Align: Left**, **Node Align: Right**, **Node Align:
 Top**, **Node Align: Bottom**, **Node Distribution: Vertical**, **Node Distribution: Horizontal**, **Belief
-bar** and **Properties...**.
+bar** and **Properties...**. The new window of UnBBayes 5.0 has no **Properties...**: a node's explanation text is in **Notes** in
+the panel on the right, and only an explanation node has **Explanation phrases…** in this menu.
 
 In the new window of UnBBayes 5.0, a node can look larger than it is saved, to show its whole name. If you resize it, the size you
 see becomes the node's own, so a small drag can be a large step for the node.
@@ -204,6 +205,14 @@ per combination of its parents' states, so when a parent goes away its columns h
   network: the nodes, their states, their arcs and every table
   (`undoAfterACutRestoresTheWholeNetwork`, `undoAfterADeleteRestoresTheWholeNetwork`). If you delete
   something and then see that a table changed, use Undo to get the old tables back.
+
+### What Undo covers
+
+In edit mode, each change you make to the network is one step of **Undo** (Ctrl+Z), and **Redo** (Ctrl+Shift+Z) does
+it again: adding, deleting, pasting and moving nodes and arcs, resizing, aligning and spreading them, their colour,
+their properties and explanation phrases, their tables, their notes, and what you do in **Groups of nodes**.
+
+Undo does not cover how the network is shown, such as line width and style, or the **Global options**.
 
 ### Global options
 
@@ -347,6 +356,9 @@ What the numbers mean is in [Evaluating a network](evaluation.md).
   and evidence. If the file can't be written, the window stays open. A MEBN model asks too, from MEBN 1.24.0 on.
 - **When a format can't keep a change**, the question comes back after saving and says what is missing. A `.net` file,
   for example, has no size for a single node; **Save as...** `.xml` keeps it.
+- **Notes are kept in a `.net` file** (also `.net.gz`). Saving as `.xml` or `.fg` leaves out the notes of the network
+  and of its nodes (an explanation node's explanation is kept in `.xml`): a line under the network says so, and closing
+  the window asks, naming the notes, even if you changed nothing.
 - **Quitting** asks one question that lists every network with changes, each with **Save it** checked. The button says
   **Save and quit**, or **Quit without saving** when nothing is checked; **Keep working** or Esc goes back. A network
   that couldn't be saved brings the question back, with the reason. Plug-in windows are listed only if their plug-in

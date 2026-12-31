@@ -303,6 +303,8 @@ public class KeptFilesTest {
 		private final boolean isStopping;
 		private final Path otherDisk;
 		private int steps;
+		/** The step that puts the first new folder where the old one was; 0 before it. */
+		private int swap;
 
 		/**
 		 * @param last the first step that isn't done; 0 to do all of them
@@ -328,6 +330,9 @@ public class KeptFilesTest {
 		void move(Path from, Path to) throws IOException {
 			if (otherDisk != null && from.startsWith(otherDisk) != to.startsWith(otherDisk)) {
 				throw new AtomicMoveNotSupportedException(from.toString(), to.toString(), "another disk");
+			}
+			if (swap == 0 && from.toString().contains(PluginInstaller.READY)) {
+				swap = steps + 1;
 			}
 			step(from);
 			super.move(from, to);
@@ -422,7 +427,7 @@ public class KeptFilesTest {
 				BadDisk counter = new BadDisk(0, true, twoDisks ? new File(counted, "kept") : null);
 				keep(counted, counter);
 				assertEquals("with two disks: " + twoDisks, finished, files(counted));
-				for (int step = 1; step <= counter.steps; step++) {
+				for (int step : Steps.of(counter.steps, counter.swap)) {
 					String where = (isStopping ? "stopped before step " : "failing from step ") + step + (twoDisks ? ", two disks" : "");
 					File each = new File(root.getRoot(), "case-" + cases++);
 					copy(first, each);
@@ -447,7 +452,7 @@ public class KeptFilesTest {
 				}
 			}
 		}
-		assertTrue(cases + " cases", cases > 100);
+		assertTrue(cases + " cases", cases > (Steps.ALL ? 100 : 20));
 	}
 
 	/** The old files are only deleted after the copy on the other disk was compared with them. */

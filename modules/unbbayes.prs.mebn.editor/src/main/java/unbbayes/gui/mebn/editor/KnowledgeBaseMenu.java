@@ -27,6 +27,8 @@ import javax.swing.JPopupMenu;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.prs.mebn.RemovedObservations;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.OpenedExample;
@@ -445,6 +447,17 @@ class KnowledgeBaseMenu {
 		return sets;
 	}
 
+	private List<RandomVariableFinding> observations() {
+		List<RandomVariableFinding> all = new ArrayList<RandomVariableFinding>();
+		commands.getModel().getDomainResidentNodes().forEach(node -> all.addAll(node.getRandomVariableFindingList()));
+		return all;
+	}
+
+	/** @return whether what is loaded is this set of the example, as it was loaded */
+	boolean holds(File file) {
+		return file.equals(set) && AsOpened.of(commands.getModel()).equals(asSet);
+	}
+
 	/**
 	 * Loads a set into the example as it was opened, in the place of what is there. What the user added or changed is asked
 	 * about first. If the file can't be read, what was there stays.
@@ -462,6 +475,7 @@ class KnowledgeBaseMenu {
 			}
 			commands.getKnowledgeBase(); // before anything is taken away: there may be none to load into
 			Runnable putBack = AsOpened.keep(commands);
+			List<RandomVariableFinding> had = observations();
 			boolean done = false;
 			FindingsLoad load = null;
 			try {
@@ -485,6 +499,9 @@ class KnowledgeBaseMenu {
 				if (!done) {
 					putBack.run(); // nothing changed, so the Undo steps stay
 				} else {
+					// what the set replaced, the user removed (#4947)
+					had.removeAll(observations());
+					had.forEach(RemovedObservations.of(commands.getModel())::record);
 					set = one.file;
 					kept = AsOpened.of(commands.getModel());
 					asSet = kept;
@@ -679,7 +696,7 @@ class KnowledgeBaseMenu {
 					return;
 				}
 				commands.saveGenerativeMTheory(null); // it keeps the model too, as in the classic editor
-				commands.saveFindings(null);
+				saveEvidence(null);
 				host.say(words.get("savedNow", words.count("observations", evidence.count() - uncertain)));
 				return;
 			}
@@ -692,7 +709,7 @@ class KnowledgeBaseMenu {
 				return;
 			}
 			try {
-				commands.saveFindings(file);
+				saveEvidence(file);
 			} catch (UncheckedIOException e) { // the file couldn't be written: the same message as for a model (#3865)
 				e.printStackTrace();
 				host.warn(reason(e));
@@ -703,6 +720,16 @@ class KnowledgeBaseMenu {
 			}
 			host.say(words.get("savedTo", file.getName()));
 		});
+	}
+
+	/** A knowledge base that can't take a removal out puts the observation back in the model, so the lists are read again (#4947). */
+	private void saveEvidence(File file) {
+		try {
+			commands.saveFindings(file);
+		} catch (IllegalStateException e) {
+			host.modelChanged();
+			throw e;
+		}
 	}
 
 	void clear() {

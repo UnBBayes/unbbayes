@@ -4,8 +4,8 @@
 <plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.1.2">
     <requires>
         <!-- 4.50.0: the oldest core this version is tested with; ReadingWarnings uses its LoadWarningsDialog (#3333) -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="compatible" />
-        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.26.0" match="greater-or-equal"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="5.0.0" match="compatible"/>
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="2.0.0" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -50,20 +50,12 @@
 			type="code">
 			<export prefix="*" />
 		</library>
-		<library id="commons-beanutils-1.9.4.jar"
-			path="lib/commons-beanutils-1.9.4.jar" type="code">
-			<export prefix="*" />
-		</library>
 		<library id="commons-cli-1.4.jar" path="lib/commons-cli-1.4.jar"
 			type="code">
 			<export prefix="*" />
 		</library>
 		<library id="commons-codec-1.10.jar"
 			path="lib/commons-codec-1.10.jar" type="code">
-			<export prefix="*" />
-		</library>
-		<library id="commons-collections-3.2.2.jar"
-			path="lib/commons-collections-3.2.2.jar" type="code">
 			<export prefix="*" />
 		</library>
 		<library id="commons-io-2.5.jar" path="lib/commons-io-2.5.jar"

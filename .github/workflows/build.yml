@@ -265,16 +265,9 @@ jobs:
         if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
         env:
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
-          # notes every place that compares two different nodes by their name (#37); the next step reads it
-          UNBBAYES_EQUAL_BY_NAME: ${{ runner.temp }}/equal-by-name
           # as in the module shards: the core's tests behind this switch run only at night, and only in this job (#3624)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
         run: xvfb-run -a mvn -B $NIGHTLY_ARGS test
-
-      # In Core 5.0 a node is to be equal only to itself. Until then, nothing in the core may rely on the name (#37).
-      - name: No place in the core compares nodes by name through equals
-        if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
-        run: python3 tools/checks/equal_by_name.py "$RUNNER_TEMP/equal-by-name"
 
       - name: Keep the coverage part (nightly)
         if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
@@ -1416,7 +1409,7 @@ jobs:
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh --loader ${{ github.event_name == 'schedule' && 'both' || 'together' }}
 
-      # Plug-in tutorials (#443): each module's *PageTest checks the numbers of its GUI tutorial page, and
+      # Plug-in tutorials (#443): each module's unbbayes.docs.*PageTest checks the numbers of its GUI tutorial page, and
       # each API tutorial's program runs on its installed ZIP and must print what its page shows.
       # The two run side by side (#1624): neither reads what the other writes, each took about 3.3 min, and
       # one after the other they made this job the critical path of a main Build. The script fails if
@@ -1492,13 +1485,6 @@ jobs:
           overwrite: true
           retention-days: 30
 
-  # The test of MEBN and the Protégé module on the released core (#1438), in modules-released-core.yml, which says why: every night, and on each push to a
-  # release branch of MEBN, where no other job tests on the core that MEBN ships with. A failure at night opens the nightly issue. When MEBN 1.27.0 is
-  # published, this job, that workflow and tools/ci/released_core.py go.
-  modules-released-core:
-    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/heads/release/mebn-1.')
-    uses: ./.github/workflows/modules-released-core.yml
-
   # Saves main's core for the module shards of changes that don't touch it (#3627, .github/actions/core). A job of its own, because most pushes to main
   # skip the other jobs since the merge queue. Only main writes. On a push it does nothing when a core with this key is there already. The nightly run
   # always builds the core and compares: if the saved one with the same key holds other files, something that the build reads is missing in the key.
@@ -1569,7 +1555,7 @@ jobs:
     # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
     # Java 27 is report-only and cannot fail its job, so it has its own notice, from newer-java's output.
     if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.newer-java.outputs.java27 == 'failure') }}
-    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-released-core, save-core]
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, save-core]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

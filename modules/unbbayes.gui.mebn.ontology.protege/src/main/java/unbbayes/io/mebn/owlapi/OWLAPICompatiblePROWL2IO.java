@@ -57,6 +57,8 @@ import org.semanticweb.owlapi.util.SimpleIRIMapper;
 import org.semanticweb.owlapi.vocab.OWL2Datatype;
 import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
+import unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBase;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.EntailedFacts;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.io.mebn.SaverPrOwlIO;
@@ -768,9 +770,10 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		Set<OWLNamedIndividual> individuals = new HashSet<OWLNamedIndividual>();
 		// use reasoner to load instances, if possible
 		if (this.getLastOWLReasoner() != null) {
-			for (OWLNamedIndividual owlNamedIndividual : this.getLastOWLReasoner().getInstances(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing(), true).getFlattened()) {
+			// all of them: the reasoner's list of the direct instances of owl:Thing can miss one that may be another (#4271)
+			for (OWLNamedIndividual owlNamedIndividual : ontology.getIndividualsInSignature(true)) {
 				//We want to extract individuals that are only owl:Thing (because the other cases will be treated by other methods)
-				if (this.getLastOWLReasoner().getTypes(owlNamedIndividual, true).getFlattened().size() <= 1) {
+				if (isOfNoClass(owlNamedIndividual)) {
 					// this is an owl:Thing and not "something else". 
 					individuals.add(owlNamedIndividual);
 				}
@@ -1098,8 +1101,8 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 						} else {
 							// all nodes should be present in mapLoadedNodes, except the findings.
 							try {
-								if (this.getLastOWLReasoner().getTypes(nodeIndividual.asOWLNamedIndividual(), false).containsEntity(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass("FindingResidentNode", prefixManager))
-										|| this.getLastOWLReasoner().getTypes(nodeIndividual.asOWLNamedIndividual(), false).containsEntity(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass("FindingInputNode", prefixManager))) {
+								if (isOfType(nodeIndividual.asOWLNamedIndividual(), ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass("FindingResidentNode", prefixManager))
+										|| isOfType(nodeIndividual.asOWLNamedIndividual(), ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass("FindingInputNode", prefixManager))) {
 									// findings can be ignored
 									continue;
 								}
@@ -1276,7 +1279,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 						Boolean isBooleanRandomVariable = null;
 						if (this.getLastOWLReasoner() != null) {
 							// use reasoner to decide whether this is a boolean variable
-							isBooleanRandomVariable = this.getLastOWLReasoner().getTypes(randomVariableIndividual.asOWLNamedIndividual(), false).containsEntity(booleanRandomVariable);
+							isBooleanRandomVariable = isOfType(randomVariableIndividual.asOWLNamedIndividual(), booleanRandomVariable);
 						} else {
 							// only use explicit info to see if this is boolean variable
 							isBooleanRandomVariable = randomVariableIndividual.getTypes(ontology.getOWLOntologyManager().getOntologies()).contains(booleanRandomVariable);
@@ -2230,7 +2233,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			// check if this is an MExpression
 			Boolean isMExpression = null;
 			if (this.getLastOWLReasoner() != null) {
-				isMExpression = this.getLastOWLReasoner().getTypes(typeOfArgument.asOWLNamedIndividual(), false).containsEntity(
+				isMExpression = isOfType(typeOfArgument.asOWLNamedIndividual(), 
 						ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(IPROWL2ModelUser.MEXPRESSION, prefixManager));
 			} else {
 				isMExpression = this.isMExpression(typeOfArgument, ontology);
@@ -2536,6 +2539,8 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		this.saveGenerativeInputNodes(mebn,ontology); 
 		this.checkConditionsKept(mebn, ontology, file);
 		
+		PROWL2KnowledgeBase.takeOutBeforeSave(mebn, ontology); // or what the user removed is back on opening (#4947)
+
 		// save the ontology itself as owl xml file
 		final OWLOntology complete = ontology;
 		KeepOldFile.write(file, written -> { // the old file stays as it was if this fails (#3242)
@@ -5396,4 +5401,35 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 
 	
 	
+	/**
+	 * HermiT's list of the types of an individual can hold a class that doesn't follow, or miss one that does, if the ontology leaves
+	 * open which individuals are the same, so the class is asked about with {@link EntailedFacts} (#4271).
+	 *
+	 * @return whether the individual has to be a member of the class, going by {@link #getLastOWLReasoner()}
+	 */
+	public boolean isOfType(OWLNamedIndividual individual, OWLClass type) {
+		try {
+			Boolean member = EntailedFacts.isMember(individual, type, this.getLastOWLReasoner());
+			if (member != null) {
+				return member;
+			}
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Could not test the members of " + type, e);
+		}
+		return this.getLastOWLReasoner().getTypes(individual, false).containsEntity(type);
+	}
+
+	/**
+	 * @return whether the individual has to be a member of no class but owl:Thing: such an individual becomes an instance of the
+	 *         owl:Thing entity
+	 */
+	boolean isOfNoClass(OWLNamedIndividual individual) {
+		for (OWLClass type : this.getLastOWLReasoner().getTypes(individual, false).getFlattened()) {
+			if (!type.isOWLThing() && isOfType(individual, type)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 }

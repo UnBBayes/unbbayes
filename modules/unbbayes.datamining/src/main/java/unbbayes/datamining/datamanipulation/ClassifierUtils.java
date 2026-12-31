@@ -34,12 +34,12 @@ public class ClassifierUtils {
 	public ClassifierUtils(InstanceSet inst) {
 		instances = inst;
 		logmap = new HashMap<Double, Double>();
-		Double zeroDouble = new Double(0);
+		Double zeroDouble = Double.valueOf(0);
 		if (logmap.containsKey(zeroDouble)) {
 			logmap.put(zeroDouble, zeroDouble);
 		}
 		if (logmap.containsKey(zeroDouble)) {
-			logmap.put(new Double(-0), zeroDouble);
+			logmap.put(Double.valueOf(-0), zeroDouble);
 		}
 	}
 	
@@ -52,7 +52,7 @@ public class ClassifierUtils {
 	 * @return a*log(a) base 2
 	 */
 	public double xlog2(double a) {
-		Double aDouble = new Double(a);
+		Double aDouble = Double.valueOf(a);
 		
 		if (a == 0) {
 			return 0;
@@ -60,7 +60,7 @@ public class ClassifierUtils {
 			return ((Double) (logmap.get(aDouble))).doubleValue();
 		} else {
 			double newLog = a * Math.log(a) / LN2;
-			logmap.put(aDouble,new Double(newLog));
+			logmap.put(aDouble,Double.valueOf(newLog));
 			return newLog;
 		}
 	}

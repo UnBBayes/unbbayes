@@ -109,7 +109,7 @@ final class AsOpened {
 	 */
 	void restore(ModelController commands) throws Exception {
 		MultiEntityBayesianNetwork model = commands.getModel();
-		commands.clearFindings();
+		commands.emptyFindings();
 		List<ObjectEntity> types = model.getObjectEntityContainer().getListEntity();
 		Map<String, ObjectEntityInstance> made = new HashMap<String, ObjectEntityInstance>();
 		for (Instance instance : instances) {
@@ -157,7 +157,7 @@ final class AsOpened {
 		}
 		boolean unsaved = model.hasUnsavedChanges();
 		return () -> {
-			commands.clearFindings();
+			commands.emptyFindings();
 			for (ObjectEntityInstance instance : instances) {
 				((ObjectEntity) instance.getInstanceOf()).getInstanceList().add(instance);
 				model.getObjectEntityContainer().getListEntityInstances().add(instance);

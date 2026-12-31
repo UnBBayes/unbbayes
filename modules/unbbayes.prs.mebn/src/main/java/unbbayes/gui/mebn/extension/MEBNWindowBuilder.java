@@ -32,7 +32,7 @@ public class MEBNWindowBuilder extends NamedWindowBuilder {
 	public UnBBayesModule buildUnBBayesModule() {
 		NewEditor editor = EditorChoice.chosen();
 		if (editor != null) {
-			return editor.newWindow();
+			return editor.newModel();
 		}
 		MEBNNetworkWindow ret = new MEBNNetworkWindow(new MultiEntityBayesianNetwork(this.getName()));
 //		ret.setVisible(false);

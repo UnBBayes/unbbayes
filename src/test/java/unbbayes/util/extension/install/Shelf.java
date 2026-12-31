@@ -369,7 +369,7 @@ public final class Shelf {
 			folder.prepare(release);
 			List<WaitingChange> all = new ArrayList<WaitingChange>(WaitingChanges.read(getArriving("")));
 			PluginCopy old = folder.waiting().getSet().getCopy(release.getName());
-			all.add(new WaitingChange(release.getName(), release.getName(), old == null ? null : old.getVersion(), release, true, new ArrayList<String>(),
+			all.add(new WaitingChange(release.getName(), release.getName(), old == null ? null : old.getVersion(), null, release, true, new ArrayList<String>(),
 					new ArrayList<String>(), null));
 			WaitingChanges.write(new Disk(), getArriving(""), all);
 			return this;

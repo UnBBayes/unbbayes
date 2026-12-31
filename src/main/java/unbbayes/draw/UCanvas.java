@@ -517,6 +517,10 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				selected.add(shape);
 		}
 		
+		if (selected.size() < 3) {
+			return; // nothing lies between the first and the last (one node alone divided by zero)
+		}
+
 		// find order		
 		for (int i = 0; i < selected.size(); i++){
 			top = Integer.MAX_VALUE;
@@ -584,6 +588,10 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				selected.add(shape);
 		}
 		
+		if (selected.size() < 3) {
+			return; // nothing lies between the first and the last (one node alone divided by zero)
+		}
+
 		// find order		
 		for (int i = 0; i < selected.size(); i++){
 			left = Integer.MAX_VALUE;
@@ -972,6 +980,14 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	/** @return whether the canvas paints a picture to save or print, in which a selection doesn't show */
 	boolean isPaintingPicture() {
 		return paintingAtActualSize || isGridSuppressed() || isPaintingForPrint();
+	}
+
+	/**
+	 * @return whether the canvas paints a picture for a file or for the printer's pages, in which the nodes show no marks of the
+	 *         selection. Unlike {@link #isPaintingPicture()}, not for {@code printAll}, which paints what is on the screen.
+	 */
+	protected boolean isPaintingFile() {
+		return paintingAtActualSize || isGridSuppressed();
 	}
 
 	/** Which arcs are drawn dashed, see {@link #setDashedArcs(Predicate)}. */

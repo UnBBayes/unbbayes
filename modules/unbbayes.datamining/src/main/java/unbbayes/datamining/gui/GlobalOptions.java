@@ -176,7 +176,6 @@ public class GlobalOptions extends JInternalFrame
     jPanel8.add(jButton2, null);
     jPanel8.add(jButton1, null);
     lookNFeelComboBox.addItem("Metal");
-    lookNFeelComboBox.addItem("Motif");
     lookNFeelComboBox.addItem("Windows");
     defaultLanguageComboBox.addItem("English");
     defaultLanguageComboBox.addItem("Portuguese");

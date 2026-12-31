@@ -70,6 +70,12 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		/** The user moves a node, so what is on the canvas is now how the user wants it. */
 		void nodeMoved();
 
+		/** The user presses on a node, before anything can move. */
+		void nodePressed();
+
+		/** The user let go of the mouse on the node that was pressed, after {@link #nodeDropped} if it moved. */
+		void nodeReleased();
+
 		/** The user let go of a node that was dragged. */
 		void nodeDropped(MFragNodeShape shape);
 	}
@@ -225,7 +231,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 		CanvasPalette palette = CanvasPalette.current();
 		Shape outline = outline();
-		boolean selected = isSelectedState();
+		boolean selected = isShownSelected();
 		if (selected) {
 			NodeStyle.paintHalo(g, outline, palette);
 		}
@@ -264,7 +270,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 			g.drawString(detail, x, y + small.getAscent());
 			if (part == Part.INPUT) {
 				link = new Rectangle(x - 3, y - 1, wide + 6, small.getHeight() + 2);
-				if (overLink) {
+				if (overLink && !isPaintingFile()) {
 					g.setStroke(new BasicStroke(1f));
 					g.drawLine(x, y + small.getAscent() + 2, x + wide, y + small.getAscent() + 2);
 				}
@@ -407,6 +413,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	@Override
 	public void mousePressed(MouseEvent e) {
 		pressedAt = getLocation();
+		host.nodePressed();
 		super.mousePressed(e);
 	}
 
@@ -423,6 +430,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 			host.nodeDropped(this); // first, so that the way to its free place is part of the same move
 		}
 		pressedAt = null;
+		host.nodeReleased();
 		super.mouseReleased(e);
 	}
 

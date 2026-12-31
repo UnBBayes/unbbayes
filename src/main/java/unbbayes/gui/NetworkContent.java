@@ -182,6 +182,18 @@ final class NetworkContent {
 		return ret;
 	}
 
+	/** @return the names of the parts that {@link #hasNotes()} is about */
+	Set<String> noteParts() {
+		Set<String> ret = new TreeSet<String>(parts.keySet());
+		ret.removeIf(name -> !name.endsWith("/notes"));
+		return ret;
+	}
+
+	/** @return this content without these parts, as a file that doesn't hold them has it */
+	NetworkContent without(Set<String> names) {
+		return withPartsOf(new NetworkContent(), names);
+	}
+
 	/** @return the names of the parts that are not the same here and there, also those that only one of them has */
 	Set<String> differences(NetworkContent other) {
 		Set<String> ret = new TreeSet<String>();

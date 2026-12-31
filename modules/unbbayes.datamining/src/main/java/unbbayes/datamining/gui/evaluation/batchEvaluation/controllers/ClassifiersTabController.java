@@ -33,7 +33,7 @@ public class ClassifiersTabController {
 
 	public void insertData() {
 		Object[] dataTableEntry = new Object[] {
-				new Boolean(true),
+				Boolean.valueOf(true),
 				data.getClassifierNames()[0]
 		};
 		String[] classifierNames = data.getClassifierNames();

@@ -60,6 +60,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.extension.IPluginNode;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
@@ -1566,6 +1567,11 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		modelController.removeEntityInstance(entity);
 	}
 
+	/** @see ModelController#removeFinding(RandomVariableFinding) */
+	public void removeFinding(RandomVariableFinding finding) {
+		modelController.removeFinding(finding);
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -1784,22 +1790,19 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		// the engine first: when it is busy, the status stays as it is
 		try (EngineLock.Hold hold = modelController.holdForKnowledgeBase()) {
 			mebnEditionPane.setStatus(resource.getString("statusLoadingKB"));
-			allRead = modelController.loadFindings(file);
-			mebnEditionPane.setStatus(resource.getString("statusReady"));
+			try {
+				allRead = modelController.loadFindings(file);
+			} finally {
+				mebnEditionPane.setStatus(resource.getString("statusReady")); // also after a file that can't be read
+			}
 		}
 		if (!allRead) {
 			// PowerLoom gives a stack trace as its message, so the user gets a plain one
 			throw new MEBNException(resourcePN.getString("loadHasError"));
 		}
-		StringBuilder problems = new StringBuilder(); // the rest of the file is loaded
-		if (!modelController.getLeftOut().isEmpty()) {
-			problems.append(resourcePN.getString("loadedButLeftOut")).append('\n').append(modelController.describeLeftOut());
-		}
-		if (!modelController.describeUnusableNames().isEmpty()) {
-			problems.append(problems.length() == 0 ? "" : "\n").append(modelController.describeUnusableNames());
-		}
-		if (problems.length() > 0) {
-			throw new MEBNException(problems.toString());
+		String problems = modelController.describeLoadProblems(resourcePN.getString("loadedButLeftOut")); // the rest is loaded
+		if (!problems.isEmpty()) {
+			throw new MEBNException(problems);
 		}
 	}
 
@@ -1942,6 +1945,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			// the lock is released when the engine ends, before the answer is shown
 			try (EngineLock.Hold hold = modelController.holdForQuery()) {
 				// use the public method instead
+				modelController.takeOutRemovedFindings();
 				this.resetKnowledgeBase();
 
 				logUsedMemory();
@@ -2118,6 +2122,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		try {
 			mebnEditionPane.setStatus(resource.getString("statusGeneratingSSBN"));
 			this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
+			modelController.takeOutRemovedFindings();
 			modelController.resetKnowledgeBase();
 		} catch (RuntimeException | Error e) {
 			hold.close();

@@ -12,6 +12,7 @@ George Mason University (see [`paper.md`](../../paper.md)). It is free software 
   what to do.
 - [Security note: the web server listed every network](security-web-network-list.md) (#1332): affected servers, the
   fix in Web 1.0.0-rc3 and the setting hosted servers need.
+- [Security note: update the web server to 1.2.2](security-web-server-update.md): who is affected and what to do.
 - [Site analytics](site-analytics.md): what the project measures about visits to unbbayes.org and these docs,
   and what it doesn't.
 - [Wiki home page](../wiki/home.md): the project overview from the SourceForge wiki, with related

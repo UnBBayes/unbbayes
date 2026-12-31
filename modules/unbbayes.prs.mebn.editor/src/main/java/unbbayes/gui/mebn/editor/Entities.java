@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import unbbayes.controller.exception.InvalidOperationException;
 import unbbayes.controller.mebn.ModelController;
@@ -388,7 +389,7 @@ class Entities {
 		Set<Entity> gone = within(element);
 		Predicate<RandomVariableFinding> about = about(gone);
 		for (ResidentNode node : residents()) {
-			node.getRandomVariableFindingList().removeIf(about);
+			node.getRandomVariableFindingList().stream().filter(about).collect(Collectors.toList()).forEach(commands::removeFinding);
 		}
 		for (Entity one : gone) {
 			if (one instanceof ObjectEntityInstanceOrdereable) {

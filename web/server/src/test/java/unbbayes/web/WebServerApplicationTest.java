@@ -53,7 +53,7 @@ class WebServerApplicationTest {
 		assertTrue(info.getBoolean("staticBuffersOff"));
 		// the versions come from META-INF/build-info.properties (#973)
 		assertEquals(WebVersionTest.pomVersion(), info.getString("version"));
-		assertTrue(info.getString("coreVersion").startsWith("4."), info.toString());
+		assertTrue(info.getString("coreVersion").startsWith("5."), info.toString());
 	}
 
 	/**
