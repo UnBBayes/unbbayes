@@ -148,6 +148,16 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		}
 
 		@Override
+		public String getSaveOverQuestion(Graph graph) {
+			return format.getSaveOverQuestion(graph);
+		}
+
+		@Override
+		public Class<? extends BaseIO> getFormatClass() {
+			return format.getFormatClass();
+		}
+
+		@Override
 		public String getSaveOption(Graph graph) {
 			return format.getSaveOption(graph);
 		}

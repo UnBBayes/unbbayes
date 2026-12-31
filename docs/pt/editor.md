@@ -106,7 +106,8 @@ A partir do UnBBayes 5.0, uma descrição que ainda é o nome antigo do nó muda
 Para excluir um nó, selecione-o e tecle **Delete**, ou use **Deletar Item**.
 
 Clique em um nó com o botão direito para ver mais comandos: ajustar o tamanho ao texto, mudar a cor, alinhar e
-distribuir os nós, mostrar a barra de crença e abrir as **Propriedades...**.
+distribuir os nós, mostrar a barra de crença e abrir as **Propriedades...**. A janela nova do UnBBayes 5.0 não tem **Propriedades...**: o texto de
+explicação do nó fica em **Notas**, no painel à direita, e só um nó de explicação tem **Frases da explicação…** neste menu.
 
 Na janela nova do UnBBayes 5.0, um nó pode aparecer maior do que foi salvo, para mostrar o nome inteiro. Se você mudar o tamanho
 dele, o tamanho que você vê passa a ser o do nó; por isso, um pequeno arrasto pode ser um grande passo para o nó.

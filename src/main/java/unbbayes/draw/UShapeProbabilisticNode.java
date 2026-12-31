@@ -590,8 +590,11 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	     	// the if below was added because it was trying to open "properties"
 	     	// even to Continuous Node or learning nodes, which had no implementation of "properties"
 	     	// and was not even a probabilistic node (why?)
-			if (getNode() instanceof ProbabilisticNode && getCanvas().controller != null) {
-				item = new JMenuItem(resource.getString("properties"));
+			// in the new window the explanation text is in Notes, so only an explanation node has something else: its phrases (#4973)
+			boolean newWindow = !choosesShape;
+			if (getNode() instanceof ProbabilisticNode && getCanvas().controller != null
+					&& (!newWindow || ((ProbabilisticNode) getNode()).getInformationType() == Node.EXPLANATION_TYPE)) {
+				item = new JMenuItem(resource.getString(newWindow ? "explanationPhrases" : "properties"));
 				item.addActionListener
 				(	
 					new ActionListener() 

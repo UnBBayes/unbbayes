@@ -258,6 +258,28 @@ public class ContinuousUndoTest {
 		assertEquals(typed, numbers(child));
 	}
 
+	/** Deleting a node that has nothing to do with them, or a child, or drawing an arc out of them, keeps their numbers. */
+	@Test
+	public void changesElsewhereKeepTheNumbers() throws Exception {
+		ContinuousNode parent = new ContinuousNode();
+		parent.setName("A");
+		net.addNode(parent);
+		parent.getCnNormalDistribution().setMean(7, 0);
+		ContinuousNode kid = new ContinuousNode();
+		kid.setName("B");
+		net.addNode(kid);
+		String typed = numbers(parent);
+		String ofChild = numbers(child);
+		Edge edge = new Edge(parent, kid);
+		net.addEdge(edge);
+		assertEquals(typed, numbers(parent));
+		net.removeEdge(edge);
+		net.addEdge(edge);
+		net.removeNode(kid);
+		assertEquals(typed, numbers(parent));
+		assertEquals(ofChild, numbers(child));
+	}
+
 	/** A rename changes the order of the parents' names: each number stays with its states, and each constant with its parent. */
 	@Test
 	public void aRenamedParent() throws Exception {

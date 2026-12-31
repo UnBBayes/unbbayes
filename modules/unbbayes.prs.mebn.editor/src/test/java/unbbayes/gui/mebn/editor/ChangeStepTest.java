@@ -142,6 +142,11 @@ public class ChangeStepTest {
 		assertEquals("redone", after, left);
 	}
 
+	private void show(MFrag mfrag) {
+		model.setCurrentMFrag(mfrag);
+		editor.getCanvas().resetGraph();
+	}
+
 	private String said() {
 		return editor.getStatus().getText();
 	}
@@ -329,6 +334,72 @@ public class ChangeStepTest {
 			insert(editor.getDock().getTable().getScript().getDocument(), text);
 		});
 		assertTrue(editor.getDock().hasTyped());
+	}
+
+	/** A paste is one step, with the variables that it had to add. */
+	@Test
+	public void aPasteIsOneStep() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		ResidentNode node = model.getDomainResidentNode("StarshipClass");
+		on(() -> editor.getController().insertDomainMFrag());
+		on(() -> {
+			show(node.getMFrag());
+			editor.getCanvas().setShapeStateAll(UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(node).setState(UShape.STATE_SELECTED, null);
+			editor.getCanvas().copySelection();
+		});
+		MFrag other = model.getDomainMFragList().get(model.getDomainMFragList().size() - 1);
+		on(() -> show(other));
+		on(() -> {
+		});
+		String before = content();
+
+		on(() -> editor.getCanvas().pasteFromClipboard());
+		assertEquals(1, other.getResidentNodeList().size());
+		assertFalse("the variable it had to add", other.getOrdinaryVariableList().isEmpty());
+		assertTrue(said(), said().startsWith("Pasted: "));
+		String after = content();
+		on(() -> editor.getCanvas().undo());
+		assertTrue(other.getNodes().isEmpty());
+		assertEquals(before, content());
+		on(() -> editor.getCanvas().redo());
+		assertEquals(after, content());
+
+		// a second paste finds the variable there: its Undo leaves it
+		List<OrdinaryVariable> variables = new ArrayList<>(other.getOrdinaryVariableList());
+		on(() -> editor.getCanvas().pasteFromClipboard());
+		assertEquals(2, other.getResidentNodeList().size());
+		on(() -> editor.getCanvas().undo());
+		assertEquals(variables, other.getOrdinaryVariableList());
+		assertEquals(after, content());
+	}
+
+	/** A question about formulas or arguments ends in Undo too, once. */
+	@Test
+	public void theQuestionAboutFormulasEndsInUndo() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		List<String> asked = new ArrayList<>();
+		editor.setConfirm(question -> {
+			asked.add(question);
+			return false;
+		});
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			on(() -> show(mfrag));
+			for (ResidentNode node : new ArrayList<>(mfrag.getResidentNodeList())) {
+				on(() -> editor.getModelTree().getCommands().delete(node));
+			}
+			for (OrdinaryVariable variable : new ArrayList<>(mfrag.getOrdinaryVariableList())) {
+				on(() -> editor.getModelTree().getCommands().delete(variable));
+			}
+		}
+		assertTrue(asked.stream().anyMatch(question -> question.contains("context nodes have")));
+		assertTrue(asked.stream().anyMatch(question -> question.contains("lose that argument")));
+		for (String question : asked) {
+			assertFalse(question, question.contains("Delete anyway?"));
+			assertTrue("it still asks: " + question, question.startsWith("Delete ") && question.split("\n")[0].endsWith("?"));
+			assertTrue(question, question.indexOf("brings everything back.") >= 0);
+			assertEquals(question, question.indexOf("brings everything back."), question.lastIndexOf("brings everything back."));
+		}
 	}
 
 	@Test

@@ -323,6 +323,25 @@ public class ContinuousNormalDistributionPane extends JPanel {
 		return cancelButton;
 	}
 
+	/** Chooses a state of a discrete parent, if the panel has that parent and state. */
+	void selectParentState(String parentName, int state) {
+		int parent = discreteParentNodeNameList.indexOf(parentName);
+		if (parent >= 0 && state >= 0 && state < discreteParentNodeStateSelectionList.get(parent).getItemCount()) {
+			discreteParentNodeStateSelectionList.get(parent).setSelectedIndex(state);
+		}
+	}
+
+	/**
+	 * Chooses the parent states chosen in an earlier panel of the same node, so that a panel built again, e.g. by Undo, shows the
+	 * same numbers (#4974). Call it after the states are filled in.
+	 */
+	public void keepSelectionOf(ContinuousNormalDistributionPane earlier) {
+		int[] chosen = earlier.getDiscreteParentNodeStateSelectedList();
+		for (int i = 0; i < chosen.length; i++) {
+			selectParentState(earlier.discreteParentNodeNameList.get(i), chosen[i]);
+		}
+	}
+
 	public void fillDiscreteParentStateSelection(String parentName, List<String> stateList) {
 		JComboBox comboBox = null;
 		for (int i = 0; i < discreteParentNodeNameList.size(); i++) {

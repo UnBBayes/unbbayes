@@ -193,6 +193,27 @@ public interface BaseIO {
 	}
 
 	/**
+	 * Asked when the user chooses, in <i>Save as</i>, to write over the model's files with this format, which is not the
+	 * one the model was read with.
+	 * 
+	 * @param graph the network to save
+	 * @return what would be lost, as a question shown with <i>Save over it</i>, or null to replace without it
+	 * @since 5.0.0
+	 */
+	public default String getSaveOverQuestion(Graph graph) {
+		return null;
+	}
+
+	/**
+	 * @return the class of the format that reads and writes; a wrapper of a format returns that format's, so that
+	 * <i>Save as</i> can tell two wrapped formats apart
+	 * @since 5.0.0
+	 */
+	public default Class<? extends BaseIO> getFormatClass() {
+		return getClass();
+	}
+
+	/**
 	 * @return the words of the one box that this format adds to <i>Save as</i>, or null if it has nothing to offer for
 	 * this network (the default)
 	 * @since 5.0.0

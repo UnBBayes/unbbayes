@@ -3107,6 +3107,20 @@ public class GraphPane extends UCanvas {
 	}
 
 	/**
+	 * Records a step made in a window beside the canvas, such as <i>Properties</i> or <i>Groups of nodes</i> (#4973).
+	 *
+	 * @param edit the step, already done
+	 */
+	void recordStep(UndoableEdit edit) {
+		record(edit);
+	}
+
+	/** @return what shows the network again after such a step is undone or done again */
+	Runnable getStepRefresh() {
+		return afterUndoOrRedo;
+	}
+
+	/**
 	 * Sets the notes of a node, or of the network for no node, as one step of <i>Undo</i> (issue #2986).
 	 *
 	 * @param node the node, or null for the network's own notes
