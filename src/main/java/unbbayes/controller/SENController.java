@@ -2087,6 +2087,10 @@ public class SENController {
 		screen.getGraphPane().update(); 
 	}
 	
+	/** The last continuous distribution panel shown and its node: a panel built again keeps the chosen parent states. */
+	private ContinuousNode shownForNode;
+	private ContinuousNormalDistributionPane shownPane;
+
 	/**
 	 * Creates and shows the panel where the user can edit the 
 	 * continuous node normal distribution.
@@ -2110,6 +2114,9 @@ public class SENController {
 		
 		// Create the distribution pane
 		final ContinuousNormalDistributionPane distributionPane = new ContinuousNormalDistributionPane(discreteNodeNameList, continuousNodeNameList);
+		final ContinuousNormalDistributionPane earlier = shownForNode == node ? shownPane : null;
+		shownForNode = node;
+		shownPane = distributionPane;
 		screen.setTableOwner(node); // first: the window titles the panel with its node
 		screen.setDistributionPane(distributionPane);
 		
@@ -2122,6 +2129,9 @@ public class SENController {
 			distributionPane.fillDiscreteParentStateSelection(n.getName(), stateList);
 		}
 		
+		if (earlier != null) {
+			distributionPane.keepSelectionOf(earlier);
+		}
 		loadContinuousDistributionPaneValues(distributionPane, node.getCnNormalDistribution());
 		
 		// Create the confirm action listener. Responsible for setting the distribution values.
