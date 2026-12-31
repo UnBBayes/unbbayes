@@ -48,6 +48,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  */
 public class LongPropagationTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+
 	private final ProbabilisticNetwork net = new ProbabilisticNetwork("Fit");
 	private ProbabilisticNode a, b;
 

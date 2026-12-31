@@ -63,7 +63,18 @@ public class SaveFormatPanelTest {
 	}
 
 	@Test
-	public void theNameInTheBoxFollowsTheFormat() {
+	public void theNameInTheBoxFollowsTheFormat() throws Exception {
+		javax.swing.LookAndFeel before = javax.swing.UIManager.getLookAndFeel();
+		// the program's look: the Mac's own doesn't say what is typed (#5119, SaveFileChooserLookTest)
+		com.formdev.flatlaf.FlatLightLaf.setup();
+		try {
+			theNameFollows();
+		} finally {
+			javax.swing.UIManager.setLookAndFeel(before);
+		}
+	}
+
+	private void theNameFollows() {
 		for (boolean suggested : new boolean[] { true, false }) {
 			SaveFileChooser chooser = new SaveFileChooser(new File("."), texts, f -> new ArrayList<File>());
 			chooser.setDialogType(javax.swing.JFileChooser.SAVE_DIALOG);

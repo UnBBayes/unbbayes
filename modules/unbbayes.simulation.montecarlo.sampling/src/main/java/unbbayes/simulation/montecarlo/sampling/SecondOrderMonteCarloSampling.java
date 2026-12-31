@@ -1,8 +1,12 @@
 package unbbayes.simulation.montecarlo.sampling;
 
+import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import org.apache.commons.math3.random.RandomGeneratorFactory;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Node;
@@ -242,6 +246,10 @@ public class SecondOrderMonteCarloSampling extends MatrixMonteCarloSampling {
 				alphas[state] = (getInitialVirtualCounts() + countTable.getValue(coord)) * getVirtualCountsMultiplier();
 				
 			}
+			if (Arrays.stream(alphas).allMatch(alpha -> alpha == 0)) {
+				// every draw would give the states the same probability, and the answer would look certain (#5008)
+				throw new IllegalStateException(IterativeSecondOrderJunctionTreeAlgorithm.noCountsMessage(node.getName()));
+			}
 			
 			dirichlet = new DirichletSampler(alphas);
 			
@@ -267,7 +275,8 @@ public class SecondOrderMonteCarloSampling extends MatrixMonteCarloSampling {
 //		}	// end of iteration for each combination of states of parent nodes
 		
 		// update cpt with sample of dirichlet
-		double[] sampleConditionalProb = dirichlet.sample();
+		// from the generator of this sampling, so that a seed repeats the tables too
+		double[] sampleConditionalProb = dirichlet.sample(RandomGeneratorFactory.createRandomGenerator(getRandom()));
 		for (int state = 0; state < sampleConditionalProb.length; state++) {
 			// index zero of coord represents the node itself. 
 			// Other indexes were set with values of parents in sample

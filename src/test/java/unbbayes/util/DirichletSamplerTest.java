@@ -1,194 +1,97 @@
-/**
- * 
- */
 package unbbayes.util;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-
-import org.junit.After;
-import org.junit.Before;
+import org.apache.commons.math3.random.Well19937c;
 import org.junit.Test;
 
-import cc.mallet.types.Dirichlet;
-import cc.mallet.util.Randoms;
-
 /**
- * @author src-shou.matsumoto
+ * Compares {@link DirichletSampler} with the exact means and variances of the Dirichlet distribution:
+ * for alphas ai with sum s, state i has mean ai / s and variance ai (s - ai) / (s^2 (s + 1)).
+ * The seeds are fixed, so a run is always the same.
  *
+ * @author src-shou.matsumoto
  */
 public class DirichletSamplerTest {
 
-	/**
-	 * @throws java.lang.Exception
-	 */
-	@Before
-	public void setUp() throws Exception {
+	private static final int DRAWS = 100000;
+
+	private static void assertMoments(double... alphas) {
+		DirichletSampler sampler = new DirichletSampler(alphas);
+		Well19937c random = new Well19937c(5008);
+		double[] sum = new double[alphas.length];
+		double[] squares = new double[alphas.length];
+		for (int draw = 0; draw < DRAWS; draw++) {
+			double[] sample = sampler.sample(random);
+			double total = 0;
+			for (int i = 0; i < sample.length; i++) {
+				assertTrue("not a probability: " + sample[i], sample[i] >= 0 && sample[i] <= 1);
+				total += sample[i];
+				sum[i] += sample[i];
+				squares[i] += sample[i] * sample[i];
+			}
+			assertEquals(1, total, 1e-9);
+		}
+		double s = 0;
+		for (double alpha : alphas) {
+			s += alpha;
+		}
+		for (int i = 0; i < alphas.length; i++) {
+			double mean = sum[i] / DRAWS;
+			assertEquals("mean of state " + i, alphas[i] / s, mean, 0.006);
+			assertEquals("variance of state " + i, alphas[i] * (s - alphas[i]) / (s * s * (s + 1)),
+					squares[i] / DRAWS - mean * mean, 0.004);
+		}
 	}
 
-	/**
-	 * @throws java.lang.Exception
-	 */
-	@After
-	public void tearDown() throws Exception {
-	}
-
-	/**
-	 * Test method for {@link unbbayes.util.DirichletSampler#sample()}.
-	 */
 	@Test
-	public void testSample() {
-
-		int numSamples = 2000;
-		double[] alpha = new double[numSamples];
-
-		// randomly generate alpha parameter
-		for (int i = 0; i < alpha.length; i++) {
-			alpha[i] = (Math.random() * numSamples);
-		}
-
-		Dirichlet dirMallet = new Dirichlet(Arrays.copyOf(alpha, alpha.length));
-		DirichletSampler dirSampler = new DirichletSampler(
-				Arrays.copyOf(alpha, alpha.length));
-
-		// calculate normalized alpha
-		double sum = 0;
-		for (int i = 0; i < alpha.length; i++) {
-			sum += alpha[i];
-		}
-		assertNotEquals(0f, sum, 0.000005);
-		for (int i = 0; i < alpha.length; i++) {
-			alpha[i] /= sum;
-		}
-
-		// sample mallet, calculate average, count time
-		double[] sumDirichletSample = new double[alpha.length];
-		Arrays.fill(sumDirichletSample, 0d);
-		double timeBeforeExecution = System.currentTimeMillis();
-		for (int i = 0; i < numSamples; i++) {
-			double[] dist = dirMallet.nextDistribution();
-			// sum distribution, so that later we can check that average is
-			// close to normalized alpha
-			for (int j = 0; j < dist.length; j++) {
-				sumDirichletSample[j] += dist[j];
-			}
-		}
-		// collect execution time
-		double executionTimeMallet = System.currentTimeMillis()
-				- timeBeforeExecution;
-
-		// check that average is near (not larger than some error margin)
-		// normalized alpha
-		for (int i = 0; i < sumDirichletSample.length; i++) {
-			sumDirichletSample[i] /= numSamples;
-			assertEquals("Index = " + i, alpha[i], sumDirichletSample[i], 0.01);
-		}
-
-		// sample from DirichletSampler, calculate average, count time
-		Arrays.fill(sumDirichletSample, 0d);
-		timeBeforeExecution = System.currentTimeMillis();
-		for (int i = 0; i < numSamples; i++) {
-			double[] dist = dirSampler.sample();
-			// sum distribution, so that later we can check that average is
-			// close to normalized alpha
-			for (int j = 0; j < dist.length; j++) {
-				sumDirichletSample[j] += dist[j];
-			}
-		}
-		// collect execution time
-		double executionTimeDirichletSampler = System.currentTimeMillis()
-				- timeBeforeExecution;
-
-		// check that average is near (not larger than some error margin)
-		// normalized alpha
-		for (int i = 0; i < sumDirichletSample.length; i++) {
-			sumDirichletSample[i] /= numSamples;
-			assertEquals("Index = " + i, alpha[i], sumDirichletSample[i], 0.01);
-		}
-
-		// check that time of DirichletSampler is at least as fast of mallet +-
-		// 0.5 seconds
-		assertTrue("Time (millils) dirichletsampler/mallet: "
-				+ executionTimeDirichletSampler + "/" + executionTimeMallet,
-				executionTimeDirichletSampler <= (executionTimeMallet + 500));
-
+	public void meansAndVariancesAreTheExactOnes() {
+		assertMoments(1, 3);
+		assertMoments(2, 5, 3);
+		assertMoments(200, 50);
+		assertMoments(0.1, 0.3);
+		assertMoments(0.01, 0.03);
+		assertMoments(0.5, 2, 0.2, 1);
 	}
 
-	/**
-	 * Test method for
-	 * {@link Dirichlet#learnParameters(double[], int[][], int[])}
-	 */
+	/** Here nearly every draw of the gamma distribution is smaller than the smallest double (#5008). */
 	@Test
-	public void testLearnDirichlet() throws Exception {
-		int iterationsToTest[] = { 1000, 2000, 5000 };
-		int numSamplesToTest[] = { 100, 1000 };
-		double[] baseAlpha = { 2, 8 };
-
-		List<double[]> learnedParams = new ArrayList<>();
-		for (int iterationIndex = 0; iterationIndex < iterationsToTest.length; iterationIndex++) {
-			for (int sampleIndex = 0; sampleIndex < numSamplesToTest.length; sampleIndex++) {
-				double[] ret = learnBetaDist(baseAlpha,
-						iterationsToTest[iterationIndex],
-						numSamplesToTest[sampleIndex]);
-				learnedParams.add(ret);
-			}
-		}
-
-		for (double[] params : learnedParams) {
-			assertEquals(baseAlpha[0], params[0], 2);
-			assertEquals(baseAlpha[1], params[1], 2);
-		}
+	public void verySmallCountsPutTheWeightOnOneState() {
+		assertMoments(0.001, 0.003);
+		assertMoments(0.0005, 0.0015);
 	}
 
-	/**
-	 * Uses {@link Dirichlet#learnParametersWithDigamma(Object[])} to learn the
-	 * alpha and beta parameters of dirichlet.
-	 * 
-	 * @param initialAlpha
-	 *            : alpha parameters to start the iteration.
-	 *            {@link Dirichlet#learnParametersWithDigamma(Object[])} is an
-	 *            iterative process that searches for the maximum likelihood
-	 *            starting from this point.
-	 * @param numIterations
-	 *            : number of histograms to sample (this is used for training --
-	 *            it impacts the precision)
-	 * @param histogramSize
-	 *            : number of beta-binomial samples to be used to sample a
-	 *            histogram (this is used to generate 1 sample -- does not
-	 *            impact the precision so much compared to the number of
-	 *            iterations).
-	 * @return 1-dimensional array containing 2 elements: the alpha and beta
-	 *         parameters of Beta distribution.
-	 */
-	public double[] learnBetaDist(double initialAlpha[], int numIterations,
-			int histogramSize) {
-		Randoms random = new Randoms();
-
-		Dirichlet betaSampler = new Dirichlet(initialAlpha);
-
-		Object[] observations = new Object[numIterations];
-		for (int iteration = 0; iteration < numIterations; iteration++) {
-			double[] distribution = betaSampler.nextDistribution();
-			int[] histogram = new int[distribution.length];
-			for (int sample = 0; sample < histogramSize; sample++) {
-				histogram[random.nextDiscrete(distribution)]++;
-			}
-			observations[iteration] = histogram;
+	@Test
+	public void sameSeedSameSamples() {
+		DirichletSampler sampler = new DirichletSampler(new double[] { 2, 0.5, 1 });
+		Well19937c first = new Well19937c(7);
+		Well19937c second = new Well19937c(7);
+		for (int draw = 0; draw < 100; draw++) {
+			assertArrayEquals(sampler.sample(first), sampler.sample(second), 0);
 		}
+		assertEquals(3, sampler.sample().length);
+	}
 
-		Dirichlet learnedBeta = new Dirichlet(2, 1);
-		learnedBeta.learnParametersWithDigamma(observations);
+	@Test
+	public void zeroAndVanishingAlphas() {
+		Well19937c random = new Well19937c(1);
+		assertEquals(0, new DirichletSampler(new double[] { 0, 2, 3 }).sample(random)[0], 0);
+		assertArrayEquals(new double[] { 0.5, 0.5 }, new DirichletSampler(new double[] { 0, 0 }).sample(random), 0);
+		double[] vanishing = new DirichletSampler(new double[] { 1e-320, 1e-320 }).sample(random);
+		assertEquals(1, vanishing[0] + vanishing[1], 0);
+		assertEquals(1, Math.max(vanishing[0], vanishing[1]), 0);
+	}
 
-		double[] ret = new double[initialAlpha.length];
-		for (int i = 0; i < ret.length; i++) {
-			ret[i] = learnedBeta.alpha(i);
-		}
-		return ret;
+	@Test(expected = IllegalArgumentException.class)
+	public void negativeAlphaIsRefused() {
+		new DirichletSampler(new double[] { 1, -1 });
+	}
+
+	@Test(expected = IllegalArgumentException.class)
+	public void alphaThatIsNoNumberIsRefused() {
+		new DirichletSampler(new double[] { 1, 1 }).setAlphas(new double[] { 1, Double.NaN });
 	}
 
 }

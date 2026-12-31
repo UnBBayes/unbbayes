@@ -37,6 +37,10 @@ import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
  */
 public class LikelihoodEvidenceRetractGuiTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private static ProbabilisticNetwork loadAsia() throws Exception {
 		File asia = new File(LikelihoodEvidenceRetractGuiTest.class.getResource("/testCases/asia.net").toURI());
 		return (ProbabilisticNetwork) new NetIO().load(asia);

@@ -62,6 +62,34 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
  */
 public class ImpossibleFindingsWindowTest {
 
+	/** Ends a test that waits for a window (#5119): after two minutes, closes the dialogs that show and names them. */
+	@org.junit.Rule
+	public final org.junit.rules.ExternalResource windowLimit = new org.junit.rules.ExternalResource() {
+		private final java.util.List<String> closed = new java.util.concurrent.CopyOnWriteArrayList<String>();
+		private javax.swing.Timer timer;
+
+		@Override
+		protected void before() {
+			// a Swing timer also runs while a modal window waits
+			timer = new javax.swing.Timer(1000, event -> {
+				for (java.awt.Window window : java.awt.Window.getWindows()) {
+					if (window instanceof java.awt.Dialog && window.isShowing()) {
+						closed.add(((java.awt.Dialog) window).getTitle());
+						window.dispose();
+					}
+				}
+			});
+			timer.setInitialDelay(120000);
+			timer.start();
+		}
+
+		@Override
+		protected void after() {
+			timer.stop();
+			org.junit.Assert.assertEquals("still open after the time limit", java.util.Collections.emptyList(), closed);
+		}
+	};
+
 	private static final String IMPOSSIBLE = "These findings can't all be true: together they have probability 0 in this model. Remove or change one of them.\n"
 			+ "Until then, the other nodes show their probabilities without any findings.";
 	private static final String STATUS = "No answer for these findings. The numbers shown don't include them.";

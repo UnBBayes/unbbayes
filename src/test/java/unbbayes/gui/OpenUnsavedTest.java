@@ -32,6 +32,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
 /** A network that was just made and has no file, such as a learned one (#3137). Needs a display. */
 public class OpenUnsavedTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
 

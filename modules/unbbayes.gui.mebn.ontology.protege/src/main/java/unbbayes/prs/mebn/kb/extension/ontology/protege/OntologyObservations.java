@@ -77,7 +77,20 @@ class OntologyObservations {
 				ofHere.add(axioms.get(i));
 			}
 		}
-		if (remove(ontology, here, ofHere, axiomsOf) | here.size() < pending.size()) {
+		// what comes out for a cleared observation is kept, one by one, to be put back before a save
+		RemovedObservations record = RemovedObservations.of(mebn);
+		boolean out = false;
+		for (int i = here.size() - 1; i >= 0; i--) {
+			if (record.isCleared(here.get(i))) {
+				Set<OWLAxiom> came = remove(ontology, Collections.singletonList(here.get(i)), Collections.singletonList(ofHere.get(i)),
+						axiomsOf);
+				record.setAside(ontology, here.get(i), came);
+				out |= !came.isEmpty();
+				here.remove(i);
+				ofHere.remove(i);
+			}
+		}
+		if (remove(ontology, here, ofHere, axiomsOf).size() > 0 | out | here.size() < pending.size()) {
 			takenOut = true;
 			reasoner.flush();
 			changed.run();
@@ -114,9 +127,9 @@ class OntologyObservations {
 	 * Removes from one ontology what states the removed observations and no observation of the model says.
 	 *
 	 * @param axioms what the knowledge base writes for each of them
-	 * @return whether anything came out
+	 * @return what came out
 	 */
-	boolean remove(OWLOntology ontology, List<RandomVariableFinding> removed, List<Set<OWLAxiom>> axioms,
+	Set<OWLAxiom> remove(OWLOntology ontology, List<RandomVariableFinding> removed, List<Set<OWLAxiom>> axioms,
 			Function<RandomVariableFinding, Set<OWLAxiom>> axiomsOf) {
 		Set<OWLAxiom> out = new HashSet<OWLAxiom>();
 		axioms.forEach(one -> out.addAll(statements.of(ontology, one)));
@@ -129,7 +142,7 @@ class OntologyObservations {
 		if (!out.isEmpty()) {
 			ontology.getOWLOntologyManager().removeAxioms(ontology, out);
 		}
-		return !out.isEmpty();
+		return out;
 	}
 
 	/**

@@ -22,11 +22,14 @@ import javax.swing.JOptionPane;
 import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.UIManager;
 
 import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.controller.MainController;
 import unbbayes.gui.OpenAs;
@@ -94,6 +97,8 @@ public class SaveAsFormatWindowTest {
 			}
 		};
 		io.savedBy(file, readBy); // as it was opened
+		// the program's look: the Mac's own has another save window
+		SwingUtilities.invokeAndWait(FlatLightLaf::setup);
 		final UnBBayesFrame[] frame = new UnBBayesFrame[1];
 		final Module[] window = new Module[1];
 		SwingUtilities.invokeAndWait(() -> {
@@ -112,10 +117,10 @@ public class SaveAsFormatWindowTest {
 		try {
 			for (BaseIO format : new BaseIO[] { first, second }) {
 				assertEquals(null, saveModule(frame[0], window[0], true, file, format));
-				// MEBN's own format also says that it replaces a PR-OWL 2 ontology
+				// MEBN's own format also says that it replaces a PR-OWL 2 ontology. That question stands for "replace?" too
 				boolean replacesOntology = readBy instanceof UbfIO2Simple && !(format instanceof UbfIO2Simple);
-				assertEquals("Save as asks only before it replaces files", replacesOntology
-						? Arrays.asList("window", "question", "question") : Arrays.asList("window", "question"), dialogs);
+				assertEquals("one question about the model's own files",
+						Arrays.asList("window", replacesOntology ? "save over" : "replace"), dialogs);
 				assertEquals(format.getClass(), io.getPresentFormat(file).getClass());
 				long written = file.lastModified();
 				file.setLastModified(written - 10000);
@@ -140,7 +145,14 @@ public class SaveAsFormatWindowTest {
 		method.setAccessible(true);
 		final String[] problem = new String[1];
 		final List<Window> answered = new ArrayList<Window>();
-		final Timer user = new Timer(100, event -> answer(answered, file, OpenAs.displayName(format)));
+		final long limit = System.currentTimeMillis() + 30000;
+		final Timer user = new Timer(100, event -> {
+			if (System.currentTimeMillis() > limit) {
+				closeAll(); // fails the test instead of waiting forever (#5119)
+			} else {
+				answer(answered, file, OpenAs.displayName(format));
+			}
+		});
 		dialogs.clear();
 		SwingUtilities.invokeAndWait(() -> {
 			user.start();
@@ -153,6 +165,16 @@ public class SaveAsFormatWindowTest {
 			}
 		});
 		return problem[0];
+	}
+
+	/** Closes every dialog that is still open and notes its title. */
+	private void closeAll() {
+		for (Window window : Window.getWindows()) {
+			if (window instanceof JDialog && window.isShowing()) {
+				dialogs.add("still open after the time limit: " + ((JDialog) window).getTitle());
+				window.dispose();
+			}
+		}
 	}
 
 	private void answer(List<Window> answered, File file, String format) {
@@ -175,7 +197,7 @@ public class SaveAsFormatWindowTest {
 				dialogs.add("an unexpected dialog: " + (pane == null ? dialog : pane.getMessage()));
 				dialog.dispose(); // fails the test instead of leaving it open
 			} else {
-				dialogs.add("question");
+				dialogs.add(pane.getOptions().length == 3 ? "save over" : "replace");
 				pane.setValue(pane.getOptions()[pane.getOptions().length == 3 ? 1 : 0]); // Replace, or Save over it
 			}
 		}

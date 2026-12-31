@@ -42,6 +42,7 @@ import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
@@ -85,7 +86,7 @@ public class OntologyFollowsObservationsTest {
 		assertEquals(facts, facts());
 	}
 
-	/** The ontology keeps the individual of an entity that was renamed, so nothing is stated twice or left behind. */
+	/** The individual of a renamed entity is renamed with it (#5107), so nothing is stated twice or left behind. */
 	@Test
 	public void aRenamedEntityLeavesNoFactBehind() throws Exception {
 		answer();
@@ -94,21 +95,25 @@ public class OntologyFollowsObservationsTest {
 		controller().renameEntityInstance(region, "North");
 		controller().takeOutRemovedFindings();
 		save();
-		assertEquals("renamed", facts, facts());
+		Set<String> renamed = new TreeSet<String>();
+		facts.forEach(fact -> renamed.add(fact.replace("#Rgn1>", "#North>")));
+		assertEquals("renamed", renamed, facts());
 		RandomVariableFinding terrain = finding("TerrainType", "North");
 		controller().removeFinding(terrain);
 		controller().takeOutRemovedFindings();
 		assertEquals("removed after the rename", facts.size() - 1, facts().size());
 		controller().addFinding(terrain.getNode(), terrain.getArguments(), terrain.getState());
 		save();
-		assertEquals("added back", facts, facts());
+		assertEquals("added back", renamed, facts());
 		controller().removeFinding(finding("TerrainType", "North"));
 		controller().renameEntityInstance(region, "South");
 		controller().takeOutRemovedFindings();
 		assertEquals("removed, then renamed", facts.size() - 1, facts().size());
 		controller().addFinding(terrain.getNode(), terrain.getArguments(), terrain.getState());
 		save();
-		assertEquals("added after the rename", facts, facts());
+		Set<String> south = new TreeSet<String>();
+		facts.forEach(fact -> south.add(fact.replace("#Rgn1>", "#South>")));
+		assertEquals("added after the rename", south, facts());
 	}
 
 	/** The record isn't emptied: a removal is dealt with once, and what the user states again in the ontology stays. */
@@ -166,6 +171,171 @@ public class OntologyFollowsObservationsTest {
 				model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().size());
 		answer();
 		assertEquals(facts.size(), facts().size());
+	}
+
+	/** Clear means "answer without them": a question leaves them out, and no save takes them from the file (#5126). */
+	@Test
+	public void clearedFactsStayInTheFile() throws Exception {
+		UbfIO2Simple.getInstance().save(ubf, model); // File > Save writes the definitions its own way
+		reopen();
+		answer();
+		Set<String> facts = facts();
+		controller().clearFindings();
+		save(); // without a question in between
+		assertEquals(facts, facts());
+		controller().takeOutRemovedFindings(); // as before a question
+		assertTrue(facts().size() < facts.size());
+		save();
+		assertEquals("Save evidence after a question", facts, facts());
+		controller().takeOutRemovedFindings();
+		assertTrue("left out again", facts().size() < facts.size());
+		UbfIO2Simple.getInstance().save(ubf, model);
+		reopen();
+		answer();
+		assertEquals("File > Save after a question", facts, facts());
+	}
+
+	@Test
+	public void loadingEvidenceAfterClearBringsEverythingBack() throws Exception {
+		String before = answer();
+		Set<String> facts = facts();
+		int individuals = model.getObjectEntityContainer().getListEntityInstances().size();
+		long observations = observations();
+		for (boolean asked : new boolean[] { false, true }) {
+			controller().clearFindings();
+			if (asked) {
+				controller().takeOutRemovedFindings();
+			}
+			controller().loadFindings((File) null);
+			assertEquals(individuals, model.getObjectEntityContainer().getListEntityInstances().size());
+			assertEquals(observations, observations());
+			assertEquals(before, answer());
+			assertEquals(facts, facts());
+		}
+	}
+
+	/** A value observed after Clear replaces the cleared one in the file, and a removal before a Clear still leaves it. */
+	@Test
+	public void aNewValueWinsOverAClearedOneAndARemovalStays() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		RandomVariableFinding first = finding("isFirstTimeStep", "T0");
+		controller().removeFinding(first);
+		controller().clearFindings();
+		controller().takeOutRemovedFindings();
+		ObjectEntity type = terrain.getArguments()[0].getInstanceOf();
+		ObjectEntityInstance region = type.addInstance("Rgn1");
+		model.getObjectEntityContainer().addEntityInstance(region);
+		controller().takeOutRemovedFindings();
+		assertFalse("a cleared fact doesn't count for an entity added again", facts().stream().anyMatch(one -> one.contains("#TerrainType> <") && one.contains("#Rgn1>")));
+		Entity other = terrain.getNode().getPossibleValueListIncludingEntityInstances().stream()
+				.filter(one -> !one.getName().equals(terrain.getState().getName()) && !one.getName().equals("absurd")).findFirst()
+				.get();
+		controller().addFinding(terrain.getNode(), new ObjectEntityInstance[] { region }, other);
+		save();
+		assertEquals("one removed, one changed", facts.size() - 1, facts().size());
+		assertNotEquals(facts, facts());
+	}
+
+	@Test
+	public void aSecondClearTakesNothingFromTheFile() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		ObjectEntity type = terrain.getArguments()[0].getInstanceOf();
+		for (boolean asked : new boolean[] { false, true }) {
+			controller().clearFindings();
+			ObjectEntityInstance region = type.addInstance("Rgn1");
+			model.getObjectEntityContainer().addEntityInstance(region);
+			model.getNamesUsed().add("Rgn1");
+			Entity other = terrain.getNode().getPossibleValueListIncludingEntityInstances().stream()
+					.filter(one -> !one.getName().equals(terrain.getState().getName()) && !one.getName().equals("absurd"))
+					.findFirst().get();
+			controller().addFinding(terrain.getNode(), new ObjectEntityInstance[] { region }, other);
+			if (asked) {
+				controller().takeOutRemovedFindings();
+			}
+			controller().clearFindings();
+			save();
+			assertEquals(facts, facts());
+			controller().loadFindings((File) null);
+		}
+	}
+
+	/** As the 2.0 editor loads: it reads, the model stays as it was, then the user confirms. */
+	@Test
+	public void readingEvidenceAfterClearBringsEverythingBack() throws Exception {
+		answer();
+		int individuals = model.getObjectEntityContainer().getListEntityInstances().size();
+		long observations = observations();
+		controller().clearFindings();
+		controller().takeOutRemovedFindings();
+		controller().readFindings(null); // the user cancels
+		assertEquals(0, model.getObjectEntityContainer().getListEntityInstances().size());
+		assertEquals(0, observations());
+		controller().loadFindings(controller().readFindings(null), null);
+		assertEquals(individuals, model.getObjectEntityContainer().getListEntityInstances().size());
+		assertEquals(observations, observations());
+	}
+
+	@Test
+	public void individualsOfADeletedTypeStayAway() throws Exception {
+		answer();
+		ObjectEntity type = finding("TerrainType", "Rgn1").getArguments()[0].getInstanceOf();
+		controller().clearFindings();
+		model.getObjectEntityContainer().removeEntity(type);
+		controller().loadFindings((File) null);
+		assertTrue(model.getObjectEntityContainer().getListEntityInstances().stream().noneMatch(one -> one.getInstanceOf() == type));
+	}
+
+	@Test
+	public void theSameValueClearedTwiceStillDoesNotCount() throws Exception {
+		String right = askAfterClearingAndAddingAgain(false);
+		reopen();
+		assertEquals(right, askAfterClearingAndAddingAgain(true));
+	}
+
+	private String askAfterClearingAndAddingAgain(boolean observedAgain) throws Exception {
+		answer();
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		ObjectEntity region = terrain.getArguments()[0].getInstanceOf();
+		controller().clearFindings();
+		controller().takeOutRemovedFindings(); // what a question does first
+		if (observedAgain) {
+			controller().addFinding(terrain.getNode(), new ObjectEntityInstance[] { add(region, "Rgn1") }, terrain.getState());
+			controller().clearFindings();
+			controller().takeOutRemovedFindings();
+		}
+		save();
+		RemovedObservations.of(model).takeBackIndividuals(); // all the entities, none of the observations
+		return answer();
+	}
+
+	/** Deleting an individual that was added again after Clear takes it from the file, as without the Clear. */
+	@Test
+	public void anIndividualDeletedAfterClearLeavesTheFile() throws Exception {
+		answer();
+		ObjectEntity region = finding("TerrainType", "Rgn1").getArguments()[0].getInstanceOf();
+		controller().clearFindings();
+		controller().takeOutRemovedFindings(); // the facts that name it are out of the ontology at this moment
+		controller().removeEntityInstance(add(region, "Rgn1"));
+		UbfIO2Simple.getInstance().save(ubf, model);
+		assertFalse("no fact keeps its name", facts().stream().anyMatch(one -> one.contains("#Rgn1>")));
+		reopen();
+		answer();
+		assertTrue(model.getObjectEntityContainer().getEntityInstanceByName("Rgn1") == null);
+	}
+
+	private ObjectEntityInstance add(ObjectEntity type, String name) throws Exception {
+		ObjectEntityInstance instance = type.addInstance(name);
+		model.getObjectEntityContainer().addEntityInstance(instance);
+		model.getNamesUsed().add(name);
+		return instance;
+	}
+
+	private long observations() {
+		return model.getDomainResidentNodes().stream().mapToLong(node -> node.getRandomVariableFindingList().size()).sum();
 	}
 
 	/** The record stays with the model, so another knowledge base takes out what was removed under this one. */
@@ -377,9 +547,9 @@ public class OntologyFollowsObservationsTest {
 	public void loadingAfterClearWorks() throws Exception {
 		answer();
 		controller().clearFindings();
-		controller().loadFindings((File) null); // Clear took the entities too, so there is nothing to read them for
+		controller().loadFindings((File) null); // the entities that Clear took come back with their facts (#5126)
 		save();
-		assertTrue(model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().isEmpty());
+		assertFalse(model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().isEmpty());
 	}
 
 	/** A property with one argument. */
@@ -507,7 +677,9 @@ public class OntologyFollowsObservationsTest {
 		model.getObjectEntityContainer().getEntityInstanceByName("Rgn1").setName("North");
 		model.getDomainResidentNode("TerrainType").setName("GroundType");
 		save();
-		assertTrue(ontology().containsAxiom(commented));
+		// the individual is renamed with its entity (#5107), and the comment stays on what is said about it
+		assertTrue(ontology().getAxioms(AxiomType.OBJECT_PROPERTY_ASSERTION).stream()
+				.anyMatch(axiom -> axiom.toString().contains("#North>") && axiom.toString().contains("seen from the air")));
 	}
 
 	@Test

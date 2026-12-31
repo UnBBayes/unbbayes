@@ -1,155 +1,121 @@
 package unbbayes.util;
 
-import java.util.Arrays;
-
 import org.apache.commons.math3.distribution.GammaDistribution;
-
-import cc.mallet.types.Dirichlet;
+import org.apache.commons.math3.random.RandomGenerator;
+import org.apache.commons.math3.random.SynchronizedRandomGenerator;
+import org.apache.commons.math3.random.Well19937c;
 
 
 /**
  * Sampler of <a href="http://en.wikipedia.org/wiki/Dirichlet_distribution#Random_number_generation">Dirichlet distribution</a>
- * based on <a href="http://en.wikipedia.org/wiki/Gamma_distribution">Gamma distribution</a>
+ * based on <a href="http://en.wikipedia.org/wiki/Gamma_distribution">Gamma distribution</a>:
+ * for alphas a1, ..., ak, draws yi from Gamma(ai, 1) and returns yi divided by the sum.
+ * <br/>
+ * The draws are kept as logarithms until they are normalized. With small alphas (virtual counts near zero)
+ * all of yi can be smaller than the smallest double, although nearly all the weight belongs to one state.
  * @author Shou Matsumoto
  * @see org.apache.commons.math3.distribution.GammaDistribution
- * @see cc.mallet.types.Dirichlet
  */
 public class DirichletSampler {
 
+	/** Used by {@link #sample()}. One for all samplers, because a generator is large and slow to seed. */
+	private static final RandomGenerator SHARED = new SynchronizedRandomGenerator(new Well19937c());
+
 	private double[] alphas;
-	
-	private Dirichlet dirichlet = null;
 
 	/**
-	 * Delegates to {@link #DirichletSampler(double[], boolean)}
-	 * with false as its second argument.
+	 * @param alphas : the alpha parameters of the Dirichlet distribution. None may be negative.
+	 * A zero alpha stands for a state with probability zero; if all are zero, the states are equally likely.
 	 */
 	public DirichletSampler(double[] alphas) {
-		this(alphas, false);
-	}
-	/**
-	 * Instantiates a sampler of Dirichlet distribution
-	 * with its alpha parameters.
-	 * @param alphas : the alpha parameters of dirichlet distribution
-	 * @param isToUseGamma : if false, {@link #sample()} will
-	 *  use {@link Dirichlet} for sampling. If true,
-	 *  then {@link org.apache.commons.math3.distribution.GammaDistribution}
-	 *  will be used instead.
-	 *  @see #setDirichlet(Dirichlet)
-	 */
-	public DirichletSampler(double[] alphas, boolean isToUseGamma) {
-		this.alphas = alphas;
-		if (!isToUseGamma) {
-			dirichlet = new Dirichlet(alphas);
-		}
-	}
-	
-//	/**
-//	 * Default constructor initializing fields
-//	 */
-//	public DirichletSampler(double[] alphas, Dirichlet dirichlet) {
-//		this(alphas, false);
-//		this.setDirichlet(dirichlet);
-//	}
-	
-	/**
-	 * @return sample of Dirichlet distribution based on 
-	 * {@link #getAlphas()}.
-	 * For {@link #getAlphas()} of size K,
-	 * we sample K samples y1,...,yk from Gamma(alphas[i], 1)
-	 * and then normalize them in order to obtain a
-	 * sample of Dirichlet distribution with size K.
-	 */
-	public double[] sample() {
-		
-		// use mallet if specified
-		if (this.dirichlet != null) {
-			return this.dirichlet.nextDistribution();
-		}
-		
-		// use apache commons gamma dist to simulate dirichlet
-		
-		// extract the dirichlet parameters
-		double[] alphas = getAlphas();
-		
-		// initial assertions
-//		if (alphas == null) {
-//			throw new NullPointerException("Alpha parameters must be specified.");
-//		}
-//		if (alphas.length <= 0) {
-//			throw new IllegalArgumentException("Alpha parameters must be specified.");
-//		}
-		
-		// sample from gamma distributions
-		double[] gammaSamples = new double[alphas.length];
-		double sum = 0;	// for normalization
-		for (int i = 0; i < alphas.length; i++) {
-			// Note: GammaDistribution will throw exception if alphas[i] <= 0, 
-			double sample = new GammaDistribution(alphas[i], 1).sample();
-			gammaSamples[i] = sample;
-			sum += sample;
-		}
-		
-		if (sum == 0) {
-			// all gamma samples were zero. 
-			// Consider this special case as uniform distribution
-			Arrays.fill(gammaSamples, 1d/((double)gammaSamples.length));
-		} else {
-			// normalize gamma samples
-			for (int i = 0; i < gammaSamples.length; i++) {
-				gammaSamples[i] /= sum;
-			}
-		}
-		
-		return gammaSamples;
+		setAlphas(alphas);
 	}
 
 	/**
-	 * @return the alpha parameteres of Dirichlet distribution
+	 * @return {@link #sample(RandomGenerator)} with a generator seeded from the clock.
+	 */
+	public double[] sample() {
+		return sample(SHARED);
+	}
+
+	/**
+	 * @param random : generator to draw from. A generator with the same seed gives the same samples.
+	 * @return a sample of the Dirichlet distribution of {@link #getAlphas()}: one probability for each alpha.
+	 */
+	public double[] sample(RandomGenerator random) {
+		double[] ret = new double[alphas.length];
+		double max = Double.NEGATIVE_INFINITY;
+		for (int i = 0; i < alphas.length; i++) {
+			ret[i] = logGamma(random, alphas[i]);
+			max = Math.max(max, ret[i]);
+		}
+		if (max == Double.NEGATIVE_INFINITY) {
+			// the alphas are zero, or so small that not even a logarithm can hold the draws
+			return oneState(random);
+		}
+		double sum = 0;
+		for (int i = 0; i < ret.length; i++) {
+			ret[i] = Math.exp(ret[i] - max);
+			sum += ret[i];
+		}
+		for (int i = 0; i < ret.length; i++) {
+			ret[i] /= sum;
+		}
+		return ret;
+	}
+
+	/** @return the logarithm of a draw from Gamma(alpha, 1). */
+	private static double logGamma(RandomGenerator random, double alpha) {
+		if (alpha == 0) {
+			return Double.NEGATIVE_INFINITY;
+		}
+		if (alpha >= 1) {
+			return Math.log(new GammaDistribution(random, alpha, 1).sample());
+		}
+		// Gamma(a) has the distribution of Gamma(a + 1) * U^(1/a), with U uniform in (0, 1]
+		return Math.log(new GammaDistribution(random, alpha + 1, 1).sample()) + Math.log(1 - random.nextDouble()) / alpha;
+	}
+
+	/**
+	 * The limit of the distribution when all alphas go to zero: one state takes all the probability,
+	 * chosen in proportion to the alphas. If all alphas are zero, the states are equally likely.
+	 */
+	private double[] oneState(RandomGenerator random) {
+		double[] ret = new double[alphas.length];
+		double total = 0;
+		for (double alpha : alphas) {
+			total += alpha;
+		}
+		if (total == 0) {
+			java.util.Arrays.fill(ret, 1d / ret.length);
+			return ret;
+		}
+		double point = random.nextDouble() * total;
+		int chosen = 0;
+		while (chosen < alphas.length - 1 && point >= alphas[chosen]) {
+			point -= alphas[chosen++];
+		}
+		ret[chosen] = 1;
+		return ret;
+	}
+
+	/**
+	 * @return the alpha parameters of the Dirichlet distribution
 	 */
 	public double[] getAlphas() {
 		return alphas;
 	}
 
 	/**
-	 * @param alphas :
-	 * the alpha parameteres of Dirichlet distribution
+	 * @param alphas : the alpha parameters of the Dirichlet distribution. None may be negative.
 	 */
 	public void setAlphas(double[] alphas) {
-		this.alphas = alphas;
-		if (dirichlet != null) {
-			// substitute with dirichlet with new alpha parameters
-			dirichlet = new Dirichlet(alphas);
+		for (double alpha : alphas) {
+			if (!(alpha >= 0) || Double.isInfinite(alpha)) {
+				throw new IllegalArgumentException("Not an alpha of a Dirichlet distribution: " + alpha);
+			}
 		}
-	}
-
-
-	/**
-	 * @return 
-	 * the dirichlet instance to use in {@link #sample()}.
-	 * if non null, then {@link #sample()}
-	 * will use this instance for sampling
-	 *  Dirichlet distribution.
-	 * If null, then it will use {@link org.apache.commons.math3.distribution.GammaDistribution}
-	 * instead.
-	 * @see #setAlphas(double[])
-	 */
-	public Dirichlet getDirichlet() {
-		return dirichlet;
-	}
-
-	/**
-	 * @param dirichlet : 
-	 * the dirichlet instance to use in {@link #sample()}.
-	 * if non null, then {@link #sample()}
-	 * will use this instance for sampling
-	 *  Dirichlet distribution.
-	 * If null, then it will use {@link org.apache.commons.math3.distribution.GammaDistribution}
-	 * instead.
-	 * @see #setAlphas(double[])
-	 */
-	public void setDirichlet(Dirichlet dirichlet) {
-		this.dirichlet = dirichlet;
+		this.alphas = alphas;
 	}
 
 }

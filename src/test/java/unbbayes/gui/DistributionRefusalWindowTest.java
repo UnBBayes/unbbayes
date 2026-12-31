@@ -46,6 +46,10 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 /** The window refuses a network with a distribution for any algorithm but the junction tree, and changes nothing (#3847). */
 public class DistributionRefusalWindowTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private static final String FIRST = "\"Plug-in's own\" can't calculate this network, because the table of";
 
 	private Locale before;

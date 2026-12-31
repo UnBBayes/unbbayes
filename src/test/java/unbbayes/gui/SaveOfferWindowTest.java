@@ -46,6 +46,10 @@ import unbbayes.util.extension.UnBBayesModule;
  */
 public class SaveOfferWindowTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
 
@@ -179,16 +183,16 @@ public class SaveOfferWindowTest {
 		assertEquals(Arrays.asList("refused", "window: keeping"), dialogs);
 	}
 
-	/** The model's second file is asked about too. */
+	/** The model's second file is asked about too, once: by the question about what would be lost. */
 	@Test
 	public void aFileWrittenBesideTheReadOneIsAskedAbout() throws Exception {
 		window.question = "Parts are missing";
 		File beside = folder.newFile("model.extra");
-		answers.addAll(Arrays.asList(beside, 0 /* Replace, asked by the file window */, 2 /* Cancel */));
+		answers.addAll(Arrays.asList(beside, 2 /* Cancel */));
 
 		assertEquals("", save(true));
 
-		assertEquals("Parts are missing", dialogs.get(dialogs.size() - 1));
+		assertEquals(Arrays.asList("window: plain", "Parts are missing"), dialogs);
 		assertEquals("", text(beside));
 	}
 

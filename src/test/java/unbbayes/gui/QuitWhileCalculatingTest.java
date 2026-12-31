@@ -61,6 +61,10 @@ import unbbayes.util.extension.UnBBayesModule;
  */
 public class QuitWhileCalculatingTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private static final ResourceBundle TEXT = ResourceController.newInstance().getBundle(GuiResources.class.getName());
 
 	@Rule

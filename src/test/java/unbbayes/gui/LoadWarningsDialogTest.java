@@ -37,6 +37,10 @@ import unbbayes.util.extension.builder.NetworkWindowBuilder;
  */
 public class LoadWarningsDialogTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	/**
 	 * Opening the main window sets {@link UnBBayesFrame#getIUnBBayes()}; put it back
 	 * and dispose any window left open (issue #123).

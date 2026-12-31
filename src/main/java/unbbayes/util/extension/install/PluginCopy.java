@@ -231,7 +231,8 @@ public final class PluginCopy {
 				PluginNeed need = from == null ? PluginNeed.ANY
 						: PluginNeed.from(from, each.getMatchingRule() != MatchingRule.GREATER_OR_EQUAL);
 				if (each.getPluginId().equals(CORE)) {
-					own = from == null ? own : need;
+					// UnBBayes itself takes only the same major version, also from "greater-or-equal" (#5116), see PluginCopies
+					own = from == null || from.getMajor() == 0 ? own : PluginNeed.from(from, true);
 				} else if (!each.isOptional()) {
 					PluginNeed other = needs.get(each.getPluginId());
 					if (other == null || other.getFrom() == null || from != null && from.compareTo(other.getFrom()) > 0) {

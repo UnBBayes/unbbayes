@@ -192,7 +192,7 @@ public class ModelController {
 			for (MFrag mfrag : model.getDomainMFragList()) {
 				for (IResidentNode residentNode : mfrag.getResidentNodeList()) {
 					if (record && residentNode instanceof ResidentNode) {
-						((ResidentNode) residentNode).getRandomVariableFindingList().forEach(RemovedObservations.of(model)::record);
+						((ResidentNode) residentNode).getRandomVariableFindingList().forEach(RemovedObservations.of(model)::clear);
 					}
 					residentNode.cleanRandomVariableFindingList();
 				}
@@ -202,6 +202,9 @@ public class ModelController {
 					model.getObjectEntityContainer().getListEntityInstances())) {
 				model.getObjectEntityContainer().removeEntityInstance(instance);
 				model.getNamesUsed().remove(instance.getName());
+				if (record) {
+					RemovedObservations.of(model).clear(instance);
+				}
 				Debug.println(getClass(), "Removed entity instance: " + instance);
 			}
 			clearKnowledgeBase();
@@ -220,6 +223,7 @@ public class ModelController {
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			takeOutRemovedFindings();
 			resetKnowledgeBase();
+			getKnowledgeBase().takeBackCleared(model);
 			getKnowledgeBase().saveFindings(model, file);
 		}
 	}
@@ -242,6 +246,7 @@ public class ModelController {
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			leftOut.clear();
 			notRead.clear();
+			getKnowledgeBase().takeBackClearedToLoad(model, file);
 			FindingsLoad reading = readingOf(file); // before the load: it resets the knowledge base
 			resetKnowledgeBase();
 
@@ -1212,6 +1217,7 @@ public class ModelController {
 	private void addInstance(ObjectEntityInstance instance) throws EntityInstanceAlreadyExistsException {
 		model.getObjectEntityContainer().addEntityInstance(instance);
 		model.getNamesUsed().add(instance.getName());
+		RemovedObservations.of(model).recordNew(instance); // not the one that was deleted under this name (#5107)
 	}
 
 	/**
