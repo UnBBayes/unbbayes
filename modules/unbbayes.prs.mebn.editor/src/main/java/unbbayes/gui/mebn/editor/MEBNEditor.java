@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.controller.mebn.KeptElements;
 import unbbayes.prs.mebn.NodeNumber;
 import java.io.File;
 import java.io.IOException;
@@ -1010,7 +1011,7 @@ public class MEBNEditor extends JPanel {
 				int observations = observationsOf(mfrag.getNodes());
 				controller.deleteMFrag(mfrag);
 				canvas.quietly(canvas::resetGraph);
-				sayDeleted(words.get("deleted", mfrag.getName()), observations);
+				status.setText(withObservations(words.get("deleted", mfrag.getName()), observations));
 			} else {
 				Node node = (Node) element;
 				String question = deletionQuestion(words.get("deleteNodeQuestion", Part.label(node, words)),
@@ -1019,15 +1020,11 @@ public class MEBNEditor extends JPanel {
 					return;
 				}
 				String name = Part.label(node, words);
-				int observations = observationsOf(Collections.singleton(node));
+				String said = withObservations(words.get("deleted", name), observationsOf(Collections.singleton(node)));
 				canvas.quietly(() -> {
 					MEBNEditor.this.open(node);
-					controller.deleteSelected(node);
-					canvas.update();
-					canvas.setShapeStateAll(UShape.STATE_NONE, null);
-					controller.unselectAll();
+					remove(Collections.singletonList(node), words.get("stepDeletion", name), said);
 				});
-				sayDeleted(words.get("deleted", name), observations);
 			}
 		}
 
@@ -2895,7 +2892,17 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** Adds a node, which is one step of <i>Undo</i>. */
 	private Node insert(Part kind, double x, double y) throws MFragDoesNotExistException {
+		boolean forGood = controller.isEditedForGood();
+		Node added = create(kind, x, y);
+		String name = kind == Part.INPUT ? words.get("stepNewInput")
+				: kind == Part.CONTEXT ? words.get("stepNewContext") : words.get("stepNewNode", Part.label(added, words));
+		addedStep(Collections.singletonList(added), name, addedText(kind, added), forGood);
+		return added;
+	}
+
+	private Node create(Part kind, double x, double y) throws MFragDoesNotExistException {
 		switch (kind) {
 		case RESIDENT:
 			return controller.insertResidentNode(x, y);
@@ -2912,9 +2919,87 @@ public class MEBNEditor extends JPanel {
 
 	/** Only a resident node and a variable have a name yet; the others are named by what they say. */
 	private void sayAdded(Part kind, Node added) {
-		status.setText(words.get("nodeAdded",
+		canvas.offerUndo(addedText(kind, added));
+	}
+
+	private String addedText(Part kind, Node added) {
+		return words.get("nodeAdded",
 				kind == Part.RESIDENT || kind == Part.VARIABLE ? Part.label(added, words) : words.get(kind.key),
-				controller.getCurrentMFrag().getName()));
+				controller.getCurrentMFrag().getName());
+	}
+
+	/** Makes a step of what was just added to the current MFrag. */
+	private void addedStep(List<?> elements, String name, String said, boolean forGood) {
+		MFrag mfrag = controller.getCurrentMFrag();
+		KeptElements kept = KeptElements.added(controller.getModel(), elements);
+		if (kept.isRestorable()) {
+			controller.keepSteps(forGood);
+			elementStep(mfrag, elements, name, said, kept::delete, kept::restore);
+		}
+	}
+
+	/**
+	 * Takes nodes and arcs out of the current MFrag: a step of <i>Undo</i>, but for those that hold a plug-in's node.
+	 *
+	 * @return whether it is a step, and the status line offers to take it back
+	 */
+	private boolean remove(List<?> elements, String name, String said) {
+		MFrag mfrag = controller.getCurrentMFrag();
+		if (dock.hasTyped() && elements.stream().anyMatch(one -> one == dock.getTable().getNode())) {
+			dock.getTable().keep(); // so that Undo has what was typed
+		}
+		KeptElements kept = KeptElements.keep(controller.getModel(), elements);
+		boolean step = kept.isRestorable();
+		if (step) {
+			boolean forGood = controller.isEditedForGood();
+			controller.editElsewhere(kept::delete);
+			controller.keepSteps(forGood);
+		} else {
+			elements.forEach(controller::deleteSelected);
+		}
+		canvas.update();
+		canvas.setShapeStateAll(UShape.STATE_NONE, null);
+		controller.unselectAll();
+		if (step) {
+			elementStep(mfrag, elements, name, said, kept::restore, kept::delete);
+			canvas.offerUndo(said);
+		} else {
+			status.setText(said);
+		}
+		return step;
+	}
+
+	/** A step that puts nodes and arcs back, or takes them out: it opens their MFrag and selects the nodes that are there. */
+	void elementStep(MFrag mfrag, List<?> elements, String name, String said, Runnable back, Runnable forth) {
+		canvas.addStep(new ChangeStep(name, said, mfrag, () -> redrawn(mfrag, back), () -> redrawn(mfrag, forth), (step, undone) -> {
+			restored(step, undone);
+			List<Node> there = mfrag.getNodes().stream().filter(node -> elements.stream().anyMatch(one -> one == node))
+					.collect(Collectors.toList());
+			canvas.quietly(() -> {
+				canvas.resetGraph();
+				if (!there.isEmpty()) {
+					selectOnCanvas(there);
+				}
+			});
+		}));
+		controller.editedByStep();
+	}
+
+	private void redrawn(MFrag mfrag, Runnable change) {
+		canvas.quietly(() -> {
+			open(mfrag); // an arc is taken from the current MFrag
+			controller.unselectAll();
+		});
+		try {
+			controller.editElsewhere(change);
+		} catch (RuntimeException e) {
+			// the model is half changed: no other step can be trusted with it
+			SwingUtilities.invokeLater(() -> {
+				canvas.forgetSteps();
+				status.setText(words.get("undoFailed"));
+			});
+			context.failed(e);
+		}
 	}
 
 	private void backToSelectWithEsc() {
@@ -2960,19 +3045,23 @@ public class MEBNEditor extends JPanel {
 			status.setText(problem);
 			return;
 		}
+		boolean forGood = controller.isEditedForGood();
+		Edge arc = new Edge(from, to);
 		try {
-			controller.insertEdge(new Edge(from, to));
+			controller.insertEdge(arc);
 		} catch (Exception e) {
 			context.failed(e);
 			return;
 		}
 		canvas.update();
+		String said = words.get("arcAdded", Part.label(from, words), Part.label(to, words));
+		addedStep(Collections.singletonList(arc), words.get("stepArc", Part.label(from, words), Part.label(to, words)), said, forGood);
 		selectOnCanvas(to); // the arc changes the child: its table has another parent
-		status.setText(words.get("arcAdded", Part.label(from, words), Part.label(to, words)));
+		canvas.offerUndo(said);
 	}
 
 	/** @param cut whether the nodes go to the clipboard, which keeps their tables */
-	private boolean deleteFromCanvas(List<UShape> shapes, boolean cut) {
+	private boolean deleteFromCanvas(List<UShape> shapes, boolean cut, String cutName, String cutSaid) {
 		if (context.isEditingPaused()) {
 			status.setText(words.get("editingPaused"));
 			return false;
@@ -2999,14 +3088,15 @@ public class MEBNEditor extends JPanel {
 		if (question != null && !confirmed(question)) {
 			return false;
 		}
-		int observations = observationsOf(elements);
-		for (Object element : elements) {
-			controller.deleteSelected(element);
-		}
-		canvas.update();
-		canvas.setShapeStateAll(UShape.STATE_NONE, null);
-		controller.unselectAll();
-		sayDeleted(elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size()), observations);
+		String step = cut ? cutName
+				: elements.size() > 1 ? words.get("stepDeletionMany", elements.size())
+						: elements.get(0) instanceof Edge ? words.get("stepDeletionArc",
+								Part.label(((Edge) elements.get(0)).getOriginNode(), words),
+								Part.label(((Edge) elements.get(0)).getDestinationNode(), words))
+								: words.get("stepDeletion", name);
+		String said = cut ? cutSaid
+				: elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size());
+		remove(elements, step, withObservations(said, observationsOf(elements)));
 		return true;
 	}
 
@@ -3020,7 +3110,9 @@ public class MEBNEditor extends JPanel {
 		if (lost == null) {
 			return formulas;
 		}
-		return opening + "\n" + lost + "\n" + words.get("cantUndo") + (formulas == null ? "" : "\n\n" + formulas);
+		boolean step = KeptElements.keep(controller.getModel(), elements).isRestorable();
+		return opening + "\n" + lost + "\n" + words.get(step ? "undoBringsBack" : "cantUndo")
+				+ (formulas == null ? "" : "\n\n" + formulas);
 	}
 
 	/**
@@ -3085,9 +3177,9 @@ public class MEBNEditor extends JPanel {
 		return found;
 	}
 
-	/** Says what was deleted or cut, and how many observations went with it: a paste doesn't bring them back. */
-	private void sayDeleted(String text, int observations) {
-		status.setText(observations == 0 ? text : text + " " + words.count("observationsGone", observations));
+	/** Says how many observations went with what was deleted or cut: a paste doesn't bring them back. */
+	private String withObservations(String text, int observations) {
+		return observations == 0 ? text : text + " " + words.count("observationsGone", observations);
 	}
 
 	/**
@@ -3124,14 +3216,16 @@ public class MEBNEditor extends JPanel {
 		}
 		String name = Part.label(nodes.get(0), words);
 		NodeClipboard copied = new NodeClipboard(controller.getCurrentMFrag(), nodes, canvas::centreOf);
-		int observations = cut ? observationsOf(nodes) : 0;
-		if (cut && !deleteFromCanvas(shapes, true)) {
+		String said = nodes.size() == 1 ? words.get(cut ? "cut" : "copied", name)
+				: words.get(cut ? "cutMany" : "copiedMany", nodes.size());
+		String step = nodes.size() == 1 ? words.get("stepCut", name) : words.get("stepCutMany", nodes.size());
+		if (cut && !deleteFromCanvas(shapes, true, step, said)) {
 			return; // the user said no: the clipboard keeps what it had
 		}
 		InternalClipboard.getInstance().putToClipboard(copied);
-		String said = nodes.size() == 1 ? words.get(cut ? "cut" : "copied", name)
-				: words.get(cut ? "cutMany" : "copiedMany", nodes.size());
-		sayDeleted(plugins == null ? said : said + " " + words.get("cantCopy", plugins), observations);
+		if (!cut) {
+			status.setText(plugins == null ? said : said + " " + words.get("cantCopy", plugins));
+		}
 	}
 
 	/** Pastes at the pointer, or a little beside the originals when it isn't over the canvas; then each node finds a free place. */
@@ -4688,7 +4782,7 @@ public class MEBNEditor extends JPanel {
 		/** Deletes the selected nodes and arcs: the <i>Delete</i> key and the tool come here. */
 		@Override
 		public void DeleteSelectedShape() {
-			deleteFromCanvas(new ArrayList<UShape>(getSelectedShapes()), false);
+			deleteFromCanvas(new ArrayList<UShape>(getSelectedShapes()), false, null, null);
 		}
 
 		/** Does something with the canvas and leaves the focus where it is, so that the arrows go on moving through the tree. */

@@ -288,7 +288,7 @@ public class EditorUnsavedChangesTest {
 			MEBNEditor editor = window.getEditor();
 			editor.getPartHost().setColour(Collections.singletonList(danger(editor.getModel())), Color.PINK);
 			new UbfIO().saveMebn(file, editor.getModel());
-			editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag());
+			editor.getController().insertDomainMFrag();
 			return null;
 		});
 		on(() -> {

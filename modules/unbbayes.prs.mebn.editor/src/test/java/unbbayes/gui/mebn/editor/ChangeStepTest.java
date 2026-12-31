@@ -34,6 +34,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.draw.UShape;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.gui.util.Shortcuts;
@@ -99,7 +100,9 @@ public class ChangeStepTest {
 	private String content() throws Exception {
 		File file = new File(folder.getRoot(), "same.ubf");
 		new UbfIO().saveMebn(file, model);
-		StringBuilder all = new StringBuilder(String.join("\n", Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)));
+		// a new node counts up the next name, which Undo leaves: no name is given twice
+		StringBuilder all = new StringBuilder(String.join("\n", Files.readAllLines(file.toPath(), StandardCharsets.UTF_8))
+				.replaceAll("(?m)^(Next\\w+)=\\d+", "$1="));
 		all.append('\n').append(NodeStepTest.facts(new File(folder.getRoot(), "same.owl")));
 		all.append('\n').append(model.getName()).append(model.getDescription());
 		// the named states and the names in use, which a new state adds to
@@ -193,6 +196,10 @@ public class ChangeStepTest {
 		oneStep(() -> rename(variable, variable.getName() + "x"));
 		oneStep(() -> rename(mfrag, mfrag.getName() + "X"));
 		oneStep(() -> rename(model, model.getName() + "X"));
+		oneStep(() -> editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag()));
+		ResidentNode deleted = mostUsed(editor.getController().residents()); // the one with the most to bring back
+		editor.setConfirm(question -> true);
+		oneStep(() -> editor.getModelTree().getCommands().delete(deleted));
 
 		String end = content();
 		while (editor.getCanvas().canUndo()) {
@@ -258,6 +265,56 @@ public class ChangeStepTest {
 		assertEquals(1, removed.get().size());
 		on(() -> editor.getCanvas().undo());
 		assertTrue(removed.get().isEmpty());
+	}
+
+	/** A node goes and comes back with its observations, which count as removed only while it has none of them. */
+	@Test
+	public void deletingAndCuttingAreSteps() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		ResidentNode node = model.getDomainResidentNode("StarshipClass");
+		List<ObjectEntityInstance> about = entitiesFor(node);
+		on(() -> assertNull(editor.getEvidenceCommands().add(node, about, node.getPossibleValueList().get(0))));
+		List<RandomVariableFinding> observed = new ArrayList<>(node.getRandomVariableFindingList());
+		editor.setConfirm(question -> true);
+		String before = content();
+
+		on(() -> editor.getModelTree().getCommands().delete(node));
+		assertFalse(node.getMFrag().getResidentNodeList().contains(node));
+		for (int turn = 0; turn < 2; turn++) {
+			on(() -> editor.getCanvas().undo());
+			assertEquals(before, content());
+			assertEquals(observed, node.getRandomVariableFindingList());
+			assertTrue(RemovedObservations.of(model).get().isEmpty());
+			assertTrue(editor.getController().getSelectedNodes().contains(node));
+			on(() -> editor.getCanvas().redo());
+			assertFalse(node.getMFrag().getResidentNodeList().contains(node));
+		}
+
+		on(() -> editor.getCanvas().undo());
+		on(() -> {
+			editor.getCanvas().setShapeStateAll(UShape.STATE_NONE, null);
+			editor.getCanvas().getNodeUShape(node).setState(UShape.STATE_SELECTED, null);
+			editor.getCanvas().cutSelection();
+		});
+		assertTrue(said(), said().startsWith("Cut: "));
+		on(() -> editor.getCanvas().undo());
+		assertEquals(before, content());
+	}
+
+	/** A step that fails half way leaves a model that no other step fits. */
+	@Test
+	public void aStepThatFailsEmptiesTheList() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		on(() -> editor.setWarn(warning -> { }));
+		on(() -> editor.elementStep(mfrag, Collections.emptyList(), "step", "said", () -> {
+			throw new IllegalStateException("half way");
+		}, () -> { }));
+		on(() -> editor.getCanvas().undo());
+		on(() -> {
+		});
+		assertFalse(editor.getCanvas().canUndo() || editor.getCanvas().canRedo());
+		assertTrue(said(), said().startsWith("The change couldn't be taken back"));
 	}
 
 	/** A node with states, one with named states where there is one. */
