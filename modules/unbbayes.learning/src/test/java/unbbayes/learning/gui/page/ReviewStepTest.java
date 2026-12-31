@@ -2,6 +2,7 @@ package unbbayes.learning.gui.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -11,6 +12,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -20,8 +22,11 @@ import javax.swing.JTextArea;
 import org.junit.Test;
 
 import unbbayes.draw.UShapeLine;
+import unbbayes.learning.StructureConstraints;
+import unbbayes.learning.api.LearnedArc;
 import unbbayes.learning.api.LearningData;
 import unbbayes.learning.api.LearningRequest;
+import unbbayes.learning.api.LearningRun;
 
 /** The learned arcs are drawn with their shares, and a selected arc says how often it came back (#1096). */
 public class ReviewStepTest {
@@ -101,6 +106,29 @@ public class ReviewStepTest {
 		component.printAll(g);
 		g.dispose();
 		ImageIO.write(image, "png", new File(folder, "review-first.png"));
+	}
+
+	@Test
+	public void theLegendSaysHowManyResamplesFailed() {
+		assertEquals("Share of resamples: connected in 73% of 200 resamples", ReviewStep.legend(WORDS, 0.73, 200, 0));
+		assertEquals("Share of resamples: connected in 73% of 197 resamples; 3 failed",
+				ReviewStep.legend(WORDS, 0.73, 197, 3));
+	}
+
+	@Test
+	public void theLegendNeverQuotesARequiredArc() throws Exception {
+		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
+		List<String> names = LearningRequest.of(data).build().getVariables();
+		StructureConstraints facts = new StructureConstraints().require(names.get(1), names.get(0));
+		List<LearnedArc> arcs = new LearningRun(LearningRequest.of(data).knowledge(facts).resamples(20).build()).learn().getArcs();
+		for (int selected = 0; selected < arcs.size(); selected++) {
+			LearnedArc quoted = ReviewStep.quoted(arcs, selected);
+			assertTrue(quoted != null && !quoted.isRequired());
+			if (!arcs.get(selected).isRequired()) {
+				assertSame(arcs.get(selected), quoted);
+			}
+		}
+		assertTrue(arcs.stream().anyMatch(LearnedArc::isRequired));
 	}
 
 	@Test

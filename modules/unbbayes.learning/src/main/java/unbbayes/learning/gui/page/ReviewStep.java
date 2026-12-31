@@ -176,7 +176,27 @@ public class ReviewStep implements LearningStep {
 		return arc.getStrength().isPresent() ? share(arc.getStrength().getAsDouble()) : "";
 	}
 
-	/** The share on the selected arc, or on the first one, in words. */
+	/** @return the selected arc if it shows a share, else the first one that does, or null */
+	static LearnedArc quoted(List<LearnedArc> arcs, int selected) {
+		List<LearnedArc> first = new ArrayList<LearnedArc>(arcs);
+		if (selected >= 0) {
+			first.add(0, arcs.get(selected));
+		}
+		for (LearnedArc arc : first) {
+			if (!arc.isRequired() && arc.getStrength().isPresent()) {
+				return arc;
+			}
+		}
+		return null;
+	}
+
+	/** The share of resamples in words, with how many of them failed. */
+	static String legend(ResourceBundle words, double share, int used, int failed) {
+		return MessageFormat.format(words.getString(failed > 0 ? "reviewLegendFailed" : "reviewLegend"), share(share),
+				used, failed);
+	}
+
+	/** The share on the selected arc, or on another that shows one, in words. */
 	private String legendOf(LearningResult result) {
 		if (result == null || result.getArcs().isEmpty()) {
 			return "";
@@ -184,9 +204,9 @@ public class ReviewStep implements LearningStep {
 		if (result.getNoShares().isPresent()) {
 			return words.getString("reviewNoShares." + result.getNoShares().get().name());
 		}
-		LearnedArc arc = result.getArcs().get(Math.max(picture.selected, 0));
-		return arc.getStrength().isPresent() ? MessageFormat.format(words.getString("reviewLegend"),
-				share(arc.getStrength().getAsDouble()), result.getResamplesUsed()) : "";
+		LearnedArc arc = quoted(result.getArcs(), picture.selected);
+		return arc == null ? "" : legend(words, arc.getStrength().getAsDouble(), result.getResamplesUsed(),
+				result.getResamplesFailed());
 	}
 
 	/** A short dashed line, as on the canvas. */

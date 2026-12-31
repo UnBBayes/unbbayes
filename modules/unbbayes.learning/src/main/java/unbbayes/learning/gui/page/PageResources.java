@@ -262,6 +262,7 @@ public class PageResources extends ListResourceBundle {
 				{ "reviewLine", "The arcs it found" },
 				{ "reviewRequired", "You required this arc." },
 				{ "reviewLegend", "Share of resamples: connected in {0} of {1} resamples" },
+				{ "reviewLegendFailed", "Share of resamples: connected in {0} of {1} resamples; {2} failed" },
 				{ "reviewDashedLegend", "the data can't tell the direction" },
 				{ "reviewTwo", "{0} and {1}" },
 				{ "reviewDashed", "Dashed: the data can't tell the direction." },

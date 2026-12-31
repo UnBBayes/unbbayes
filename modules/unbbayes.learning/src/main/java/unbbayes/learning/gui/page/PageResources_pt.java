@@ -262,6 +262,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "reviewLine", "Os arcos encontrados" },
 				{ "reviewRequired", "Voc\u00EA exigiu este arco." },
 				{ "reviewLegend", "Parcela das reamostras: ligados em {0} de {1} reamostras" },
+				{ "reviewLegendFailed", "Parcela das reamostras: ligados em {0} de {1} reamostras; falhas: {2}" },
 				{ "reviewDashedLegend", "os dados n\u00E3o dizem a dire\u00E7\u00E3o" },
 				{ "reviewTwo", "{0} e {1}" },
 				{ "reviewDashed", "Tracejado: os dados n\u00E3o permitem saber a dire\u00E7\u00E3o." },
