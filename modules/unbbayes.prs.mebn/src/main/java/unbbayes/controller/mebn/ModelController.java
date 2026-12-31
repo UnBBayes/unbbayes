@@ -1,5 +1,7 @@
 package unbbayes.controller.mebn;
 
+import java.util.IdentityHashMap;
+import java.util.Collection;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -1138,7 +1140,10 @@ public class ModelController {
 	/** Removes an entity with the ones below it, and frees their names. */
 	public void removeObjectEntity(ObjectEntity entity) throws Exception {
 		List<ObjectEntity> removed = model.getObjectEntityContainer().getDescendantsAndSelf(entity);
+		List<ObjectEntityInstance> instances = new ArrayList<ObjectEntityInstance>();
+		removed.forEach(one -> instances.addAll(one.getInstanceList()));
 		model.getObjectEntityContainer().removeEntity(entity); // its type goes with it
+		removeFindingsAbout(instances);
 		for (ObjectEntity one : removed) {
 			model.getNamesUsed().remove(one.getName());
 		}
@@ -1233,12 +1238,26 @@ public class ModelController {
 		model.getNamesUsed().add(name);
 	}
 
+	/** Removes the observations that name one of the instances: they would name something that isn't there (#5107). */
+	private void removeFindingsAbout(Collection<ObjectEntityInstance> gone) {
+		Set<Object> names = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		names.addAll(gone);
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			for (RandomVariableFinding finding : new ArrayList<RandomVariableFinding>(node.getRandomVariableFindingList())) {
+				if (names.contains(finding.getState()) || Arrays.stream(finding.getArguments()).anyMatch(names::contains)) {
+					removeFinding(finding);
+				}
+			}
+		}
+	}
+
 	/**
-	 * Removes an instance, and frees its name.
+	 * Removes an instance and the observations that name it, and frees its name.
 	 *
 	 * @see #removeOrderableEntityInstance(ObjectEntityInstanceOrdereable)
 	 */
 	public void removeEntityInstance(ObjectEntityInstance instance) {
+		removeFindingsAbout(Collections.singletonList(instance));
 		RemovedObservations.of(model).record(instance); // a Clear doesn't come here, so it deletes nothing from an ontology
 		model.getObjectEntityContainer().removeEntityInstance(instance);
 		model.getNamesUsed().remove(instance.getName());

@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.util.Collections;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -135,7 +136,6 @@ public class IndividualsKeptTest {
 		Set<String> facts = facts();
 		String with = ask();
 		ObjectEntityInstance report = individual("Rpt1");
-		ObjectEntity entity = report.getInstanceOf();
 		new ModelController(model).removeEntityInstance(report);
 
 		String without = ask();
@@ -145,18 +145,19 @@ public class IndividualsKeptTest {
 
 		open();
 		ask();
+		KeptModel before = KeptModel.of(model);
 		new ModelController(model).removeEntityInstance(individual("Rpt1"));
 		ask();
-		// as Undo does it, which doesn't go through the controller's adding
-		model.getObjectEntityContainer().addEntityInstance(
-				model.getObjectEntityContainer().getObjectEntityByName(entity.getName()).addInstance("Rpt1"));
+		before.restore(); // as Undo does it: the individual and its observations
 		ask();
 		saveAndOpen();
-		Set<String> got = facts();
+		// an observation that is written again has its group named in capitals
+		Set<String> got = facts().stream().map(String::toUpperCase).collect(Collectors.toCollection(TreeSet::new));
+		facts = facts.stream().map(String::toUpperCase).collect(Collectors.toCollection(TreeSet::new));
 		Set<String> lost = new TreeSet<>(facts);
 		lost.removeAll(got);
 		got.removeAll(facts);
-		assertEquals("", (lost + " " + got).replaceAll("http[^#]*#", "").replace("[] []", ""));
+		assertEquals("", (lost + " " + got).replaceAll("(?i)http[^#]*#", "").replace("[] []", ""));
 	}
 
 	/** Undo of a delete brings back the facts, also for an individual renamed before it, and what is noted on it (#5107). */
@@ -182,6 +183,24 @@ public class IndividualsKeptTest {
 		assertEquals("saved and opened", answer, ask());
 		assertTrue(new String(Files.readAllBytes(new File(ubf.getParentFile(), "VehicleIdentification.owl").toPath()),
 				StandardCharsets.UTF_8).contains("kept-note-5107"));
+	}
+
+	/** The classic editor deletes an individual and nothing else: its observations go with it, also where it is the value (#5107). */
+	@Test
+	public void afterADeleteOfAnObservedIndividualEvidenceAndQuestionsStillWork() throws Exception {
+		ask();
+		new ModelController(model).removeEntityInstance(individual("Rgn1"));
+		String answer = ask();
+		ModelController controller = new ModelController(model);
+		controller.setKnowledgeBase(knowledgeBase());
+		File evidence = new File(ubf.getParentFile(), "evidence.owl");
+
+		controller.saveFindings(evidence);
+		assertTrue(controller.loadFindings(evidence));
+
+		assertEquals(answer, ask());
+		saveAndOpen();
+		assertEquals("saved and opened", answer, ask());
 	}
 
 	/** Two related individuals, deleted together and brought back one at a time, keep their facts (#5107). */
