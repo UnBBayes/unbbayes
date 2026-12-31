@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.function.BiFunction;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
@@ -134,7 +134,7 @@ public class LearnStep implements LearningStep {
 	/** What a run that ended well learned, and its network while no window has it. */
 	private LearningResult learned;
 	private ProbabilisticNetwork unopened;
-	private Consumer<ProbabilisticNetwork> opener = network -> { };
+	private BiConsumer<ProbabilisticNetwork, LearningRequest> opener = (network, request) -> { };
 	private final JButton toChoices = new JButton();
 	private Runnable whenLearned = () -> { };
 	/** Makes the view of a run; a test makes one that runs on its thread. */
@@ -307,8 +307,8 @@ public class LearnStep implements LearningStep {
 		}
 	}
 
-	/** Sets what <i>Open the network</i> does with a learned network. */
-	public void onOpen(Consumer<ProbabilisticNetwork> opener) {
+	/** Sets what <i>Open the network</i> does with a learned network and what it was learned from. */
+	public void onOpen(BiConsumer<ProbabilisticNetwork, LearningRequest> opener) {
 		this.opener = opener;
 	}
 
@@ -316,7 +316,14 @@ public class LearnStep implements LearningStep {
 	private void open() {
 		ProbabilisticNetwork network = unopened != null ? unopened : learned.createNetwork();
 		unopened = null;
-		opener.accept(network);
+		opener.accept(network, learned.getRequest());
+	}
+
+	/** <i>Learn again…</i>: the choices as they are, after a run that ended. */
+	public void learnAgain() {
+		if (view != null && !view.isRunning()) {
+			showChoices();
+		}
 	}
 
 	/** Learns from the choices as they are now. */

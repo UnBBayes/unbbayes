@@ -6,22 +6,29 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
+import javax.swing.event.InternalFrameListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import unbbayes.controller.FileHistoryController;
+import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.PageWindow;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.BaseIO;
 import unbbayes.learning.gui.page.DataStep;
 import unbbayes.learning.gui.page.LearnStep;
+import unbbayes.learning.gui.page.LearnedFrom;
 import unbbayes.learning.gui.page.LearningPage;
 import unbbayes.learning.gui.page.PageResources;
 import unbbayes.learning.gui.page.VariablesStep;
@@ -42,6 +49,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	private LearningPage page;
 	private String fileName;
+	/** Takes away the <i>Learn again…</i> of each open network that still has one. */
+	private final List<Runnable> links = new ArrayList<Runnable>();
 
 	LearningPageModule(String name) {
 		setName(name);
@@ -105,16 +114,54 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		VariablesStep variables = new VariablesStep(words, read::data, read::request);
 		LearnStep learn = new LearnStep(words, variables::request);
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
-		learn.whenLearned(() -> putClientProperty(PageWindow.READY,
-				MessageFormat.format(words.getString("readyElsewhere"), name)));
-		learn.onOpen(network -> {
+		learn.whenLearned(() -> {
+			endLinks(); // an earlier network's link would now lead to the choices of this one
+			putClientProperty(PageWindow.READY, MessageFormat.format(words.getString("readyElsewhere"), name));
+		});
+		endLinks();
+		learn.onOpen((network, request) -> {
 			try {
-				getUnbbayesFrame().openUnsaved(network, name, data.getAbsoluteFile().getParentFile());
+				NetworkWindow window = getUnbbayesFrame().openUnsaved(network, name,
+						data.getAbsoluteFile().getParentFile());
+				LearnedFrom from = new LearnedFrom(words, data.getName(), request, () -> learnAgain(learn));
+				window.setPanelSection(from);
+				List<Runnable> gone = new ArrayList<Runnable>(1);
+				InternalFrameListener closed = new InternalFrameAdapter() {
+					@Override
+					public void internalFrameClosed(InternalFrameEvent e) {
+						links.remove(gone.get(0)); // or the closed network would be kept
+					}
+				};
+				gone.add(() -> {
+					from.linkGone();
+					window.removeInternalFrameListener(closed); // or the network would keep this tab
+					window.setPanelSection(from);
+				});
+				links.add(gone.get(0));
+				window.addInternalFrameListener(closed);
 			} catch (Throwable t) {
 				showError(t);
 			}
 		});
 		page.start(words.getString("learnNetworkTitle"), Arrays.asList(read, variables, learn), data.getName());
+	}
+
+	/** Shows step 3 of the task in this tab, with its choices. */
+	private void learnAgain(LearnStep learn) {
+		try {
+			setIcon(false);
+			setSelected(true);
+		} catch (java.beans.PropertyVetoException e) {
+			// another window keeps the focus
+		}
+		moveToFront();
+		page.open(2);
+		learn.learnAgain();
+	}
+
+	private void endLinks() {
+		links.forEach(Runnable::run);
+		links.clear();
 	}
 
 	@Override
@@ -131,6 +178,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		if (page != null) {
 			page.close();
 		}
+		endLinks();
 		super.dispose();
 	}
 

@@ -91,7 +91,7 @@ public class LearnOnThePageTest {
 	@Test
 	public void openTheNetworkHandsOverANewNetworkEachTime() {
 		List<ProbabilisticNetwork> opened = new ArrayList<ProbabilisticNetwork>();
-		step.onOpen(opened::add);
+		step.onOpen((network, request) -> opened.add(network));
 		button("act").doClick();
 		work.remove(0).run();
 
