@@ -1,10 +1,12 @@
 package unbbayes.controller.mebn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -100,6 +102,21 @@ public class RemovedObservationsTest {
 		record.get();
 		assertTrue(record.takenOutOf(ontology).isEmpty());
 		assertTrue(record.settledIn(ontology).isEmpty());
+	}
+
+	/** A knowledge base may leave an ontology for another one, as after "Load evidence"; the record must not keep it. */
+	@Test
+	public void theRecordDoesNotKeepAnOntologyAlive() throws Exception {
+		Object ontology = new Object();
+		RemovedObservations.of(model).takenOutOf(ontology);
+		RemovedObservations.of(model).settledIn(ontology);
+		WeakReference<Object> left = new WeakReference<Object>(ontology);
+		ontology = null;
+		for (int i = 0; i < 100 && left.get() != null; i++) {
+			System.gc();
+			Thread.sleep(10);
+		}
+		assertNull(left.get());
 	}
 
 	/** The Undo of the editor's steps (#4820) puts back what the model held, and the record isn't part of that. */
