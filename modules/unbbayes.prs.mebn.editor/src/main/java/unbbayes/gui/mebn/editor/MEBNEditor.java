@@ -807,6 +807,10 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void sayMap() {
+		if (map.isFull() && controller.getCurrentMFrag() != null) {
+			say(map.inPrint());
+			return;
+		}
 		int residents = getModel().getDomainMFragList().stream().mapToInt(mfrag -> mfrag.getResidentNodeList().size()).sum();
 		int hidden = map.hiddenCount();
 		say(controller.getCurrentMFrag() == null ? words.get("ready")
@@ -866,6 +870,7 @@ public class MEBNEditor extends JPanel {
 			}
 			step.setThen(show);
 			canvas.addStep(step);
+			sayMap(); // a moved frame changes how large the names are in print
 			if (step.isArrange()) {
 				canvas.offerUndo(words.get("framesArranged"));
 			}
@@ -875,6 +880,7 @@ public class MEBNEditor extends JPanel {
 		public void kindChanged() {
 			markOnMap();
 			sayZoom();
+			sayMap();
 		}
 
 		@Override

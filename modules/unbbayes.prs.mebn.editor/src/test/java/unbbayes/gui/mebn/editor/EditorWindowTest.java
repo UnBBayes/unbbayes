@@ -600,6 +600,24 @@ public class EditorWindowTest {
 				assertNotNull(mfrag.getName(), place);
 				assertTrue("all of it is in the window", full.getZoom() * (place.x + place.width) <= full.getParent().getWidth() + 1);
 			}
+			// how large the names are in print: at the width of a page, the margin counted (#4745)
+			String said = editor.getStatus().getText();
+			java.awt.Rectangle inked = full.getContentBounds();
+			double points = 13 * Math.min(468 / (inked.width + 40.0), 600 / (inked.height + 40.0));
+			assertTrue(said, said.startsWith("8 MFrags. On a printed page, the names are "
+					+ new java.text.DecimalFormat("0.#", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US))
+							.format(Math.round(points * 10) / 10.0) + " points high."));
+			assertEquals("below 6 points it says what helps", points < 5.95, said.contains("Show and Arrange"));
+			MapView map = (MapView) javax.swing.SwingUtilities.getAncestorOfClass(MapView.class, full);
+			map.setShown(editor.getModel().getDomainMFragList().get(1), false);
+			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().startsWith("7 of 8 MFrags. On a printed"));
+			for (unbbayes.prs.mebn.MFrag one : editor.getModel().getDomainMFragList().subList(1, 8)) {
+				map.setShown(one, false);
+			}
+			assertEquals("with one frame the sentence is left out", "1 of 8 MFrags.", editor.getStatus().getText());
+			for (unbbayes.prs.mebn.MFrag one : editor.getModel().getDomainMFragList()) {
+				map.setShown(one, true);
+			}
 			java.awt.Rectangle wide = full.getContentBounds();
 			java.util.List<java.awt.Rectangle> unsaved = new java.util.ArrayList<java.awt.Rectangle>();
 			editor.getModel().getDomainMFragList().forEach(one -> unsaved.add(full.placeOf(one)));
