@@ -22,6 +22,7 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.mebn.KeptModel;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.RemovedObservations;
@@ -82,6 +83,25 @@ public class RemovedObservationsTest {
 		controller.addFinding(type, ship, state("Cruiser")); // an Undo
 		assertTrue(removed().isEmpty());
 		remove(); // and a Redo
+		assertEquals(Arrays.asList("Cruiser"), removed());
+	}
+
+	/** The Undo of the editor's steps (#4820) puts back what the model held, and the record isn't part of that. */
+	@Test
+	public void anUndoStepDoesNotForgetALaterRemoval() {
+		KeptModel before = KeptModel.of(model);
+		type.setDescription("changed by the step");
+		KeptModel after = before.again();
+		remove();
+		before.restore();
+		assertEquals("first removal, after the step", Arrays.asList("Cruiser"), removed());
+		controller.addFinding(type, ship, state("Cruiser"));
+		before = KeptModel.of(model);
+		type.setDescription("changed again");
+		before.again();
+		remove();
+		before.restore();
+		after.restore();
 		assertEquals(Arrays.asList("Cruiser"), removed());
 	}
 

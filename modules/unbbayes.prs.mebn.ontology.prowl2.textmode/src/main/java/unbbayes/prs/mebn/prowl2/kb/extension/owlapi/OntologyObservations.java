@@ -3,14 +3,14 @@ package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import org.semanticweb.owlapi.model.OWLAxiom;
@@ -28,169 +28,72 @@ import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 
 /**
- * The ontology holds the observations of its model, so one that the user removed or changed has to come out of it (#4947).
- * Only the statements of such an observation go: the rest of the ontology is the user's.
+ * The ontology holds the observations of its model, so one that the user removed has to come out of it (#4947). Only what states
+ * such an observation goes: the rest of the ontology is the user's.
  */
 class OntologyObservations {
 
-	/** An observation that counted in a question, and the axioms that the knowledge base writes for it. */
-	private static final class Counted {
-		private final RandomVariableFinding finding;
-		private final Set<OWLAxiom> axioms;
-		private final List<Object> arguments;
-
-		private Counted(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
-			this.finding = finding;
-			this.axioms = axioms;
-			this.arguments = argumentTypes(finding.getNode());
-		}
-	}
-
-	/** The node, entities and value of an observation as objects, which a rename keeps. */
-	private static final class Key {
-		private final List<Object> parts = new ArrayList<Object>();
-
-		private Key(RandomVariableFinding finding) {
-			parts.add(finding.getNode());
-			parts.addAll(Arrays.asList(finding.getArguments()));
-			parts.add(finding.getState());
-		}
-
-		@Override
-		public boolean equals(Object other) {
-			if (!(other instanceof Key) || ((Key) other).parts.size() != parts.size()) {
-				return false;
-			}
-			for (int i = 0; i < parts.size(); i++) {
-				if (((Key) other).parts.get(i) != parts.get(i)) {
-					return false;
-				}
-			}
-			return true;
-		}
-
-		@Override
-		public int hashCode() {
-			return parts.stream().mapToInt(System::identityHashCode).reduce(1, (all, one) -> 31 * all + one);
-		}
-	}
-
-	private final Map<Key, Counted> counted = new LinkedHashMap<Key, Counted>();
-	private final OntologyStatements statements = new OntologyStatements();
-	/** For each node read in this pass, the entities for which it has two values. */
-	private final Map<ResidentNode, Set<String>> twoValued = new IdentityHashMap<ResidentNode, Set<String>>();
-
-	/** Called before the observations of a model are used again, which the user may have changed since. */
-	void startPass() {
-		twoValued.clear();
-	}
-
-	void clear() {
-		counted.clear();
-	}
+	final OntologyStatements statements = new OntologyStatements();
+	/** The removals that are dealt with: what the user puts into the ontology later, in another way, stays. */
+	private final Set<RandomVariableFinding> done = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
 
 	/**
-	 * Notes an observation, unless the model has two values for its node and entities: a load then keeps one and says that the
-	 * other was left out, which has to stay in the ontology. It is noted when the model has one.
+	 * Takes out of the ontology what states the removed observations, as far as no observation of the model says the same.
 	 *
-	 * @return whether the ontology states the observation already, or it follows from the ontology
-	 */
-	boolean count(RandomVariableFinding finding, Set<OWLAxiom> axioms, OWLReasoner reasoner) {
-		if (!twoValued.computeIfAbsent(finding.getNode(), OntologyObservations::entitiesWithTwoValues).contains(argumentsOf(finding))) {
-			counted.put(new Key(finding), new Counted(finding, axioms));
-		}
-		return holds(axioms, reasoner);
-	}
-
-	private static Set<String> entitiesWithTwoValues(ResidentNode node) {
-		Map<String, String> values = new HashMap<String, String>();
-		Set<String> two = new HashSet<String>();
-		for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
-			String value = values.putIfAbsent(argumentsOf(finding), finding.getState().getName());
-			if (value != null && !value.equals(finding.getState().getName())) {
-				two.add(argumentsOf(finding));
-			}
-		}
-		return two;
-	}
-
-	/**
-	 * Takes out of the ontology what states an observation that the model no longer has.
-	 *
+	 * @param removed what the user removed and the model doesn't have now
+	 * @param axiomsOf what the knowledge base writes for an observation
 	 * @param changed run after the ontology changed, to drop what was read from it before
 	 * @throws IllegalStateException if one still holds, because it is stated in an imported ontology or follows from other facts.
 	 *         A removed one is back in the model. The old value of a changed one stops every question and save while it holds.
 	 */
-	void takeOutRemoved(MultiEntityBayesianNetwork mebn, OWLReasoner reasoner, Runnable changed) {
-		startPass();
-		Set<Object> now = new HashSet<Object>();
-		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
-			for (RandomVariableFinding finding : resident.getRandomVariableFindingList()) {
-				now.add(new Key(finding));
-				now.add(describe(finding));
-			}
-		}
-		List<Counted> removed = new ArrayList<Counted>();
-		for (Key key : new ArrayList<Key>(counted.keySet())) {
-			if (!now.contains(key) && !now.contains(describe(counted.get(key).finding))) {
-				Counted one = counted.remove(key);
-				// with a deleted or redefined node the user removed no observation, so its facts stay
-				if (!isRedefined(one, mebn)) {
-					removed.add(one);
-				}
-			}
-		}
-		if (removed.isEmpty()) {
+	void takeOut(MultiEntityBayesianNetwork mebn, List<RandomVariableFinding> removed,
+			UnaryOperator<RandomVariableFinding> original, Function<RandomVariableFinding, Set<OWLAxiom>> axiomsOf, OWLReasoner reasoner,
+			Runnable changed) {
+		List<RandomVariableFinding> pending = removed.stream().filter(one -> !done.contains(one)).collect(Collectors.toList());
+		if (pending.isEmpty()) {
 			return;
 		}
 		OWLOntology ontology = reasoner.getRootOntology();
+		List<Set<OWLAxiom>> axioms = pending.stream().map(original.andThen(axiomsOf)).collect(Collectors.toList());
 		Set<OWLAxiom> out = new HashSet<OWLAxiom>();
-		for (Counted one : removed) {
-			out.addAll(statements.of(ontology, one.axioms));
-		}
-		for (Counted one : counted.values()) {
-			out.removeAll(statements.of(ontology, one.axioms));
-		}
-		ontology.getOWLOntologyManager().removeAxioms(ontology, out);
-		reasoner.flush();
-		changed.run();
-		List<Counted> back = new ArrayList<Counted>();
-		List<Counted> changedOnes = new ArrayList<Counted>();
-		List<Counted> gone = new ArrayList<Counted>();
-		for (Counted one : removed) {
-			if (holds(one.axioms, reasoner)) {
-				(hasValue(one.finding) ? changedOnes : hasEntities(one.finding, mebn) ? back : gone).add(one);
+		axioms.forEach(one -> out.addAll(statements.of(ontology, one)));
+		for (ResidentNode node : pending.stream().map(RandomVariableFinding::getNode).collect(Collectors.toCollection(
+				() -> Collections.newSetFromMap(new IdentityHashMap<ResidentNode, Boolean>())))) {
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				out.removeAll(statements.of(ontology, axiomsOf.apply(finding)));
 			}
 		}
-		if (!changedOnes.isEmpty()) { // all stay noted, so the next try stops again
-			for (List<Counted> ones : Arrays.asList(changedOnes, back, gone)) {
-				ones.forEach(one -> counted.put(new Key(one.finding), one));
+		if (!out.isEmpty()) {
+			ontology.getOWLOntologyManager().removeAxioms(ontology, out);
+			reasoner.flush();
+			changed.run();
+		}
+		List<RandomVariableFinding> back = new ArrayList<RandomVariableFinding>();
+		List<RandomVariableFinding> changedOnes = new ArrayList<RandomVariableFinding>();
+		List<RandomVariableFinding> gone = new ArrayList<RandomVariableFinding>();
+		for (int i = 0; i < pending.size(); i++) {
+			RandomVariableFinding one = pending.get(i);
+			if (!holds(axioms.get(i), reasoner)) {
+				done.add(one);
+			} else {
+				(hasValue(one) ? changedOnes : hasEntities(one, mebn) ? back : gone).add(one);
 			}
+		}
+		if (!changedOnes.isEmpty()) {
 			throw new IllegalStateException(stillHolds("OLD_VALUE_STILL_STATED", changedOnes));
 		}
 		List<String> said = new ArrayList<String>();
 		if (!back.isEmpty()) {
-			back.forEach(one -> one.finding.getNode().addRandomVariableFinding(one.finding));
+			back.forEach(one -> one.getNode().addRandomVariableFinding(original.apply(one)));
 			said.add(stillHolds("STILL_COUNTS", back));
 		}
 		if (!gone.isEmpty()) {
+			done.addAll(gone); // said once
 			said.add(stillHolds("STILL_STATED_OF_REMOVED", gone));
 		}
 		if (!said.isEmpty()) {
 			throw new IllegalStateException(String.join(" ", said));
 		}
-	}
-
-	private static boolean isRedefined(Counted one, MultiEntityBayesianNetwork mebn) {
-		ResidentNode node = one.finding.getNode();
-		Entity state = one.finding.getState();
-		return mebn.getDomainResidentNodes().stream().noneMatch(other -> other == node) || !argumentTypes(node).equals(one.arguments)
-				|| !(state instanceof ObjectEntityInstance) && !node.getPossibleValueListIncludingEntityInstances().contains(state);
-	}
-
-	private static List<Object> argumentTypes(ResidentNode node) {
-		return node.getArgumentList().stream().map(argument -> (Object) argument.getOVariable().getValueType())
-				.collect(Collectors.toList());
 	}
 
 	private static boolean hasEntities(RandomVariableFinding finding, MultiEntityBayesianNetwork mebn) {
@@ -200,8 +103,8 @@ class OntologyObservations {
 				.allMatch(entity -> mebn.getObjectEntityContainer().getEntityInstanceByName(entity.getName()) != null);
 	}
 
-	private static String stillHolds(String key, List<Counted> ones) {
-		return MessageFormat.format(text(key), list(ones.stream().map(one -> describe(one.finding)).collect(Collectors.toList())));
+	private static String stillHolds(String key, List<RandomVariableFinding> ones) {
+		return MessageFormat.format(text(key), list(ones.stream().map(OntologyObservations::describe).collect(Collectors.toList())));
 	}
 
 	/** Names the first five and counts the rest, because Clear all can leave hundreds; six are all named. */

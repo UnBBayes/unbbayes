@@ -63,7 +63,7 @@ public class OntologyFollowsObservationsTest {
 	}
 
 	private void save() {
-		knowledgeBase.saveFindings(model, null);
+		controller().saveFindings(null);
 	}
 
 	@Test
@@ -77,13 +77,116 @@ public class OntologyFollowsObservationsTest {
 		assertEquals(facts, facts());
 	}
 
+	/** The ontology keeps the individual of an entity that was renamed, so nothing is stated twice or left behind. */
+	@Test
+	public void aRenamedEntityLeavesNoFactBehind() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		ObjectEntityInstance region = model.getObjectEntityContainer().getEntityInstanceByName("Rgn1");
+		controller().renameEntityInstance(region, "North");
+		controller().takeOutRemovedFindings();
+		save();
+		assertEquals("renamed", facts, facts());
+		RandomVariableFinding terrain = finding("TerrainType", "North");
+		controller().removeFinding(terrain);
+		controller().takeOutRemovedFindings();
+		assertEquals("removed after the rename", facts.size() - 1, facts().size());
+		controller().addFinding(terrain.getNode(), terrain.getArguments(), terrain.getState());
+		save();
+		assertEquals("added back", facts, facts());
+		controller().removeFinding(finding("TerrainType", "North"));
+		controller().renameEntityInstance(region, "South");
+		controller().takeOutRemovedFindings();
+		assertEquals("removed, then renamed", facts.size() - 1, facts().size());
+		controller().addFinding(terrain.getNode(), terrain.getArguments(), terrain.getState());
+		save();
+		assertEquals("added after the rename", facts, facts());
+	}
+
+	/** The record isn't emptied: a removal is dealt with once, and what the user states again in the ontology stays. */
+	@Test
+	public void aFactThatTheUserPutsBackInTheOntologyStays() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		OWLObjectPropertyAssertionAxiom stated = statedTerrain();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		answer();
+		answer();
+		save();
+		assertEquals(facts.size() - 1, facts().size());
+		ontology().getOWLOntologyManager().addAxiom(ontology(), stated);
+		answer();
+		save();
+		assertEquals(facts, facts());
+	}
+
+	/** As the editor's Undo and Redo do. */
+	@Test
+	public void removeUndoAndRedoFollowTheModel() throws Exception {
+		String before = answer();
+		Set<String> facts = facts();
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		controller().removeFinding(terrain);
+		String without = answer();
+		controller().addFinding(terrain.getNode(), terrain.getArguments(), terrain.getState());
+		assertEquals(before, answer());
+		save();
+		assertEquals(facts, facts());
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		assertEquals(without, answer());
+		assertEquals(facts.size() - 1, facts().size());
+	}
+
+	/** "Load evidence" after a removal is the way back, also when a question had the fact taken out of the ontology. */
+	@Test
+	public void loadingEvidenceBringsARemovedObservationBack() throws Exception {
+		Set<String> facts = facts();
+		controller().loadFindings((File) null);
+		int count = model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().size();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		controller().loadFindings((File) null);
+		finding("TerrainType", "Rgn1");
+		answer();
+		assertEquals("without a question in between", facts, facts());
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		controller().loadFindings(FindingsLoad.read(model, knowledgeBase, null), FindingsLoad.Choice.REPLACE); // the new editor
+		finding("TerrainType", "Rgn1");
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		answer();
+		controller().loadFindings(new File(ubf.getParentFile(), "VehicleIdentification.owl"));
+		assertEquals("from the model's own file", count,
+				model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().size());
+		answer();
+		assertEquals(facts.size(), facts().size());
+	}
+
+	/** The record stays with the model, so another knowledge base takes out what was removed under this one. */
+	@Test
+	public void aRemovalOutlivesAChangeOfKnowledgeBase() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		knowledgeBase = (PROWL2KnowledgeBase) new PROWL2KnowledgeBaseBuilder().buildKB(model, null);
+		answer();
+		assertEquals(facts.size() - 1, facts().size());
+	}
+
+	@Test
+	public void loadingAfterClearWorks() throws Exception {
+		answer();
+		controller().clearFindings();
+		controller().loadFindings((File) null); // Clear took the entities too, so there is nothing to read them for
+		save();
+		assertTrue(model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().isEmpty());
+	}
+
 	/** A property with one argument. */
 	@Test
 	public void aRemovedObservationNoLongerCounts() throws Exception {
 		String before = answer();
 		Set<String> facts = facts();
 		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
-		terrain.getNode().removeRandomVariableFinding(terrain);
+		controller().removeFinding(terrain);
 		String without = answer();
 		assertNotEquals(before, without);
 		reopen();
@@ -92,7 +195,7 @@ public class OntologyFollowsObservationsTest {
 		reopen();
 		answer();
 		RandomVariableFinding again = finding("TerrainType", "Rgn1");
-		again.getNode().removeRandomVariableFinding(again);
+		controller().removeFinding(again);
 		assertEquals(without, answer());
 		save();
 		reopen();
@@ -119,7 +222,7 @@ public class OntologyFollowsObservationsTest {
 		}
 		assertEquals("reading changes nothing", facts, facts());
 		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
-		terrain.getNode().removeRandomVariableFinding(terrain);
+		controller().removeFinding(terrain);
 		answer();
 		assertEquals(facts.size() - 1, facts().size());
 		assertTrue(terrain.getNode().getRandomVariableFindingList().stream()
@@ -144,7 +247,7 @@ public class OntologyFollowsObservationsTest {
 		Set<String> facts = facts();
 		controller().loadFindings(FindingsLoad.read(model, knowledgeBase, null), FindingsLoad.Choice.REPLACE);
 		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
-		terrain.getNode().removeRandomVariableFinding(terrain);
+		controller().removeFinding(terrain);
 		answer();
 		assertEquals(facts.size() - 1, facts().size());
 		assertTrue(terrain.getNode().getRandomVariableFindingList().stream()
@@ -175,7 +278,7 @@ public class OntologyFollowsObservationsTest {
 		RandomVariableFinding was = finding("TerrainType", "Rgn1");
 		Entity road = was.getNode().getPossibleValueListIncludingEntityInstances().stream()
 				.filter(state -> state.getName().equals("Road")).findFirst().get();
-		was.getNode().removeRandomVariableFinding(was);
+		controller().removeFinding(was);
 		was.getNode().addRandomVariableFinding(new RandomVariableFinding(was.getNode(), was.getArguments(), road, model));
 		for (int time = 0; time < 2; time++) {
 			try {
@@ -249,7 +352,7 @@ public class OntologyFollowsObservationsTest {
 		RandomVariableFinding was = finding("MTI", "Rpt1", "T0");
 		Entity fast = was.getNode().getPossibleValueListIncludingEntityInstances().stream()
 				.filter(state -> state.getName().equals("Fast")).findFirst().get();
-		was.getNode().removeRandomVariableFinding(was);
+		controller().removeFinding(was);
 		was.getNode().addRandomVariableFinding(new RandomVariableFinding(was.getNode(), was.getArguments(), fast, model));
 		String changed = answer();
 		save();
@@ -264,7 +367,7 @@ public class OntologyFollowsObservationsTest {
 	public void aRemovedTrueOrFalseObservationStaysRemoved() throws Exception {
 		answer();
 		RandomVariableFinding first = finding("isFirstTimeStep", "T2");
-		first.getNode().removeRandomVariableFinding(first);
+		controller().removeFinding(first);
 		save();
 		reopen();
 		answer();
@@ -276,7 +379,7 @@ public class OntologyFollowsObservationsTest {
 	@Test
 	public void removingEverythingLeavesWhatWasNeverRead() throws Exception {
 		answer();
-		model.getDomainResidentNodes().forEach(ResidentNode::cleanRandomVariableFindingList);
+		controller().clearFindings();
 		save();
 		assertTrue(ontology().getAxioms(AxiomType.NEGATIVE_OBJECT_PROPERTY_ASSERTION).size() > 0);
 	}
@@ -314,7 +417,7 @@ public class OntologyFollowsObservationsTest {
 
 	private void assertSaidToCount() throws Exception {
 		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
-		terrain.getNode().removeRandomVariableFinding(terrain);
+		controller().removeFinding(terrain);
 		try {
 			answer();
 			fail("the observation still holds");
@@ -369,6 +472,7 @@ public class OntologyFollowsObservationsTest {
 
 	/** The marginal of ObjectType(Obj1), with the nodes it was found with. */
 	private String answer() throws Exception {
+		controller().takeOutRemovedFindings(); // as the editors do before a question
 		MEBNQueryService service = new MEBNQueryService();
 		service.setPolymorphismEnabled(true);
 		ProbabilisticNetwork net = service.executeQuery(model, knowledgeBase,

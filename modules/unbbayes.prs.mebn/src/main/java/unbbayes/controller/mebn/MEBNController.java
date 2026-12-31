@@ -1563,13 +1563,13 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 * unbbayes.controller.mebn.IMEBNMediator#removeEntityInstance(unbbayes.prs.mebn
 	 * .entity.ObjectEntityInstance)
 	 */
+	public void removeEntityInstance(ObjectEntityInstance entity) {
+		modelController.removeEntityInstance(entity);
+	}
+
 	/** @see ModelController#removeFinding(RandomVariableFinding) */
 	public void removeFinding(RandomVariableFinding finding) {
 		modelController.removeFinding(finding);
-	}
-
-	public void removeEntityInstance(ObjectEntityInstance entity) {
-		modelController.removeEntityInstance(entity);
 	}
 
 	/*
