@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.kb.powerloom;
 
+import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
 import java.util.Collections;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
@@ -131,6 +132,116 @@ public class PowerLoomKBNameEscapingTest {
 			assertTrue(name + " in " + listed, listed.get(0).equalsIgnoreCase(name));
 			assertTrue(name, kb.existEntity(name));
 			assertReadBack(rnx, name);
+		}
+	}
+
+	/** An instance called not, as an ontology can have one, took negation away from every false observation (#5064). */
+	@Test
+	public void aFalseObservationWithAnInstanceNamedLikeAnOperator() throws Exception {
+		for (String name : new String[] { "not", "And", "or", "forall", "exists" }) {
+			setUp();
+			MultiEntityBayesianNetwork m = new MultiEntityBayesianNetwork("plain");
+			ObjectEntity type = m.getObjectEntityContainer().createObjectEntity("Step");
+			MFrag f = new MFrag("f", m);
+			m.addDomainMFrag(f);
+			ResidentNode node = new ResidentNode("first", f);
+			f.addResidentNode(node);
+			node.setTypeOfStates(ResidentNode.BOOLEAN_RV_STATES);
+			OrdinaryVariable ov = new OrdinaryVariable("t", type.getType(), f);
+			f.addOrdinaryVariable(ov);
+			node.addArgument(ov, false);
+			ObjectEntityInstance step = type.addInstance("T1");
+			m.getObjectEntityContainer().addEntityInstance(step);
+			ObjectEntityInstance other = type.addInstance(name);
+			m.getObjectEntityContainer().addEntityInstance(other);
+			kb.createGenerativeKnowledgeBase(m);
+			kb.insertEntityInstance(other);
+			kb.insertEntityInstance(step);
+
+			kb.insertRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { step },
+					m.getBooleanStatesEntityContainer().getFalseStateEntity(), m));
+
+			assertTrue(name, kb.existEntity(name));
+		}
+	}
+
+	/** A file saved before has the name as a bare word; it is that instance and that state still, and the file's own "not" stays (#5064). */
+	@Test
+	public void aFileSavedWithABareOperatorAsANameStillLoads() throws Exception {
+		for (String name : new String[] { "not", "or", "and", "forall", "exists" }) {
+			setUp();
+			ResidentNode rnx = addNonBooleanResident("rn x", name, "high");
+			ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+			insertWithItsState(rnx, name);
+			File file = File.createTempFile("old", ".plm");
+			file.deleteOnExit();
+			kb.saveFindings(mebn, file);
+			String now = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+			String old = now.replaceAll("~U00[0-9A-F]{2}~" + name.substring(1).toUpperCase(), name)
+					.replaceAll("(?m)^;.*$", "") // a file from before has no spelling comment
+					+ System.lineSeparator() + "( ASSERT ( not (= (|rn x| " + name + ") HIGH)))";
+			assertTrue(now, !old.startsWith(now));
+			Files.write(file.toPath(), old.getBytes(StandardCharsets.ISO_8859_1));
+
+			kb = PowerLoomKB.getNewInstanceKB();
+			kb.createGenerativeKnowledgeBase(mebn);
+			kb.loadModule(file, true);
+
+			List<String> listed = kb.getEntityByType("my type_label");
+			assertEquals(name + " in " + listed, 1, listed.size());
+			assertTrue(name + " in " + listed, listed.get(0).equalsIgnoreCase(name));
+			StateLink read = kb.searchFinding(rnx, Collections.singletonList(OVInstance.getInstance(
+					rnx.getOrdinaryVariableList().get(0), LiteralEntityInstance.getInstance(name, myType.getType()))));
+			assertTrue(name, read != null && read.getState().getName().equalsIgnoreCase(name));
+		}
+	}
+
+	/** With an instance and a state called not, "= false" is taken, read back, saved and loaded, and "not" still negates. */
+	@Test
+	public void negationStaysWithAStateAndAnInstanceCalledNot() throws Exception {
+		for (String name : new String[] { "not", "Not" }) {
+			setUp();
+			MFrag mFrag = mebn.getDomainMFragList().get(0);
+			ResidentNode first = new ResidentNode("first", mFrag);
+			mFrag.addResidentNode(first);
+			first.setTypeOfStates(ResidentNode.BOOLEAN_RV_STATES);
+			first.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+			first.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+			ResidentNode rnx = addNonBooleanResident("rn x", name, "high");
+			ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+			OrdinaryVariable ov = rnx.getOrdinaryVariableList().get(0);
+			first.addArgument(ov, false);
+			kb = PowerLoomKB.getNewInstanceKB();
+			kb.createGenerativeKnowledgeBase(mebn);
+			insertWithItsState(rnx, name);
+			ObjectEntityInstance step = insertInstance(myType, "s1");
+			kb.insertRandomVariableFinding(new RandomVariableFinding(first, new ObjectEntityInstance[] { step },
+					mebn.getBooleanStatesEntityContainer().getFalseStateEntity(), mebn));
+
+			ContextNode context = new ContextNode("cx", mFrag);
+			NodeFormulaTree not = new NodeFormulaTree("not", EnumType.SIMPLE_OPERATOR, EnumSubType.NOT, new BuiltInRVNot());
+			ResidentNodePointer pointer = new ResidentNodePointer(first, context);
+			pointer.addOrdinaryVariable(ov, 0);
+			not.addChild(new NodeFormulaTree("first", EnumType.OPERAND, EnumSubType.NODE, pointer));
+			context.setFormulaTree(not);
+			List<OVInstance> bound = Collections.singletonList(
+					OVInstance.getInstance(ov, LiteralEntityInstance.getInstance("s1", myType.getType())));
+			assertEquals(name, Boolean.TRUE, kb.evaluateContextNodeFormula(context, bound));
+
+			File file = File.createTempFile("not", ".plm");
+			file.deleteOnExit();
+			kb.saveFindings(mebn, file);
+			kb = PowerLoomKB.getNewInstanceKB();
+			kb.createGenerativeKnowledgeBase(mebn);
+			kb.loadModule(file, true);
+
+			assertEquals(name, Boolean.TRUE, kb.evaluateContextNodeFormula(context, bound));
+			StateLink read = kb.searchFinding(first, bound);
+			assertEquals(name, "false", read.getState().getName());
+			rnx.cleanRandomVariableFindingList();
+			kb.fillFindings(rnx);
+			assertEquals(name, 1, rnx.getRandomVariableFindingList().size());
+			assertTrue(name, rnx.getRandomVariableFindingList().get(0).getState().getName().equalsIgnoreCase(name));
 		}
 	}
 

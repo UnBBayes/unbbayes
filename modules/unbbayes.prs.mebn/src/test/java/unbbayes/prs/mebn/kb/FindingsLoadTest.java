@@ -296,19 +296,25 @@ public class FindingsLoadTest {
 		assertEquals("the next load starts again", Collections.emptyList(), controller.getNotRead());
 	}
 
-	/** A name that the knowledge base keeps for itself loses its observations: the old load says so (#3285, #4948). */
+	/** A file saved before with an entity called not as a bare word: it is read, and so is the line after it (#5064). */
 	@Test
-	public void theOldLoadSaysThatAnEntityCalledNotWasNotRead() throws Exception {
+	public void theOldLoadReadsAnEntityCalledNot() throws Exception {
 		ObjectEntity type = model.getObjectEntityContainer().getObjectEntityByName("Starship");
 		model.getObjectEntityContainer().addEntityInstance(type.addInstance("not"));
 		model.getNamesUsed().add("not");
 		assertTrue(controller.loadFindings(file("(ASSERT (ISOWNSTARSHIP not))", "(ASSERT (STARSHIP_LABEL ST5))",
 				"(ASSERT (ISOWNSTARSHIP ST5))")));
-		// the line after it is lost too, so both are named
-		assertTrue(of(model, "IsOwnStarship").toString(), of(model, "IsOwnStarship").isEmpty());
-		assertEquals(controller.describeNotRead(), 2, controller.getNotRead().size());
-		assertTrue(controller.describeNotRead(), controller.getNotRead().get(0).contains("IsOwnStarship(not)"));
-		assertTrue(controller.describeNotRead(), controller.getNotRead().get(1).contains("IsOwnStarship(ST5)"));
+		assertEquals(of(model, "IsOwnStarship").toString(), 2, of(model, "IsOwnStarship").size());
+		assertEquals(Collections.emptyList(), controller.getNotRead());
+	}
+
+	/** An operator stays one with a comment between it and its parenthesis, as a file typed by hand can have (#5064). */
+	@Test
+	public void theOldLoadReadsAnOperatorAfterAComment() throws Exception {
+		assertTrue(controller.loadFindings(file("(ASSERT (STARSHIP_LABEL ST5))", "(ASSERT ( ; why; (", "",
+				"; more", " not (ISOWNSTARSHIP ST5)))")));
+		assertEquals(of(model, "IsOwnStarship").toString(), 1, of(model, "IsOwnStarship").size());
+		assertEquals(Collections.emptyList(), controller.getNotRead());
 	}
 
 	/** Two values and a line that can't be loaded: the lines are loaded without both, and both are named (#4948). */
