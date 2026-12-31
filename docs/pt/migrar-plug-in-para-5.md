@@ -218,6 +218,10 @@ Nomes antigos que tinham substituto também saem. Nenhum plug-in daqui os usava;
 | `JunctionTree.distributeEvidences(Clique)` | `distributeEvidences(Clique, boolean)` com `true` |
 | `JunctionTreeAlgorithm.isDecisionLinksLeftOut` | nada: nenhum arco é deixado de fora |
 | `DebuggingObjectOutputStream` | sem substituto: não carregava no Java 17 ou mais novo |
+| `unbbayes.util.XalanIndentNumberBugFixer` | nada: o transformador de XML do próprio Java aceita `indent-number` ([#5009](https://github.com/UnBBayes/unbbayes/issues/5009)) |
+
+**O core não traz mais o Xalan.** Se o seu plug-in usa `org.apache.xalan` ou `org.apache.xpath`, declare o Xalan no seu
+próprio `pom.xml` e empacote-o com o plug-in.
 
 **Se a sua classe estende `LikelihoodWeightingSampling`** e tem o seu próprio `simulate(int)`: chame `sampleWithEvidence` para
 um nó com evidência incerta ou com o achado *não é este estado*, e `weighDependentEvidence` no fim de cada tentativa

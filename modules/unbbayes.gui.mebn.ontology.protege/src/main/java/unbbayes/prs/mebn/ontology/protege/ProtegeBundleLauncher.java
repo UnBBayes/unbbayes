@@ -320,21 +320,6 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
 			System.setProperty(PlatformArguments.ARG_PROPERTY + 0, this.getDefaultOntolgyURI().toString());
 		}
     	
-    	// verify if the Xalan's ident-number bug fix is set in system property. If not, set it
-    	if (System.getProperty("javax.xml.transform.TransformerFactory") == null
-    			|| System.getProperty("javax.xml.transform.TransformerFactory").trim().length() <= 0) {
-    		try {
-				Debug.println(this.getClass(), "The \"javax.xml.transform.TransformerFactory\" system property is not set. Forcing it to " + unbbayes.util.XalanIndentNumberBugFixer.class.getName());
-			} catch (Throwable t) {
-				t.printStackTrace();
-			}
-    		try {
-    			System.setProperty("javax.xml.transform.TransformerFactory", unbbayes.util.XalanIndentNumberBugFixer.class.getName());
-    		} catch (Throwable t) {
-    			t.printStackTrace();
-			}
-    	}
-    	
     	try {
 			Debug.println(this.getClass(), "System properties initialized: " + System.getProperties());
 		} catch (Throwable t) {

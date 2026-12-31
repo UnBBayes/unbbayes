@@ -258,7 +258,6 @@ make_image() {
 	# JVM options of the launcher: the launcher script's defaults (unbbayes.sh), with $APPDIR as the app's
 	# folder. The manifest's Add-Exports and Add-Opens are only read by `java -jar`, so they are given here.
 	opts="--java-options -Xms128M --java-options -Xmx1024M"
-	opts="$opts --java-options -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer"
 	opts="$opts --java-options -Dunbbayes.home=\$APPDIR"
 	opts="$opts --java-options -Dlog4j2.configurationFile=\$APPDIR/log4j2.xml"
 	opts="$opts --java-options --add-opens=java.base/java.security=ALL-UNNAMED"

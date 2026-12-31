@@ -34,7 +34,7 @@ In the commands below, replace `<version>` with the version in the name of your 
    [issue on GitHub](https://github.com/UnBBayes/unbbayes/issues) and attach the file.
 
 The launchers in the installation folder (`unbbayes.sh`, `unbbayes.bat`) run the same `java -jar` command with
-more memory, an XML setting and the installation folder: `-Xms128M -Xmx1024M -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer -Dunbbayes.home=<folder>`
+more memory and the installation folder: `-Xms128M -Xmx1024M -Dunbbayes.home=<folder>`
 (see `src/assembly/unbbayes.sh`). They pass their arguments on to UnBBayes, so to debug with the same settings
 add `-d` to the launcher:
 
