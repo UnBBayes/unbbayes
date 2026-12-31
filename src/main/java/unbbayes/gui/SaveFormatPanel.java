@@ -80,7 +80,7 @@ class SaveFormatPanel extends JScrollPane {
 		FileExtensionIODelegator delegator = (FileExtensionIODelegator) io;
 		List<BaseIO> choices = delegator.getSaveChoices(file, graph);
 		BaseIO present = delegator.getPresentFormat(file);
-		boolean offers = offered != null && choices.stream().anyMatch(format -> format.getClass() == offered);
+		boolean offers = offered != null && choices.stream().anyMatch(format -> format.getFormatClass() == offered);
 		if (!offers && choices.stream().allMatch(format -> line(format, graph).isEmpty())
 				|| choices.size() == 1 && (present == null || choices.get(0) == present)) {
 			return null;
@@ -162,7 +162,7 @@ class SaveFormatPanel extends JScrollPane {
 	/** Chooses the format of this class, if it is listed. */
 	void choose(Class<? extends BaseIO> format) {
 		for (int i = 0; i < formats.size(); i++) {
-			if (formats.get(i).getClass() == format) {
+			if (formats.get(i).getFormatClass() == format) {
 				buttons.get(i).setSelected(true);
 				update(false);
 				return;

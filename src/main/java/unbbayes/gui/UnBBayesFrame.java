@@ -1660,7 +1660,7 @@ public class UnBBayesFrame extends JFrame {
 			}
 			BaseIO writer = chosenFormats == null ? module.getIO() : chosenFormats.getChosen();
 			String question = module.getSaveOverQuestion(writer);
-			if (question == null && chosenFormats != null && readBy != null && writer.getClass() != readBy.getClass()) {
+			if (question == null && chosenFormats != null && readBy != null && writer.getFormatClass() != readBy.getFormatClass()) {
 				// another format than the model's own: it may have something to say before it replaces the files
 				question = writer.getSaveOverQuestion(module.getPersistingGraph());
 			}

@@ -205,6 +205,15 @@ public interface BaseIO {
 	}
 
 	/**
+	 * @return the class of the format that reads and writes; a wrapper of a format returns that format's, so that
+	 * <i>Save as</i> can tell two wrapped formats apart
+	 * @since 5.0.0
+	 */
+	public default Class<? extends BaseIO> getFormatClass() {
+		return getClass();
+	}
+
+	/**
 	 * @return the words of the one box that this format adds to <i>Save as</i>, or null if it has nothing to offer for
 	 * this network (the default)
 	 * @since 5.0.0
