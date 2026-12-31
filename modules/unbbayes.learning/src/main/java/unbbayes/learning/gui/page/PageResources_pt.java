@@ -94,6 +94,8 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "leave", "Sair" },
 				{ "otherFileTitle", "Aprender com outro arquivo?" },
 				{ "otherFileText", "Suas escolhas para {0} ser\u00e3o perdidas." },
+				{ "openedFileText", "Suas escolhas para {0} ser\u00e3o perdidas se voc\u00ea aprender com {1}." },
+				{ "useOpenedFile", "Usar o novo arquivo" },
 				{ "chooseFilter", "Arquivos de dados (txt, csv)" },
 				{ "stepFailed", "N\u00e3o funcionou, e nenhum motivo foi dado." },
 				{ "learnStep", "Aprender" },

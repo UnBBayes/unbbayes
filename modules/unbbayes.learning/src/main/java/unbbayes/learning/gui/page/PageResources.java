@@ -94,6 +94,8 @@ public class PageResources extends ListResourceBundle {
 				{ "leave", "Leave" },
 				{ "otherFileTitle", "Learn from another file?" },
 				{ "otherFileText", "Your choices for {0} will be lost." },
+				{ "openedFileText", "Your choices for {0} will be lost if you learn from {1}." },
+				{ "useOpenedFile", "Use the new file" },
 				{ "chooseFilter", "Data files (txt, csv)" },
 				{ "stepFailed", "That didn't work, and no reason was given." },
 				{ "learnStep", "Learn" },

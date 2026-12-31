@@ -3,12 +3,14 @@ package unbbayes.learning.gui.page;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.nio.file.Files;
 import java.io.File;
 import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.util.Locale;
@@ -165,6 +167,41 @@ public class LearningTabTest {
 			assertNull("no steps to go back to", second.getHeadingAction(null));
 			assertEquals("the network no longer holds on to the closed tab", listeners - 1,
 					other.getInternalFrameListeners().length);
+		});
+	}
+
+	/** <i>File &rsaquo; Open…</i> and a dropped file come this way (#3137). */
+	@Test
+	public void anOpenedDataFileGoesToTheStepData() throws Exception {
+		File data = File.createTempFile("opened", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b", "x x", "y y"));
+
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				frame.addWindow(new LearningModule().openFile(data));
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+			LearningPageModule tab = (LearningPageModule) frame.getSelectedWindow();
+			assertEquals("Learning: " + data.getName().replace(".txt", ""), tab.getTitle());
+		});
+	}
+
+	@Test
+	public void theWaitCursorShowsWhileAFileIsReadAndGoesAfterAnError() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			int[] during = new int[1];
+			try {
+				DataStep.waiting(frame, () -> {
+					during[0] = frame.getCursor().getType();
+					throw new IllegalStateException("the file can't be read");
+				});
+				fail("the error goes on");
+			} catch (IllegalStateException expected) {
+				assertEquals(Cursor.WAIT_CURSOR, during[0]);
+				assertEquals(Cursor.DEFAULT_CURSOR, frame.getCursor().getType());
+			}
 		});
 	}
 

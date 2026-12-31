@@ -21,6 +21,8 @@ import java.util.Optional;
 import java.util.ResourceBundle;
 
 import java.awt.AWTKeyStroke;
+import java.awt.Cursor;
+import java.awt.Window;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -33,6 +35,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -275,8 +278,24 @@ public class DataStep implements LearningStep {
 		if (change == Change.OTHER && counts.isSelected() && countColumn.getSelectedItem() != null) {
 			reader = reader.countColumn((String) countColumn.getSelectedItem());
 		}
-		read(reader, change);
+		LearningDataReader chosen = reader;
+		waiting(component(), () -> read(chosen, change));
 		changed.run();
+	}
+
+	/** Runs what reads a file, which takes a second or more for a large one, with the wait cursor over its window. */
+	public static void waiting(Component on, Runnable work) {
+		Window window = on instanceof Window ? (Window) on : SwingUtilities.getWindowAncestor(on);
+		if (window != null) {
+			window.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+		}
+		try {
+			work.run();
+		} finally {
+			if (window != null) {
+				window.setCursor(null);
+			}
+		}
 	}
 
 	/** Reads the file, and finds the column that counts rows when the change asks for it. */
