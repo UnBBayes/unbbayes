@@ -1,6 +1,6 @@
 package unbbayes.controller.mebn;
 
-import java.util.IdentityHashMap;
+import java.util.TreeSet;
 import java.util.Collection;
 import java.io.File;
 import java.text.MessageFormat;
@@ -1240,11 +1240,13 @@ public class ModelController {
 
 	/** Removes the observations that name one of the instances: they would name something that isn't there (#5107). */
 	private void removeFindingsAbout(Collection<ObjectEntityInstance> gone) {
-		Set<Object> names = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
-		names.addAll(gone);
+		// by name, which no two share: a name typed in the classic window makes an instance of its own
+		Set<String> names = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+		gone.forEach(one -> names.add(one.getName()));
+		Predicate<Object> isGone = one -> one instanceof ObjectEntityInstance && names.contains(((ObjectEntityInstance) one).getName());
 		for (ResidentNode node : model.getDomainResidentNodes()) {
 			for (RandomVariableFinding finding : new ArrayList<RandomVariableFinding>(node.getRandomVariableFindingList())) {
-				if (names.contains(finding.getState()) || Arrays.stream(finding.getArguments()).anyMatch(names::contains)) {
+				if (isGone.test(finding.getState()) || Arrays.stream(finding.getArguments()).anyMatch(isGone)) {
 					removeFinding(finding);
 				}
 			}

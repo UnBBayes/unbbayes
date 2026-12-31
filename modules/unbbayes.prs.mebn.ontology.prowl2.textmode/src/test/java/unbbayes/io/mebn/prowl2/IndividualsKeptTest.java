@@ -36,6 +36,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.KeptModel;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 
@@ -189,7 +190,13 @@ public class IndividualsKeptTest {
 	@Test
 	public void afterADeleteOfAnObservedIndividualEvidenceAndQuestionsStillWork() throws Exception {
 		ask();
+		// as after its name is typed in the classic window: the observation holds an instance of its own
+		RandomVariableFinding terrain = model.getDomainResidentNode("TerrainType").getRandomVariableFindingList().stream()
+				.filter(one -> one.getArguments()[0] == individual("Rgn1")).findFirst().get();
+		terrain.getArguments()[0] = new ObjectEntityInstance("rgn1", individual("Rgn1").getInstanceOf());
 		new ModelController(model).removeEntityInstance(individual("Rgn1"));
+		assertTrue("its observations are gone", model.getDomainResidentNode("TerrainType").getRandomVariableFindingList()
+				.stream().noneMatch(one -> one.getArguments()[0].getName().equalsIgnoreCase("Rgn1")));
 		String answer = ask();
 		ModelController controller = new ModelController(model);
 		controller.setKnowledgeBase(knowledgeBase());
