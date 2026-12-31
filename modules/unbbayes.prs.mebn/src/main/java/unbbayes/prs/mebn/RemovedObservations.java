@@ -91,6 +91,20 @@ public final class RemovedObservations {
 		}
 	}
 
+	/** The individuals that the user added, by identity. */
+	private final transient Set<ObjectEntityInstance> addedIndividuals = Collections
+			.newSetFromMap(new IdentityHashMap<ObjectEntityInstance, Boolean>());
+
+	/** Records an individual that the user adds: a new one, even under the name of one that was deleted. */
+	public void recordNew(ObjectEntityInstance individual) {
+		addedIndividuals.add(individual);
+	}
+
+	/** @return whether the user added this very individual; false for one that <i>Undo</i> brings back */
+	public boolean isNew(ObjectEntityInstance individual) {
+		return addedIndividuals.contains(individual);
+	}
+
 	/** Records an individual that the user deletes, for a knowledge base that would read it again from its own file. */
 	public void record(ObjectEntityInstance individual) {
 		removedIndividuals.add(individual);
@@ -98,6 +112,9 @@ public final class RemovedObservations {
 		clearedIndividuals.stream().filter(one -> one.getName().equalsIgnoreCase(individual.getName()))
 				.forEach(removedIndividuals::add);
 		clearedIndividuals.removeIf(one -> one.getName().equalsIgnoreCase(individual.getName()));
+		// the cleared facts that name it go with it: they aren't put back, or a later one of this name would get them
+		removed.values().forEach(ofNode -> ofNode.forEach(
+				(names, one) -> one.cleared &= names.stream().noneMatch(individual.getName()::equalsIgnoreCase)));
 	}
 
 	/** @return the individuals that the user deleted; one of them may be in the model again */

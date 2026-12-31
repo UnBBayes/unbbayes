@@ -29,9 +29,27 @@ public class GlobalStateLeakListener extends RunListener {
 	/** Keys of the differences from {@link #start}, with where each was first seen. */
 	private final Map<String, String> seen = new LinkedHashMap<String, String>();
 
+	/** The window setting that the build gave the tests, see {@code .mvn/maven.config}; null if none. */
+	private String window;
+
 	@Override
 	public void testRunStarted(Description description) {
 		start = GlobalState.capture();
+		window = System.getProperty("unbbayes.window");
+	}
+
+	/**
+	 * Puts the window setting back after every test (#2995). A test that sets it in {@code @Before} and puts it back in
+	 * {@code @After} clears it instead when {@code @Before} skips, as without a display, and then the tests after it would
+	 * run with the other window.
+	 */
+	@Override
+	public void testFinished(Description description) {
+		if (window == null) {
+			System.clearProperty("unbbayes.window");
+		} else {
+			System.setProperty("unbbayes.window", window);
+		}
 	}
 
 	@Override

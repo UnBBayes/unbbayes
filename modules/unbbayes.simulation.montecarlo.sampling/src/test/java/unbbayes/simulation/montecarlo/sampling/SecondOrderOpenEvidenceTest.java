@@ -134,6 +134,18 @@ public class SecondOrderOpenEvidenceTest {
 		assertIterativeSampler(new double[] { .45 / rest, .21 / rest, .08 / rest }, new double[] { .42 / rest, .32 / rest, 0 });
 	}
 
+	/** With small counts the drawn tables differ much from run to run, unless the seed fixes them too (#5008). */
+	@Test
+	public void theSameSeedDrawsTheSameTables() {
+		for (Node node : new Node[] { a, b }) {
+			PotentialTable counts = (PotentialTable) network.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName());
+			for (int i = 0; i < counts.tableSize(); i++) {
+				counts.setValue(i, 1);
+			}
+		}
+		assertArrayEquals(sample(b), sample(b), 0);
+	}
+
 	@Test
 	public void anObservedStateStaysOne() {
 		a.addFinding(1);
