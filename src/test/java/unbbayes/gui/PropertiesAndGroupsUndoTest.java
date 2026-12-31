@@ -68,6 +68,49 @@ public class PropertiesAndGroupsUndoTest {
 	}
 
 	@Test
+	public void aFolderWithAFolderInItIsDeletedInOneStep() throws Throwable {
+		inAsia("classic", (window, net) -> {
+			HierarchicDefinitionPane groups = window.getHierarchicDefinitionPanel();
+			groups.updateExplanationTree();
+			HierarchicTree tree = all(groups, HierarchicTree.class).get(0);
+			groups.addFolder(null, "A");
+			groups.addFolder(child(tree, "A"), "B");
+			oneStep(window, net, () -> {
+				tree.setSelectionPath(new javax.swing.tree.TreePath(child(tree, "A").getPath()));
+				button(groups, null, "Delete Folder").doClick(0);
+			});
+		});
+	}
+
+	/** A drag from one tree to the other, with the model changes that dropping and ending it make. */
+	@Test
+	public void aDragIntoAFolderIsAStepOfItsOwn() throws Throwable {
+		inAsia("classic", (window, net) -> {
+			HierarchicDefinitionPane groups = window.getHierarchicDefinitionPanel();
+			Node node = net.getNodes().get(0);
+			node.setInformationType(Node.EXPLANATION_TYPE);
+			groups.updateExplanationTree();
+			HierarchicTree tree = all(groups, HierarchicTree.class).get(0);
+			groups.addFolder(null, "Folder");
+			oneStep(window, net, () -> {
+				Runnable end = groups.beginStep();
+				node.setInformationType(Node.DESCRIPTION_TYPE);
+				((javax.swing.tree.DefaultTreeModel) tree.getModel()).insertNodeInto(
+						new DefaultMutableTreeNode(node.getDescription()), child(tree, "Folder"), 0);
+				end.run();
+			});
+			window.getGraphPane().undo(); // the drag
+			groups.updateExplanationTree();
+			HierarchicTree explaining = all(groups, HierarchicTree.class).get(1);
+			assertEquals(1, ((DefaultMutableTreeNode) explaining.getModel().getRoot()).getChildCount());
+			window.getGraphPane().undo(); // the folder
+			window.getGraphPane().redo();
+			window.getGraphPane().redo();
+			assertEquals(1, child(tree, "Folder").getChildCount());
+		});
+	}
+
+	@Test
 	public void propertiesInTheClassicWindowAreOneStep() throws Throwable {
 		inAsia("classic", (window, net) -> {
 			ProbabilisticNode node = (ProbabilisticNode) net.getNodes().get(0);
@@ -108,6 +151,7 @@ public class PropertiesAndGroupsUndoTest {
 				String before = picture(net);
 				for (int way = 0; way < 2; way++) {
 					ExplanationProperties properties = open(window, net, node);
+					assertTrue("nothing else can change the node meanwhile", properties.isModal());
 					all(properties, JTextArea.class).forEach(area -> area.setText("Never mind"));
 					button(properties, "Trigger", null).doClick(0); // writes the phrase to the node at once
 					assertNotEquals(before, picture(net));

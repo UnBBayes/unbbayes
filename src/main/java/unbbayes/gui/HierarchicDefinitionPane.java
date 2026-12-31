@@ -208,6 +208,8 @@ public class HierarchicDefinitionPane extends JPanel
     DefaultMutableTreeNode root = new DefaultMutableTreeNode("root");
     DefaultTreeModel explanationModel = new DefaultTreeModel(root);
     explanationTree = new HierarchicTree(explanationModel);
+    hierarchicTree.setDragStep(this::beginStep);
+    explanationTree.setDragStep(this::beginStep);
 
     explanationScrollPane.getViewport().add(explanationTree, null);
 
@@ -271,6 +273,9 @@ public class HierarchicDefinitionPane extends JPanel
     descriptionScrollPane.getViewport().add(hierarchicTree, null);
     hierarchicTree.expandTree();
 
+    // listed anew: after Undo a node may have stopped being an explanation node
+    ((DefaultMutableTreeNode)explanationTree.getModel().getRoot()).removeAllChildren();
+    ((DefaultTreeModel)explanationTree.getModel()).reload();
     explanationTree.setProbabilisticNetwork(net,HierarchicTree.EXPLANATION_TYPE);
     explanationScrollPane.getViewport().removeAll();
     explanationScrollPane.getViewport().add(explanationTree, null);
@@ -291,14 +296,15 @@ public class HierarchicDefinitionPane extends JPanel
         DefaultMutableTreeNode treeNode = (DefaultMutableTreeNode)enumeration.nextElement();
         Debug.println(treeNode.toString());
         Node node = hierarchicTree.getNodeInformation(treeNode);
-        if (node == null)
-        {
-          model.removeNodeFromParent(selectedNode);
-        }
-        else
+        if (node != null)
         {
           node.setInformationType(Node.EXPLANATION_TYPE);
         }
+      }
+      // a folder goes once, with what is in it
+      if (hierarchicTree.getNodeInformation(selectedNode) == null && selectedNode.getParent() != null)
+      {
+        model.removeNodeFromParent(selectedNode);
       }
       });
       updateExplanationTree();
@@ -379,9 +385,19 @@ public class HierarchicDefinitionPane extends JPanel
   /** Runs a change of the folders, or of their nodes, and records what it changed as one step of Undo. */
   private void asOneStep(Runnable change)
   {
+    Runnable end = beginStep();
+    change.run();
+    end.run();
+  }
+  /** @return what records, when run, everything changed since now as one step of Undo; a drag between the trees ends later */
+  Runnable beginStep()
+  {
     NodeHierarchy before = HierarchyEdit.capture(net);
     Map<Node, List<Object>> nodesBefore = nodeSettings();
-    change.run();
+    return () -> record(before, nodesBefore);
+  }
+  private void record(NodeHierarchy before, Map<Node, List<Object>> nodesBefore)
+  {
     GraphPane pane = netWindow.getGraphPane();
     Runnable refresh = () ->
     {

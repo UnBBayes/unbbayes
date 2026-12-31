@@ -117,6 +117,8 @@ public class ExplanationProperties extends JDialog
     this.setSize(550, 470);
     this.setResizable(false);
     this.setTitle(phrasesOnly ? resource.getString("explanationPhrases").replace("\u2026", "") : resource.getString("properties"));
+    // modal, so that nothing else changes the node (Notes, Undo, Groups) between opening and OK or Cancel
+    this.setModal(true);
     // closing the window is Cancel
     this.setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
     this.addWindowListener(new java.awt.event.WindowAdapter()
