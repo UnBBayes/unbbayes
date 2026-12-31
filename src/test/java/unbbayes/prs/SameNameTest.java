@@ -32,7 +32,7 @@ import unbbayes.util.SetToolkit;
 
 /**
  * {@link SameName} and the places of the core that mean "the node with this name in the other network" (issue #37). In each test
- * the nodes are of two networks. Run with the variable of {@link EqualByName}, none of them may be a place in its list.
+ * the nodes are of two networks.
  */
 public class SameNameTest {
 

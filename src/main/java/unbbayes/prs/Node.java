@@ -46,10 +46,6 @@ public abstract class Node implements Serializable,
 	 */
 	private static final long serialVersionUID = 6852804931629660275L;
 	
-	static {
-		EqualByName.start();
-	}
-	
 	private String description;
 	protected String name;
 	protected String label;
@@ -222,7 +218,6 @@ public abstract class Node implements Serializable,
 
 	/**
 	 * Set the node's name. It also causes the nodeNameChanged event to be fired.
-	 * <p>
 	 * 
 	 * @param name
 	 *            Node's name.
@@ -828,8 +823,6 @@ public abstract class Node implements Serializable,
 	}
 	
 	protected List<NodeNameChangedListener> nodeNameChangedListenerList = new ArrayList<NodeNameChangedListener>();
-
-	/** The hash of the name is stored for faster comparison in {@link #equals(Object)}. This is changed in {@link #setName(String)} */
 
 	public void addNodeNameChangedListener(NodeNameChangedListener listener) {
 		nodeNameChangedListenerList.add(listener);
