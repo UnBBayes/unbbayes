@@ -12,6 +12,7 @@ import org.junit.Test;
 
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.prowl2.UbfIO2Simple;
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -72,6 +73,22 @@ public class Prowl2FactsTest {
 		answer(opened, knowledgeBase);
 		mti.addRandomVariableFinding(finding);
 		assertEquals("after evidence was taken back and added again", expected, answer(opened, knowledgeBase));
+	}
+
+	/** An observation that the user removes doesn't count with the knowledge base set on opening either (#4947). */
+	@Test
+	public void aRemovedObservationDoesNotCount() throws Exception {
+		MultiEntityBayesianNetwork model = open("VehicleIdentification");
+		KnowledgeBase knowledgeBase = new Prowl2Facts().getKnowledgeBaseFor(model);
+		String all = answer(model, knowledgeBase);
+		ResidentNode terrain = model.getDomainResidentNode("TerrainType");
+		ModelController controller = new ModelController(model);
+		controller.setKnowledgeBase(knowledgeBase);
+		controller.removeFinding(terrain.getRandomVariableFindingList().stream()
+				.filter(one -> one.getArguments()[0].getName().equals("Rgn1")).findFirst().get());
+		controller.takeOutRemovedFindings(); // as the editor does before a question
+		String without = answer(model, knowledgeBase);
+		assertTrue(all + " then " + without, without.contains("=0.0168") && without.contains("=0.8609") && without.contains("=0.1223"));
 	}
 
 	/** The marginal of ObjectType(Obj1), with the nodes it was found with. */
