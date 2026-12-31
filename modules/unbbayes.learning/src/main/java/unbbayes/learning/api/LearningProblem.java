@@ -43,6 +43,8 @@ public final class LearningProblem {
 		REQUIRED_AND_FORBIDDEN(true, "This arc is required but also forbidden, directly or by the order"),
 		/** The required arcs make a circle through these variables. */
 		CIRCLE(true, "The required arcs make a circle"),
+		/** The required parents of this variable alone give it a table of more than {@link LearningRequest#MOST_CELLS}. */
+		TABLE_TOO_LARGE(true, "The required arcs make the table of this variable too large to learn"),
 		/**
 		 * What must point to what, and what comes before what, make a circle through these variables. The required arcs alone
 		 * don't. See {@link unbbayes.learning.StructureConstraints#comesBefore}.

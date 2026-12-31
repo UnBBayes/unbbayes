@@ -197,8 +197,14 @@ public class LearnStep implements LearningStep {
 		if (problem == null) {
 			return null;
 		}
+		int parents = 0;
+		for (String[] arc : request.getKnowledge().getRequiredArcs()) {
+			if (problem.getVariables().contains(arc[1])) {
+				parents++;
+			}
+		}
 		return MessageFormat.format(words.getString("problem." + problem.getKind().name()),
-				String.join(", ", problem.getVariables()));
+				String.join(", ", problem.getVariables()), parents);
 	}
 
 	@Override

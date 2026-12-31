@@ -196,6 +196,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "problem.UNKNOWN_VARIABLE", "O que voc\u00ea sabe \u00e9 sobre uma vari\u00e1vel que ficou de fora: {0}." },
 				{ "problem.REQUIRED_AND_FORBIDDEN", "Um arco \u00e9 exigido e tamb\u00e9m proibido: {0}." },
 				{ "problem.CIRCLE", "Os arcos exigidos formam um c\u00edrculo: {0}." },
+				{ "problem.TABLE_TOO_LARGE", "A tabela de {0} ficaria grande demais para aprender: {1} arcos precisam apontar para ela." },
 				{ "problem.CIRCLE_WITH_ORDER", "Estas linhas formam um c\u00edrculo: {0}." },
 				{ "problem.ORDER_INCOMPLETE", "A ordem deixa de fora: {0}." },
 				{ "problem.ORDER_AGAINST_KNOWLEDGE", "A ordem contraria o que voc\u00ea j\u00e1 sabe: {0}." },

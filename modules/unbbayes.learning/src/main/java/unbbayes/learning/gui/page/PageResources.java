@@ -196,6 +196,7 @@ public class PageResources extends ListResourceBundle {
 				{ "problem.UNKNOWN_VARIABLE", "What you know is about a variable that is left out: {0}." },
 				{ "problem.REQUIRED_AND_FORBIDDEN", "An arc is both required and ruled out: {0}." },
 				{ "problem.CIRCLE", "The required arcs make a circle: {0}." },
+				{ "problem.TABLE_TOO_LARGE", "The table of {0} would be too large to learn: {1} arcs must point to it." },
 				{ "problem.CIRCLE_WITH_ORDER", "These lines form a circle: {0}." },
 				{ "problem.ORDER_INCOMPLETE", "The order leaves out: {0}." },
 				{ "problem.ORDER_AGAINST_KNOWLEDGE", "The order goes against what you already know: {0}." },
