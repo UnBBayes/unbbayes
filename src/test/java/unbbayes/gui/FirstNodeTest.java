@@ -499,6 +499,39 @@ public class FirstNodeTest {
 		});
 	}
 
+	/** Below 1000 px, <i>Details</i> is the way to the panel of a node that is there already (#4851). */
+	@Test
+	public void detailsOpensThePanelInANarrowWindow() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		addTheFirstNode();
+		narrow();
+		EdtTestSupport.runOnEdt(() -> {
+			window.getNetWindowEdition().getModelColumns().setPanelOpen(false);
+			javax.swing.JToggleButton details = (javax.swing.JToggleButton) named(window, "modelDetails");
+			assertTrue("shown", details.isShowing());
+			assertFalse("not pressed", details.isSelected());
+			details.doClick(0);
+			assertTrue(isPanelOpen() && details.isSelected());
+			type("Rain?");
+			assertTrue("it stays after Enter", isPanelOpen());
+			assertEquals("Rain?", network.getNodeAt(0).getDescription());
+			details.doClick(0);
+			assertFalse(isPanelOpen() || details.isSelected());
+		});
+	}
+
+	private static java.awt.Component named(java.awt.Container in, String name) {
+		for (java.awt.Component child : in.getComponents()) {
+			java.awt.Component found = name.equals(child.getName()) ? child
+					: child instanceof java.awt.Container ? named((java.awt.Container) child, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	/** The panel that came by itself over the canvas goes again with Enter, and with Esc when nothing was typed (#4851). */
 	@Test
 	public void enterAndEscCloseThePanelThatOpenedForANewNode() throws Throwable {
