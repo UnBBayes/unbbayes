@@ -59,29 +59,31 @@ public class WindowStyleTest {
 		UIManager.setLookAndFeel(savedLaf);
 	}
 
+	/** Without the setting the new window opens (#2995); the build's tests ask for the classic one in {@code .mvn/maven.config}. */
 	@Test
-	public void theNewWindowIsOffUnlessAskedFor() {
-		assertEquals(WindowStyle.CLASSIC, WindowStyle.resolve(null));
-		assertEquals(WindowStyle.CLASSIC, WindowStyle.resolve(""));
-		assertEquals(WindowStyle.CLASSIC, WindowStyle.resolve("classic"));
-		assertEquals(WindowStyle.CLASSIC, WindowStyle.resolve("nwe")); // a typo
+	public void theNewWindowOpensUnlessTheClassicOneIsAskedFor() {
+		assertEquals(WindowStyle.NEW, WindowStyle.resolve(null));
+		assertEquals(WindowStyle.NEW, WindowStyle.resolve(""));
+		assertEquals(WindowStyle.NEW, WindowStyle.resolve("nwe")); // a typo
 		assertEquals(WindowStyle.NEW, WindowStyle.resolve("new"));
-		assertEquals(WindowStyle.NEW, WindowStyle.resolve(" New "));
+		assertEquals(WindowStyle.CLASSIC, WindowStyle.resolve("classic"));
+		assertEquals(WindowStyle.CLASSIC, WindowStyle.resolve(" Classic "));
+		System.clearProperty(WindowStyle.PROPERTY);
+		assertEquals(WindowStyle.NEW, WindowStyle.current());
 	}
 
-	/** Installing the theme follows the property, and turning it off leaves none of the new colours behind. */
 	@Test
 	public void setupFollowsTheProperty() {
 		for (boolean dark : new boolean[] {false, true}) {
 			CanvasPalette p = dark ? CanvasPalette.DARK : CanvasPalette.LIGHT;
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 			Theme.setup(dark);
 			Map<String, Color> classic = colors();
 			System.setProperty(WindowStyle.PROPERTY, "new");
 			Theme.setup(dark);
 			assertEquals(p.nodeFill(), opaque("Panel.background"));
 			assertEquals(p.outline(), opaque("Component.borderColor"));
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 			Theme.setup(dark);
 			assertEquals(classic, colors());
 		}

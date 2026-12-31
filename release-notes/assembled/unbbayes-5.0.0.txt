@@ -561,3 +561,5 @@ Node.equals is identity: two nodes are equal only if they are the same object, a
 keys of a map. A plug-in that looks for another network's node by equals, contains, indexOf or a map of nodes finds nothing: use
 SameName. OOBN's nodes still compare by name among themselves, and AssetNode by its internal identificator. MEBN's InputNode has no
 equals of its own any more.
+==== release-notes/unbbayes/2995.feature.md
+UnBBayes now opens the new window. For the classic one, start it with the Java option `-Dunbbayes.window=classic`: `JAVA_OPTS="-Dunbbayes.window=classic" ./unbbayes.sh`, or on Windows `set JAVA_OPTS=-Dunbbayes.window=classic` and then `unbbayes.bat`.

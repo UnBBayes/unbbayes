@@ -934,7 +934,7 @@ public class ViewStepsTest {
 	public void onlyTheNewWindowHasOneListForBothViews() throws Throwable {
 		String before = System.getProperty(WindowStyle.PROPERTY);
 		try {
-			System.clearProperty(WindowStyle.PROPERTY);
+			System.setProperty(WindowStyle.PROPERTY, "classic"); // as the build runs the tests
 			assertSame(UndoManager.class, undoManagerOfAWindow().getClass());
 			System.setProperty(WindowStyle.PROPERTY, "new");
 			assertSame(ViewSteps.class, undoManagerOfAWindow().getClass());
