@@ -123,6 +123,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"LookAndFeelInstantiationException","Não foi possível carregar esse tema: "},
 		{"LookAndFeelIllegalAccessException","Esse tema não pode ser usado: "},
 		{"nodePanelChance","Nó de probabilidade"},
+		{"nodePanelContinuous","Nó contínuo"},
 		{"nodePanelDecision","Nó de decisão"},
 		{"nodePanelUtility","Nó de utilidade"},
 		{"nodePanelName","Nome"},

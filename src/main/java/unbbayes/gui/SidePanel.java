@@ -56,7 +56,21 @@ public class SidePanel extends JPanel {
 	private final JLabel title = new CutLabel();
 	private final PartRow head = new PartRow(new BorderLayout());
 	private final PartButton close;
-	private final Body body = new Body();
+	private final Body body = new Body() {
+		private static final long serialVersionUID = 1L;
+
+		/**
+		 * Nothing scrolls the panel while nobody is in it: the cursor of a text that was only filled in, such as the line about
+		 * a table, would pull it down and away from the names (#4851). The lists of <i>Beliefs</i> are bodies too, and do scroll.
+		 */
+		@Override
+		public void scrollRectToVisible(Rectangle there) {
+			java.awt.Component focused = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			if (focused != null && SwingUtilities.isDescendingFrom(focused, this)) {
+				super.scrollRectToVisible(there);
+			}
+		}
+	};
 	/** What a plug-in adds below the content; empty and hidden without one. */
 	private final PanelSectionBox section = new PanelSectionBox();
 	private final JScrollPane scroll = new JScrollPane(body, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
@@ -193,6 +207,12 @@ public class SidePanel extends JPanel {
 		scroll.getVerticalScrollBar().setValue(0);
 	}
 
+	/** Shows the title's first lines of the content again, such as before a name is typed there (#4851). */
+	void scrollToTop() {
+		scroll.validate();
+		scroll.getVerticalScrollBar().setValue(0);
+	}
+
 	/** @return the place below the content where a plug-in's section goes */
 	PanelSectionBox getSectionBox() {
 		return section;
@@ -292,7 +312,6 @@ public class SidePanel extends JPanel {
 
 	/** Holds the caller's component, as wide as the panel, so that only its height scrolls. */
 	static class Body extends JPanel implements Scrollable {
-
 		private static final long serialVersionUID = 1L;
 
 		Body() {

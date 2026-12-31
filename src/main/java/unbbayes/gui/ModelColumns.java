@@ -7,6 +7,7 @@ import java.awt.event.ContainerListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -33,6 +34,9 @@ final class ModelColumns extends EditorColumns {
 	private final transient GraphPane canvas;
 	private final NodeListPanel nodes;
 	private final SidePanel nodePanel;
+	/** Whether the panel came over the canvas only for the name of a node that was just placed (#4851). */
+	private boolean openedForNaming;
+	private transient Consumer<Node> whenSelected = node -> { };
 	/** What the list shows now: the nodes, and the texts that its rows are made of. */
 	private transient List<Node> shown = new ArrayList<Node>();
 	private List<String> texts = new ArrayList<String>();
@@ -63,6 +67,12 @@ final class ModelColumns extends EditorColumns {
 		this.nodePanel = nodePanel;
 		this.about = new NodePanel(canvas, words);
 		nodePanel.setContent(about);
+		about.setWhenNamed(() -> {
+			if (openedForNaming && isPanelFolded()) { // widened since, the panel is beside the canvas and stays
+				setPanelOpen(false);
+				canvas.requestFocusInWindow();
+			}
+		});
 		nodes.setWrong(node -> wrongWith(node, words));
 		nodes.addChangeListener(e -> canvas.showNode(nodes.getSelectedNode()));
 		nodes.setWhenDone(() -> {
@@ -165,6 +175,7 @@ final class ModelColumns extends EditorColumns {
 		}
 		about.setSelectedCount(selected.size());
 		describe(NodePanel.shows(one) ? one : null);
+		whenSelected.accept(one);
 		nodePanel.getSectionBox().show(section, one, selected.size() > 1);
 	}
 
@@ -175,6 +186,35 @@ final class ModelColumns extends EditorColumns {
 		lookLater();
 	}
 
+	/** @param follower is told the one node that is selected, or null, each time the panel looks at the canvas */
+	void setWhenSelected(Consumer<Node> follower) {
+		whenSelected = follower;
+		lookLater();
+	}
+
+	/** Brings the panel up to date now, not when the canvas is done. */
+	void lookNow() {
+		look();
+	}
+
+	/** Opens the panel, also over the canvas of a narrow window, with the selected node's name ready to type (#2985, #4851). */
+	void startNaming() {
+		boolean byItself = openedForNaming || isPanelFolded() && !isPanelOpen();
+		look(); // the node was just placed, and the panel may not have heard of it yet
+		setPanelOpen(true);
+		openedForNaming = byItself; // then Enter or Esc closes it again
+		about.startNaming();
+		// again, after the focus and the caret have had their say: the label above the name shows too
+		SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(nodePanel::scrollToTop));
+	}
+
+	/** A panel that was closed, or opened by the person, stays as the person leaves it. */
+	@Override
+	public void setPanelOpen(boolean open) {
+		openedForNaming = false;
+		super.setPanelOpen(open);
+	}
+
 	/** @return what the node's panel holds */
 	NodePanel getNodeFields() {
 		return about;
@@ -182,6 +222,7 @@ final class ModelColumns extends EditorColumns {
 
 	/** Puts the selected node, or else the network, in the panel; another node opens a panel that was closed. */
 	private void describe(Node one) {
+		// openedForNaming stays: a second new node is described before startNaming, and the panel is still there by itself
 		about.show(one);
 		nodePanel.setTitle(one == null ? null : about.shapeOf(one), about.titleOf(one));
 		if (one != panelNode && one != null && !isPanelFolded()) { // in a narrow window it would lie over the canvas

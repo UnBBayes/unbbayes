@@ -125,6 +125,7 @@ public class GuiResources extends ListResourceBundle {
 		{"LookAndFeelInstantiationException","It was not possible to load this LookAndFeel: "},
 		{"LookAndFeelIllegalAccessException","This LookAndFeel can not be used: "},
 		{"nodePanelChance","Chance node"},
+		{"nodePanelContinuous","Continuous node"},
 		{"nodePanelDecision","Decision node"},
 		{"nodePanelUtility","Utility node"},
 		{"nodePanelName","Name"},

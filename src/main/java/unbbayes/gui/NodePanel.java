@@ -5,6 +5,7 @@ import unbbayes.util.extension.dto.INodeClassDataTransferObject;
 import unbbayes.util.extension.manager.CorePluginNodeManager;
 import unbbayes.io.NetIO;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
@@ -43,6 +44,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -69,6 +71,10 @@ final class NodePanel extends JPanel {
 	private final JLabel networkName = new JLabel();
 	private final JLabel networkSize = new JLabel();
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
+	private final JPanel valuesPlace = column();
+	private final Component dependsGap = Box.createVerticalStrut(UIScale.scale(6));
+	private final Component dependsEnd = Box.createVerticalStrut(UIScale.scale(18));
+	private transient Runnable whenNamed = () -> { };
 	private final JPanel states = column();
 	private final NodeAppearance appearance;
 	private final NodeTableLine table;
@@ -120,12 +126,13 @@ final class NodePanel extends JPanel {
 		states.add(Box.createVerticalStrut(UIScale.scale(6)));
 		states.add(statesList);
 		states.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(valuesPlace);
 		about.add(states);
 		about.add(left(dependsTitle));
-		about.add(Box.createVerticalStrut(UIScale.scale(6)));
+		about.add(dependsGap);
 		about.add(depends);
 		about.add(arcHint);
-		about.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(dependsEnd);
 		about.add(left(table));
 		JButton openPanel = new JButton(words.getString("nodePanelOpenPanel"));
 		openPanel.setName("openPluginPanel");
@@ -145,10 +152,19 @@ final class NodePanel extends JPanel {
 		add(notes);
 	}
 
+	/**
+	 * @return whether the panel does all that the row above the canvas did for this node: its names, and its states where it
+	 *         has any (#4851)
+	 */
+	static boolean editsAllOf(Node node) {
+		// a plug-in's node with states, such as Noisy-Max, gets and loses them only in the row above the canvas
+		return shows(node) && !(node instanceof IPluginNode && node.getStatesSize() > 0);
+	}
+
 	/** @return whether the panel has something to say about this node: one of the three kinds of Core, or a plug-in's */
 	static boolean shows(Node node) {
 		return node != null && (node.getClass() == ProbabilisticNode.class || node.getClass() == DecisionNode.class
-				|| node.getClass() == UtilityNode.class || node instanceof IPluginNode);
+				|| node.getClass() == UtilityNode.class || node.getClass() == ContinuousNode.class || node instanceof IPluginNode);
 	}
 
 	/** @return the heading for the node, such as <i>Chance node</i>, or for the network when there is none */
@@ -158,6 +174,9 @@ final class NodePanel extends JPanel {
 		}
 		if (shown instanceof IPluginNode) {
 			return kindOf(shown);
+		}
+		if (shown instanceof ContinuousNode) {
+			return words.getString("nodePanelContinuous");
 		}
 		return words.getString(shown == null ? "nodePanelNetwork" : shown instanceof DecisionNode ? "nodePanelDecision"
 				: shown instanceof UtilityNode ? "nodePanelUtility" : "nodePanelChance");
@@ -188,6 +207,67 @@ final class NodePanel extends JPanel {
 	}
 
 	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
+	/** Where the choice of Values sits in the panel, and the choice; see {@link #takeValuesBack}. */
+	private Component valuesChoice;
+	private JPanel valuesHolder;
+
+	/**
+	 * Puts <i>Values</i>, the choice <i>States</i> or <i>A number</i>, above the states (#4851). The line takes no room while the
+	 * choice is hidden, as it is for a node whose values can't be changed here.
+	 */
+	void setValuesLine(JLabel title, Component choice) {
+		title.setText(title.getText().replace(":", "").trim()); // a heading, as the others here, and not a label before a box
+		title.setFont(PartButton.font(Font.BOLD, 13f));
+		JPanel line = new JPanel(new BorderLayout(0, UIScale.scale(6))) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() {
+				return choice.isVisible() ? super.getPreferredSize() : new Dimension();
+			}
+
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+		};
+		line.setOpaque(false);
+		line.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(18), 0));
+		line.add(title, BorderLayout.NORTH);
+		JPanel start = new JPanel(new BorderLayout());
+		start.setOpaque(false);
+		start.add(choice, BorderLayout.LINE_START);
+		line.add(start, BorderLayout.CENTER);
+		valuesChoice = choice;
+		valuesHolder = start;
+		valuesPlace.add(left(line));
+	}
+
+	/**
+	 * Takes the choice of <i>Values</i> back into the panel, after the row had it for a node the panel does not edit (#4851).
+	 */
+	void takeValuesBack() {
+		if (valuesHolder != null && valuesChoice.getParent() != valuesHolder) {
+			valuesHolder.add(valuesChoice, BorderLayout.LINE_START);
+		}
+	}
+
+	/**
+	 * @param done is run when one of the two names is done with: after Enter, unless the name is refused, and after Esc with
+	 * nothing typed (#4851)
+	 */
+	void setWhenNamed(Runnable done) {
+		whenNamed = done;
+		name.done = () -> whenNamed.run();
+		shortName.done = () -> whenNamed.run();
+	}
+
+	/** Selects the name, ready to type, as for a node that was just placed (#2985). */
+	void startNaming() {
+		name.text.requestFocusInWindow();
+		name.text.selectAll();
+	}
+
 	void setSelectedCount(int count) {
 		selected = count;
 	}
@@ -256,7 +336,8 @@ final class NodePanel extends JPanel {
 		networkName.setVisible(node == null && selected <= 1);
 		networkSize.setVisible(node == null && selected <= 1);
 		// not the network's while a node is selected that this panel has no fields for, such as a plug-in's
-		notes.setVisible(node != null || selected == 0);
+		// nor a continuous node's: a network with one is saved only as .xml, which keeps no notes of it (#4851)
+		notes.setVisible(node != null && !(node instanceof ContinuousNode) || node == null && selected == 0);
 		// under a node's last part there is room already
 		notes.setBorder(BorderFactory.createEmptyBorder(node == null ? UIScale.scale(18) : 0, 0, 0, 0));
 		notes.setPlaceholder(words.getString(node == null ? "nodePanelNetworkNotesEmpty" : "nodePanelNotesEmpty"));
@@ -290,11 +371,13 @@ final class NodePanel extends JPanel {
 			depends.add(left(row));
 		}
 		dependsTitle.setVisible(depends.getComponentCount() > 0);
+		dependsGap.setVisible(dependsTitle.isVisible());
 		arcHint.removeAll();
 		if (canvas.getController() != null && canvas.getController().getGraph() instanceof Network
 				&& ((Network) canvas.getController().getGraph()).getEdges().isEmpty()) {
 			arcHint.add(note("arcHint", words.getString("nodePanelDrawArc")));
 		}
+		dependsEnd.setVisible(dependsTitle.isVisible() || arcHint.getComponentCount() > 0); // no second gap for nothing
 		revalidate();
 		repaint();
 	}
@@ -302,7 +385,7 @@ final class NodePanel extends JPanel {
 	/** Shows the node's states: their names on one line, or a field for each. A utility has none. */
 	private void showStates() {
 		boolean plugin = node instanceof IPluginNode;
-		boolean none = node instanceof UtilityNode || plugin && node.getStatesSize() == 0;
+		boolean none = node instanceof UtilityNode || node instanceof ContinuousNode || plugin && node.getStatesSize() == 0;
 		states.setVisible(!none);
 		if (none) {
 			return;
@@ -625,6 +708,7 @@ final class NodePanel extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		private final JTextField text = new JTextField();
+		private transient Runnable done = () -> { };
 		private final JTextArea error = new JTextArea() {
 			private static final long serialVersionUID = 1L;
 
@@ -689,7 +773,12 @@ final class NodePanel extends JPanel {
 					typed();
 				}
 			});
-			text.addActionListener(e -> takeIfTyped());
+			text.addActionListener(e -> {
+				takeIfTyped();
+				if (!error.isVisible()) {
+					done.run();
+				}
+			});
 			text.addFocusListener(new FocusAdapter() {
 				@Override
 				public void focusLost(FocusEvent e) {
@@ -714,8 +803,12 @@ final class NodePanel extends JPanel {
 
 				@Override
 				public void actionPerformed(ActionEvent e) {
+					boolean typed = !text.getText().equals(loaded) || error.isVisible();
 					put(loaded);
 					say(null);
+					if (!typed) {
+						done.run();
+					}
 				}
 			});
 		}
