@@ -58,6 +58,8 @@ public class BnResources_pt extends ListResourceBundle {
 		{"compileAfterRemoval","O n\u00F3 {0} tinha filhos e foi removido depois que a rede foi compilada. Compile a rede novamente."},
 		{"impossibleEvidence","Estas evidências não podem ser todas verdadeiras: juntas, elas têm probabilidade 0 nesta rede. Remova ou mude uma delas."},
 		{"tooImprobableEvidence","Estas evidências são tão improváveis juntas que o UnBBayes não consegue calcular uma resposta. Remova ou mude algumas delas."},
+		{"secondOrderNoCounts","O n\u00f3 \"{0}\" tem uma coluna sem nenhuma contagem, e tamb\u00e9m n\u00e3o h\u00e1 contagem virtual, ent\u00e3o nada diz qu\u00e3o prov\u00e1veis s\u00e3o os seus estados. Use um valor maior que 0 em Prior virtual counts."},
+		{"secondOrderNoSample","Nenhuma amostra das tabelas permite a evid\u00eancia, porque um estado nunca contado tem probabilidade 0. Use um valor maior que 0 em Prior virtual counts, ou remova a evid\u00eancia."},
 		{"noFit","O UnBBayes não encontrou probabilidades que atendam a todos estes números: {0}."},
 		{"noFitHint","Mude ou remova um deles."},
 		{"noFitWithOthers","O UnBBayes não encontrou probabilidades que atendam a todos estes números junto com as outras evidências: {0}."},

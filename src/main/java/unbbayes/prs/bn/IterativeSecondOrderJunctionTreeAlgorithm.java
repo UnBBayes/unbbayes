@@ -27,6 +27,10 @@ import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 import unbbayes.util.DirichletSampler;
+import unbbayes.util.ResourceController;
+import unbbayes.prs.bn.resources.BnResources;
+import java.text.MessageFormat;
+import java.util.ResourceBundle;
 
 /**
  * This is an extension to {@link JunctionTreeAlgorithm} in order to support
@@ -511,6 +515,50 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 
 			super.propagate();
 		}
+
+		requireSomeSample(mapStatisticsByState);
+	}
+
+	/**
+	 * A column of a count table that has no counts, with no virtual count either, says nothing about its states: every
+	 * draw would give them the same probability, and the answer would look certain (#5008).
+	 */
+	private void requireCounts() {
+		for (Node node : getNet().getNodes()) {
+			Object counts = getNet().getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName());
+			if (!(node instanceof ProbabilisticNode) || !(counts instanceof PotentialTable)
+					|| ((PotentialTable) counts).tableSize() != ((ProbabilisticNode) node).getProbabilityFunction().tableSize()) {
+				continue; // as below: a node without a table of its size keeps its CPT
+			}
+			PotentialTable table = (PotentialTable) counts;
+			for (int column = 0; column < table.tableSize(); column += node.getStatesSize()) {
+				float sum = 0;
+				for (int state = 0; state < node.getStatesSize(); state++) {
+					sum += (getInitialVirtualCounts() + table.getValue(column + state)) * getVirtualCountMultiplier();
+				}
+				if (sum == 0) {
+					throw new IllegalStateException(MessageFormat.format(words().getString("secondOrderNoCounts"),
+							node.getName()));
+				}
+			}
+		}
+	}
+
+	/** Without a sample that allows the evidence, every marginal of every sample is zero: that is no answer (#5008). */
+	private void requireSomeSample(Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState) {
+		for (List<StatisticalSummary> states : mapStatisticsByState.values()) {
+			double sum = 0;
+			for (StatisticalSummary state : states) {
+				sum += state.getMean();
+			}
+			if (sum == 0) {
+				throw new IllegalStateException(words().getString("secondOrderNoSample"));
+			}
+		}
+	}
+
+	private static ResourceBundle words() {
+		return ResourceController.newInstance().getBundle(BnResources.class.getName());
 	}
 
 	/**
@@ -782,6 +830,10 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 		// network, whose structure may have changed since the last one (#840).
 		compiledJunctionTree = null;
 		compiledNodes = null;
+
+		if (resampleCPT) {
+			requireCounts(); // before anything changes
+		}
 
 		// iterate on a copy, because new virtual nodes may be inserted
 		for (Node node : new ArrayList<Node>(getNet().getNodes())) {

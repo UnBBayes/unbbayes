@@ -59,6 +59,8 @@ public class BnResources extends ListResourceBundle {
 		{"compileAfterRemoval","The node {0} had children and was removed after the network was compiled. Compile the network again."},
 		{"impossibleEvidence","These findings can't all be true: together they have probability 0 in this network. Remove or change one of them."},
 		{"tooImprobableEvidence","These findings are so improbable together that UnBBayes can't compute an answer. Remove or change some of them."},
+		{"secondOrderNoCounts","Node \"{0}\" has a column without any counts, and there is no virtual count either, so nothing says how likely its states are. Set Prior virtual counts above 0."},
+		{"secondOrderNoSample","No sample of the tables allows the evidence, because a state that was never counted has the probability 0. Set Prior virtual counts above 0, or remove the evidence."},
 		{"noFit","UnBBayes found no probabilities that fit all of these numbers: {0}."},
 		{"noFitHint","Change or remove one of them."},
 		{"noFitWithOthers","UnBBayes found no probabilities that fit all of these numbers together with your other evidence: {0}."},
