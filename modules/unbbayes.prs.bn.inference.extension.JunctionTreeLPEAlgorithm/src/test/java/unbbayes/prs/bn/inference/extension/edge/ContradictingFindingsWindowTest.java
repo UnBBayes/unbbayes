@@ -29,9 +29,33 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 /** What the network window shows for findings that can't all be true, with each algorithm of the plug-in (issue #4239). */
 public class ContradictingFindingsWindowTest {
 
-	/** Ends a test that waits for a window (#5119). */
+	/** Ends a test that waits for a window (#5119): after two minutes, closes the dialogs that show and names them. */
 	@org.junit.Rule
-	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+	public final org.junit.rules.ExternalResource windowLimit = new org.junit.rules.ExternalResource() {
+		private final java.util.List<String> closed = new java.util.concurrent.CopyOnWriteArrayList<String>();
+		private javax.swing.Timer timer;
+
+		@Override
+		protected void before() {
+			// a Swing timer also runs while a modal window waits
+			timer = new javax.swing.Timer(1000, event -> {
+				for (java.awt.Window window : java.awt.Window.getWindows()) {
+					if (window instanceof java.awt.Dialog && window.isShowing()) {
+						closed.add(((java.awt.Dialog) window).getTitle());
+						window.dispose();
+					}
+				}
+			});
+			timer.setInitialDelay(120000);
+			timer.start();
+		}
+
+		@Override
+		protected void after() {
+			timer.stop();
+			org.junit.Assert.assertEquals("still open after the time limit", java.util.Collections.emptyList(), closed);
+		}
+	};
 
 	/**
 	 * Propagates, and closes the message that this may open, which would hold up the event thread.

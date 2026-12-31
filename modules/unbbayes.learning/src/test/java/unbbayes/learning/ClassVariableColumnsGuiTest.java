@@ -49,10 +49,6 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  */
 public class ClassVariableColumnsGuiTest {
 
-	/** Ends a test that waits for a window (#5119). */
-	@org.junit.Rule
-	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
-
 	private static String userHome;
 
 	private OffTheEventThread offTheEventThread;

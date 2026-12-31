@@ -38,10 +38,6 @@ import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
  */
 public class SecondFindingWindowTest {
 
-	/** Ends a test that waits for a window (#5119). */
-	@org.junit.Rule
-	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
-
 	/** What the timer types into the questions, and the messages that it read. */
 	private final Deque<String> typed = new ArrayDeque<String>();
 	private final List<String> messages = new ArrayList<String>();

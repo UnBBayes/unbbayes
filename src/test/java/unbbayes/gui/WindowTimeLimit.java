@@ -17,8 +17,8 @@ import org.junit.runners.model.Statement;
  * A time limit for a test that answers real windows (#5119). A test that misses a modal window would wait for it forever:
  * after the limit, this closes every dialog that shows and fails the test with their titles.
  * <p>
- * Use it as {@code @Rule public final WindowTimeLimit windowLimit = new WindowTimeLimit();}. It is in the core's test jar,
- * for the tests of the modules.
+ * Use it as {@code @Rule public final WindowTimeLimit windowLimit = new WindowTimeLimit();}. Modules can't: the core's
+ * published test jar holds only the tutorial helpers.
  */
 public class WindowTimeLimit implements TestRule {
 
