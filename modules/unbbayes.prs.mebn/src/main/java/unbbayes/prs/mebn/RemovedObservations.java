@@ -107,6 +107,29 @@ public final class RemovedObservations {
 		return gone;
 	}
 
+	/**
+	 * @return what the model has now for a node and entities of which an observation was removed: added back, or with another value.
+	 *         A knowledge base that writes its own file may have taken the old one out before.
+	 */
+	public List<RandomVariableFinding> inPlace() {
+		List<RandomVariableFinding> here = new ArrayList<RandomVariableFinding>();
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			Map<List<String>, Removed> ofNode = removed.get(node);
+			if (ofNode == null || ofNode.isEmpty()) {
+				continue;
+			}
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				List<String> arguments = names(finding).subList(0, finding.getArguments().length);
+				if (ofNode.entrySet().stream().filter(one -> !isRedefined(one.getValue()))
+						.anyMatch(one -> one.getKey().subList(0, arguments.size()).equals(arguments)
+								|| Arrays.equals(one.getValue().finding.getArguments(), finding.getArguments()))) {
+					here.add(finding);
+				}
+			}
+		}
+		return here;
+	}
+
 	private static List<String> names(RandomVariableFinding finding) {
 		List<String> names = new ArrayList<String>();
 		for (ObjectEntityInstance argument : finding.getArguments()) {

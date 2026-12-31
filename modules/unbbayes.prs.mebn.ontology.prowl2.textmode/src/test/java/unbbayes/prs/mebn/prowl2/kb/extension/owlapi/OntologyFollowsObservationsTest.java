@@ -2,11 +2,14 @@ package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.Arrays;
 import java.util.Collections;
@@ -232,6 +235,86 @@ public class OntologyFollowsObservationsTest {
 				knowledgeBase.getDefaultOWLReasoner(), () -> {
 				});
 		assertEquals(facts, facts());
+	}
+
+	/** File > Save, with no question and no saved evidence in between: each form of a fact, and only what was removed. */
+	@Test
+	public void fileSaveLeavesOutARemovedObservation() throws Exception {
+		for (String[] observation : new String[][] { { "TerrainType", "Rgn1" }, { "MTI", "Rpt1" }, { "ReportedObject", "Rpt1" } }) {
+			reopen();
+			answer(); // which reads the observations of the file
+			Set<String> facts = observed();
+			controller().removeFinding(finding(observation[0], observation[1]));
+			fileSave();
+			Set<String> left = observed();
+			assertTrue(observation[0] + " is left out", left.size() < facts.size() && facts.containsAll(left));
+			reopen();
+			assertEquals(observation[0] + " in the file", left, observed());
+			Files.copy(Paths.get(getClass().getResource("/VehicleIdentification/VehicleIdentification.owl").toURI()),
+					new File(ubf.getParentFile(), "VehicleIdentification.owl").toPath(), StandardCopyOption.REPLACE_EXISTING);
+		}
+	}
+
+	@Test
+	public void fileSaveKeepsWhatWasAddedBackAndWhatAnImportStates() throws Exception {
+		answer();
+		Set<String> facts = observed();
+		RandomVariableFinding was = finding("TerrainType", "Rgn1");
+		controller().removeFinding(was);
+		controller().addFinding(was.getNode(), was.getArguments(), was.getState());
+		fileSave();
+		assertEquals(facts, observed());
+		stateTerrainOnlyInAnImport();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		fileSave();
+		assertEquals("the file never had it", facts.size() - 1, observed().size());
+	}
+
+	/** The facts about the entities of the situation: File > Save writes the model's own ones again. */
+	private Set<String> observed() {
+		Set<String> observed = facts();
+		observed.removeIf(fact -> fact.contains("<http://www.pr-owl.org/pr-owl"));
+		return observed;
+	}
+
+	@Test
+	public void fileSaveWritesWhatWasAddedBackAfterAnEarlierSave() throws Exception {
+		answer();
+		Set<String> facts = observed();
+		RandomVariableFinding was = finding("TerrainType", "Rgn1");
+		controller().removeFinding(was);
+		fileSave();
+		controller().addFinding(was.getNode(), was.getArguments(), was.getState());
+		fileSave();
+		assertEquals(facts, observed());
+		reopen();
+		assertEquals("in the file", facts, observed());
+		answer();
+		finding("TerrainType", "Rgn1");
+	}
+
+	@Test
+	public void fileSaveWritesAChangedValue() throws Exception {
+		answer();
+		RandomVariableFinding was = finding("MTI", "Rpt1");
+		Entity other = was.getNode().getPossibleValueListIncludingEntityInstances().stream()
+				.filter(state -> state != was.getState() && !state.getName().equals("absurd")).findFirst().get();
+		controller().removeFinding(was);
+		controller().addFinding(was.getNode(), was.getArguments(), other);
+		fileSave();
+		reopen();
+		answer();
+		assertEquals(other.getName(), finding("MTI", "Rpt1").getState().getName());
+	}
+
+	/** Each one keeps an index of the ontology and listens to it as long as the model is open. */
+	@Test
+	public void fileSaveUsesOneKnowledgeBaseForAModel() throws Exception {
+		assertSame(PROWL2KnowledgeBase.writerFor(model), PROWL2KnowledgeBase.writerFor(model));
+	}
+
+	private void fileSave() throws Exception {
+		UbfIO2Simple.getInstance().saveMebn(ubf, model);
 	}
 
 	/** Two observations that the conditions read, unlike TerrainType (#4947). */

@@ -68,16 +68,7 @@ class OntologyObservations {
 		}
 		OWLOntology ontology = reasoner.getRootOntology();
 		List<Set<OWLAxiom>> axioms = pending.stream().map(original.andThen(axiomsOf)).collect(Collectors.toList());
-		Set<OWLAxiom> out = new HashSet<OWLAxiom>();
-		axioms.forEach(one -> out.addAll(statements.of(ontology, one)));
-		for (ResidentNode node : pending.stream().map(RandomVariableFinding::getNode).collect(Collectors.toCollection(
-				() -> Collections.newSetFromMap(new IdentityHashMap<ResidentNode, Boolean>())))) {
-			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
-				out.removeAll(statements.of(ontology, axiomsOf.apply(finding)));
-			}
-		}
-		if (!out.isEmpty()) {
-			ontology.getOWLOntologyManager().removeAxioms(ontology, out);
+		if (remove(ontology, pending, axioms, axiomsOf)) {
 			takenOut = true;
 			reasoner.flush();
 			changed.run();
@@ -108,6 +99,28 @@ class OntologyObservations {
 		if (!said.isEmpty()) {
 			throw new IllegalStateException(String.join(" ", said));
 		}
+	}
+
+	/**
+	 * Removes from one ontology what states the removed observations and no observation of the model says.
+	 *
+	 * @param axioms what the knowledge base writes for each of them
+	 * @return whether anything came out
+	 */
+	boolean remove(OWLOntology ontology, List<RandomVariableFinding> removed, List<Set<OWLAxiom>> axioms,
+			Function<RandomVariableFinding, Set<OWLAxiom>> axiomsOf) {
+		Set<OWLAxiom> out = new HashSet<OWLAxiom>();
+		axioms.forEach(one -> out.addAll(statements.of(ontology, one)));
+		for (ResidentNode node : removed.stream().map(RandomVariableFinding::getNode).collect(Collectors.toCollection(
+				() -> Collections.newSetFromMap(new IdentityHashMap<ResidentNode, Boolean>())))) {
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				out.removeAll(statements.of(ontology, axiomsOf.apply(finding)));
+			}
+		}
+		if (!out.isEmpty()) {
+			ontology.getOWLOntologyManager().removeAxioms(ontology, out);
+		}
+		return !out.isEmpty();
 	}
 
 	/**

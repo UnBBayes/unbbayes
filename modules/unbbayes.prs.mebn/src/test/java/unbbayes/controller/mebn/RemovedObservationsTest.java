@@ -19,6 +19,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.entity.NumberEntity;
 import unbbayes.prs.mebn.NodeNumber;
 import unbbayes.prs.bn.numeric.NumericType;
@@ -103,6 +104,29 @@ public class RemovedObservationsTest {
 		before.restore();
 		after.restore();
 		assertEquals(Arrays.asList("Cruiser"), removed());
+	}
+
+	/** For a knowledge base that writes its file: what stands where something was removed, the same value or another. */
+	@Test
+	public void whatStandsWhereAnObservationWasRemovedIsKnown() {
+		assertTrue(RemovedObservations.of(model).inPlace().isEmpty());
+		remove();
+		assertTrue("nothing there", RemovedObservations.of(model).inPlace().isEmpty());
+		controller.addFinding(type, ship, state("WarBird"));
+		assertEquals("WarBird", RemovedObservations.of(model).inPlace().get(0).getState().getName());
+		assertEquals(1, RemovedObservations.of(model).inPlace().size());
+	}
+
+	/** As get() does: a record of the node as it was says nothing about the node with other arguments. */
+	@Test
+	public void aNodeThatGotMoreArgumentsHasNothingInPlace() throws Exception {
+		remove();
+		for (String name : new String[] { "x", "y" }) {
+			OrdinaryVariable variable = new OrdinaryVariable(name, ship[0].getType(), type.getMFrag());
+			type.addArgument(variable, true);
+		}
+		controller.addFinding(type, new ObjectEntityInstance[] { ship[0], ship[0], ship[0] }, state("Cruiser"));
+		assertTrue(RemovedObservations.of(model).inPlace().isEmpty());
 	}
 
 	@Test
