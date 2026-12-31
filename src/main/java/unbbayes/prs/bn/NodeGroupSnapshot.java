@@ -124,6 +124,20 @@ public final class NodeGroupSnapshot {
 			}
 		}
 
+		/** @return whether {@code other} holds the same distributions for the same continuous nodes */
+		public boolean sameDistributions(TableState other) {
+			if (functions.size() != other.functions.size()) {
+				return false;
+			}
+			for (int i = 0; i < functions.size(); i++) {
+				if (functions.get(i).owner != other.functions.get(i).owner
+						|| !functions.get(i).functions.sameAs(other.functions.get(i).functions)) {
+					return false;
+				}
+			}
+			return true;
+		}
+
 		/**
 		 * Takes the distributions again, as they are now. For a step that goes back and forth: call it when leaving the state that this
 		 * one holds, so that a mean or variance typed there, which is no step of its own, comes back with it (#4974).
@@ -140,15 +154,8 @@ public final class NodeGroupSnapshot {
 		 * tell whether an edit changed any table (issue #12, slice 5).
 		 */
 		public boolean sameAs(TableState other) {
-			if (other == null || other.tables.size() != tables.size() || other.functions.size() != functions.size()) {
+			if (other == null || other.tables.size() != tables.size() || !sameDistributions(other)) {
 				return false;
-			}
-			for (int i = 0; i < functions.size(); i++) {
-				SavedFunctions a = functions.get(i);
-				SavedFunctions b = other.functions.get(i);
-				if (a.owner != b.owner || !a.functions.sameAs(b.functions)) {
-					return false;
-				}
 			}
 			for (int i = 0; i < tables.size(); i++) {
 				SavedTable a = tables.get(i);
