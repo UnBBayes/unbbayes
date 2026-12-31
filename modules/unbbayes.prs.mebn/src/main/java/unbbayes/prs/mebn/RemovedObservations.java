@@ -119,8 +119,9 @@ public final class RemovedObservations {
 			}
 			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
 				List<String> arguments = names(finding).subList(0, finding.getArguments().length);
-				if (ofNode.entrySet().stream().anyMatch(one -> one.getKey().subList(0, arguments.size()).equals(arguments)
-						|| Arrays.equals(one.getValue().finding.getArguments(), finding.getArguments()))) {
+				if (ofNode.entrySet().stream().filter(one -> !isRedefined(one.getValue()))
+						.anyMatch(one -> one.getKey().subList(0, arguments.size()).equals(arguments)
+								|| Arrays.equals(one.getValue().finding.getArguments(), finding.getArguments()))) {
 					here.add(finding);
 				}
 			}
