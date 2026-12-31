@@ -10,7 +10,6 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -364,6 +363,22 @@ public class LearnStepTest {
 		// there the comma is the decimal separator: 1,500 may mean 1.5, so 1500 is not proposed
 		type(portuguese, LearningSetting.RESAMPLES, "1,500");
 		assertTrue(portuguese.problem(), portuguese.problem().endsWith("sem ponto nem v\u00edrgula."));
+	}
+
+	/** A sign doesn't let a thousand through, to be read as 1. */
+	@Test
+	public void aSignedThousandIsRefusedToo() {
+		LearnStep step = step();
+		LearnStep portuguese = new LearnStep(ResourceBundle.getBundle(PageResources.class.getName(), new Locale("pt")),
+				data("x x x", "y y y", "x y x"));
+		for (String sign : new String[] { "+", "-" }) {
+			type(step, LearningSetting.RESAMPLES, sign + "1,000");
+			assertTrue(step.problem(), step.problem().endsWith("without a comma or a point: " + sign + "1000."));
+			type(portuguese, LearningSetting.RESAMPLES, sign + "1.000");
+			assertTrue(portuguese.problem(), portuguese.problem().endsWith("sem ponto nem v\u00edrgula: " + sign + "1000."));
+			type(portuguese, LearningSetting.RESAMPLES, sign + "1,000");
+			assertTrue(portuguese.problem(), portuguese.problem().endsWith("sem ponto nem v\u00edrgula."));
+		}
 	}
 
 	@Test
