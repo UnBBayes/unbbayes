@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
@@ -54,6 +55,7 @@ import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
@@ -126,6 +128,11 @@ public class LearnStep implements LearningStep {
 	private boolean showOthers, showMore, updating, knowing;
 	private String selected;
 	private RunningView view;
+	/** What a run that ended well learned, and its network while no window has it. */
+	private LearningResult learned;
+	private ProbabilisticNetwork unopened;
+	private Consumer<ProbabilisticNetwork> opener = network -> { };
+	private final JButton toChoices = new JButton();
 	private Runnable whenLearned = () -> { };
 	/** Makes the view of a run; a test makes one that runs on its thread. */
 	BiFunction<LearningRequest, RunningView.Outcome, RunningView> views;
@@ -252,8 +259,9 @@ public class LearnStep implements LearningStep {
 	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */
 	@Override
 	public Action mainAction() {
-		boolean choosing = view == null, busy = busy();
-		Action action = new AbstractAction(words.getString(choosing ? "learn" : busy ? "cancel" : "backToChoices")) {
+		boolean choosing = view == null, busy = busy(), done = !choosing && !busy && learned != null;
+		Action action = new AbstractAction(
+				words.getString(choosing ? "learn" : busy ? "cancel" : done ? "openNetwork" : "backToChoices")) {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -262,6 +270,8 @@ public class LearnStep implements LearningStep {
 					learn();
 				} else if (busy) {
 					view.cancel();
+				} else if (done) {
+					open();
 				} else {
 					showChoices();
 				}
@@ -292,11 +302,26 @@ public class LearnStep implements LearningStep {
 		}
 	}
 
+	/** Sets what <i>Open the network</i> does with a learned network. */
+	public void onOpen(Consumer<ProbabilisticNetwork> opener) {
+		this.opener = opener;
+	}
+
+	/** Each time a network of its own: a window that has one changes it. */
+	private void open() {
+		ProbabilisticNetwork network = unopened != null ? unopened : learned.createNetwork();
+		unopened = null;
+		opener.accept(network);
+	}
+
 	/** Learns from the choices as they are now. */
 	private void learn() {
 		view = views.apply(request(), new RunningView.Outcome() {
 			@Override
 			public void learned(LearningResult result, ProbabilisticNetwork network) {
+				learned = result;
+				unopened = network;
+				toChoices.setVisible(true); // the main button now opens the network
 				changed.run(); // the step Review will take the result (#1096)
 				whenLearned.run();
 			}
@@ -306,7 +331,6 @@ public class LearnStep implements LearningStep {
 				showChoices();
 			}
 		});
-		view.onStateChange(changed::run);
 		show(view);
 		view.start();
 		changed.run();
@@ -315,21 +339,27 @@ public class LearnStep implements LearningStep {
 	private void showChoices() {
 		view = null;
 		knowing = false;
+		learned = null;
+		unopened = null;
 		page.scroll.setViewportView(page);
 		refresh();
 	}
 
 	private void show(RunningView running) {
 		knowing = false;
-		showInRoom(running);
+		JPanel room = showInRoom(running);
+		toChoices.setVisible(false);
+		room.add(left(toChoices), BorderLayout.SOUTH);
+		running.onStateChange(changed::run);
 	}
 
-	private void showInRoom(JComponent content) {
+	private JPanel showInRoom(JComponent content) {
 		JPanel room = new Room();
 		room.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(20), UIScale.scale(20), UIScale.scale(20),
 				UIScale.scale(20)));
 		room.add(content);
 		page.scroll.setViewportView(room);
+		return room;
 	}
 
 	/** Opens the page of <i>What you already know</i>, with one empty line when there is none. */
@@ -416,6 +446,13 @@ public class LearnStep implements LearningStep {
 
 	private void build() {
 		page.setName("learnStep");
+		toChoices.setText(words.getString("backToChoices"));
+		toChoices.setName("toChoices");
+		toChoices.putClientProperty(FlatClientProperties.STYLE, "buttonType:borderless;foreground:$Component.linkColor");
+		toChoices.addActionListener(e -> {
+			showChoices();
+			changed.run();
+		});
 		title.setText(words.getString("learnQuestion"));
 		title.setName("learnQuestion");
 		subtitle.setName("learnLine");

@@ -45,7 +45,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
  * <li>One test for each fact that is left: it follows only if the ontology together with its opposite contradicts itself.</li>
  * </ol>
  */
-final class EntailedFacts {
+public final class EntailedFacts {
 
 	/** What is known about each ontology that a reasoner has read. HermiT makes a new {@link DLOntology} when it reads changes. */
 	private static final Map<DLOntology, EntailedFacts> KNOWN = Collections.synchronizedMap(new WeakHashMap<DLOntology, EntailedFacts>());
@@ -73,6 +73,27 @@ final class EntailedFacts {
 		try {
 			EntailedFacts facts = of((Reasoner) reasoner);
 			return facts.named(facts.members(AtomicConcept.create(type.getIRI().toString()), (Reasoner) reasoner), reasoner);
+		} catch (LinkageError e) {
+			return null; // another version of HermiT, without these methods
+		}
+	}
+
+	/**
+	 * @return whether the individual has to be a member of the class, or null if this class can't say. Only this individual is
+	 *         tested, so that asking about each one costs one test each.
+	 * @throws RuntimeException if the ontology contradicts itself; the caller then leaves its whole question to the reasoner
+	 */
+	public static Boolean isMember(OWLNamedIndividual individual, OWLClass type, OWLReasoner reasoner) {
+		if (!(reasoner instanceof Reasoner) || type.isOWLThing() || type.isOWLNothing()) {
+			return null;
+		}
+		try {
+			EntailedFacts facts = of((Reasoner) reasoner);
+			Individual one = Individual.create(individual.getIRI().toString());
+			if (!((Reasoner) reasoner).getDLOntology().containsIndividual(one)) {
+				return null;
+			}
+			return facts.isMember(AtomicConcept.create(type.getIRI().toString()), one, (Reasoner) reasoner);
 		} catch (LinkageError e) {
 			return null; // another version of HermiT, without these methods
 		}
@@ -137,6 +158,19 @@ final class EntailedFacts {
 			}
 		}
 		return ret;
+	}
+
+	private synchronized boolean isMember(AtomicConcept type, Individual individual, Reasoner reasoner) {
+		Map<Individual, Boolean> some = members.get(type);
+		if (some == null || !some.containsKey(individual)) {
+			return false; // not even a member in one model
+		}
+		Boolean known = some.get(individual);
+		if (known == null) {
+			known = follows(Atom.create(type, individual), reasoner);
+			some.put(individual, known);
+		}
+		return known;
 	}
 
 	/** @return the subjects with this object, or the objects of this subject */

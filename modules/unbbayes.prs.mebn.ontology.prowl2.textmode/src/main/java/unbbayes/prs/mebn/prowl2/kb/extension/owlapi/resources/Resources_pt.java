@@ -12,7 +12,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"separateFileTip", "Carregar e salvar os fatos pede um arquivo. Do contr\u00e1rio, eles ficam na ontologia do pr\u00f3prio modelo."},
 			{"rdfType", "Permitir que os n\u00f3s usem rdf:type, o tipo de um indiv\u00edduo"},
 			{"rdfTypeTip", "rdf:type passa a aparecer na lista de propriedades OWL, e um n\u00f3 ligado a ela tem como fatos os tipos dos indiv\u00edduos."},
-			{"reasoner", "O programa que raciocina sobre a ontologia \u00e9 o HermiT, que vem com este plug-in."},
+			{"reasoner", "As perguntas usam os fatos que a ontologia declara, com os membros das classes abaixo e os valores das propriedades inversas. Elas n\u00e3o usam o que s\u00f3 decorre de uma classe definida por uma condi\u00e7\u00e3o, de uma propriedade abaixo de outra, de uma propriedade transitiva ou de dois nomes de um indiv\u00edduo. Se uma pergunta precisa de um fato assim, declare-o na ontologia."},
 			{"noKnowledgeBase", "N\u00e3o foi poss\u00edvel criar a base de conhecimento OWL 2."},
 		};
 	}

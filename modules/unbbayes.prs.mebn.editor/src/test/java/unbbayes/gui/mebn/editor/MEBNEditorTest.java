@@ -516,7 +516,7 @@ public class MEBNEditorTest {
 					+ ": its probability table and 1 observation\n"));
 			assertTrue(question, question.contains("These tables use what you delete, and will have a problem until you correct them: "
 					+ "DangerToSelf, CloakMode, StarshipClass."));
-			assertTrue(question, question.contains("This can't be undone."));
+			assertTrue(question, question.contains("Undo brings everything back."));
 			editor.getCanvas().cutSelection();
 			assertEquals("Cut keeps the table, which Paste brings back", question.replace("its probability table and ", ""),
 					asked.get(1));

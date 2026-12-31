@@ -517,6 +517,10 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				selected.add(shape);
 		}
 		
+		if (selected.size() < 3) {
+			return; // nothing lies between the first and the last (one node alone divided by zero)
+		}
+
 		// find order		
 		for (int i = 0; i < selected.size(); i++){
 			top = Integer.MAX_VALUE;
@@ -584,6 +588,10 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				selected.add(shape);
 		}
 		
+		if (selected.size() < 3) {
+			return; // nothing lies between the first and the last (one node alone divided by zero)
+		}
+
 		// find order		
 		for (int i = 0; i < selected.size(); i++){
 			left = Integer.MAX_VALUE;

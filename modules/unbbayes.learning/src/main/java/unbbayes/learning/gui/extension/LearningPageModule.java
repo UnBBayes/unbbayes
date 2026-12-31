@@ -107,6 +107,13 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
 		learn.whenLearned(() -> putClientProperty(PageWindow.READY,
 				MessageFormat.format(words.getString("readyElsewhere"), name)));
+		learn.onOpen(network -> {
+			try {
+				getUnbbayesFrame().openUnsaved(network, name, data.getAbsoluteFile().getParentFile());
+			} catch (Throwable t) {
+				showError(t);
+			}
+		});
 		page.start(words.getString("learnNetworkTitle"), Arrays.asList(read, variables, learn), data.getName());
 	}
 
