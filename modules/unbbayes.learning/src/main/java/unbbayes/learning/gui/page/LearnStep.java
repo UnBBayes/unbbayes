@@ -26,9 +26,11 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
+import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultListCellRenderer;
@@ -57,8 +59,10 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.learning.api.LearningMethod;
 import unbbayes.learning.api.LearningProblem;
 import unbbayes.learning.api.LearningRequest;
+import unbbayes.learning.api.LearningResult;
 import unbbayes.learning.api.LearningScore;
 import unbbayes.learning.api.LearningSetting;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
  * Step 3 of <i>Learn a network</i>, <i>How should it learn?</i> ({@code docs/design/learning-2.md}): the method with its
@@ -105,6 +109,9 @@ public class LearnStep implements LearningStep {
 
 	private boolean showOthers, showMore, updating;
 	private String selected;
+	private RunningView view;
+	/** Makes the view of a run; a test makes one that runs on its thread. */
+	BiFunction<LearningRequest, RunningView.Outcome, RunningView> views;
 	private Runnable changed = () -> { };
 	/** Where the focus was last sent; a test has no window to give it. */
 	Component focused;
@@ -117,6 +124,8 @@ public class LearnStep implements LearningStep {
 	public LearnStep(ResourceBundle words, Supplier<LearningRequest.Builder> data) {
 		this.words = words;
 		this.data = data;
+		choices.pointSeparatesThousands = "pt".equals(words.getLocale().getLanguage());
+		this.views = (request, outcome) -> new RunningView(words, request, outcome);
 		build();
 		refresh();
 	}
@@ -172,6 +181,110 @@ public class LearnStep implements LearningStep {
 	/** Reads the data again, after an earlier step changed. */
 	public void reload() {
 		refresh();
+	}
+
+	/**
+	 * After a run that ended, the choices come back: the data or a choice may have changed, and it can be learned again.
+	 */
+	@Override
+	public void shown() {
+		if (view == null) {
+			reload();
+		} else if (!view.isRunning()) {
+			showChoices();
+		}
+	}
+
+	@Override
+	public String status() {
+		if (view != null) {
+			return view.isRunning() ? words.getString("running.keepWorking") : "";
+		}
+		LearningRequest request = request();
+		if (request == null) {
+			return null;
+		}
+		if (choices.method == LearningMethod.K2 && !choices.isOrderSet(request.getVariables())) {
+			return words.getString("status.order");
+		}
+		return new MessageFormat(words.getString("status.rows"), words.getLocale())
+				.format(new Object[] { request.getData().getCaseCount() });
+	}
+
+	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */
+	@Override
+	public Action mainAction() {
+		boolean choosing = view == null, busy = busy();
+		Action action = new AbstractAction(words.getString(choosing ? "learn" : busy ? "cancel" : "backToChoices")) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				if (choosing) {
+					learn();
+				} else if (busy) {
+					view.cancel();
+				} else {
+					showChoices();
+				}
+			}
+		};
+		if (choosing) {
+			String problem = problem();
+			action.setEnabled(problem == null);
+			action.putValue(Action.SHORT_DESCRIPTION, problem);
+		}
+		return action;
+	}
+
+	@Override
+	public boolean busy() {
+		return view != null && view.isRunning();
+	}
+
+	@Override
+	public boolean hasChanges() {
+		return view != null;
+	}
+
+	@Override
+	public void close() {
+		if (view != null) {
+			view.cancel();
+		}
+	}
+
+	/** Learns from the choices as they are now. */
+	private void learn() {
+		view = views.apply(request(), new RunningView.Outcome() {
+			@Override
+			public void learned(LearningResult result, ProbabilisticNetwork network) {
+				changed.run(); // the step Review will take the result (#1096)
+			}
+
+			@Override
+			public void cancelled() {
+				showChoices();
+			}
+		});
+		view.onStateChange(changed::run);
+		show(view);
+		view.start();
+		changed.run();
+	}
+
+	private void showChoices() {
+		view = null;
+		page.scroll.setViewportView(page);
+		refresh();
+	}
+
+	private void show(RunningView running) {
+		JPanel room = new Room();
+		room.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(20), UIScale.scale(20), UIScale.scale(20),
+				UIScale.scale(20)));
+		room.add(running);
+		page.scroll.setViewportView(room);
 	}
 
 	private String message(LearnChoices.Wrong wrong) {
@@ -428,10 +541,11 @@ public class LearnStep implements LearningStep {
 	private void show() {
 		CanvasPalette palette = CanvasPalette.current();
 		LearningRequest.Builder builder = data.get();
-		List<String> variables = variables();
+		LearningRequest built = builder == null ? null : builder.build();
+		List<String> variables = built == null ? Collections.<String>emptyList() : built.getVariables();
 		choices.gapsStopTheCheck = false;
 		for (String variable : variables) {
-			if (builder.build().getData().getMissingCount(variable) > 0) {
+			if (built.getData().getMissingCount(variable) > 0) {
 				choices.gapsStopTheCheck = true;
 			}
 		}
@@ -936,6 +1050,41 @@ public class LearnStep implements LearningStep {
 		@Override
 		public Dimension minimumLayoutSize(Container target) {
 			return preferredLayoutSize(target);
+		}
+	}
+
+	/** Holds the view of a run, as wide as the window, as the choices are. */
+	private static final class Room extends JPanel implements Scrollable {
+		private static final long serialVersionUID = 1L;
+
+		Room() {
+			super(new BorderLayout());
+			setOpaque(false);
+		}
+
+		@Override
+		public Dimension getPreferredScrollableViewportSize() {
+			return getPreferredSize();
+		}
+
+		@Override
+		public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+			return UIScale.scale(16);
+		}
+
+		@Override
+		public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+			return visible.height;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			return true;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportHeight() {
+			return false;
 		}
 	}
 }

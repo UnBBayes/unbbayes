@@ -16,7 +16,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
@@ -24,6 +27,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import org.junit.Test;
@@ -110,6 +114,9 @@ public class RunningViewTest {
 		assertTrue(text(view, "line.ARCS"), text(view, "line.ARCS").matches("No arcs|\\d+ arcs?"));
 		assertNotNull(find(view, "part.TABLES"));
 		assertNull(view.details());
+		assertEquals("The network is learned", text(view, "title"));
+		assertFalse(find(view, "bar").isVisible());
+		assertFalse(find(view, "note").isVisible());
 	}
 
 	@Test
@@ -159,6 +166,8 @@ public class RunningViewTest {
 
 		assertTrue(told.isEmpty());
 		assertTrue(find(view, "again").isVisible());
+		assertEquals("The run stopped", text(view, "title"));
+		assertTrue(text(view, "why"), text(view, "why").startsWith("An error stopped this part: Read the data."));
 		assertFalse(find(view, "stop").isVisible());
 		assertTrue(copied.get(0), copied.get(0).contains("LearningRefusedException"));
 		((AbstractButton) find(view, "again")).doClick();
@@ -178,6 +187,39 @@ public class RunningViewTest {
 		assertNull(find(view, "part.SHARES"));
 		assertTrue(lines.toString(), lines.stream().anyMatch(line -> line.startsWith("Reamostra 25 de 30")));
 		assertEquals(Arrays.asList("learned"), told);
+	}
+
+	/** On the threads of the app: the first run may still be at work when the second starts. */
+	@Test(timeout = 60_000)
+	public void cancelAndStartAtOnce() throws Exception {
+		CountDownLatch ended = new CountDownLatch(1);
+		List<String> heard = new CopyOnWriteArrayList<String>();
+		RunningView[] view = new RunningView[1];
+		RunningView.Outcome outcome = new RunningView.Outcome() {
+			@Override
+			public void learned(LearningResult learned, ProbabilisticNetwork created) {
+				heard.add("learned " + learned.getResamplesUsed());
+				ended.countDown();
+			}
+
+			@Override
+			public void cancelled() {
+				heard.add("cancelled");
+			}
+		};
+		SwingUtilities.invokeAndWait(() -> {
+			view[0] = new RunningView(ResourceBundle.getBundle(PageResources.class.getName(), Locale.ENGLISH),
+					rows(60).resamples(100).build(), outcome);
+			view[0].start();
+			view[0].cancel();
+			view[0].start();
+		});
+
+		assertTrue(ended.await(50, TimeUnit.SECONDS));
+		SwingUtilities.invokeAndWait(() -> {
+		});
+
+		assertEquals(Arrays.asList("cancelled", "learned 100"), heard);
 	}
 
 	/** Set {@code -Dlearning.pictures=<folder>} to look at them. */

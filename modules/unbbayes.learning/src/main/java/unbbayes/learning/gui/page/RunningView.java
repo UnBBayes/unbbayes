@@ -82,6 +82,9 @@ final class RunningView extends JPanel {
 			.setContents(new StringSelection(text), null);
 
 	private final List<Row> rows = new ArrayList<Row>();
+	private final JLabel title = new JLabel();
+	private final LearnStep.Text subtitle = new LearnStep.Text();
+	private boolean finished;
 	private final JProgressBar bar = new JProgressBar(0, 1000);
 	private final JButton stop = new JButton();
 	private final LearnStep.Text note = new LearnStep.Text();
@@ -90,6 +93,7 @@ final class RunningView extends JPanel {
 	private final JButton copy = new JButton();
 	private final Timer timer = new Timer(200, e -> tick());
 
+	private Runnable changed = () -> { };
 	private LearningRun run;
 	private int current;
 	private int done;
@@ -119,6 +123,16 @@ final class RunningView extends JPanel {
 		build();
 	}
 
+	/** @return whether a run is going on */
+	boolean isRunning() {
+		return run != null;
+	}
+
+	/** @param changed to run when a run starts or ends */
+	void onStateChange(Runnable changed) {
+		this.changed = changed;
+	}
+
 	/** Starts a run, the first one or another after a failure. */
 	void start() {
 		LearningRun started = new LearningRun(request);
@@ -129,6 +143,7 @@ final class RunningView extends JPanel {
 		arcs = -1;
 		stopped = false;
 		failure = null;
+		finished = false;
 		announced = null;
 		since = clock.getAsLong();
 		for (Row row : rows) {
@@ -147,6 +162,7 @@ final class RunningView extends JPanel {
 		});
 		timer.start();
 		show(Stage.DATA);
+		changed.run();
 		worker.execute(() -> learn(started));
 	}
 
@@ -188,6 +204,9 @@ final class RunningView extends JPanel {
 			ProbabilisticNetwork network = result.createNetwork();
 			later(started, () -> {
 				end();
+				rows.get(current).time = clock.getAsLong() - since;
+				finished = true;
+				showCurrent();
 				outcome.learned(result, network);
 			});
 		} catch (LearningCancelledException e) {
@@ -217,6 +236,7 @@ final class RunningView extends JPanel {
 		end();
 		failure = thrown;
 		showCurrent();
+		changed.run();
 	}
 
 	private void reached(LearningProgress progress) {
@@ -240,6 +260,8 @@ final class RunningView extends JPanel {
 			rows.get(current).time = now - since;
 			since = now;
 			current++;
+			done = 0; // the counts are those of the part that was closed
+			resamples = 0;
 		}
 		showCurrent();
 	}
@@ -255,26 +277,30 @@ final class RunningView extends JPanel {
 		long elapsed = clock.getAsLong() - since;
 		for (int i = 0; i < rows.size(); i++) {
 			Row row = rows.get(i);
-			State state = i < current ? State.DONE : i > current ? State.WAITING : failed ? State.FAILED : State.RUNNING;
+			State state = finished || i < current ? State.DONE
+					: i > current ? State.WAITING : failed ? State.FAILED : State.RUNNING;
 			row.show(state, state == State.RUNNING ? elapsed : row.time, line(row.stage, state, elapsed), palette);
 		}
 		double within = resamples == 0 ? 0 : (double) done / resamples;
 		bar.setValue((int) (1000 * (current + within) / rows.size()));
 		bar.setForeground(palette.accent());
-		bar.setVisible(!failed);
+		bar.setVisible(!failed && !finished);
+		title.setText(words.getString(finished ? "running.done" : failed ? "running.stopped" : "running.title"));
+		subtitle.setVisible(!failed && !finished);
 		String key = rows.get(current).stage + " " + (int) (within * 4);
 		if (!key.equals(announced)) {
 			announced = key; // once for each part and every 25%
 			bar.getAccessibleContext().setAccessibleName(rows.get(current).name.getText() + " "
 					+ NumberFormat.getPercentInstance(words.getLocale()).format(bar.getPercentComplete()));
 		}
-		boolean canStop = !failed && resamples > 0 && done >= FEWEST_TO_KEEP && done < resamples;
+		boolean canStop = !failed && !finished && resamples > 0 && done >= FEWEST_TO_KEEP && done < resamples;
 		stop.setVisible(canStop);
 		stop.setEnabled(!stopped);
 		stop.setText(format("running.stop", done));
-		note.setText(canStop ? format("running.note.stop", done) : words.getString("running.note.cancel"));
+		String stopNote = request.getMethod().isAveraged() ? "running.note.stopAveraged" : "running.note.stop";
+		note.setText(canStop ? format(stopNote, done) : words.getString("running.note.cancel"));
 		note.setForeground(palette.mutedText());
-		note.setVisible(!failed);
+		note.setVisible(!failed && !finished);
 		why.setText(failed ? reason(failure) : "");
 		why.setForeground(palette.warning());
 		why.setVisible(failed);
@@ -288,8 +314,8 @@ final class RunningView extends JPanel {
 		if (thrown instanceof OutOfMemoryError) {
 			return words.getString("running.noMemory");
 		}
-		String message = thrown.getMessage();
-		return message == null ? thrown.getClass().getSimpleName() : message;
+		// the program's own text is in Copy the details
+		return format("running.failed", rows.get(current).name.getText());
 	}
 
 	private String line(Stage stage, State state, long elapsed) {
@@ -297,7 +323,7 @@ final class RunningView extends JPanel {
 			return "";
 		}
 		if (stage == Stage.DATA) {
-			return state == State.DONE ? format("running.DATA.done", request.getData().getRowCount(),
+			return state == State.DONE ? format("running.DATA.done", request.getData().getCaseCount(),
 					request.getVariables().size()) : "";
 		}
 		if (state == State.DONE) {
@@ -328,11 +354,10 @@ final class RunningView extends JPanel {
 		c.fill = GridBagConstraints.HORIZONTAL;
 		c.anchor = GridBagConstraints.WEST;
 		c.insets = new Insets(UIScale.scale(6), 0, UIScale.scale(6), 0);
-		JLabel title = new JLabel(words.getString("running.title"));
 		title.setFont(title.getFont().deriveFont(Font.BOLD, title.getFont().getSize2D() * 1.4f));
 		title.setForeground(CanvasPalette.current().text());
+		title.setName("title");
 		add(title, c);
-		LearnStep.Text subtitle = new LearnStep.Text();
 		subtitle.setText(words.getString("running.subtitle"));
 		subtitle.setForeground(CanvasPalette.current().mutedText());
 		add(subtitle, c);
@@ -347,6 +372,9 @@ final class RunningView extends JPanel {
 				card.add(row, c);
 			}
 		}
+		bar.setName("bar");
+		note.setName("note");
+		why.setName("why");
 		bar.setPreferredSize(new Dimension(UIScale.scale(100), UIScale.scale(8)));
 		card.add(bar, c);
 		card.add(why, c);
@@ -441,7 +469,9 @@ final class RunningView extends JPanel {
 			NumberFormat seconds = NumberFormat.getNumberInstance(words.getLocale());
 			seconds.setMinimumFractionDigits(1);
 			seconds.setMaximumFractionDigits(1);
-			took.setText(nanos < 0 || state == State.WAITING ? "" : format("running.took", seconds.format(nanos / 1e9)));
+			took.setText(nanos < 0 || state == State.WAITING ? ""
+					: nanos < 100_000_000L ? words.getString("running.under")
+							: format("running.took", seconds.format(nanos / 1e9)));
 			took.setForeground(palette.mutedText());
 			name.getAccessibleContext().setAccessibleDescription(words.getString("running.state." + state));
 		}
