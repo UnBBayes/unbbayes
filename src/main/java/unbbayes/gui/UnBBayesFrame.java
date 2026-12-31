@@ -1659,7 +1659,7 @@ public class UnBBayesFrame extends JFrame {
 		String problem = writeModule(module, file, own);
 		if (problem == null && module instanceof NetworkWindow) {
 			saveQuestions.saved((NetworkWindow) module);
-			if (WindowStyle.current() == WindowStyle.NEW && ((NetworkWindow) module).notesLeftOut(fileOnDisk(file))) {
+			if (((NetworkWindow) module).notesLeftOut(fileOnDisk(file))) {
 				((NetworkWindow) module).setStatus(resource.getString("notesNotKept"));
 			}
 		}

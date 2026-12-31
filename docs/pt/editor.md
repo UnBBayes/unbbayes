@@ -313,6 +313,9 @@ estão em [Avaliar uma rede](avaliacao.md).
   **Cancelar**. O que vale é o conteúdo: mudar algo e voltar atrás não conta, nem compilar ou informar evidências.
 - **Quando um formato não guarda uma mudança**, a pergunta volta depois de salvar e diz o que falta. Um arquivo `.net`,
   por exemplo, não guarda o tamanho de um só nó; **Salvar como...** com `.xml` guarda.
+- **As notas ficam num arquivo `.net`** (também `.net.gz`). Salvar como `.xml` ou `.fg` deixa de fora as notas da rede
+  e dos nós (a explicação de um nó de explanação é guardada no `.xml`): uma linha abaixo da rede avisa, e ao fechar a
+  janela o programa pergunta, citando as notas, mesmo que você não tenha mudado nada.
 - **Sair** faz uma só pergunta, com a lista das redes que têm mudanças, cada uma com a opção **Salvar** marcada. O
   botão diz **Salvar e sair**, ou **Sair sem
   salvar** se nenhuma estiver marcada; **Continuar trabalhando** volta.
