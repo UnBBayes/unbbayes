@@ -58,6 +58,7 @@ public class IoUbfResources_pt extends ListResourceBundle {
 		{"NumberTypesMissing", "Estes nós são números, mas os tipos deles estão só no arquivo .ubf do modelo: {0}. Abra o arquivo .ubf. Sem ele, as perguntas não podem ser respondidas."},
 		{"NumbersNotSaved", "O modelo não foi salvo. Este formato de arquivo ainda não guarda números, e estes nós são números: {0}. Salve o modelo como Arquivo UnBBayes (.ubf), que os guarda."},
 		{"SaveSummaryWithoutOwl", "Abre sem este plug-in. As propriedades OWL e os fatos da ontologia se perdem."},
+		{"SaveOverOwl", "Salvar no formato do próprio MEBN substitui a ontologia PR-OWL 2 deste modelo. As propriedades OWL e os fatos se perdem."},
 		{"SaveSummaryOwl", "A ontologia contém o modelo."},
 		{"UbfIncompleteTitle", "Arquivo incompleto"},
 		{"UnknownPrOWLError", "Erro ao manipular pr-owl file (.owl)"}

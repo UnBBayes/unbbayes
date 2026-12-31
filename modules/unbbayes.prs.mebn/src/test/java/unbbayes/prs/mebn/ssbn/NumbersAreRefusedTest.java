@@ -174,8 +174,10 @@ public class NumbersAreRefusedTest {
 		try {
 			new unbbayes.io.mebn.PrOwlIO().save(file, number(true).getMFrag().getMultiEntityBayesianNetwork());
 			fail("the type is lost");
-		} catch (IOException e) {
+		} catch (unbbayes.io.SaveRefusedException e) {
 			assertTrue(e.getMessage(), e.getMessage().contains("Weather"));
+			// what Save as offers
+			assertEquals(unbbayes.io.mebn.UbfIO.class, e.getFormatThatKeeps());
 		}
 		assertFalse(file.exists());
 	}

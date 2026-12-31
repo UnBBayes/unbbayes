@@ -497,6 +497,16 @@ class RepositoryTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, fr.check(root))
 
+    def test_no_fragment_writes_what_the_release_step_adds(self):
+        """A leading "- " and the fragment's own issue number would appear twice (#5021)."""
+        root = Path(__file__).resolve().parents[2]
+        for path in sorted(root.glob("release-notes/*/*.md")):
+            text = path.read_text(encoding="utf-8").lstrip("\ufeff").strip()
+            issue = path.name.split(".")[0]
+            with self.subTest(path.relative_to(root).as_posix()):
+                self.assertFalse(text.startswith("- "), 'starts with "- "')
+                self.assertNotRegex(text, r"#%s\)?\.?$" % issue, "ends with its own issue number")
+
 
 if __name__ == "__main__":
     unittest.main()

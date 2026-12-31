@@ -2560,8 +2560,8 @@ public class SENController {
 		ExplanationProperties explanation = new ExplanationProperties(screen,
 				singleEntityNetwork);
 		explanation.setProbabilisticNode(node);
+		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR)); // before the window: it is modal
 		explanation.setVisible(true);
-		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 	}
 
 	/**

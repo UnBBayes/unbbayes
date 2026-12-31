@@ -915,8 +915,9 @@ public class UbfIO implements MebnIO {
 	public static void refuseNumbers(MultiEntityBayesianNetwork mebn) throws IOException {
 		List<String> names = NumberLines.numbers(mebn);
 		if (!names.isEmpty()) {
-			throw new IOException(MessageFormat.format(unbbayes.util.ResourceController.newInstance().getBundle(
-					unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("NumbersNotSaved"), String.join(", ", names)));
+			throw new unbbayes.io.SaveRefusedException(MessageFormat.format(unbbayes.util.ResourceController.newInstance().getBundle(
+					unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("NumbersNotSaved"), String.join(", ", names)),
+					UbfIO.class);
 		}
 	}
 
@@ -1578,6 +1579,16 @@ public class UbfIO implements MebnIO {
 			files.addAll(io instanceof PrOwlIO ? ((PrOwlIO) io).getFilesWritten(prowlFile, graph) : Collections.singletonList(prowlFile));
 		}
 		return files;
+	}
+
+	/** Choosing this format over a PR-OWL 2 model's own files loses the ontology's OWL properties and facts (#2223). */
+	@Override
+	public String getSaveOverQuestion(Graph graph) {
+		// not for the PR-OWL 2 formats, which extend this class and keep the ontology
+		return getClass() == UbfIO.class && graph instanceof unbbayes.prs.mebn.OwlLinkedNetwork
+				? unbbayes.util.ResourceController.newInstance()
+						.getBundle(unbbayes.io.mebn.resources.IoUbfResources.class.getName()).getString("SaveOverOwl")
+				: null;
 	}
 
 	/**
