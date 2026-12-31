@@ -255,9 +255,8 @@ public class ModelController {
 					allRead = false;
 				}
 			}
-			for (ResidentNode resident : model.getDomainResidentNodes()) { // before some are left out
-				RemovedObservations.of(model).forget(resident.getRandomVariableFindingList());
-			}
+			List<RandomVariableFinding> read = new ArrayList<RandomVariableFinding>(); // before some are left out
+			model.getDomainResidentNodes().forEach(resident -> read.addAll(resident.getRandomVariableFindingList()));
 			FindingsFile lines = linesOf(file);
 			keepFirstFindings(lines);
 			unusableNames.clear();
@@ -271,6 +270,7 @@ public class ModelController {
 					unusableNames.add(say(problem.getReason() == FindingsLoad.Reason.CANT_BE_ASKED ? "nameCantBeAsked" : "nameNotLoaded", name));
 				}
 			}
+			RemovedObservations.of(model).forget(read); // once nothing can fail
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (with time to load on GUI)");
 			return allRead;
@@ -308,13 +308,13 @@ public class ModelController {
 		// the engine first: when it is busy, nothing changes
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			load.apply(choice);
-			RemovedObservations.of(model).forget(load.getRead());
-			load.getReplaced(choice).forEach(RemovedObservations.of(model)::record);
 			if (!load.getDifferences().isEmpty()) {
 				resetKnowledgeBase(); // it has the values that were read, and some may have lost
 			} else if (load.hadFindings()) {
 				load.complete(getKnowledgeBase()); // it has only what was read
 			}
+			RemovedObservations.of(model).forget(load.getRead(choice)); // after what can fail
+			load.getReplaced(choice).forEach(RemovedObservations.of(model)::record);
 		} finally {
 			keepSaved(changed);
 		}

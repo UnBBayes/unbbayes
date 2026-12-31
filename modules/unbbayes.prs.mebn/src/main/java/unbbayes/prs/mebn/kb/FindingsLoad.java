@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import unbbayes.util.ResourceController;
 import unbbayes.io.exception.UBIOException;
@@ -846,9 +847,16 @@ public final class FindingsLoad {
 		return before.findings.values().stream().anyMatch(own -> !own.isEmpty());
 	}
 
-	/** @return every observation that was read, also those that are left out */
-	public List<RandomVariableFinding> getRead() {
-		return Collections.unmodifiableList(allRead);
+	/**
+	 * @return every observation that was read, also those that are left out, but not those that lose against the model's value with
+	 *         {@link Choice#KEEP}
+	 */
+	public List<RandomVariableFinding> getRead(Choice choice) {
+		Set<RandomVariableFinding> lost = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
+		if (choice == Choice.KEEP) {
+			differences.forEach(difference -> lost.add(difference.read));
+		}
+		return allRead.stream().filter(finding -> !lost.contains(finding)).collect(Collectors.toList());
 	}
 
 	/** @return the model's observations that {@link #apply(Choice)} replaces with the file's */

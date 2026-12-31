@@ -2,12 +2,14 @@ package unbbayes.controller.mebn;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -28,6 +30,7 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.Query;
 
 /** What the user removes is recorded, and a knowledge base is asked to take it out before it saves (#4947). */
 public class RemovedObservationsTest {
@@ -143,14 +146,71 @@ public class RemovedObservationsTest {
 	}
 
 	@Test
-	public void theKnowledgeBaseIsAskedBeforeItSaves() throws Exception {
-		PowerLoomKB asked = new PowerLoomKB(990001) {
+	public void keepMineStillHasTheRemovedValueTakenOut() throws Exception {
+		remove();
+		controller.addFinding(type, ship, state("Frigate"));
+		File file = plm("(ASSERT (STARSHIP_LABEL ST1))", "(ASSERT (= (STARSHIPCLASS ST1) CRUISER))");
+		controller.loadFindings(controller.readFindings(file), FindingsLoad.Choice.KEEP);
+		assertEquals(Arrays.asList("Cruiser"), removed());
+	}
+
+	@Test
+	public void aLoadThatFailsForgetsNothing() throws Exception {
+		remove();
+		File file = plm("(ASSERT (STARSHIP_LABEL ST1))", "(ASSERT (= (STARSHIPCLASS ST1) CRUISER))");
+		PowerLoomKB failing = new PowerLoomKB(990002) {
+			@Override
+			public void insertRandomVariableFinding(RandomVariableFinding finding) {
+				throw new IllegalStateException("the engine fails");
+			}
+		};
+		controller.addFinding(type, ship, state("Frigate"));
+		FindingsLoad load = controller.readFindings(file);
+		controller.setKnowledgeBase(failing);
+		try {
+			controller.loadFindings(load, FindingsLoad.Choice.REPLACE);
+			fail("the engine fails");
+		} catch (IllegalStateException expected) {
+		}
+		type.cleanRandomVariableFindingList(); // as the editor's put-back does
+		assertEquals(Arrays.asList("Cruiser"), removed());
+	}
+
+	@Test
+	public void aRenameKeepsTheNamesThatWereRemoved() throws Exception {
+		remove();
+		controller.renameEntityInstance(ship[0], "Enterprise");
+		assertEquals("ST1", RemovedObservations.of(model).get().get(0).getArguments()[0].getName());
+		controller.addFinding(type, ship, state("Cruiser"));
+		remove();
+		assertEquals(2, removed().size());
+	}
+
+	/** The classic editor's two question paths need a window, and are run by the MEBNController tests. */
+	@Test
+	public void theKnowledgeBaseIsAskedBeforeAQuestion() {
+		controller.setKnowledgeBase(asking(990003));
+		remove();
+		try {
+			controller.query(Collections.<Query>emptyList());
+		} catch (Exception e) {
+			// no question to answer: only the call before it counts
+		}
+		assertEquals(Arrays.asList("Cruiser"), takenOut);
+	}
+
+	private PowerLoomKB asking(int id) {
+		return new PowerLoomKB(id) {
 			@Override
 			public void takeOutRemovedFindings(MultiEntityBayesianNetwork mebn, List<RandomVariableFinding> removed) {
 				removed.forEach(finding -> takenOut.add(finding.getState().getName()));
 			}
 		};
-		controller.setKnowledgeBase(asked);
+	}
+
+	@Test
+	public void theKnowledgeBaseIsAskedBeforeItSaves() throws Exception {
+		controller.setKnowledgeBase(asking(990001));
 		controller.saveFindings(folder.newFile());
 		assertTrue("nothing removed, nothing asked", takenOut.isEmpty());
 		remove();

@@ -1,10 +1,17 @@
 package unbbayes.prs.mebn;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
+import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
@@ -19,19 +26,21 @@ public final class RemovedObservations {
 
 	private static final String PROPERTY = RemovedObservations.class.getName();
 
-	/** A removed observation, and the arguments that its node had then. */
+	/** A removed observation: the live one, a copy with the names it had, and the arguments that its node had. */
 	private static final class Removed {
-		private final RandomVariableFinding finding;
+		private final RandomVariableFinding finding, asRemoved;
 		private final List<Object> arguments;
 
-		private Removed(RandomVariableFinding finding) {
+		private Removed(RandomVariableFinding finding, RandomVariableFinding asRemoved) {
 			this.finding = finding;
+			this.asRemoved = asRemoved;
 			this.arguments = argumentTypes(finding.getNode());
 		}
 	}
 
 	private final MultiEntityBayesianNetwork model;
-	private final List<Removed> removed = new ArrayList<Removed>();
+	/** By node, then by the names of the entities and the value. Nodes by identity, because a node is equal to one of its name. */
+	private final Map<ResidentNode, Map<List<String>, Removed>> removed = new IdentityHashMap<ResidentNode, Map<List<String>, Removed>>();
 
 	private RemovedObservations(MultiEntityBayesianNetwork model) {
 		this.model = model;
@@ -47,26 +56,78 @@ public final class RemovedObservations {
 		return (RemovedObservations) record;
 	}
 
-	/** Records an observation that the user takes out of the model. */
+	/** Records an observation that the user takes out of the model, with the names it has now. */
 	public void record(RandomVariableFinding finding) {
-		if (removed.stream().noneMatch(one -> isSame(one.finding, finding))) {
-			removed.add(new Removed(finding));
+		removed.computeIfAbsent(finding.getNode(), node -> new LinkedHashMap<List<String>, Removed>())
+				.computeIfAbsent(names(finding), names -> new Removed(finding, copy(finding)));
+	}
+
+	/** Forgets what a load that the user asked for has read. */
+	public void forget(Collection<RandomVariableFinding> read) {
+		for (RandomVariableFinding finding : read) {
+			Map<List<String>, Removed> ofNode = removed.get(finding.getNode());
+			if (ofNode != null) {
+				ofNode.remove(names(finding));
+			}
 		}
 	}
 
-	/** Forgets what a load that the user asked for has read, whether it put it in the model or left it out. */
-	public void forget(Collection<RandomVariableFinding> read) {
-		removed.removeIf(one -> read.stream().anyMatch(finding -> isSame(one.finding, finding)));
-	}
-
 	/**
-	 * @return the recorded observations that the model doesn't have now. One that is back keeps its record, so an Undo and a Redo
-	 *         need nothing else. One of a node that was deleted, or got other arguments or states, is left out.
+	 * @return the recorded observations that the model doesn't have now, with the names they had when they were removed. One that is
+	 *         back keeps its record, so an Undo and a Redo need nothing else. One of a node that was deleted, or got other arguments
+	 *         or states, is left out.
 	 */
 	public List<RandomVariableFinding> get() {
-		return removed.stream().filter(one -> !isRedefined(one)
-				&& one.finding.getNode().getRandomVariableFindingList().stream().noneMatch(finding -> isSame(one.finding, finding)))
-				.map(one -> one.finding).collect(Collectors.toList());
+		List<RandomVariableFinding> gone = new ArrayList<RandomVariableFinding>();
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			Map<List<String>, Removed> ofNode = removed.get(node);
+			if (ofNode == null || ofNode.isEmpty()) {
+				continue;
+			}
+			Set<List<String>> here = new HashSet<List<String>>();
+			Set<List<Object>> objects = new HashSet<List<Object>>();
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				here.add(names(finding));
+				objects.add(objects(finding));
+			}
+			ofNode.forEach((names, one) -> {
+				// the live objects too: one that was added again and renamed since is still in the model
+				if (!here.contains(names) && !objects.contains(objects(one.finding)) && !isRedefined(one)) {
+					gone.add(one.asRemoved);
+				}
+			});
+		}
+		return gone;
+	}
+
+	private static List<String> names(RandomVariableFinding finding) {
+		List<String> names = new ArrayList<String>();
+		for (ObjectEntityInstance argument : finding.getArguments()) {
+			names.add(argument.getName());
+		}
+		names.add(finding.getState().getName());
+		return names;
+	}
+
+	private static List<Object> objects(RandomVariableFinding finding) {
+		List<Object> objects = new ArrayList<Object>(Arrays.asList((Object[]) finding.getArguments()));
+		objects.add(finding.getState());
+		return objects;
+	}
+
+	/** The observation with entities of its own wherever a rename could change the name. */
+	private RandomVariableFinding copy(RandomVariableFinding finding) {
+		ObjectEntityInstance[] arguments = finding.getArguments().clone();
+		for (int i = 0; i < arguments.length; i++) {
+			arguments[i] = new ObjectEntityInstance(arguments[i].getName(), arguments[i].getInstanceOf());
+		}
+		Entity state = finding.getState();
+		if (state instanceof ObjectEntityInstance) {
+			state = new ObjectEntityInstance(state.getName(), ((ObjectEntityInstance) state).getInstanceOf());
+		} else if (state instanceof CategoricalStateEntity) {
+			state = new CategoricalStateEntity(state.getName()) { };
+		}
+		return new RandomVariableFinding(finding.getNode(), arguments, state, model);
 	}
 
 	private boolean isRedefined(Removed one) {
@@ -83,19 +144,5 @@ public final class RemovedObservations {
 	private static List<Object> argumentTypes(ResidentNode node) {
 		return node.getArgumentList().stream().map(argument -> (Object) argument.getOVariable().getValueType())
 				.collect(Collectors.toList());
-	}
-
-	/** By the names, so that an observation the user adds again is the same, and so is one of an entity made again. */
-	private static boolean isSame(RandomVariableFinding one, RandomVariableFinding other) {
-		if (one.getNode() != other.getNode() || one.getArguments().length != other.getArguments().length
-				|| !one.getState().getName().equals(other.getState().getName())) {
-			return false;
-		}
-		for (int i = 0; i < one.getArguments().length; i++) {
-			if (!one.getArguments()[i].getName().equals(other.getArguments()[i].getName())) {
-				return false;
-			}
-		}
-		return true;
 	}
 }
