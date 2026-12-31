@@ -28,6 +28,7 @@ import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.BaseIO;
 import unbbayes.learning.gui.page.DataStep;
 import unbbayes.learning.gui.page.LearnStep;
+import unbbayes.learning.gui.page.ReviewStep;
 import unbbayes.learning.gui.page.LearnedFrom;
 import unbbayes.learning.gui.page.LearningPage;
 import unbbayes.learning.gui.page.PageResources;
@@ -165,7 +166,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				showError(t);
 			}
 		});
-		page.start(words.getString("learnNetworkTitle"), Arrays.asList(read, variables, learn), data.getName());
+		page.start(words.getString("learnNetworkTitle"), Arrays.asList(read, variables, learn, new ReviewStep(words, learn)),
+				data.getName());
 	}
 
 	/** Shows step 3 of the task in this tab, with its choices. */

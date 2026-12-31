@@ -116,6 +116,28 @@ public class ReviewStepTest {
 	}
 
 	@Test
+	public void backInLearnTheOldArcsDontStay() throws Exception {
+		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
+		LearnStep learn = new LearnStep(WORDS, () -> LearningRequest.of(data));
+		ReviewStep review = new ReviewStep(WORDS, learn);
+		learn.choices.checkShares = false;
+		learn.mainAction().actionPerformed(null);
+		for (int i = 0; i < 600 && learn.result() == null; i++) {
+			Thread.sleep(100);
+			javax.swing.SwingUtilities.invokeAndWait(() -> {
+			});
+		}
+		review.shown();
+		ReviewPicture picture = (ReviewPicture) find(review.component(), "reviewPicture");
+		assertTrue(picture.getComponentCount() > 0);
+		learn.shown(); // back in step Learn, the choices come again
+		review.shown();
+		assertEquals(0, picture.getComponentCount());
+		assertEquals("Nothing has been learned yet. Go back and choose Learn the network.",
+				((JTextArea) find(review.component(), "reviewSaid")).getText());
+	}
+
+	@Test
 	public void withoutResamplesThePanelSaysWhy() throws Exception {
 		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
 		LearnStep learn = new LearnStep(WORDS, () -> LearningRequest.of(data));
