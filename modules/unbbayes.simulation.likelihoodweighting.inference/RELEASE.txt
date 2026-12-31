@@ -1,3 +1,14 @@
+UNBBAYES PLUGIN - LIKELIHOOD WEIGHTING SIMULATION VERSION 1.3.3
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.3.2 (release/plugins-4.54.1-p6).
+
+BUG LIST
+Number	Request ID	Summary
+1	4350		In a Java program, the file of samples that `backupSamplesToFile` writes has the probabilities that likelihood weighting calculates; with a finding, rare cases were missing from it and others were written too often, without a message.
+2	4325		Second-order likelihood weighting now gives the right probabilities and standard deviations with findings: each drawn table counts as much as the findings speak for it, and a node shows the answer of all tables, not that of the last one. Before, a rare cause or small counts could give a far wrong answer.
+
+
 UNBBAYES PLUGIN - LIKELIHOOD WEIGHTING SIMULATION VERSION 1.3.2
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

@@ -1,0 +1,12 @@
+==== release-notes/unbbayes.prs.mln/4411.fix.md
+MLN: **Infer** now uses the values that the **Parameters** tab shows, whichever button was clicked last, and also after UnBBayes is started again. Before, only **Save** gave a changed value to **Infer**, and only until UnBBayes closed. So with the values that come with MLN, **Infer** now always makes up to 100 tries for a MAP answer (`-maxTries`), where it made one before the first **Save**, and answers can differ. `-maxFlips` still has no effect. A value that isn't a number is now said in a message.
+==== release-notes/unbbayes.prs.mln/3096.fix.buttons.md
+MLN: the **Save** buttons of the evidence file and the query file, which did nothing, are gone. When no line of `parameters.txt` can be read, the window now says so and asks to take the file from the plug-in's ZIP again, and **Apply** and **Save** leave the file as it is. Before, the **Parameters** tab was empty without a message, and **Apply** emptied the file.
+==== release-notes/unbbayes.prs.mln/4572.fix.fields.md
+MLN: the **Parameters** tab no longer shows `-maxFlips`, `-ActivateAll` and `Qualquer`. None had any effect, so answers are the same as before. A `parameters.txt` that still has them loads as before.
+==== release-notes/unbbayes.prs.mln/663.fix.md
+MLN: the window says above an answer that the numbers are estimates and can be far off.
+==== release-notes/unbbayes.prs.mln/4572.fix.md
+MLN: Infer now takes 1,000 samples for marginal probabilities instead of 20, so the answers are no longer multiples of 5 % and are on average closer to the right ones. A single probability can still be about 20 points off. Large networks take a little longer. To keep 20, set -mcsatSamples in the Parameters tab.
+==== release-notes/unbbayes.prs.mln/4932.fix.md
+Marginal inference in the MLN plug-in lists every query atom: before, atoms that no formula could make true from the evidence were left out without a word, although their probability is not 0. An atom that no sample made true is listed at 0%. changes.xml: fix
