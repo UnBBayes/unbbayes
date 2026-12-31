@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Dimension;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
@@ -15,6 +16,7 @@ import java.io.InputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -30,6 +32,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
+import com.formdev.flatlaf.util.UIScale;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Rule;
@@ -699,7 +702,11 @@ public class OptionsWindowTest {
 		});
 	}
 
-	/** At any width, a line wraps, and what is below it moves down. */
+	/**
+	 * At any width, a line wraps, and what is below it moves down. The sizes follow the window's scale and the line is made long
+	 * enough to take several lines at both widths: with the program's own sentence and fixed pixels, the two heights depended
+	 * on the font that the tests before this one had left (#3581).
+	 */
 	@Test
 	public void theLinesWrapInANarrowWindow() throws Exception {
 		plugins();
@@ -707,14 +714,16 @@ public class OptionsWindowTest {
 		on(() -> {
 			options.addNotify(); // laid out as if it were shown
 			options.getTabs().setSelectedIndex(1);
-			options.setSize(560, 540);
+			JTextArea line = (JTextArea) find("defaultAlgorithm.line");
+			line.setText(String.join(" ", Collections.nCopies(8, line.getText())));
+			options.setSize(UIScale.scale(new Dimension(600, 540)));
 			options.validate();
 		});
 		int[] wide = new int[1];
 		on(() -> {
 			options.validate();
 			wide[0] = find("defaultAlgorithm.line").getHeight();
-			options.setSize(460, 540);
+			options.setSize(UIScale.scale(new Dimension(460, 540)));
 			options.validate();
 		});
 		on(() -> {
