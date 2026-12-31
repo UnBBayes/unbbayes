@@ -217,6 +217,7 @@ Old names that had a replacement also go. None of the plug-ins here used them; t
 | `JunctionTreeAlgorithm.isDecisionLinksLeftOut` | nothing: no link is left out |
 | `DebuggingObjectOutputStream` | no replacement: it could not load on Java 17 or newer |
 | `unbbayes.util.XalanIndentNumberBugFixer` | nothing: Java's own XML transformer takes `indent-number` ([#5009](https://github.com/UnBBayes/unbbayes/issues/5009)) |
+| `DirichletSampler(double[], boolean)`, `getDirichlet`, `setDirichlet`, which used Mallet's `Dirichlet` | `new DirichletSampler(alphas)`; `sample(random)` draws with a generator of yours ([#5008](https://github.com/UnBBayes/unbbayes/issues/5008)) |
 
 **The core brings no Xalan any more.** If your plug-in uses `org.apache.xalan` or `org.apache.xpath`, declare Xalan in your
 own `pom.xml` and pack it with the plug-in.

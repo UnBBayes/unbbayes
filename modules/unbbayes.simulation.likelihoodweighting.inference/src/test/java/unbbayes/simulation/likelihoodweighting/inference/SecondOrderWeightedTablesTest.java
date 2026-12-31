@@ -21,7 +21,7 @@ import unbbayes.simulation.likelihoodweighting.SecondOrderLikelihoodWeighting;
  * The columns of a count table are independent Dirichlet distributions with the counts plus one, so the right probability is
  * the one of the network whose tables are (count + 1) / (column sum + states).
  * <p>
- * The tables are drawn without a seed, so each test draws enough of them for its tolerance to be several standard errors.
+ * Each test draws enough tables for its tolerance to be several standard errors.
  */
 public class SecondOrderWeightedTablesTest {
 
@@ -71,6 +71,12 @@ public class SecondOrderWeightedTablesTest {
 		ProbabilisticNetwork network = answer(9, 0, 9, 30, 0, 0, 100, 1000, 2000);
 		ProbabilisticNode node = (ProbabilisticNode) network.getNode("A");
 		assertEquals(deviation, node.getStandardDeviation()[0], 0.02);
+	}
+
+	/** With few counts the drawn tables differ much from run to run, unless the seed fixes them too (#5008). */
+	@Test
+	public void theSameSeedDrawsTheSameTables() throws Exception {
+		assertEquals(yesOfA(10, 1, 9, 3, 1, 0, 4, 100, 100), yesOfA(10, 1, 9, 3, 1, 0, 4, 100, 100), 0);
 	}
 
 	/**
