@@ -59,6 +59,9 @@ public class Resources extends ControllerResources {
 		/* {0} is a node with its entities, {1} the value that counts, {2} the other one */
 		{"findingLeftOut", "{0} has more than one value. This one counts: {1}. This one was left out: {2}."},
 		{"findingsLeftOutMore", "... and {0} more."},
+		{"findingsTwoValuesNotLoaded", "{0}: the file has two values for it, so it wasn''t loaded."},
+		{"findingsLineNotLoaded", "Line {0}: {1} wasn''t loaded."},
+		{"findingsStopMakingSense", "{0} couldn''t be read: it stops making sense at line {1}. Nothing was loaded."},
 		{"loadedButLeftOut", "The file was loaded, but not all of its findings."},
 		{"nameCantBeAsked", "{0}: loaded, but a question that reaches it fails. Give it another name."},
 		{"nameNotLoaded", "{0}: the knowledge base can''t store this name, so it and its findings weren''t loaded."},
