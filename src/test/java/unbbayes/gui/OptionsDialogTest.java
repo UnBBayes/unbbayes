@@ -56,6 +56,10 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 /** The options of Core 5.0's window (#3000): four pages, what is valid, and that nothing changes before <i>OK</i>. */
 public class OptionsDialogTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private final ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
 	private final Map<String, String> defaults = FlatLaf.getGlobalExtraDefaults();
 	private final String style = System.getProperty(WindowStyle.PROPERTY);

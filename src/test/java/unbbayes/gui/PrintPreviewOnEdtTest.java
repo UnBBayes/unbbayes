@@ -24,6 +24,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  */
 public class PrintPreviewOnEdtTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private NetworkWindow window;
 	private EdtCheckingRepaintManager checker;
 

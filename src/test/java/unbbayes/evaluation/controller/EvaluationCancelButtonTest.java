@@ -36,6 +36,10 @@ import unbbayes.prs.bn.TreeVariable;
  */
 public class EvaluationCancelButtonTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final unbbayes.gui.WindowTimeLimit windowLimit = new unbbayes.gui.WindowTimeLimit();
+
 	/** Large enough that the evaluation is still running when Cancel is clicked. */
 	private static final long SAMPLE_SIZE = 2000000;
 

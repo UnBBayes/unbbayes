@@ -60,6 +60,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 /** The menus of the new main window (#2983), and every shortcut of today's window in it. */
 public class MainMenusTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private final ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
 	private final Map<String, String> defaults = FlatLaf.getGlobalExtraDefaults();
 	private final List<UnBBayesFrame> frames = new ArrayList<UnBBayesFrame>();

@@ -46,6 +46,10 @@ import unbbayes.util.extension.UnBBayesModule;
  */
 public class SaveOfferWindowTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
 

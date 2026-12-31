@@ -36,6 +36,10 @@ import unbbayes.prs.bn.TreeVariable;
 /** The network window while the beliefs are updated in the background (#2988). */
 public class BeliefUpdatesWindowTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private NetworkWindow window;
 
 	@Before

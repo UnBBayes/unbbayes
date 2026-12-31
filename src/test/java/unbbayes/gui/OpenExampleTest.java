@@ -50,6 +50,10 @@ import unbbayes.util.extension.UnBBayesModule;
  */
 public class OpenExampleTest {
 
+	/** Ends a test that waits for a window (#5119). */
+	@org.junit.Rule
+	public final WindowTimeLimit windowLimit = new WindowTimeLimit();
+
 	private static final List<String> OPENABLE = Arrays.asList("net", "dne", "xml");
 
 	@Rule
