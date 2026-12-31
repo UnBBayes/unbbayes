@@ -312,6 +312,23 @@ public class NodePanelTest {
 		});
 	}
 
+	/** Its notes would not be saved (#4851). */
+	@Test
+	public void aContinuousNodeHasNoNotes() throws Throwable {
+		unbbayes.prs.hybridbn.ContinuousNode height = new unbbayes.prs.hybridbn.ContinuousNode();
+		EdtTestSupport.runOnEdt(() -> {
+			height.setName("height");
+			height.setPosition(200, 200);
+			net.addNode(height);
+			window.getGraphPane().update();
+		});
+		EdtTestSupport.settle();
+		select(height);
+		EdtTestSupport.runOnEdt(() -> assertFalse(javax.swing.SwingUtilities.getAncestorOfClass(NotesField.class, notes()).isVisible()));
+		select(net.getNode("A"));
+		EdtTestSupport.runOnEdt(() -> assertTrue(javax.swing.SwingUtilities.getAncestorOfClass(NotesField.class, notes()).isVisible()));
+	}
+
 	@Test
 	public void theStatesKeepTheirOrderWhereAFormulaGivesTheProbabilitiesByPlace() throws Throwable {
 		ProbabilisticNode node = (ProbabilisticNode) net.getNode("X");

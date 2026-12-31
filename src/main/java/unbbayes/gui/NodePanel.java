@@ -336,7 +336,8 @@ final class NodePanel extends JPanel {
 		networkName.setVisible(node == null && selected <= 1);
 		networkSize.setVisible(node == null && selected <= 1);
 		// not the network's while a node is selected that this panel has no fields for, such as a plug-in's
-		notes.setVisible(node != null || selected == 0);
+		// nor a continuous node's: a network with one is saved only as .xml, which keeps no notes of it (#4851)
+		notes.setVisible(node != null && !(node instanceof ContinuousNode) || node == null && selected == 0);
 		// under a node's last part there is room already
 		notes.setBorder(BorderFactory.createEmptyBorder(node == null ? UIScale.scale(18) : 0, 0, 0, 0));
 		notes.setPlaceholder(words.getString(node == null ? "nodePanelNetworkNotesEmpty" : "nodePanelNotesEmpty"));
