@@ -253,8 +253,24 @@ public class ResidentNodePointer {
 		}
 	}
 
+	/**
+	 * The node that is meant. A node can be cut and pasted back, or deleted and made again, while a formula still holds the one that
+	 * is gone: then it is the model's node of that name, as when two nodes with one name were equal (#37). After an Undo that brings
+	 * the old node back, it is that one again.
+	 * 
+	 * @return the node that the pointer was made with, or the one that has its name now if the model no longer has it
+	 */
 	public ResidentNode getResidentNode() {
-		return residentNode;
+		MFrag mfrag = residentNode == null ? null : residentNode.getMFrag();
+		if (mfrag == null) {
+			return residentNode;
+		}
+		MultiEntityBayesianNetwork mebn = mfrag.getMultiEntityBayesianNetwork();
+		if (mebn.getDomainMFragList().contains(mfrag) && mfrag.getResidentNodeList().contains(residentNode)) {
+			return residentNode;
+		}
+		ResidentNode now = mebn.getDomainResidentNode(residentNode.getName());
+		return now == null ? residentNode : now;
 	}
 
 	public int getNumberArguments() {
