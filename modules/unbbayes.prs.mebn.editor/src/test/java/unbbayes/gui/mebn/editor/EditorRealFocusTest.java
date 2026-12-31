@@ -119,7 +119,8 @@ public class EditorRealFocusTest {
 			on(() -> {
 				if (!main.isFocused()) {
 					main.toFront();
-					main.requestFocus();
+					Component keys = main.getMostRecentFocusOwner(); // asking for the window itself would forget it (#4979)
+					(keys != null ? keys : main).requestFocus();
 				}
 				return null;
 			});

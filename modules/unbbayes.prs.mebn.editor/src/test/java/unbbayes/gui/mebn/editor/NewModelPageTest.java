@@ -88,7 +88,9 @@ public class NewModelPageTest {
 					// another program's window can take the keyboard: asked again only then, so that what the page does is what is seen
 					if (!window[0]) {
 						frame[0].toFront();
-						frame[0].requestFocus();
+						// for the component that the window remembers: asking for the window itself would forget the card that the page asked for (#4979)
+						Component keys = frame[0].getMostRecentFocusOwner();
+						(keys != null ? keys : frame[0]).requestFocus();
 					}
 				});
 			}
