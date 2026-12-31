@@ -27,6 +27,8 @@ import javax.swing.JPopupMenu;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.prs.mebn.RemovedObservations;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.OpenedExample;
@@ -445,6 +447,12 @@ class KnowledgeBaseMenu {
 		return sets;
 	}
 
+	private List<RandomVariableFinding> observations() {
+		List<RandomVariableFinding> all = new ArrayList<RandomVariableFinding>();
+		commands.getModel().getDomainResidentNodes().forEach(node -> all.addAll(node.getRandomVariableFindingList()));
+		return all;
+	}
+
 	/**
 	 * Loads a set into the example as it was opened, in the place of what is there. What the user added or changed is asked
 	 * about first. If the file can't be read, what was there stays.
@@ -462,6 +470,7 @@ class KnowledgeBaseMenu {
 			}
 			commands.getKnowledgeBase(); // before anything is taken away: there may be none to load into
 			Runnable putBack = AsOpened.keep(commands);
+			List<RandomVariableFinding> had = observations();
 			boolean done = false;
 			FindingsLoad load = null;
 			try {
@@ -485,6 +494,9 @@ class KnowledgeBaseMenu {
 				if (!done) {
 					putBack.run(); // nothing changed, so the Undo steps stay
 				} else {
+					// what the set replaced, the user removed (#4947)
+					had.removeAll(observations());
+					had.forEach(RemovedObservations.of(commands.getModel())::record);
 					set = one.file;
 					kept = AsOpened.of(commands.getModel());
 					asSet = kept;

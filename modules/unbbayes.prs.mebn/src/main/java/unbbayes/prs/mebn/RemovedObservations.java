@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 
 /**
@@ -115,15 +116,22 @@ public final class RemovedObservations {
 		return objects;
 	}
 
+	/** An ordered entity is equal only to another ordered one, so its copy is one too. */
+	private static ObjectEntityInstance copy(ObjectEntityInstance entity) {
+		return entity instanceof ObjectEntityInstanceOrdereable
+				? new ObjectEntityInstanceOrdereable(entity.getName(), entity.getInstanceOf()) { }
+				: new ObjectEntityInstance(entity.getName(), entity.getInstanceOf());
+	}
+
 	/** The observation with entities of its own wherever a rename could change the name. */
 	private RandomVariableFinding copy(RandomVariableFinding finding) {
 		ObjectEntityInstance[] arguments = finding.getArguments().clone();
 		for (int i = 0; i < arguments.length; i++) {
-			arguments[i] = new ObjectEntityInstance(arguments[i].getName(), arguments[i].getInstanceOf());
+			arguments[i] = copy(arguments[i]);
 		}
 		Entity state = finding.getState();
 		if (state instanceof ObjectEntityInstance) {
-			state = new ObjectEntityInstance(state.getName(), ((ObjectEntityInstance) state).getInstanceOf());
+			state = copy((ObjectEntityInstance) state);
 		} else if (state instanceof CategoricalStateEntity) {
 			state = new CategoricalStateEntity(state.getName()) { };
 		}
