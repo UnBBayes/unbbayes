@@ -135,6 +135,7 @@ Number	Request ID	Summary
 67	5054		New window: the row above the canvas, shown for networks with nodes the panel doesn't edit, no longer keeps a deselected node's name, and what you type there and don't confirm goes to that node.
 68	5029		Explanation phrases has clearer words in both languages (Kind of evidence, Complementary, Excluding, None (not shown)), its frame follows the theme, and Esc cancels.
 69	5116		The plug-in manager puts a plug-in made for UnBBayes 4 under *Need your attention* also when its plugin.xml asks for UnBBayes "4 or newer", as one added by hand may. Before, it showed it as one in use, though UnBBayes had not loaded it.
+70	5133		Opening a folder in the Save window keeps the file's name, and Save writes the file into that folder.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary

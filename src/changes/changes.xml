@@ -510,6 +510,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="2995">
 				UnBBayes now opens the new window. For the classic one, start it with the Java option `-Dunbbayes.window=classic`: `JAVA_OPTS="-Dunbbayes.window=classic" ./unbbayes.sh`, or on Windows `set JAVA_OPTS=-Dunbbayes.window=classic` and then `unbbayes.bat`. A program that uses UnBBayes as a library and sets nothing now draws nodes and tables in the new style; the same option brings the earlier one back. (2995)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="5133">
+				Opening a folder in the Save window keeps the file's name, and Save writes the file into that folder. (5133)
+			</action>
 		</release>
 
 		<release version="4.54.2" date="unreleased" description="Changes after 4.54.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
