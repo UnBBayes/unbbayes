@@ -530,7 +530,9 @@ public class EvidenceTest {
 			press(part("addObservation"));
 			assertEquals(1, node.getRandomVariableFindingList().size());
 		});
-		String added = node.getRandomVariableFindingList().get(0).toString();
+		RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+		// without the entity's type, which its toString writes (#4757)
+		String added = "StarshipClass(" + first.getArguments()[0].getName() + ") = " + first.getState().getName();
 		on(() -> {
 			assertEquals("Added " + added + ".", editor.getStatus().getText());
 			assertEquals("Knowledge base: 1 observation", button().getText());
@@ -1108,7 +1110,7 @@ public class EvidenceTest {
 			((JTextField) part("number")).postActionEvent(); // Enter
 		});
 		on(() -> {
-			assertEquals("Added Reading(S3)=29.3 \u00b0C.", editor.getStatus().getText());
+			assertEquals("Added Reading(S3) = 29.3 \u00b0C.", editor.getStatus().getText());
 			assertEquals(Arrays.asList("S1 = 28.4 \u00b0C", "S2 = 27.1 \u00b0C", "S3 = 29.3 \u00b0C"), observations());
 			assertEquals("the field is ready for the next one", "", ((JTextField) part("number")).getText());
 			assertFalse(part("numberReason").isVisible());
@@ -1125,7 +1127,7 @@ public class EvidenceTest {
 			typeNumber("20");
 			assertEquals("S1 already has the value 28.4 \u00b0C. Remove it first.", text("numberReason"));
 			press(part("removeObservation"));
-			assertEquals("Removed Reading(S1)=28.4 \u00b0C.", editor.getStatus().getText());
+			assertEquals("Removed Reading(S1) = 28.4 \u00b0C.", editor.getStatus().getText());
 		});
 		on(() -> {
 			assertFalse("S1 has no value now", part("numberReason").isVisible());
