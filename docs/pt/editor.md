@@ -174,6 +174,14 @@ Os comandos estão no menu **Editar**. Copiar `A` e colar dá um nó `A_1`. Excl
 tabelas dos nós vizinhos: veja [O que editar faz com as tabelas](editar-tabelas.md). **Editar > Desfazer** (Ctrl+Z)
 devolve a rede como estava, com todas as tabelas.
 
+### O que o Desfazer cobre
+
+No modo de edição, cada mudança na rede é um passo de **Desfazer** (Ctrl+Z), e **Refazer** (Ctrl+Shift+Z) a faz de
+novo: incluir, excluir, colar e mover nós e arcos, mudar o tamanho, alinhar e distribuir os nós, a cor, as
+propriedades e frases de explicação, as tabelas, as notas e o que você faz em **Grupos de nós**.
+
+O Desfazer não cobre o modo como a rede é mostrada, como a espessura e o estilo das linhas, nem as **Opções globais**.
+
 ### Opções globais
 
 **Opções Globais** abre uma janela com duas abas e os botões **Confirmar**, **Repor** e **Cancelar**:
