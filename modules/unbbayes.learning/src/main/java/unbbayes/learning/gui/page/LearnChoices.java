@@ -180,7 +180,7 @@ class LearnChoices {
 		// a thousand written with its separator would be refused without saying why, or read as 1
 		String thousands = pointSeparatesThousands ? "[ ,.]" : "[ ,]";
 		String typed = takes == Takes.PERCENT && text.endsWith("%") ? text.substring(0, text.length() - 1).trim() : text;
-		if (typed.matches("[1-9]\\d{0,2}(" + thousands + "\\d{3})+")) {
+		if (typed.matches("[+-]?[1-9]\\d{0,2}(" + thousands + "\\d{3})+")) {
 			// where the separator typed is the decimal one, the number meant is not known: none is proposed
 			return pointSeparatesThousands && typed.indexOf(',') >= 0 ? new Wrong("takesNoSeparatorAtAll", null)
 					: new Wrong("takesNoSeparator", typed.replaceAll("[ ,.]", ""));

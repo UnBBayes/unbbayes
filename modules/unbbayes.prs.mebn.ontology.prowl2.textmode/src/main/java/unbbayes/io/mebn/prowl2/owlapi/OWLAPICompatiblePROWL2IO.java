@@ -38,6 +38,7 @@ import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.RDFXMLDocumentFormatFactory;
 import org.semanticweb.owlapi.io.IRIDocumentSource;
 import org.semanticweb.owlapi.io.OWLOntologyDocumentSource;
+import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.AddImport;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAnnotation;
@@ -618,6 +619,7 @@ public class OWLAPICompatiblePROWL2IO
 			this.fixOrdinaryVariablesInArguments(mebn);
 			
 			this.warnAboutDecisionNodes(ontology);
+			this.warnAboutSeveralNames(ontology, mebn);
 
 			// sort the arguments of resident nodes if flag is set
 			if (isForceDeterministicArgumentOrder()) {
@@ -1392,6 +1394,41 @@ public class OWLAPICompatiblePROWL2IO
 	@Override
 	public List<LoadWarning> getLoadWarnings() {
 		return this.readingWarnings.getAll();
+	}
+
+	/**
+	 * Says which entities are one individual by the ontology's own statements. The model reads each name as an entity, and the
+	 * reasoner may give a finding under only one of them (#4267).
+	 */
+	private void warnAboutSeveralNames(OWLOntology ontology, MultiEntityBayesianNetwork mebn) {
+		List<Set<String>> individuals = new ArrayList<Set<String>>();
+		ontology.axioms(AxiomType.SAME_INDIVIDUAL, Imports.INCLUDED).forEach(same -> {
+			Set<String> names = same.individuals().filter(OWLIndividual::isNamed)
+					.map(individual -> this.extractName(individual.asOWLNamedIndividual()))
+					.collect(Collectors.toCollection(java.util.TreeSet::new));
+			for (Iterator<Set<String>> known = individuals.iterator(); known.hasNext();) {
+				Set<String> one = known.next();
+				if (!Collections.disjoint(one, names)) { // A is B, and B is C, even if B is no entity
+					names.addAll(one);
+					known.remove();
+				}
+			}
+			individuals.add(names);
+		});
+		List<String> shown = new ArrayList<String>();
+		for (Set<String> names : individuals) {
+			// names that differ only in upper and lower case give one entity
+			Set<String> entities = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+			names.stream().filter(name -> mebn.getObjectEntityContainer().getEntityInstanceByName(name) != null)
+					.forEach(entities::add);
+			if (entities.size() > 1) {
+				shown.add(ReadingWarnings.list(" = ", entities));
+			}
+		}
+		if (!shown.isEmpty()) {
+			Collections.sort(shown);
+			this.readingWarnings.add(ReadingWarnings.SEVERAL_NAMES, ReadingWarnings.list(shown));
+		}
 	}
 
 	/** Says which decision and utility nodes this reader has read as ordinary nodes (#3333). */

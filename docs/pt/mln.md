@@ -165,14 +165,14 @@ aba **Inferência** mostra as duas respostas. Uma linha acima delas avisa que os
 - **MAP Inference**: o *mundo mais provável*, os átomos verdadeiros da atribuição que satisfaz mais peso de
   fórmulas. Aqui: Anna, Bob, Edward e Frank fumam.
 - **Marginal**: para cada pessoa em questão, a probabilidade de que fume, estimada por amostras (o MC-SAT do
-  Tuffy, 20 amostras por padrão).
+  Tuffy, 1.000 amostras por padrão).
 
-![Depois de Inferir com um servidor: a aba Inferência mostra MAP Inference com Smokes de Anna, Bob, Edward e Frank, e Marginal com uma estimativa para Frank e uma para Bob](../assets/tutorials/mln-pt/light/04-infer.png#only-light)
-![Depois de Inferir com um servidor: a aba Inferência mostra MAP Inference com Smokes de Anna, Bob, Edward e Frank, e Marginal com uma estimativa para Frank e uma para Bob](../assets/tutorials/mln-pt/dark/04-infer.png#only-dark)
+![Depois de Inferir com um servidor: a aba Inferência mostra MAP Inference com Smokes de Anna, Bob, Edward e Frank, e Marginal com uma estimativa para cada um de Frank, Bob, Helen e Gary](../assets/tutorials/mln-pt/light/04-infer.png#only-light)
+![Depois de Inferir com um servidor: a aba Inferência mostra MAP Inference com Smokes de Anna, Bob, Edward e Frank, e Marginal com uma estimativa para cada um de Frank, Bob, Helen e Gary](../assets/tutorials/mln-pt/dark/04-infer.png#only-dark)
 
-Clique em **Inferir** de novo e as marginais mudam: o Tuffy sorteia amostras, sem semente fixa. Gary e Helen não
-aparecem: o Tuffy só trabalha com átomos que alguma fórmula poderia tornar verdadeiros e, sem fumantes entre os
-amigos deles, deixa os dois como não fumantes ([#663](https://github.com/UnBBayes/unbbayes/issues/663)).
+Clique em **Inferir** de novo e as marginais mudam: o Tuffy sorteia amostras, sem semente fixa. A parte
+**Marginal** lista todas as pessoas em questão, também Gary e Helen, que não têm fumantes entre os amigos; quem não
+foi fumante em nenhuma amostra aparece com 0 %. A parte **MAP Inference** lista só quem fuma.
 
 ## 5. Confira as respostas
 
@@ -186,7 +186,7 @@ O mundo mais provável, e quantas de dez execuções gravadas do **Inferir** con
 | Pessoa | Mundo mais provável | Execuções que concordam (de 10) |
 |---|---|---|
 | Anna | fuma (evidência) | 10 |
-| Bob | fuma | 9 |
+| Bob | fuma | 10 |
 | Edward | fuma (evidência) | 10 |
 | Frank | fuma | 10 |
 | Gary | não fuma | 10 |
@@ -196,14 +196,14 @@ A probabilidade de que cada pessoa em questão fume, exata e nessas dez execuç�
 
 | Pessoa | Exata | Tuffy, menor | Tuffy, maior |
 |---|---|---|---|
-| Bob | 54,51 % | 30 % | 65 % |
-| Frank | 64,13 % | 40 % | 85 % |
-| Gary | 43,48 % | não listada | não listada |
-| Helen | 43,48 % | não listada | não listada |
+| Bob | 54,51 % | 45,5 % | 52,5 % |
+| Frank | 64,13 % | 64,5 % | 72,3 % |
+| Gary | 43,48 % | 39,8 % | 43 % |
+| Helen | 43,48 % | 38,9 % | 44 % |
 
 Então a resposta MAP acerta na maioria das execuções, e as marginais do Tuffy vêm na ordem certa (Frank, com dois
-amigos fumantes, acima de Bob, com um), mas cada execução é só uma estimativa grosseira: 20 amostras não fazem
-melhor que uns ±20 pontos. Mais amostras também não eliminam a diferença: o amostrador do Tuffy é só aproximado
+amigos fumantes, acima de Bob, com um), mas são estimativas: aqui a de Bob fica até 9 pontos abaixo do valor
+exato e a de Frank até 8 acima. Mais amostras não eliminam a diferença: o amostrador do Tuffy é só aproximado
 ([#663](https://github.com/UnBBayes/unbbayes/issues/663)). Gary e Helen, amigos entre si mas de nenhum fumante,
 têm um pouco menos chance de fumar que de não fumar (43,48 %): um fumante viola *fumar causa câncer* a menos que
 também tenha câncer, então fumar custa peso.
@@ -211,8 +211,7 @@ também tenha câncer, então fumar custa peso.
 ## Problemas conhecidos
 
 - [#663](https://github.com/UnBBayes/unbbayes/issues/663): as respostas do Tuffy são grosseiras: as marginais
-  mudam a cada execução e ficam longe das exatas mesmo com muitas amostras; a resposta MAP esquece Bob em cerca de
-  uma execução em oito; pessoas que nenhuma fórmula toca não aparecem.
+  mudam a cada execução e ficam longe das exatas mesmo com muitas amostras.
 - [#318](https://github.com/UnBBayes/unbbayes/issues/318): versões antigas do plug-in traziam
   `configuration.properties` com uma senha de banco de dados; guarde a sua em `~/.unbbayes/mln.properties`.
 

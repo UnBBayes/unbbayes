@@ -89,6 +89,9 @@ public class MultiEntityBayesianNetwork extends Network {
 
 	private transient List<String> openingNotices;
 
+	/** What the user removed (#4947). Transient, so that the Undo of a step doesn't bring back an older record. */
+	transient RemovedObservations removedObservations;
+
     /**
 	 * Contructs a new MEBN with empty mFrag's lists.
 	 * @param name The name of the MEBN.

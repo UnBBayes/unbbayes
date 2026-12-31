@@ -1501,6 +1501,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"saveFormat", "Formato"},
 		{"saveFormatPresent", "O formato atual."},
 		{"saveFormatTwoFiles", "Grava dois arquivos: {0} e {1}."},
+		{"saveFormatThreeFiles", "Grava três arquivos: {0}, {1} e {2}."},
 		{"openAsItemMn", "O"},
 		{"openAsOpen", "Abrir"},
 		{"openAsCancel", "Cancelar"},

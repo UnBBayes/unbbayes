@@ -25,8 +25,6 @@ import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
  */
 public final class RemovedObservations {
 
-	private static final String PROPERTY = RemovedObservations.class.getName();
-
 	/** A removed observation: the live one, a copy with the names it had, and the arguments that its node had. */
 	private static final class Removed {
 		private final RandomVariableFinding finding, asRemoved;
@@ -50,18 +48,25 @@ public final class RemovedObservations {
 
 	/** @return the record of the model; the first call starts it */
 	public static synchronized RemovedObservations of(MultiEntityBayesianNetwork model) {
-		Object record = model.getProperty(PROPERTY);
-		if (record == null) {
-			record = new RemovedObservations(model);
-			model.addProperty(PROPERTY, record);
+		if (model.removedObservations == null) {
+			model.removedObservations = new RemovedObservations(model);
 		}
-		return (RemovedObservations) record;
+		return model.removedObservations;
 	}
 
 	/** Records an observation that the user takes out of the model, with the names it has now. */
 	public void record(RandomVariableFinding finding) {
-		removed.computeIfAbsent(finding.getNode(), node -> new LinkedHashMap<List<String>, Removed>())
-				.computeIfAbsent(names(finding), names -> new Removed(finding, copy(finding)));
+		removed.computeIfAbsent(finding.getNode(), node -> new LinkedHashMap<List<String>, Removed>()).put(names(finding),
+				new Removed(finding, copy(finding)));
+	}
+
+	/**
+	 * @param asRemoved one that {@link #get()} returned
+	 * @return the observation that the user removed, with the objects of the model that it had. A knowledge base may keep what it
+	 *         knows about an entity by the object, which a copy doesn't have.
+	 */
+	public RandomVariableFinding original(RandomVariableFinding asRemoved) {
+		return removed.get(asRemoved.getNode()).get(names(asRemoved)).finding;
 	}
 
 	/** Forgets what a load that the user asked for has read. */

@@ -200,7 +200,6 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "problem.ORDER_INCOMPLETE", "A ordem deixa de fora: {0}." },
 				{ "problem.ORDER_AGAINST_KNOWLEDGE", "A ordem contraria o que voc\u00ea j\u00e1 sabe: {0}." },
 				{ "running.title", "Aprendendo\u2026" },
-				{ "running.subtitle", "O resultado abre sozinho." },
 				{ "running.DATA", "Ler os dados" },
 				{ "running.ARCS", "Encontrar os arcos" },
 				{ "running.SHARES", "Com que frequ\u00eancia cada arco voltou" },
@@ -229,11 +228,13 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "status.order", "O K2 precisa de uma ordem. A sua \u00e9 a ordem do arquivo." },
 				{ "takesNoSeparator", "Escreva os milhares sem ponto nem v\u00edrgula: {0}." },
 				{ "backToChoices", "Voltar \u00e0s escolhas" },
+				{ "openNetwork", "Abrir a rede" },
 				{ "running.done", "A rede foi aprendida" },
 				{ "running.stopped", "O aprendizado parou" },
 				{ "running.note.stopAveraged", "Parar aqui encontra os arcos com as {0,number,integer} reamostras j\u00e1 feitas. Cancelar mant\u00e9m s\u00f3 as suas escolhas." },
 				{ "running.under", "menos de 0,1 s" },
 				{ "takesNoSeparatorAtAll", "Escreva os milhares sem ponto nem v\u00edrgula." },
+				{ "readyElsewhere", "Aprendizagem: a rede {0} est\u00e1 pronta." },
 		};
 	}
 }

@@ -2,6 +2,7 @@ package unbbayes.learning.gui.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.BorderLayout;
@@ -37,6 +38,7 @@ import unbbayes.gui.StatusLine;
 import unbbayes.learning.api.LearningData;
 import unbbayes.learning.api.LearningMethod;
 import unbbayes.learning.api.LearningRequest;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /** <i>Learn the network</i> and <i>Cancel</i>, at the right of the page's status line. */
 public class LearnOnThePageTest {
@@ -79,10 +81,26 @@ public class LearnOnThePageTest {
 
 		work.remove(0).run();
 
-		assertEquals("Back to the choices", button("act").getText());
+		assertEquals("Open the network", button("act").getText());
 		assertFalse(step.busy());
-		button("act").doClick();
+		button("toChoices").doClick();
 		assertEquals("Learn the network", button("act").getText());
+	}
+
+	/** Each window gets a network of its own, because it changes it (#3137). */
+	@Test
+	public void openTheNetworkHandsOverANewNetworkEachTime() {
+		List<ProbabilisticNetwork> opened = new ArrayList<ProbabilisticNetwork>();
+		step.onOpen(opened::add);
+		button("act").doClick();
+		work.remove(0).run();
+
+		button("act").doClick();
+		button("act").doClick();
+
+		assertEquals(2, opened.size());
+		assertNotSame(opened.get(0), opened.get(1));
+		assertEquals(2, opened.get(1).getNodeCount());
 	}
 
 	@Test
@@ -128,6 +146,18 @@ public class LearnOnThePageTest {
 			}
 		}
 		return false;
+	}
+
+	@Test
+	public void itSaysWhenANetworkIsLearned() {
+		int[] said = new int[1];
+		step.whenLearned(() -> said[0]++);
+
+		button("act").doClick();
+		assertEquals(0, said[0]);
+		work.remove(0).run();
+
+		assertEquals(1, said[0]);
 	}
 
 	@Test

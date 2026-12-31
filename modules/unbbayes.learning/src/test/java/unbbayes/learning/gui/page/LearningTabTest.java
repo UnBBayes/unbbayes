@@ -5,9 +5,15 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
+import java.nio.file.Files;
+import java.io.File;
+import java.awt.Container;
+import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.util.Locale;
 
+import javax.swing.AbstractButton;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.SwingUtilities;
@@ -17,6 +23,7 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.gui.NetworkWindow;
 import unbbayes.controller.MainController;
 import unbbayes.gui.PageWindow;
 import unbbayes.gui.UnBBayesFrame;
@@ -80,5 +87,53 @@ public class LearningTabTest {
 			first.open(new java.io.File("no-such-file.txt"));
 			assertNull("a file was chosen and nothing was changed", first.getCloseQuestion());
 		});
+	}
+
+	/** The module is what gives the button something to do (#3137). */
+	@Test
+	public void openTheNetworkOpensATabNamedAfterTheDataFile() throws Exception {
+		File data = File.createTempFile("clinic", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b", "x x", "y y", "x x", "y x"));
+		LearningPageModule[] module = new LearningPageModule[1];
+		SwingUtilities.invokeAndWait(() -> {
+			frame.addWindow((UnBBayesModule) new LearningModule());
+			module[0] = (LearningPageModule) frame.getSelectedWindow();
+			module[0].open(data);
+		});
+
+		// the file is read away from the window's thread, so Continue and Learn come on when they can
+		for (String button : new String[] { "next", "next", "act", "act" }) {
+			boolean[] clicked = new boolean[1];
+			for (long end = System.currentTimeMillis() + 20000; !clicked[0] && System.currentTimeMillis() < end; Thread.sleep(50)) {
+				SwingUtilities.invokeAndWait(() -> {
+					AbstractButton found = (AbstractButton) find(module[0].getPage(), button);
+					if (found.isEnabled() && !"Cancel".equals(found.getText())) {
+						found.doClick();
+						clicked[0] = true;
+					}
+				});
+			}
+			assertTrue(button, clicked[0]);
+		}
+
+		String name = data.getName().replace(".txt", "");
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(Arrays.stream(frame.getDesktop().getAllFrames())
+					.anyMatch(window -> window instanceof NetworkWindow && name.equals(window.getTitle())));
+		});
+	}
+
+	private static Component find(Container in, String name) {
+		for (Component part : in.getComponents()) {
+			if (name.equals(part.getName())) {
+				return part;
+			}
+			Component found = part instanceof Container ? find((Container) part, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 }
