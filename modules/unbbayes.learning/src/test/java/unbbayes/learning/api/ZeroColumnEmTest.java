@@ -40,6 +40,34 @@ public class ZeroColumnEmTest {
 		assertTables(classic(new int[][] { { -1, 1 }, { 2, 0 } }, new int[] { 2, 0 }));
 	}
 
+	/** A parent with no value in any row is a hidden variable: its children must still depend on it. */
+	@Test
+	public void aHiddenParentWithoutAnyValueIsStillTiedToItsChildren() throws Exception {
+		List<LearningNode> nodes = new ArrayList<LearningNode>();
+		ProbabilisticNetwork net = new ProbabilisticNetwork("learned");
+		for (String name : Arrays.asList("H", "B", "C")) {
+			LearningNode node = new LearningNode(name, nodes.size());
+			node.appendState("s0");
+			node.appendState("s1");
+			node.getProbabilityFunction().addVariable(node);
+			nodes.add(node);
+			net.addNode(node);
+		}
+		for (LearningNode child : nodes.subList(1, 3)) {
+			child.addParent(nodes.get(0));
+			nodes.get(0).addChild(child);
+		}
+		TextModeLearningToolkit kit = new TextModeLearningToolkit(null, nodes);
+		kit.setLearnedNet(net);
+		kit.setData(nodes, new int[][] { { -1, 0, 0 }, { -1, 1, 1 }, { -1, 0, 1 } }, new int[] { 45, 45, 10 }, 3, true);
+		kit.forceParameterLearning();
+
+		assertTables(net);
+		PotentialTable b = nodes.get(1).getProbabilityFunction();
+		assertTrue("P(B = s0 | H) differs: " + b.getValue(0) + ", " + b.getValue(2),
+				Math.abs(b.getValue(0) - b.getValue(2)) > 0.1);
+	}
+
 	@Test
 	public void oneMissingValueInTheExampleStillGivesTheNetwork() throws Exception {
 		ProbabilisticNetwork whole = learn(CHEST);
