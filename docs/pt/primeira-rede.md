@@ -1,4 +1,7 @@
-# Sua primeira rede bayesiana
+# Primeira rede, janela clássica
+
+*Usa a janela nova do UnBBayes 5? Siga [os passos da janela nova](primeira-rede-5.md). Esta página é para o
+UnBBayes 4 e para a janela clássica do 5.*
 
 Este tutorial usa a *Asia*, a clássica rede da clínica de doenças do tórax de Lauritzen e Spiegelhalter
 (1988). Você abre a rede nos exemplos, examina os nós, os estados e as tabelas de probabilidade, compila,

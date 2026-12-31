@@ -92,6 +92,16 @@ public final class DocsLinks {
 	}
 
 	/**
+	 * The tutorial on a first network in the window of Core 5.0 (#5136).
+	 *
+	 * @param locale the UI's locale; {@code null} means English
+	 * @return the Portuguese page for Portuguese, the English one otherwise
+	 */
+	public static URI firstNetworkNewWindow(Locale locale) {
+		return URI.create(base() + (isPortuguese(locale) ? "pt/primeira-rede-5/" : "get-started/first-network-5/"));
+	}
+
+	/**
 	 * The tutorial on making a first network (#2992).
 	 *
 	 * @param locale the UI's locale; {@code null} means English
