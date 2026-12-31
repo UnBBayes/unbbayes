@@ -235,6 +235,17 @@ public class PageResources extends ListResourceBundle {
 				{ "running.under", "under 0.1 s" },
 				{ "takesNoSeparatorAtAll", "Write thousands without a comma or a point." },
 				{ "readyElsewhere", "Learning: {0} is ready." },
+				{ "addLine", "Add a line" },
+				{ "line.MUST", "must point to" },
+				{ "line.CANT", "can\u2019t point to" },
+				{ "line.BEFORE", "comes before" },
+				{ "chooseVariable", "Choose a variable" },
+				{ "everyOther", "every other variable" },
+				{ "firstVariable", "Line {0}: first variable" },
+				{ "lineKind", "Line {0}: what you know" },
+				{ "secondVariable", "Line {0}: second variable" },
+				{ "removeLine", "Remove line {0}" },
+				{ "knownCannotHold", "These lines can\u2019t all hold" },
 		};
 	}
 }

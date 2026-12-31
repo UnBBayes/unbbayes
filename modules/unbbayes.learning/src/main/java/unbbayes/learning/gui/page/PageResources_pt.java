@@ -235,6 +235,17 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "running.under", "menos de 0,1 s" },
 				{ "takesNoSeparatorAtAll", "Escreva os milhares sem ponto nem v\u00edrgula." },
 				{ "readyElsewhere", "Aprendizagem: a rede {0} est\u00e1 pronta." },
+				{ "addLine", "Adicionar uma linha" },
+				{ "line.MUST", "precisa apontar para" },
+				{ "line.CANT", "n\u00e3o pode apontar para" },
+				{ "line.BEFORE", "vem antes de" },
+				{ "chooseVariable", "Escolha uma vari\u00e1vel" },
+				{ "everyOther", "todas as outras vari\u00e1veis" },
+				{ "firstVariable", "Linha {0}: primeira vari\u00e1vel" },
+				{ "lineKind", "Linha {0}: o que voc\u00ea sabe" },
+				{ "secondVariable", "Linha {0}: segunda vari\u00e1vel" },
+				{ "removeLine", "Remover a linha {0}" },
+				{ "knownCannotHold", "Essas linhas n\u00e3o podem valer juntas" },
 		};
 	}
 }
