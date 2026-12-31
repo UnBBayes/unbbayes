@@ -1010,7 +1010,8 @@ class WindowTabs extends JPanel {
 			fullName = folder == null ? name : name + dash + folder;
 			String text = shorten(name, LONGEST_NAME) + (folder == null ? "" : dash + shorten(folder, LONGEST_FOLDER));
 			setText(text);
-			setToolTipText(text.equals(fullName) ? null : fullName);
+			// what is ready is said here too: not every page in front has a status line
+			setToolTipText(ready != null ? ready : text.equals(fullName) ? null : fullName);
 			setIcon(unsaved || ready != null ? new Dot() : null);
 			String said = unsaved ? MessageFormat.format(words.getString("windowTabUnsaved"), fullName) : fullName;
 			getAccessibleContext().setAccessibleName(ready == null ? said : said + ". " + ready);

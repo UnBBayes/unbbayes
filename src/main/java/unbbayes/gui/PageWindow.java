@@ -15,7 +15,7 @@ public interface PageWindow {
 
 	/**
 	 * The client property by which a page says that what it was working on is ready: one sentence, or null. In the new
-	 * window, the page's tab then has a dot and the status line of the tab in front says the sentence. It is cleared when
+	 * window, the page's tab then has a dot, and the sentence as its tooltip, and the status line of the tab in front says the sentence. It is cleared when
 	 * the page's tab is in front, at once if it is there already.
 	 */
 	String READY = "unbbayes.ready";

@@ -234,7 +234,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "running.note.stopAveraged", "Parar aqui encontra os arcos com as {0,number,integer} reamostras j\u00e1 feitas. Cancelar mant\u00e9m s\u00f3 as suas escolhas." },
 				{ "running.under", "menos de 0,1 s" },
 				{ "takesNoSeparatorAtAll", "Escreva os milhares sem ponto nem v\u00edrgula." },
-				{ "readyElsewhere", "Aprendizado: {0} est\u00e1 pronto." },
+				{ "readyElsewhere", "Aprendizagem: a rede {0} est\u00e1 pronta." },
 		};
 	}
 }
