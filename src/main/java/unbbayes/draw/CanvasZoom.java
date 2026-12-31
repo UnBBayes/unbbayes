@@ -145,7 +145,7 @@ public final class CanvasZoom {
 	}
 
 	/** Below this zoom, the words of a network can't be read. */
-	public static final double READABLE = 0.4;
+	public static final double READABLE = 0.5;
 
 	/** A canvas that is no small one: what a network that opens would be shown at there counts (#2994). */
 	public static final Dimension ROOMY = new Dimension(900, 600);

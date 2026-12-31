@@ -152,6 +152,15 @@ final class NodePanel extends JPanel {
 		add(notes);
 	}
 
+	/**
+	 * @return whether the panel does all that the row above the canvas did for this node: its names, and its states where it
+	 *         has any (#4851)
+	 */
+	static boolean editsAllOf(Node node) {
+		// a plug-in's node with states, such as Noisy-Max, gets and loses them only in the row above the canvas
+		return shows(node) && !(node instanceof IPluginNode && node.getStatesSize() > 0);
+	}
+
 	/** @return whether the panel has something to say about this node: one of the three kinds of Core, or a plug-in's */
 	static boolean shows(Node node) {
 		return node != null && (node.getClass() == ProbabilisticNode.class || node.getClass() == DecisionNode.class

@@ -425,6 +425,9 @@ public class PNEditionPane extends JPanel {
 
 	/** Puts the cursor in the name of the node that was just placed: in the node's panel, or without one in the row (#4851). */
 	public void startNaming() {
+		if (modelColumns != null) {
+			modelColumns.lookNow(); // the row follows the selection
+		}
 		if (modelColumns != null && !jtbState.isVisible()) {
 			modelColumns.startNaming();
 		} else {
@@ -2213,14 +2216,26 @@ public class PNEditionPane extends JPanel {
 		return shape == null ? null : CanvasZoom.toView(shape.getBounds(), netWindow.getGraphPane().getZoom());
 	}
 
+	/**
+	 * In the window of Core 5.0 the row shows only for what the panel has no fields for (#4851): a node of a kind the panel
+	 * doesn't edit, such as a learned one or Noisy-Max, and the nodes of an editor with a canvas of its own, as OOBN's.
+	 */
+	private void showRowFor(Node selected) {
+		boolean row = netWindow.getGraphPane().getClass() != GraphPane.class
+				|| selected != null && !NodePanel.editsAllOf(selected);
+		if (row != jtbState.isVisible()) {
+			jtbState.setVisible(row);
+			topPanel.revalidate();
+		}
+	}
+
 	/** Puts the canvas in this pane, in the window of Core 5.0 with its tools above it. */
 	void showCanvas(Component canvas) {
 		if (modelTools == null) {
 			centerPanel.setBottomComponent(canvas);
 			return;
 		}
-		// an editor with its own canvas, as OOBN's, has its own nodes, which the panel has no fields for: it keeps the row
-		jtbState.setVisible(netWindow.getGraphPane().getClass() != GraphPane.class);
+		showRowFor(null);
 		if (canvasPlace == null) {
 			canvasPlace = new JPanel(new BorderLayout());
 			canvasPlace.add(modelTools, BorderLayout.NORTH);
@@ -2247,6 +2262,11 @@ public class PNEditionPane extends JPanel {
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
 			modelColumns.getAboutNode().setValuesLine(lblValues, numbers.getValues());
+			modelColumns.setWhenSelected(one -> {
+				showRowFor(one);
+				numbers.showValuesFor(one);
+				lblValues.setVisible(numbers.getValues().isVisible());
+			});
 			modelColumns.getAboutNode().setTableOpener(netWindow::openTable);
 			modelColumns.setSection(netWindow.getPanelSection());
 			ModelColumns columns = modelColumns;

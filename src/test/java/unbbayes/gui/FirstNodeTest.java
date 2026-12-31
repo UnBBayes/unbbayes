@@ -513,6 +513,14 @@ public class FirstNodeTest {
 			assertFalse("not pressed", details.isSelected());
 			details.doClick(0);
 			assertTrue(isPanelOpen() && details.isSelected());
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			javax.swing.JToggleButton details = (javax.swing.JToggleButton) named(window, "modelDetails");
+			// a text that is only filled in, below, pulls nothing
+			((JComponent) named(window, "notes")).scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1));
+			assertEquals("the name and its label show", 0, ((JComponent) field("nodeName").getParent()).getVisibleRect().y);
 			type("Rain?");
 			assertTrue("it stays after Enter", isPanelOpen());
 			assertEquals("Rain?", network.getNodeAt(0).getDescription());
@@ -530,6 +538,65 @@ public class FirstNodeTest {
 			}
 		}
 		return null;
+	}
+
+	/** A kind of node the panel doesn't edit, such as a learned one, keeps the row while it is selected (#4851). */
+	@Test
+	public void aNodeThePanelDoesNotEditKeepsTheRow() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		ProbabilisticNode other = new ProbabilisticNode() { // as LearningNode, a subclass
+		};
+		other.setName("L");
+		other.appendState("yes");
+		other.getProbabilityFunction().addVariable(other);
+		other.getProbabilityFunction().setValue(0, 1f);
+		network.addNode(other);
+		ProbabilisticNode plain = new ProbabilisticNode();
+		plain.setName("P");
+		plain.appendState("yes");
+		plain.getProbabilityFunction().addVariable(plain);
+		plain.getProbabilityFunction().setValue(0, 1f);
+		network.addNode(plain);
+		open("new", new FlatLightLaf(), network);
+		select(other);
+		EdtTestSupport.runOnEdt(() -> assertTrue("row", window.getNetWindowEdition().getJtbState().isVisible()));
+		select(plain);
+		EdtTestSupport.runOnEdt(() -> assertFalse("no row", window.getNetWindowEdition().getJtbState().isVisible()));
+	}
+
+	/** A frame around another node doesn't leave <i>Values</i> with the node that was clicked before (#4851). */
+	@Test
+	public void valuesBelongToTheNodeThePanelShows() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		for (String name : new String[] {"A", "B"}) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName(name);
+			node.appendState("yes");
+			node.getProbabilityFunction().addVariable(node);
+			node.getProbabilityFunction().setValue(0, 1f);
+			network.addNode(node);
+		}
+		open("new", new FlatLightLaf(), network);
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().showNode(network.getNodeAt(0)));
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> assertTrue("for the clicked one", named(window, "values").isVisible()));
+		select(network.getNodeAt(1));
+		EdtTestSupport.runOnEdt(() -> {
+			java.awt.Component values = named(window, "values");
+			assertTrue("gone, or it is B's", values == null || !values.isVisible());
+		});
+	}
+
+	/** Selects as a frame drawn around the node does: without a click on it. */
+	private void select(unbbayes.prs.Node node) throws Throwable {
+		EdtTestSupport.runOnEdt(() -> {
+			for (unbbayes.prs.Node each : window.getSingleEntityNetwork().getNodes()) {
+				window.getGraphPane().getNodeUShape(each).setState(unbbayes.draw.UShape.STATE_NONE, null);
+			}
+			window.getGraphPane().selectAgain(java.util.Collections.singletonList(node));
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.settle();
 	}
 
 	/** The panel that came by itself over the canvas goes again with Enter, and with Esc when nothing was typed (#4851). */

@@ -298,6 +298,18 @@ public class SidePanel extends JPanel {
 
 	/** Holds the caller's component, as wide as the panel, so that only its height scrolls. */
 	static class Body extends JPanel implements Scrollable {
+		/**
+		 * Nothing scrolls the panel while nobody is in it: the cursor of a text that was only filled in, such as the line about
+		 * a table, would pull it down and away from the names (#4851).
+		 */
+		@Override
+		public void scrollRectToVisible(Rectangle there) {
+			java.awt.Component focused = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			if (focused != null && SwingUtilities.isDescendingFrom(focused, this)) {
+				super.scrollRectToVisible(there);
+			}
+		}
+
 
 		private static final long serialVersionUID = 1L;
 
