@@ -1,5 +1,8 @@
 # Your first Bayesian network
 
+*Using the new window of UnBBayes 5? Follow [the steps for the new window](first-network-5.md). This page is
+for UnBBayes 4 and for the classic window of 5.*
+
 This tutorial uses *Asia*, the classic chest-clinic network of Lauritzen and Spiegelhalter (1988). You open
 it from the examples, look at its nodes, states and probability tables, compile it, enter evidence and read
 the updated probabilities. It takes about ten minutes. The last part shows how to build a network like it

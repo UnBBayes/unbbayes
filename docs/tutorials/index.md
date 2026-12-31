@@ -19,7 +19,8 @@ the plug-in installed from its ZIP, as you install it.
 
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
-| Core: Bayesian networks | [Your first Bayesian network](../get-started/first-network.md) ([português](../pt/primeira-rede.md)) | Verified |
+| Core: Bayesian networks, UnBBayes 5 | [Your first Bayesian network](../get-started/first-network-5.md) ([português](../pt/primeira-rede-5.md)) | Verified |
+| Core: Bayesian networks, UnBBayes 4 or the classic window | [Your first Bayesian network](../get-started/first-network.md) ([português](../pt/primeira-rede.md)) | Verified |
 | Core: file formats (Netica, XMLBIF, GZIP) | [Open and save other formats](file-formats-tutorial.md) ([português](../pt/formatos-de-arquivo.md)); [with the API](file-formats-tutorial-api.md) ([português](../pt/formatos-de-arquivo-api.md)) | Verified |
 | Core: influence diagrams | [Make a decision with an influence diagram](influence-diagrams.md) ([português](../pt/diagramas-de-influencia.md)); [with the API](influence-diagrams-api.md) ([português](../pt/diagramas-de-influencia-api.md)) | Verified |
 | Core: interval answers | [See how sure an answer is](interval-answers.md) ([português](../pt/respostas-em-intervalo.md)) | Verified |

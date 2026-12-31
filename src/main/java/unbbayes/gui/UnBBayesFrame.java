@@ -1404,7 +1404,7 @@ public class UnBBayesFrame extends JFrame {
 		}
 
 		public void firstNetwork() {
-			browse(DocsLinks.firstNetwork(locale));
+			browse(WindowStyle.current() == WindowStyle.NEW ? DocsLinks.firstNetworkNewWindow(locale) : DocsLinks.firstNetwork(locale));
 		}
 
 		public void whatsNew() {
