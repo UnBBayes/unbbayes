@@ -1931,7 +1931,8 @@ public class MEBNEditor extends JPanel {
 				// later, over what the step says. The older steps have the old name in their tables, so they go too
 				SwingUtilities.invokeLater(() -> {
 					canvas.forgetSteps();
-					status.setText(words.get("oldNameRefused", RenameField.nameOf(element), problem));
+					String reason = problem.equals(words.get("nameReserved", name)) ? "oldNameReserved" : "oldNameTaken";
+					status.setText(words.get(reason, RenameField.nameOf(element), name));
 				});
 				return;
 			}

@@ -426,7 +426,7 @@ public class ChangeStepTest {
 		});
 		assertEquals("Renamed", node.getName());
 		assertFalse(editor.getCanvas().canUndo() || editor.getCanvas().canRedo());
-		assertTrue(said(), said().startsWith("The old name can't come back"));
+		assertEquals("The name stays Renamed: exists is a reserved word. There is nothing left to undo.", said());
 	}
 
 	/** With polymorphism, a name another node has makes an alias, which isn't a step. */
