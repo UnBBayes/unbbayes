@@ -380,6 +380,7 @@ nav:
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
       - Core 5.0 windows: design/core-5.md
+      - Examples: design/examples.md
       - The plug-in manager: design/plugin-manager.md
       - MEBN editor 2.0: design/mebn-editor-2.md
       - PR-OWL 2 in the MEBN editor: design/prowl2.md
