@@ -117,10 +117,10 @@ public class SaveAsFormatWindowTest {
 		try {
 			for (BaseIO format : new BaseIO[] { first, second }) {
 				assertEquals(null, saveModule(frame[0], window[0], true, file, format));
-				// MEBN's own format also says that it replaces a PR-OWL 2 ontology
+				// MEBN's own format also says that it replaces a PR-OWL 2 ontology. That question stands for "replace?" too
 				boolean replacesOntology = readBy instanceof UbfIO2Simple && !(format instanceof UbfIO2Simple);
-				assertEquals("Save as asks only before it replaces files", replacesOntology
-						? Arrays.asList("window", "question", "question") : Arrays.asList("window", "question"), dialogs);
+				assertEquals("one question about the model's own files",
+						Arrays.asList("window", replacesOntology ? "save over" : "replace"), dialogs);
 				assertEquals(format.getClass(), io.getPresentFormat(file).getClass());
 				long written = file.lastModified();
 				file.setLastModified(written - 10000);
@@ -197,7 +197,7 @@ public class SaveAsFormatWindowTest {
 				dialogs.add("an unexpected dialog: " + (pane == null ? dialog : pane.getMessage()));
 				dialog.dispose(); // fails the test instead of leaving it open
 			} else {
-				dialogs.add("question");
+				dialogs.add(pane.getOptions().length == 3 ? "save over" : "replace");
 				pane.setValue(pane.getOptions()[pane.getOptions().length == 3 ? 1 : 0]); // Replace, or Save over it
 			}
 		}
