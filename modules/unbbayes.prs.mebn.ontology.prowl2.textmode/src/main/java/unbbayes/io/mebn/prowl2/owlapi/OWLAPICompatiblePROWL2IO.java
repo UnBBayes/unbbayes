@@ -1399,6 +1399,7 @@ public class OWLAPICompatiblePROWL2IO
 
 	/**
 	 * Names the classes and properties with statements from which the text mode's reasoner draws no facts: equivalent classes,
+	 * conditions below a class,
 	 * sub properties, transitive properties and property chains. Domains and ranges are missed too, but nearly every ontology has
 	 * them, so only the documentation says so (#4994).
 	 */
@@ -1408,6 +1409,10 @@ public class OWLAPICompatiblePROWL2IO
 				.filter(axiom -> axiom.classExpressions().distinct().count() > 1)
 				.forEach(axiom -> axiom.classExpressions().filter(expression -> !expression.isAnonymous())
 						.forEach(expression -> concerned.add(expression.asOWLClass())));
+		// the first half of a defined class: a condition below a class
+		ontology.axioms(AxiomType.SUBCLASS_OF, Imports.INCLUDED)
+				.filter(axiom -> axiom.getSubClass().isAnonymous() && !axiom.getSuperClass().isAnonymous())
+				.forEach(axiom -> concerned.add(axiom.getSuperClass().asOWLClass()));
 		ontology.axioms(AxiomType.SUB_OBJECT_PROPERTY, Imports.INCLUDED)
 				.filter(axiom -> !axiom.getSubProperty().equals(axiom.getSuperProperty()) && !axiom.getSubProperty().isOWLBottomObjectProperty())
 				.forEach(axiom -> concerned.add(axiom.getSuperProperty().getNamedProperty()));

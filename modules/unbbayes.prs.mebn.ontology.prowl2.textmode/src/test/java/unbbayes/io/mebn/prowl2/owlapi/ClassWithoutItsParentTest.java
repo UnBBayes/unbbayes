@@ -94,10 +94,12 @@ public class ClassWithoutItsParentTest {
 	/** The statements that the text mode draws no facts from are named in one warning (#4994). */
 	@Test(timeout = TIME_LIMIT)
 	public void statementsThatQuestionsDoNotUseAreNamed() throws Exception {
-		open(classes("Car", "Auto", "Owner") + properties("owns", "uses", "in", "p", "s")
+		open(classes("Car", "Auto", "Owner", "Driver") + properties("owns", "uses", "in", "p", "s")
 				+ "<EquivalentClasses><Class IRI=\"#Car\"/><Class IRI=\"#Auto\"/></EquivalentClasses>\n"
 				+ "<EquivalentClasses><Class IRI=\"#Owner\"/><ObjectSomeValuesFrom><ObjectProperty IRI=\"#owns\"/><Class IRI=\"#Car\"/>"
 				+ "</ObjectSomeValuesFrom></EquivalentClasses>\n"
+				+ "<SubClassOf><ObjectSomeValuesFrom><ObjectProperty IRI=\"#uses\"/><Class IRI=\"#Car\"/></ObjectSomeValuesFrom>"
+				+ "<Class IRI=\"#Driver\"/></SubClassOf>\n"
 				+ "<SubObjectPropertyOf><ObjectProperty IRI=\"#owns\"/><ObjectProperty IRI=\"#uses\"/></SubObjectPropertyOf>\n"
 				+ "<TransitiveObjectProperty><ObjectProperty IRI=\"#in\"/></TransitiveObjectProperty>\n"
 				+ "<SubObjectPropertyOf><ObjectPropertyChain><ObjectProperty IRI=\"#p\"/><ObjectProperty IRI=\"#owns\"/>"
@@ -105,7 +107,7 @@ public class ClassWithoutItsParentTest {
 		int at = codes().indexOf(ReadingWarnings.FACTS_NOT_USED);
 		assertTrue(codes().toString(), at >= 0);
 		String message = io.getLoadWarnings().get(at).getMessage();
-		assertTrue(message, message.contains(": Auto, Car, in, Owner, s, uses."));
+		assertTrue(message, message.contains(" about Auto, Car, Driver, in, Owner, s, uses."));
 	}
 
 	/** No warning for what is used, for OWL's top property, or for domains and ranges, which nearly every ontology states. */
