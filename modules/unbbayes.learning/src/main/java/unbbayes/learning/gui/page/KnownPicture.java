@@ -16,7 +16,6 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Line2D;
-import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.text.MessageFormat;
@@ -137,7 +136,7 @@ class KnownPicture extends JComponent {
 	}
 
 	/** A name of thousands of characters would take seconds to measure again and again. */
-	private static String shortened(String name) {
+	static String shortened(String name) {
 		return shortened(name, 300);
 	}
 
@@ -186,8 +185,8 @@ class KnownPicture extends JComponent {
 	private String said(KnownLayout.Arrow arrow) {
 		StringBuilder said = new StringBuilder();
 		for (KnownLines.Kind kind : arrow.kinds) {
-			said.append(said.length() == 0 ? "" : ", ").append(arrow.from.text).append(' ')
-					.append(words.getString("line." + kind.name())).append(' ').append(arrow.to.text);
+			said.append(said.length() == 0 ? "" : ", ").append(shortened(arrow.from.text)).append(' ')
+					.append(words.getString("line." + kind.name())).append(' ').append(shortened(arrow.to.text));
 		}
 		if (arrow.wrong) {
 			said.append(" (").append(words.getString("knownCannotHold")).append(')');
@@ -206,7 +205,8 @@ class KnownPicture extends JComponent {
 		if (layout == null || width != placedFor) {
 			FontMetrics metrics = getFontMetrics(getFont().deriveFont(Font.BOLD));
 			List<String> variables = tooMany() ? new ArrayList<String>() : names;
-			layout = new KnownLayout(words, variables, known.lines, wrong, metrics::stringWidth, width);
+			layout = new KnownLayout(words, variables, known.lines, wrong,
+					text -> metrics.stringWidth(shortened(text)), width);
 			placedFor = width;
 		}
 		return layout;
@@ -419,7 +419,7 @@ class KnownPicture extends JComponent {
 		}
 	}
 
-	private static void head(Graphics2D g, double x, double y, double dx, double dy) {
+	static void head(Graphics2D g, double x, double y, double dx, double dy) {
 		double size = UIScale.scale(9f);
 		Path2D head = new Path2D.Double();
 		head.moveTo(x, y);
@@ -429,7 +429,7 @@ class KnownPicture extends JComponent {
 		g.fill(head);
 	}
 
-	private static String fit(String name, FontMetrics metrics, int width) {
+	static String fit(String name, FontMetrics metrics, int width) {
 		String shown = name;
 		while (shown.length() > 1 && metrics.stringWidth(shown) > width) {
 			shown = shown.substring(0, shown.length() - (shown.endsWith("\u2026") ? 2 : 1)) + "\u2026";
@@ -437,7 +437,7 @@ class KnownPicture extends JComponent {
 		return shown;
 	}
 
-	private static void text(Graphics2D g, String said, double x, double y) {
+	static void text(Graphics2D g, String said, double x, double y) {
 		FontMetrics metrics = g.getFontMetrics();
 		g.drawString(said, (float) (x - metrics.stringWidth(said) / 2.0),
 				(float) (y + (metrics.getAscent() - metrics.getDescent()) / 2.0));
