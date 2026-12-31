@@ -99,7 +99,11 @@ public class LearningPage extends JPanel {
 		button(startHelp, "startHelp", words.getString("help"));
 		button(resume, "resume", "");
 		startPage.addActionListener(e -> showStart());
-		back.addActionListener(e -> open(current - 1));
+		back.addActionListener(e -> {
+			if (!steps.get(current).back()) {
+				open(current - 1);
+			}
+		});
 		next.addActionListener(e -> open(current + 1));
 		button(act, "act", "");
 		act.setMultiClickThreshhold(500); // Cancel takes its place, and a double click would cancel at once

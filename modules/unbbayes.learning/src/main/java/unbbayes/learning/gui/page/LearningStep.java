@@ -40,6 +40,11 @@ public interface LearningStep {
 		return false;
 	}
 
+	/** @return whether <i>Back</i> stayed inside the step, which had a page of its own open */
+	default boolean back() {
+		return false;
+	}
+
 	/** The page is about to show the step. */
 	default void shown() {
 	}
