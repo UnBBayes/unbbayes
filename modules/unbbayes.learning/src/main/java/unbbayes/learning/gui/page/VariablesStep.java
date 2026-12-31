@@ -547,6 +547,53 @@ public class VariablesStep implements LearningStep {
 		return 0;
 	}
 
+	/**
+	 * The parts of the bar of shares, as {@code {from, width, 1 for the most common state}}, painted in this order. Up to
+	 * three states narrower than {@code least} are widened to it, and the widest one gives up that width. With more than
+	 * three, every state goes from its true start to its true end, with no spaces; the most common one keeps a pixel.
+	 */
+	static List<int[]> bar(long[] cases, int common, long total, int wide, int gap, int least) {
+		List<int[]> parts = new ArrayList<int[]>();
+		// with more states than could all be wide enough, there is no need to count the narrow ones
+		boolean many = cases.length > wide / (least + gap) + 3;
+		double[] widths = many ? null : new double[cases.length];
+		if (!many) {
+			int narrow = 0, widest = 0;
+			double added = 0;
+			for (int s = 0; s < cases.length; s++) {
+				widths[s] = (double) wide * cases[s] / total;
+				widest = widths[s] > widths[widest] ? s : widest;
+			}
+			for (int s = 0; s < cases.length; s++) {
+				if (widths[s] - gap < least) {
+					narrow++;
+					added += least + gap - widths[s];
+					widths[s] = least + gap;
+				}
+			}
+			many = narrow > 3;
+			widths[widest] -= added;
+		}
+		if (many) {
+			long before = 0;
+			for (int s = 0; s < common; s++) {
+				before += cases[s];
+			}
+			int from = (int) Math.round((double) wide * before / total);
+			int width = Math.max(1, (int) Math.round((double) wide * (before + cases[common]) / total) - from);
+			parts.add(new int[] { 0, wide, 0 });
+			parts.add(new int[] { Math.min(from, wide - width), width, 1 });
+			return parts;
+		}
+		double before = 0;
+		for (int s = 0; s < cases.length; s++) {
+			int from = (int) Math.round(before);
+			before += widths[s];
+			parts.add(new int[] { from, Math.max(1, (int) Math.round(before) - from - gap), s == common ? 1 : 0 });
+		}
+		return parts;
+	}
+
 	/** @return {@code text}, or as much of it as fits in {@code room} pixels, ending in an ellipsis */
 	private static String cut(String text, FontMetrics metrics, int room) {
 		if (metrics.stringWidth(text) <= room) {
@@ -772,17 +819,9 @@ public class VariablesStep implements LearningStep {
 				g.drawString(more, x, baseline);
 			} else if (at == 3 && column.total > 0) {
 				int wide = getWidth() - UIScale.scale(16), gap = UIScale.scale(2), height = UIScale.scale(7);
-				long before = 0;
-				int end = x;
-				// as many states as there is room to draw, however many there are
-				for (int s = 0; s < column.cases.length && end < x + wide; s++) {
-					int from = Math.max(end, x + (int) (wide * before / column.total));
-					before += column.cases[s];
-					int to = x + (int) (wide * before / column.total);
-					int width = Math.max(UIScale.scale(3), to - from - gap);
-					g.setColor(s == column.common ? p.accent() : p.mutedText());
-					g.fillRect(from, middle - height / 2, width, height);
-					end = from + width + gap;
+				for (int[] part : bar(column.cases, column.common, column.total, wide, gap, UIScale.scale(3))) {
+					g.setColor(part[2] != 0 ? p.accent() : p.mutedText());
+					g.fillRect(x + part[0], middle - height / 2, part[1], height);
 				}
 			}
 		}

@@ -170,6 +170,29 @@ public class VariablesStepTest {
 		assertEquals("No column of this file can be learned yet.", step().status());
 	}
 
+	@Test
+	public void withManySmallStatesTheCommonOneKeepsItsShare() {
+		long[] cases = new long[24];
+		Arrays.fill(cases, 13);
+		cases[23] = 700;
+
+		java.util.List<int[]> parts = VariablesStep.bar(cases, 23, 999, 100, 2, 3);
+
+		int[] common = parts.get(parts.size() - 1);
+		assertEquals(1, common[2]);
+		assertEquals(70, common[1]);
+		assertEquals("it ends where the bar ends", 100, common[0] + common[1]);
+	}
+
+	@Test
+	public void aFewSmallStatesAreWidenedAtTheCostOfTheWidest() {
+		java.util.List<int[]> parts = VariablesStep.bar(new long[] { 1, 989, 10 }, 1, 1000, 100, 2, 3);
+
+		assertEquals(3, parts.get(0)[1]);
+		assertEquals(3, parts.get(2)[1]);
+		assertEquals("they still fill the bar", 100, parts.get(2)[0] + parts.get(2)[1] + 2);
+	}
+
 	@Test(timeout = 20000)
 	public void aWideFileIsReadInTimeThatGrowsWithItsCells() throws Exception {
 		int wide = 3000;
