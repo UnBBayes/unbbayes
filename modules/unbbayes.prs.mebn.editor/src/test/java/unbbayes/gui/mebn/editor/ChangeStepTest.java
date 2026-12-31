@@ -396,6 +396,7 @@ public class ChangeStepTest {
 		assertTrue(asked.stream().anyMatch(question -> question.contains("lose that argument")));
 		for (String question : asked) {
 			assertFalse(question, question.contains("Delete anyway?"));
+			assertTrue("it still asks: " + question, question.startsWith("Delete ") && question.split("\n")[0].endsWith("?"));
 			assertTrue(question, question.indexOf("brings everything back.") >= 0);
 			assertEquals(question, question.indexOf("brings everything back."), question.lastIndexOf("brings everything back."));
 		}

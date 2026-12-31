@@ -3128,8 +3128,8 @@ public class MEBNEditor extends JPanel {
 		if (plugin == null && formulas != null) {
 			formulas = withUndo(formulas);
 		}
-		if (lost == null && plugin == null) {
-			return formulas;
+		if (lost == null && plugin == null && formulas == null) {
+			return null;
 		}
 		// with formulas, their part ends the question, and says that Undo brings everything back
 		String end = plugin != null ? "\n" + words.get("cantUndoPlugin", Part.label((Node) plugin, words))
