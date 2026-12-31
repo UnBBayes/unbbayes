@@ -175,6 +175,13 @@ final class ModelColumns extends EditorColumns {
 		lookLater();
 	}
 
+	/** Opens the panel, also over the canvas of a narrow window, with the selected node's name ready to type (#2985, #4851). */
+	void startNaming() {
+		look(); // the node was just placed, and the panel may not have heard of it yet
+		setPanelOpen(true);
+		about.startNaming();
+	}
+
 	/** @return what the node's panel holds */
 	NodePanel getNodeFields() {
 		return about;

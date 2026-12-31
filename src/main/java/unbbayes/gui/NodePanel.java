@@ -5,6 +5,7 @@ import unbbayes.util.extension.dto.INodeClassDataTransferObject;
 import unbbayes.util.extension.manager.CorePluginNodeManager;
 import unbbayes.io.NetIO;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
@@ -43,6 +44,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.StateOrder;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -69,6 +71,7 @@ final class NodePanel extends JPanel {
 	private final JLabel networkName = new JLabel();
 	private final JLabel networkSize = new JLabel();
 	/** The states, or a decision's options: a line of their names, or a field for each after <i>Edit…</i>. */
+	private final JPanel valuesPlace = column();
 	private final JPanel states = column();
 	private final NodeAppearance appearance;
 	private final NodeTableLine table;
@@ -120,6 +123,7 @@ final class NodePanel extends JPanel {
 		states.add(Box.createVerticalStrut(UIScale.scale(6)));
 		states.add(statesList);
 		states.add(Box.createVerticalStrut(UIScale.scale(18)));
+		about.add(valuesPlace);
 		about.add(states);
 		about.add(left(dependsTitle));
 		about.add(Box.createVerticalStrut(UIScale.scale(6)));
@@ -148,7 +152,7 @@ final class NodePanel extends JPanel {
 	/** @return whether the panel has something to say about this node: one of the three kinds of Core, or a plug-in's */
 	static boolean shows(Node node) {
 		return node != null && (node.getClass() == ProbabilisticNode.class || node.getClass() == DecisionNode.class
-				|| node.getClass() == UtilityNode.class || node instanceof IPluginNode);
+				|| node.getClass() == UtilityNode.class || node.getClass() == ContinuousNode.class || node instanceof IPluginNode);
 	}
 
 	/** @return the heading for the node, such as <i>Chance node</i>, or for the network when there is none */
@@ -188,6 +192,42 @@ final class NodePanel extends JPanel {
 	}
 
 	/** @param count how many nodes are selected; with more than one the panel says that, not the network */
+	/**
+	 * Puts <i>Values</i>, the choice <i>States</i> or <i>A number</i>, above the states (#4851). The line takes no room while the
+	 * choice is hidden, as it is for a node whose values can't be changed here.
+	 */
+	void setValuesLine(JLabel title, Component choice) {
+		title.setText(title.getText().replace(":", "").trim()); // a heading, as the others here, and not a label before a box
+		title.setFont(PartButton.font(Font.BOLD, 13f));
+		JPanel line = new JPanel(new BorderLayout(0, UIScale.scale(6))) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() {
+				return choice.isVisible() ? super.getPreferredSize() : new Dimension();
+			}
+
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+		};
+		line.setOpaque(false);
+		line.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(18), 0));
+		line.add(title, BorderLayout.NORTH);
+		JPanel start = new JPanel(new BorderLayout());
+		start.setOpaque(false);
+		start.add(choice, BorderLayout.LINE_START);
+		line.add(start, BorderLayout.CENTER);
+		valuesPlace.add(left(line));
+	}
+
+	/** Selects the name, ready to type, as for a node that was just placed (#2985). */
+	void startNaming() {
+		name.text.requestFocusInWindow();
+		name.text.selectAll();
+	}
+
 	void setSelectedCount(int count) {
 		selected = count;
 	}
@@ -302,7 +342,7 @@ final class NodePanel extends JPanel {
 	/** Shows the node's states: their names on one line, or a field for each. A utility has none. */
 	private void showStates() {
 		boolean plugin = node instanceof IPluginNode;
-		boolean none = node instanceof UtilityNode || plugin && node.getStatesSize() == 0;
+		boolean none = node instanceof UtilityNode || node instanceof ContinuousNode || plugin && node.getStatesSize() == 0;
 		states.setVisible(!none);
 		if (none) {
 			return;

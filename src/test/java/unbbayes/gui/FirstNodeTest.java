@@ -166,7 +166,7 @@ public class FirstNodeTest {
 			assertEquals(2, table.tableSize());
 			assertEquals(0.5, table.getValue(0), 0);
 			assertEquals(0.5, table.getValue(1), 0);
-			assertEquals("ready to type", node.getName(), window.getTxtName().getSelectedText());
+			assertEquals("ready to type", node.getDescription(), field("nodeName").getSelectedText());
 			window.getGraphPane().getUndoManager().undo();
 		});
 		EdtTestSupport.settle();
@@ -195,10 +195,31 @@ public class FirstNodeTest {
 		});
 	}
 
-	/** Types into the name field, then Enter. */
+	/** The text field of the node's panel that has this name. */
+	private javax.swing.JTextField field(String name) {
+		javax.swing.JTextField found = field(window, name);
+		assertNotNull(name, found);
+		return found;
+	}
+
+	private static javax.swing.JTextField field(java.awt.Container in, String name) {
+		for (Component part : in.getComponents()) {
+			if (part instanceof javax.swing.JTextField && name.equals(part.getName())) {
+				return (javax.swing.JTextField) part;
+			}
+			javax.swing.JTextField found = part instanceof java.awt.Container ? field((java.awt.Container) part, name) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** Types into the panel's name field, then Enter. */
 	private void type(String name) {
-		window.getTxtName().setText(name);
-		window.getTxtName().dispatchEvent(new KeyEvent(window.getTxtName(), KeyEvent.KEY_PRESSED, 1, 0, KeyEvent.VK_ENTER, '\n'));
+		javax.swing.JTextField field = field("nodeName");
+		field.setText(name);
+		field.postActionEvent();
 	}
 
 	private static String names(Node node) {
@@ -222,7 +243,7 @@ public class FirstNodeTest {
 			assertEquals(made + " | " + example, names(node));
 			assertEquals(node, network.getNode(made));
 			assertEquals("the fields show both names", made + " | " + example,
-					window.getTxtName().getText() + " | " + window.getTxtDescription().getText());
+					field("nodeShortName").getText() + " | " + field("nodeName").getText());
 			window.getGraphPane().getUndoManager().undo();
 			assertEquals("one step", first, names(network.getNodeAt(0)));
 			window.getGraphPane().getUndoManager().redo();
@@ -281,7 +302,7 @@ public class FirstNodeTest {
 		addTheFirstNode();
 		EdtTestSupport.runOnEdt(() -> {
 			type(typed[0]);
-			assertEquals(typed[0], window.getTxtDescription().getText());
+			assertEquals(typed[0], field("nodeName").getText());
 			for (int i = 1; i < typed.length; i++) {
 				assertTrue(window.getController().nameNewNode(window.getController().insertChanceNode(50, 50 * i), typed[i]));
 			}
@@ -401,5 +422,74 @@ public class FirstNodeTest {
 		File pictures = new File("target/screenshots");
 		pictures.mkdirs();
 		ImageIO.write(image, "png", new File(pictures, name + ".png"));
+	}
+
+	/** The row with <i>Name</i>, +, − and <i>Description</i> is today's window's alone; the panel does it all (#4851). */
+	@Test
+	public void onlyTodaysWindowHasTheRowAboveTheCanvas() throws Throwable {
+		for (String style : new String[] {"new", "classic"}) {
+			ProbabilisticNetwork network = empty();
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName("Rain");
+			node.appendState("yes");
+			node.appendState("no");
+			unbbayes.prs.bn.PotentialTable numbers = node.getProbabilityFunction();
+			numbers.addVariable(node);
+			numbers.setValue(0, 0.5f);
+			numbers.setValue(1, 0.5f);
+			network.addNode(node);
+			open(style, new FlatLightLaf(), network);
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(style, "classic".equals(style), window.getNetWindowEdition().getJtbState().isShowing());
+				window.getGraphPane().showNode(node);
+			});
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(() -> {
+				assertEquals(style, "classic".equals(style), window.getNetWindowEdition().getJtbState().isShowing());
+				if ("new".equals(style)) { // Values went to the panel with the rest
+					Component values = window.getNetWindowEdition().getNumbers().getValues();
+					assertTrue("Values shows", values.isShowing());
+					assertTrue("in the panel", javax.swing.SwingUtilities.isDescendingFrom(values, field("nodeName").getParent().getParent().getParent()));
+				}
+			});
+			close();
+		}
+	}
+
+	/** It was renamed in the row, which the new window no longer has (#4851). */
+	@Test
+	public void aContinuousNodeHasItsNamesInThePanel() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		unbbayes.prs.hybridbn.ContinuousNode node = new unbbayes.prs.hybridbn.ContinuousNode();
+		node.setName("T");
+		node.setDescription("Temperature");
+		network.addNode(node);
+		open("new", new FlatLightLaf(), network);
+		EdtTestSupport.runOnEdt(() -> window.getGraphPane().showNode(node));
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("T Temperature", field("nodeShortName").getText() + " " + field("nodeName").getText());
+			field("nodeShortName").setText("Temp");
+			field("nodeShortName").postActionEvent();
+			assertEquals("Temp", node.getName());
+		});
+	}
+
+	/** Below 1000 px the panel is closed, so it opens over the canvas for the name of a node that was just placed (#4851). */
+	@Test
+	public void inANarrowWindowTheNewNodeIsStillReadyToName() throws Throwable {
+		ProbabilisticNetwork network = empty();
+		open("new", new FlatLightLaf(), network);
+		EdtTestSupport.runOnEdt(() -> {
+			window.setSize(700, 500);
+			window.validate();
+		});
+		EdtTestSupport.settle();
+		addTheFirstNode();
+		EdtTestSupport.runOnEdt(() -> {
+			javax.swing.JTextField name = field("nodeName");
+			assertTrue("it shows", name.isShowing());
+			assertEquals("ready to type", network.getNodeAt(0).getDescription(), name.getSelectedText());
+		});
 	}
 }

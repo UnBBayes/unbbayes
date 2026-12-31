@@ -354,9 +354,11 @@ public class PNEditionPane extends JPanel {
 
 		lblValues = new JLabel(resource.getString("valuesLabel") + " ");
 		lblValues.setLabelFor(numbers.getValues());
-		jtbState.add(lblValues);
-		jtbState.add(numbers.getValues());
-		jtbState.add(gapAfterValues);
+		if (modelTools == null) { // the new window has it in the node's panel (#4851)
+			jtbState.add(lblValues);
+			jtbState.add(numbers.getValues());
+			jtbState.add(gapAfterValues);
+		}
 		jtbState.getPreferredSize(); // with the choice in it
 		setNodeOfNumbers(null); // no node is shown yet
 
@@ -370,6 +372,12 @@ public class PNEditionPane extends JPanel {
 		jtbState.add(txtDescription);
 
 		topPanel.add(jtbState);
+		// The new window's panel does all of this (#4851). The row stays in the window, unseen, for the code that reads its
+		// fields; an editor that brings its own canvas, as OOBN's, may show it again
+		jtbState.setVisible(modelTools == null);
+		if (modelTools != null) {
+			((GridLayout) topPanel.getLayout()).setRows(1);
+		}
 
 		// setar o preferred size do jspTable para ser usado pelo SplitPanel
 		table.getTopComponent().setPreferredSize(new Dimension(150, 50));
@@ -411,6 +419,16 @@ public class PNEditionPane extends JPanel {
 		this.add(bottomPanel, BorderLayout.SOUTH);
 		setVisible(true);
 
+	}
+
+	/** Puts the cursor in the name of the node that was just placed: in the node's panel, or without one in the row (#4851). */
+	public void startNaming() {
+		if (modelColumns != null) {
+			modelColumns.startNaming();
+		} else {
+			txtName.requestFocusInWindow();
+			txtName.selectAll();
+		}
 	}
 
 	/**
@@ -2224,6 +2242,7 @@ public class PNEditionPane extends JPanel {
 			});
 			tableDock.setWhenClosed(() -> netWindow.getGraphPane().requestFocusInWindow());
 			modelColumns = new ModelColumns(netWindow.getGraphPane(), tableDock, resource);
+			modelColumns.getAboutNode().setValuesLine(lblValues, numbers.getValues());
 			modelColumns.getAboutNode().setTableOpener(netWindow::openTable);
 			modelColumns.setSection(netWindow.getPanelSection());
 			ModelColumns columns = modelColumns;

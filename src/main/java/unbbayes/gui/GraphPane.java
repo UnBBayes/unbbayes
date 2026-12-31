@@ -886,11 +886,8 @@ public class GraphPane extends UCanvas {
 					toolListener.toolUsed();
 				}
 				if (isNamesPreferred() && controller.getScreen() != null) { // its name is ready to type (#2985)
-					javax.swing.JTextField name = controller.getScreen().getTxtName();
-					SwingUtilities.invokeLater(() -> {
-						name.requestFocusInWindow();
-						name.selectAll();
-					});
+					PNEditionPane editor = controller.getScreen().getNetWindowEdition();
+					SwingUtilities.invokeLater(editor::startNaming);
 				}
 			}
 		}
