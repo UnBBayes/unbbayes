@@ -398,6 +398,12 @@ public class ExplanationProperties extends JDialog
       {   explanationPhrase.setEvidenceType(ExplanationPhrase.NA_EVIDENCE_TYPE);
       }
       explanationPhrase.setPhrase(evidencePhraseTextArea.getText());
+      // a field left untyped is not a phrase: don't add an empty one, which would be a step with nothing to see
+      if (explanationPhrase.getPhrase().length() == 0
+          && explanationPhrase.getEvidenceType() == ExplanationPhrase.NA_EVIDENCE_TYPE
+          && node.getPhrasesMap().get(explanationPhrase.getNode()) == null)
+      {   return;
+      }
       node.addExplanationPhrase(explanationPhrase);
   }
 }
