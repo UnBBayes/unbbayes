@@ -108,6 +108,375 @@
 			<action dev="Rommel Carvalho" type="fix" issue="4532">
 				Plug-in Learning 1.18.1: Virtual Evidence Learning no longer counts the numbers for the opposite state with states such as present/absent or sim/nao; it asks when the true state isn't clear. Networks that a Java program trained with such a clue should be trained again. (4532)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3846">
+				Evaluate network names the target states that can't happen, and no longer cuts off the warning about states never sampled. (3846)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3939">
+				*Evaluate network* works with a very small sample. A sample size such as 3 used to end in an error, "/ by zero". (3939)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3917">
+				The packaged Mac app keeps its own icon in the Dock. The icon used to change its shape at every start. The ZIP, and Windows and Linux, stay as they were. (3917)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2395">
+				UnBBayes 5 doesn't load plug-ins made for UnBBayes 4. At the start, one message names each of them and says that it needs a newer version; UnBBayes and the other plug-ins start as usual. If you write plug-ins: import the core with `plugin-version="5.0.0" match="compatible"`. (2395)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3188">
+				Evaluate network, the best plan of an influence diagram and the command line refuse findings that can't all be true with a message, instead of a result made of zeros. (3188)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="1327">
+				UnBBayes needs Java 21 or later. The desktop packages bring their own Java, so nothing changes with them. If you start `unbbayes.jar`, `unbbayes.sh` or `unbbayes.bat`, or use the core as a library, install Java 21 first: with an older one UnBBayes doesn't start, and the terminal shows `UnsupportedClassVersionError`. (1327)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4250">
+				A .net file with counts, such as one of learning, opens with the probabilities of those counts, and saving it keeps the counts. Saving used to leave out which tables are counts, and after Compile the counts themselves. The example Football has probabilities in every table; its beliefs are the same. (4250)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4217">
+				Undo, Redo, Cut, Paste and Delete wait until a network has compiled. In a large network, Undo during Compile could end it with an error, or show beliefs that didn't belong to the network. (4217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4153">
+				A node for which the algorithm has no answer shows "?" instead of 0%. (4153)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4250">
+				Compile no longer changes a table whose columns don't add up to 1 without a word. It says which column it is, shows it, or makes all such columns add up to 1 in one step that Undo takes back. Rounded numbers, such as 0.333 three times, compile as before. (4250)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4289">
+				The window for uncertain evidence asks for the numbers that the chosen algorithm counts. (4289)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2985">
+				Renaming a node also changes its description, and its label in .net files, if that was still the old name. The node stays in its folder. (2985)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4309">
+				If no probabilities fit the new probabilities typed for several nodes, the message always names these nodes. (4309)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3775">
+				The Assistant took evidence "not this state" in the window for "this state", without a message, and could change it to that when it entered or cleared another finding. It now keeps "not". Answers after such evidence should be asked again. (3775)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4387">
+				The Assistant could put the user's numbers into the wrong rows of a table, because the language model guessed their order. It must now name each row. Tables that it filled in before should be checked. (4387)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4423">
+				New probabilities on several nodes that can't all be true now always give a message with *Junction tree (incremental)* and the junction tree with absorption. In rare cases the nodes showed "NaN" instead, without a message. (4423)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2992">
+				File &gt; Recent Files keeps the ten files that were opened last. The file that was on the list longest used to leave it, even if it had just been opened again. (2992)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4361">
+				Uncertain and soft evidence in the window was lost, without a message, when the Assistant entered or cleared another finding. It stays now. After findings that can't all be true, the window keeps the evidence from before. Answers after such evidence should be asked again. (4361)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="37">
+				PotentialTable.opTab stops with an IllegalArgumentException if the other table has a variable that this one lacks. Before, it used only the numbers of that variable's first state: a wrong answer without a message. A table that lacks a variable on purpose, such as the utilities of a clique, says so with opTab(table, operator, leftOut). ProbabilisticTable.removeVariable(INode) also stops with that error if the variable isn't in the table; removeVariable(INode, boolean) still ignores it. New: PotentialTable.requireVariableIndex(INode), the position of a variable or the error, never -1. (37)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4070">
+				Plugins &gt; Manage plug-ins... installs, updates and removes plug-ins. (4070)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4071">
+				Manage plug-ins... has a page for each plug-in, with what it is good for and what it needs. (4071)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4369">
+				A click on an arc selects the arc whose line is there; in a network with many arcs, it could select another one, and a click on empty canvas between arcs selected an arc instead of clearing the selection. (4369)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4141">
+				File &gt; Open from Gallery has 16 more models from the BNMA repository, is sorted by name, and its search also looks at the authors and at what a model is about. (4141)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				Moving a node while the beliefs show changes only that view. Until now it also moved the node in the file. To move nodes in the network, use Model. More &gt; Put the cards back takes all moves back. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4072">
+				UnBBayes 5 has its own plug-ins folder, and names at the first start the plug-ins that need a newer version. (4072)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In Beliefs, Not this state can rule out several states of one node. The arrow keys go through the states of a card, Space observes one, and Alt (Option on a Mac) with an arrow goes to the next card. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4553">
+				The start message tells of plug-in changes that failed, and the plug-in manager opens again after Restart UnBBayes. (4553)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In Beliefs, several cards can be selected at once: drag a frame around them, or hold Shift and click. They move together, and a right-click on one of them aligns or distributes them, for this view only. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In Beliefs, the status line says what the last action did, how the numbers were calculated and how long it took. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				While a large network compiles or updates, the new window says so in the status line, fades the old numbers, and counts the seconds in the middle of the canvas. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In the new window, *More* in *Beliefs* has *Junction tree* and *Options&#8230;*. Another algorithm compiles in the background, and if it can't compile the network, the one from before stays. A section of an MSBN offers no other algorithm. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4577">
+				Saving a network or a table as a JPG or BMP picture writes the file, and a name without an ending is no longer doubled. (4577)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In the new window, *More* in *Beliefs* has the rest of its entries. *Show only some nodes&#8230;* hides the other cards; a dashed line joins two cards that are connected only through hidden ones. *Open a copy* opens the network with its evidence in a new tab. *Print&#8230;* and *Save as picture&#8230;*, also in *File*, give the cards, and the tables of the nodes that are selected in *Beliefs*. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4558">
+				The plug-in manager says which plug-in didn't start. (4558)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4580">
+				Filtering and searching nodes work with more than one network open: each network has its own window for this, which closes with it. (4580)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4581">
+				Saving a network or a table as a picture asks before it replaces a file. (4581)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4558">
+				After a restart, the plug-in manager says what was changed. (4558)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In the new window, *Beliefs* has its cards with the other algorithms too, such as likelihood weighting and Gibbs sampling. Their observations wait for **Update**, and the status line names the algorithm. When sampling stops before all samples were drawn, the status line says so, with the number of samples. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In the new window, an algorithm whose update changes the network for good, such as the junction tree with absorption, says so before it does. While observations wait, a line above the cards of *Beliefs* tells what an update does, with the button **Update here**. Afterwards the status line names the nodes that were removed. When a file with evidence is opened with such an algorithm, its evidence waits too, in both windows. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4558">
+				The plug-in manager also lists a plug-in that did not start because one that it needs did not start, and says which one it needs. (4558)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In the new window, *Beliefs* has its cards for networks with a number too, such as a temperature. The card of a number shows its curve and its average. A click opens its panel, which says where 9 of 10 cases fall and how likely a value or more is. What you know about it, a value or a range, is typed there. It stands in the list of evidence with everything else, and **Undo** takes it back. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2989">
+				The window that filters nodes names its network in its title. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4400">
+				*Replace zeros with uniform distribution* no longer writes a probability below 0: a column that already adds up to 1 or more stays as it is. (4400)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4505">
+				Pasting cells with a gap from a spreadsheet no longer shifts the numbers after the gap into other cells. (4505)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4442">
+				An influence diagram no longer changes the tree that later networks get. (4442)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4342">
+				Evaluate probabilistic network counts uncertain evidence whichever algorithm calculated the network. After the junction tree it left this evidence out without a message. Evidence that depends on other nodes, which it can't count, is now refused with a message there too. If the node's states were changed since, the evidence is taken back and a message names the node. (4342)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4514">
+				New window: nodes in Model show their states under their names. (4514)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4415">
+				The status line of a copy (Open a copy) now says when it uses the usual settings of an algorithm, or another algorithm than the original. (4415)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4558">
+				If no window can show the folder of your kept files, the plug-in manager no longer calls it your plug-ins folder. A plug-in that can't be changed because its folder is read-only is no longer reported as a file in use. (4558)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4513">
+				The example cards of the start page show a small picture of each network. (4513)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In the new window, the most and the least probable explanation, from the plug-in *Most likely combination*, keep today's view, with a line above it that says what 100% marks. That view has **Model &#183; Beliefs** and **Options&#8230;** in its row of buttons. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2986">
+				The new window's right-click menus are shorter, and say "arc" instead of "edge". (2986)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2989">
+				In *Beliefs*, a link such as *Edit in Model* no longer loses its last letter on a high-resolution screen. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2989">
+				In the list of nodes, choosing a node no longer shortens its name: it is bold only where the whole name fits in bold. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2993">
+				In the new window, *Beliefs* now opens networks with decisions. Each decision shows the expected value of its options, with *best choice* in words, or the best choice for each result of what is known by then. A node after a decision that is still open shows what follows from the best choice, or *Decide &#8230; first*, and never a number that ignores the decision. (2993)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2986">
+				The new window has a panel for the selected node, with its name and short name. (2986)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2989">
+				In the new window, a node in *Beliefs* can be shown without its bars: right-click it and choose **Show as a shape**, and **Show with bars** brings them back. It works for every selected chance node. The choice stays after new evidence, until the file is closed, and isn't saved with the network. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2986">
+				The new window's node panel renames, adds and removes states, any of them. (2986)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3001">
+				In the new window, when the beliefs are from before your last change, they are faded and a line with **Update** stands above the network. (3001)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2993">
+				In the *Beliefs* window of a network with decisions, the panel, the tooltip and a screen reader say which choices a node's numbers assume, such as *These numbers assume the best choice: Seismic test? = &#8220;yes&#8221;.* (2993)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4705">
+				Uncertain evidence is taken back when states are removed and added, also when their count is the same. (4705)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2993">
+				In the *Beliefs* window of a network with decisions, the list has the decisions in a part of their own above the nodes, each with its best choice and expected value, or *depends* when the best choice differs by what is known by then. (2993)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2986">
+				The new window's node panel: a hint for arcs, the count of selected nodes, clearer messages. (2986)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3359">
+				In the PR-OWL 2 plug-in's Prot&#233;g&#233; view, the window layout can be saved again on Java 21 and 25. UnBBayes started again by the plug-in manager also keeps what its jar asks of Java. (3359)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2993">
+				In the *Beliefs* window the selected node is marked in *Evidence* too, the rows of *Evidence*, *Decisions* and *Nodes* line up, a decision's tooltip says what its card says about its numbers, and shortened names keep their last letter. (2993)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2986">
+				The node's panel chooses the node's colour, and Undo takes the choice back. (2986)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4729">
+				UnBBayes now tells you at the start when a plug-in with several parts, such as MEBN, was made for UnBBayes 4. The notice crashed before and nothing appeared. (4729)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4730">
+				You can update a plug-in that was made for UnBBayes 4 from the plug-in manager, also when a part of it has the same number as before (MEBN 1.26.0 to 2.0.0). (4730)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3001">
+				In the new window, when an update changes the network for good, **Update a copy** does it in a copy and leaves your network as it is (also &#8984;&#8617; or Ctrl+Enter). (3001)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2993">
+				The desktop says *expected value*, no longer *expected utility*, where an option has none and where a decision cannot have any yet. (2993)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4688">
+				The theme button of the new window shows a sun in the light theme and a moon in the dark theme, and its tooltip says which theme is on. (4688)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4424">
+				A .net file with a node name that has # or ? opens again with the name whole. (4424)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2986">
+				The node panel of the new window says how large the probability table is and whether its columns add up to 1, and *Edit table* opens it. (2986)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2993">
+				Expected values in the new window have the decimals set in *Options*, like percentages do, instead of always one. (2993)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3001">
+				In the new window, **Beliefs** also opens with an algorithm that changes the network, such as *Junction tree with automatic absorption*, and a copy of the network uses the same algorithm, with its usual settings. (3001)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2986">
+				New window: drag a state in the node's panel to change its place, or press Alt and an arrow key in its name. Its numbers in the tables go with it, and *Undo* puts it back. (2986)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2993">
+				In the new window, an option whose expected value cannot be calculated yet shows **?**, and the card says why and what to do, as today's window does. (2993)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2989">
+				In the new window, evidence from a file whose numbers are 0 for one state and the same for the others now shows as *not* that state, as with more than one 0, instead of as *uncertain*. The beliefs are the same. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3358">
+				After installing PR-OWL 2 in Prot&#233;g&#233;, the Plug-ins window says "Find it in a tab of the window of a PR-OWL 2 model." (3358)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2986">
+				New window: a node's panel, and the network's, have *Notes*, and `.net` files now keep them for every node and for the network. (2986)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2993">
+				**Beliefs** no longer freezes while the best choices of a large influence diagram are calculated: the calculation runs with the update, so the window keeps painting and says that it is working. (2993)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4626">
+				PosteriorBounds refuses findings that can't all be true also when they lie in a part of the network it leaves out. (4626)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3123">
+				The desktop no longer warns about native access on Java 24 and later. (3123)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2989">
+				Beliefs: a state or a decision option that evidence rules out is no longer treated as the observed or chosen one, or as making the decision. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="4482">
+				propagate() refuses after a node with children was removed from a compiled network, until it is compiled again. (4482)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2989">
+				Beliefs: with one of several options of a decision ruled out, the panel still says that its numbers assume a choice to be made. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2994">
+				F6 and Shift+F6 move the keyboard between the parts of the new window. (2994)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2994">
+				In the new window, the keys that work on the canvas are listed in a box on it while you use the keyboard. *View &#8250; Keys* hides the box. (2994)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2994">
+				In a narrow new window (below 800 pixels) the tool bar shows pictures without words, and the window gets no smaller than 640 &#215; 400. (2994)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3001">
+				In *Beliefs*, a node with 10 states or more has a **Filter states** field over its bars. It filters the bars and the choices under *What do you know about it?*. (3001)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2989">
+				In *Beliefs*, a list with room for one state now names the first one in the order of the file when two are equally likely, also when they differ only by rounding. (2989)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4842">
+				The uncertain evidence dialog and the tables of nodes without parents have their headings in Portuguese too, and whole. (4842)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3001">
+				When *Beliefs* doesn't add an observation, a line above the network now says why, as well as the status line. When several are left out, all of them are named. (3001)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2994">
+				In a low new window, such as 640 &#215; 400, an open table in *Model* takes as much room as it needs to be used, up to all of the place until it is closed. (2994)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2992">
+				In the new window an example opens in *Beliefs*, so its probabilities are on the screen at once. (2992)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2994">
+				In a small window of the new style, a network that would open too small to read opens at 100% with scroll bars. *Fit* still shows all of it. (2994)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2992">
+				After opening an example, the line at the bottom says how the beliefs were calculated, such as *junction tree, 0.19 s*, instead of *Total Time*. (2992)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2994">
+				The new window's smallest size is never more than the screen has free, also with large text. (2994)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2992">
+				After opening a file that brings its own findings, the line at the bottom of the new window says *2 observations from the file* and how the beliefs were calculated. (2992)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2994">
+				In the new window's table editor, the place under the names of the rows has the colour of the empty place beside it, and back from the compiled view the focus is on an open table that has all of the window. (2994)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2994">
+				In the new window, back from Beliefs or the compiled view, the focus is where it was, on the table or the network, so the keys work at once. (2994)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4466">
+				Cancel in a dialog for uncertain evidence no longer changes the node. If you removed a condition of evidence not yet propagated and pressed Cancel, enter it again: the probabilities may have been wrong. (4466)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2223">
+				When more than one plug-in can open a file, UnBBayes now asks **Open as&#8230;** with a button for each choice. If the chosen one can't read the file, it says why and offers the others. (2223)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2223">
+				**Open as&#8230;** has *Remember for this file*, so a file you have chosen for isn't asked about again. *File &#8250; Open as&#8230;* asks again. (2223)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4943">
+				After updating a plug-in that came with UnBBayes, Plug-ins says which version it was updated from. (4943)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4871">
+				Save and Save as are off on a tab that they can't save. (4871)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2223">
+				**New:** *File &gt; Save as* shows a *Format* list when the formats that can save a model say what each keeps: choose one, and the file gets its ending. A format can add one box of its own. *Save* then keeps the file's format, without asking. (2223)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4968">
+				The panel on the right of the canvas scrolls to the control that gets the keyboard's focus, so whoever works with the keyboard sees where they are in a low window. (4968)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3135">
+				A tab whose page finishes its work while another tab is in front now has a dot, and the status line says that it is ready. (3135)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4973">
+				*Align* and *Distribute* in a node's right-click menu are now one step of *Undo* each. (4973)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4974">
+				Undo no longer resets the means, variances and constants of the old continuous nodes. (4974)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2223">
+				**New:** A save that is refused offers *Save as&#8230;*, with the format that would keep what was refused already chosen. (2223)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4973">
+				*Properties* is now a step of *Undo*, and *Cancel* leaves no change. In the new window, *Properties* is gone from ordinary nodes, whose text is in *Notes*; explanation nodes have *Explanation phrases*. (4973)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4501">
+				**Fixed:** In a network window, Ctrl+click (&#8984;+click on a Mac) on several nodes selects all of them, also when no node was chosen before. (4501)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4887">
+				Windows opened at the same moment, such as the two of MEBN Learning's *Open both MTheories*, now get their tabs in the order they were opened, whichever is in front. (4887)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4703">
+				New window: after going back to *Model* and changing a node's states, the *Beliefs* cards no longer fail when they are painted. (4703)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="5007">
+				The JSON library that UnBBayes uses, org.json, is updated from 20190722 to 20261213. (5007)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4973">
+				Each change in *Groups of nodes* (a folder added, renamed or deleted, a node deleted there or dragged) is now a step of *Undo*. (4973)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4851">
+				**Fixed:** In the new network window, *Model* no longer has the old row with *Name*, **+**, **&#8722;** and *Description* above the canvas. The panel on the right does all of it, and now also holds *Values* and the names of continuous nodes. Where the panel opens over the canvas for a new node, **Enter** or **Esc** closes it again. Below 1000 px, *Model* has the button **Details**, which opens the panel. A network that would open smaller than 50%, only because the window is small, opens at 100% (the limit was 40%). A network with a node that the panel does not edit fully, such as a learned or a Noisy-Max node, keeps the row. (4851)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="4973">
+				In the classic window, *Color Change* is now a step of *Undo*. (4973)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="5079">
+				Saving as .xml or .fg now says in both windows that the notes are not kept, and closing asks also when nothing was changed. Notes are kept in a .net file. Known limit: a network with a continuous node can only be saved as .xml, so its notes can't be kept in a file yet. (5079)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="5054">
+				New window: the row above the canvas, shown for networks with nodes the panel doesn't edit, no longer keeps a deselected node's name, and what you type there and don't confirm goes to that node. (5054)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="5029">
+				Explanation phrases has clearer words in both languages (Kind of evidence, Complementary, Excluding, None (not shown)), its frame follows the theme, and Esc cancels. (5029)
+			</action>
 		</release>
 
 		<release version="4.54.2" date="unreleased" description="Changes after 4.54.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
