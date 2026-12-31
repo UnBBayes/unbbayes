@@ -11,6 +11,7 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -310,6 +311,19 @@ public class PowerLoomKB implements KnowledgeBase {
 		return spellings;
 	}
 
+	/** @return whether the model has a state or an instance called Class, and none called Concept */
+	private boolean conceptIsClass() {
+		MultiEntityBayesianNetwork mebn = getMEBN();
+		if (mebn == null) {
+			return false;
+		}
+		Set<String> names = new HashSet<String>();
+		mebn.getObjectEntityContainer().getListEntityInstances().forEach(one -> names.add(one.getName().toUpperCase(Locale.ROOT)));
+		mebn.getCategoricalStatesEntityContainer().getListEntity()
+				.forEach(one -> names.add(one.getName().toUpperCase(Locale.ROOT)));
+		return names.contains("CLASS") && !names.contains("CONCEPT");
+	}
+
 	/** @return a name that PowerLoom gives, as the user typed it if the loaded file says so */
 	private String asTyped(String name) {
 		return spellings.getOrDefault(name.toLowerCase(Locale.ROOT), name);
@@ -362,7 +376,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			// as text: PLI.load takes each byte of the file for a character, which broke names with an accent (#3498)
 			String text = new String(Files.readAllBytes(tempFile.toPath()), Charset.defaultCharset());
 			spellings.putAll(spellingsIn(text));
-			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withPoints(PowerLoomNames.withCodes(text))), environment);
+			PLI.loadStream(InputStringStream.newInputStringStream(PowerLoomNames.withPoints(PowerLoomNames.withCodes(PowerLoomNames.withOtherWords(text, conceptIsClass())))), environment);
 		} catch (IOException e) {
 			throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
 		} finally {
@@ -439,7 +453,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		try {
 			probe.requireAlive();
 			PLI.sEvaluate("(defconcept REFUSED_PROBE)", probe.moduleGenerativeName, environment);
-			return PLI.sEvaluate("(assert (REFUSED_PROBE " + PowerLoomNames.symbol(value) + "))",
+			return PLI.sEvaluate("(assert (REFUSED_PROBE " + PowerLoomNames.value(value) + "))",
 					probe.moduleGenerativeName, environment) == null;
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "PowerLoom refused the value " + value, e);
@@ -863,7 +877,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			for (StateLink state : links) {
 				// one state PowerLoom refuses (UNKNOWN names a STELLA class) must not drop the others
 				final String member = "(assert (" + residentStateListName + " "
-						+ PowerLoomNames.symbol(state.getState().getName()) + "))";
+						+ PowerLoomNames.value(state.getState().getName()) + "))";
 				Stella_Object asserted;
 				try {
 					asserted = query(member, () -> PLI.sEvaluate(member, moduleGenerativeName, environment));
@@ -985,7 +999,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		String assertCommand = "(";
 		assertCommand += PowerLoomNames.symbol(entityInstance.getInstanceOf().getType().getName())
 				+ " ";
-		assertCommand += PowerLoomNames.symbol(entityInstance.getName());
+		assertCommand += PowerLoomNames.value(entityInstance.getName());
 		assertCommand += ")";
 
 		PlIterator iterator = PLI.sAssertProposition(assertCommand,
@@ -1049,7 +1063,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			finding+= ") "; 
 			finding+= randonVariableFinding.getState() instanceof NumberEntity
 					? PowerLoomNames.number(((NumberEntity) randonVariableFinding.getState()).getValue())
-					: PowerLoomNames.symbol(randonVariableFinding.getState().getName());
+					: PowerLoomNames.value(randonVariableFinding.getState().getName());
 			finding+= ")";	
 		}
 
@@ -1108,7 +1122,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	private String findingArgument(ObjectEntityInstance argument) {
 		String name = argument.getName();
-		return (name != null && name.startsWith(getWildCardSymbol())) ? name : PowerLoomNames.symbol(name);
+		return (name != null && name.startsWith(getWildCardSymbol())) ? name : PowerLoomNames.value(name);
 	}
 
 	/**
@@ -1354,7 +1368,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	public boolean existEntity(String name) {
 		requireAlive();
 		
-		Stella_Object so = PLI.sGetObject(PowerLoomNames.symbol(name), moduleFindingName, environment); 
+		Stella_Object so = PLI.sGetObject(PowerLoomNames.value(name), moduleFindingName, environment); 
 		
 		if (so != null){
 			return true;
@@ -1375,7 +1389,7 @@ public class PowerLoomKB implements KnowledgeBase {
 				&& !listArguments.isEmpty()){
 			finding+= PowerLoomNames.symbol(randomVariable.getName()) + " ";
 			for(OVInstance argument: listArguments){
-				finding+= " " + PowerLoomNames.symbol(argument.getEntity().getInstanceName()); 
+				finding+= " " + PowerLoomNames.value(argument.getEntity().getInstanceName()); 
 			}
 			TruthValue value = PLI.sAsk(finding, moduleFindingName, environment);
 			
@@ -1401,7 +1415,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			finding+= PowerLoomNames.symbol(randomVariable.getName());
 			
 			for(OVInstance argument: listArguments){
-				finding+= " " + PowerLoomNames.symbol(argument.getEntity().getInstanceName()); 
+				finding+= " " + PowerLoomNames.value(argument.getEntity().getInstanceName()); 
 			}
 			
 			finding += " ?x"; 

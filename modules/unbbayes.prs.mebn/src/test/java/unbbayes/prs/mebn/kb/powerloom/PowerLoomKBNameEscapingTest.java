@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -108,6 +110,63 @@ public class PowerLoomKBNameEscapingTest {
 		assertEquals("false", otherValue.getState().getName());
 	}
 
+	/** PowerLoom makes Concept of Class and doesn't find Null again: an observation was lost without a word (#5064). */
+	@Test
+	public void classAndNullAsInstancesAndStates() throws Exception {
+		for (String name : new String[] { "Class", "class", "Null" }) {
+			setUp();
+			ResidentNode rnx = addNonBooleanResident("rn x", name);
+			insertWithItsState(rnx, name);
+			List<String> listed = kb.getEntityByType("my type_label");
+			assertEquals(name + " in " + listed, 1, listed.size());
+			assertTrue(name + " in " + listed, listed.get(0).equalsIgnoreCase(name));
+			assertTrue(name, kb.existEntity(name));
+			assertReadBack(rnx, name);
+		}
+	}
+
+	/** A file saved before has Concept where the instance is Class; it is that instance still (#5064). */
+	@Test
+	public void aFileSavedWithConceptForClassStillLoads() throws Exception {
+		ResidentNode rnx = addNonBooleanResident("rn x", "high");
+		ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+		ObjectEntityInstance instance = insertInstance(myType, "Class");
+		kb.insertRandomVariableFinding(new RandomVariableFinding(rnx, new ObjectEntityInstance[] { instance },
+				mebn.getCategoricalStatesEntityContainer().getCategoricalState("high"), mebn));
+		File file = File.createTempFile("old", ".plm");
+		file.deleteOnExit();
+		kb.saveFindings(mebn, file);
+		String saved = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+		String old = saved.replace("~U0043~LASS", "CONCEPT");
+		assertTrue(saved, !old.equals(saved));
+		Files.write(file.toPath(), old.getBytes(StandardCharsets.ISO_8859_1));
+
+		kb = PowerLoomKB.getNewInstanceKB();
+		kb.createGenerativeKnowledgeBase(mebn);
+		kb.loadModule(file, true);
+
+		rnx.cleanRandomVariableFindingList();
+		kb.fillFindings(rnx);
+		assertEquals(1, rnx.getRandomVariableFindingList().size());
+		assertEquals("Class", rnx.getRandomVariableFindingList().get(0).getArguments()[0].getName());
+	}
+
+	private void insertWithItsState(ResidentNode rnx, String name) throws Exception {
+		ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+		ObjectEntityInstance instance = insertInstance(myType, name);
+		kb.insertRandomVariableFinding(new RandomVariableFinding(rnx, new ObjectEntityInstance[] { instance },
+				mebn.getCategoricalStatesEntityContainer().getCategoricalState(name), mebn));
+	}
+
+	private void assertReadBack(ResidentNode rnx, String name) throws Exception {
+		rnx.cleanRandomVariableFindingList();
+		kb.fillFindings(rnx);
+		List<RandomVariableFinding> read = rnx.getRandomVariableFindingList();
+		assertEquals(name + ": " + read, 1, read.size());
+		assertTrue(name + ": " + read, read.get(0).getArguments()[0].getName().equalsIgnoreCase(name));
+		assertTrue(name + ": " + read, read.get(0).getState().getName().equalsIgnoreCase(name));
+	}
+
 	/**
 	 * Adds, before the knowledge base is built, an entity {@code my type} and a non-boolean resident
 	 * {@code rn x(ov)}, ov of type {@code my type}, with states {@code high} and {@code low}. Both names need
@@ -116,15 +175,23 @@ public class PowerLoomKBNameEscapingTest {
 	 * @return the resident {@code rn x}
 	 */
 	private ResidentNode addNonBooleanResidentOnAnOddType() throws Exception {
+		return addNonBooleanResident("rn x", "high", "low");
+	}
+
+	private ResidentNode addNonBooleanResidentOnAnOddType(String state) throws Exception {
+		return addNonBooleanResident("rn x", state);
+	}
+
+	private ResidentNode addNonBooleanResident(String nodeName, String... states) throws Exception {
 		ObjectEntity myType = mebn.getObjectEntityContainer().createObjectEntity("my type");
 		MFrag mfrag = mebn.getDomainMFragList().get(0);
 		OrdinaryVariable ov = new OrdinaryVariable("ov", myType.getType(), mfrag);
 		mfrag.addOrdinaryVariable(ov);
-		ResidentNode rnx = new ResidentNode("rn x", mfrag);
+		ResidentNode rnx = new ResidentNode(nodeName, mfrag);
 		mfrag.addResidentNode(rnx);
 		rnx.addArgument(ov, true);
 		rnx.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
-		for (String state : new String[] { "high", "low" }) {
+		for (String state : states) {
 			CategoricalStateEntity value = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state);
 			rnx.addPossibleValueLink(value);
 			value.addNodeToListIsPossibleValueOf(rnx);
