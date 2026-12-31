@@ -1,0 +1,156 @@
+package unbbayes.prs.mebn;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import unbbayes.prs.mebn.entity.CategoricalStateEntity;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+
+/**
+ * The observations that the user removed or changed in a model, for a knowledge base that keeps observations of its own, such as
+ * an ontology. Only what the user does is recorded, so a way of emptying the lists that isn't recorded loses nothing (#4947).
+ * <p>
+ * The record stays with the model, so it outlives a change of knowledge base. It isn't saved.
+ */
+public final class RemovedObservations {
+
+	private static final String PROPERTY = RemovedObservations.class.getName();
+
+	/** A removed observation: the live one, a copy with the names it had, and the arguments that its node had. */
+	private static final class Removed {
+		private final RandomVariableFinding finding, asRemoved;
+		private final List<Object> arguments;
+
+		private Removed(RandomVariableFinding finding, RandomVariableFinding asRemoved) {
+			this.finding = finding;
+			this.asRemoved = asRemoved;
+			this.arguments = argumentTypes(finding.getNode());
+		}
+	}
+
+	private final MultiEntityBayesianNetwork model;
+	/** By node, then by the names of the entities and the value. Nodes by identity, because a node is equal to one of its name. */
+	private final Map<ResidentNode, Map<List<String>, Removed>> removed = new IdentityHashMap<ResidentNode, Map<List<String>, Removed>>();
+
+	private RemovedObservations(MultiEntityBayesianNetwork model) {
+		this.model = model;
+	}
+
+	/** @return the record of the model; the first call starts it */
+	public static synchronized RemovedObservations of(MultiEntityBayesianNetwork model) {
+		Object record = model.getProperty(PROPERTY);
+		if (record == null) {
+			record = new RemovedObservations(model);
+			model.addProperty(PROPERTY, record);
+		}
+		return (RemovedObservations) record;
+	}
+
+	/** Records an observation that the user takes out of the model, with the names it has now. */
+	public void record(RandomVariableFinding finding) {
+		removed.computeIfAbsent(finding.getNode(), node -> new LinkedHashMap<List<String>, Removed>())
+				.computeIfAbsent(names(finding), names -> new Removed(finding, copy(finding)));
+	}
+
+	/** Forgets what a load that the user asked for has read. */
+	public void forget(Collection<RandomVariableFinding> read) {
+		for (RandomVariableFinding finding : read) {
+			Map<List<String>, Removed> ofNode = removed.get(finding.getNode());
+			if (ofNode != null) {
+				ofNode.remove(names(finding));
+			}
+		}
+	}
+
+	/**
+	 * @return the recorded observations that the model doesn't have now, with the names they had when they were removed. One that is
+	 *         back keeps its record, so an Undo and a Redo need nothing else. One of a node that was deleted, or got other arguments
+	 *         or states, is left out.
+	 */
+	public List<RandomVariableFinding> get() {
+		List<RandomVariableFinding> gone = new ArrayList<RandomVariableFinding>();
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			Map<List<String>, Removed> ofNode = removed.get(node);
+			if (ofNode == null || ofNode.isEmpty()) {
+				continue;
+			}
+			Set<List<String>> here = new HashSet<List<String>>();
+			Set<List<Object>> objects = new HashSet<List<Object>>();
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				here.add(names(finding));
+				objects.add(objects(finding));
+			}
+			ofNode.forEach((names, one) -> {
+				// the live objects too: one that was added again and renamed since is still in the model
+				if (!here.contains(names) && !objects.contains(objects(one.finding)) && !isRedefined(one)) {
+					gone.add(one.asRemoved);
+				}
+			});
+		}
+		return gone;
+	}
+
+	private static List<String> names(RandomVariableFinding finding) {
+		List<String> names = new ArrayList<String>();
+		for (ObjectEntityInstance argument : finding.getArguments()) {
+			names.add(argument.getName());
+		}
+		names.add(finding.getState().getName());
+		return names;
+	}
+
+	private static List<Object> objects(RandomVariableFinding finding) {
+		List<Object> objects = new ArrayList<Object>(Arrays.asList((Object[]) finding.getArguments()));
+		objects.add(finding.getState());
+		return objects;
+	}
+
+	/** An ordered entity is equal only to another ordered one, so its copy is one too. */
+	private static ObjectEntityInstance copy(ObjectEntityInstance entity) {
+		return entity instanceof ObjectEntityInstanceOrdereable
+				? new ObjectEntityInstanceOrdereable(entity.getName(), entity.getInstanceOf()) { }
+				: new ObjectEntityInstance(entity.getName(), entity.getInstanceOf());
+	}
+
+	/** The observation with entities of its own wherever a rename could change the name. */
+	private RandomVariableFinding copy(RandomVariableFinding finding) {
+		ObjectEntityInstance[] arguments = finding.getArguments().clone();
+		for (int i = 0; i < arguments.length; i++) {
+			arguments[i] = copy(arguments[i]);
+		}
+		Entity state = finding.getState();
+		if (state instanceof ObjectEntityInstance) {
+			state = copy((ObjectEntityInstance) state);
+		} else if (state instanceof CategoricalStateEntity) {
+			state = new CategoricalStateEntity(state.getName()) { };
+		}
+		return new RandomVariableFinding(finding.getNode(), arguments, state, model);
+	}
+
+	private boolean isRedefined(Removed one) {
+		ResidentNode node = one.finding.getNode();
+		Entity state = one.finding.getState();
+		if (model.getDomainResidentNodes().stream().noneMatch(other -> other == node) || !argumentTypes(node).equals(one.arguments)
+				|| NumberFindings.refusal(node, state) != null) { // a number for a node with states, or the other way round
+			return true;
+		}
+		return !NumberFindings.isNumber(node) && !(state instanceof ObjectEntityInstance) && !(state instanceof SoftEvidenceEntity)
+				&& !node.getPossibleValueListIncludingEntityInstances().contains(state);
+	}
+
+	private static List<Object> argumentTypes(ResidentNode node) {
+		return node.getArgumentList().stream().map(argument -> (Object) argument.getOVariable().getValueType())
+				.collect(Collectors.toList());
+	}
+}
