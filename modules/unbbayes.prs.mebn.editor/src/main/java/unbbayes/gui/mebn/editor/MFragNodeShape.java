@@ -231,7 +231,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 		CanvasPalette palette = CanvasPalette.current();
 		Shape outline = outline();
-		boolean selected = isSelectedState();
+		boolean selected = isShownSelected();
 		if (selected) {
 			NodeStyle.paintHalo(g, outline, palette);
 		}
@@ -270,7 +270,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 			g.drawString(detail, x, y + small.getAscent());
 			if (part == Part.INPUT) {
 				link = new Rectangle(x - 3, y - 1, wide + 6, small.getHeight() + 2);
-				if (overLink) {
+				if (overLink && !isPaintingFile()) {
 					g.setStroke(new BasicStroke(1f));
 					g.drawLine(x, y + small.getAscent() + 2, x + wide, y + small.getAscent() + 2);
 				}

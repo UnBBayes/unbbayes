@@ -217,7 +217,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		if (getCanvas().isSelectedArcsShown() || getCanvas().getArcKeys() != null) {
 			g2.setColor(getLineColor());
 			if (getCanvas().isPaintingSelectedArcs()) {
-				boolean selected = getUseSelection() && isSelectedState();
+				boolean selected = isShownSelected();
 				if (selected || isOfSelectedNode()) {
 					g2.setColor(CanvasPalette.current().accent());
 				}

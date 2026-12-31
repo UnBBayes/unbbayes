@@ -426,7 +426,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	protected void paintBeliefCard(Graphics2D g2) {
 		CanvasPalette p = CanvasPalette.current();
 		Shape card = NodeStyle.card(rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
-		boolean selected = getUseSelection() && isSelectedState();
+		boolean selected = isShownSelected();
 		boolean hovered = isHovered();
 		WindowAnswer answer = answer();
 		boolean observed = answer != null && answer.getObserved(node) != null;
