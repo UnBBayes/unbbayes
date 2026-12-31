@@ -203,7 +203,8 @@ public class LearnStep implements LearningStep {
 				parents++;
 			}
 		}
-		return MessageFormat.format(words.getString("problem." + problem.getKind().name()),
+		String one = parents == 1 && problem.getKind() == LearningProblem.Kind.TABLE_TOO_LARGE ? ".one" : "";
+		return MessageFormat.format(words.getString("problem." + problem.getKind().name() + one),
 				String.join(", ", problem.getVariables()), parents);
 	}
 
