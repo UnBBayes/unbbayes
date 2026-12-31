@@ -3,6 +3,8 @@ package unbbayes.prs.mebn.kb.powerloom;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -51,6 +53,18 @@ public final class PowerLoomNames {
 	private static final Pattern LONG_WHOLE = Pattern.compile("\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|\\|[^|\\\\]*+(?:\\\\.[^|\\\\]*+)*+\\||;[^\\n]*+"
 			+ "|(?<![^\\s()])([-+]?\\d{10,}+)(?![^\\s()])", Pattern.DOTALL);
 
+	/** A string, a barred name or a comment; or, as group 1, a bare word that follows a space in a command. */
+	private static final Pattern STRING_OR_ARGUMENT = Pattern.compile("\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\""
+			+ "|\\|[^|\\\\]*+(?:\\\\.[^|\\\\]*+)*+\\||;[^\\n]*+|(?<=\\s)([A-Za-z][A-Za-z-]*+)(?=[\\s)])");
+
+	/**
+	 * Words that lose an observation without a word as the name of a state or of an instance (#5064): PowerLoom turns Class into
+	 * Concept, doesn't find Null again, and takes the name of a module of its own for the module. It doesn't tell capitals apart.
+	 */
+	private static final Set<String> OTHER_WORDS = Set.of("CLASS", "NULL", "COMMON-LISP", "CYC-FRAME-ONTOLOGY", "IDL-THEORY",
+			"IDL-USER-THEORY", "KIF-FRAME-ONTOLOGY", "LOGIC", "LOOM-API", "PL-ANONYMOUS", "PL-KERNEL-KB", "PL-USER", "PLI",
+			"ROOT-MODULE", "STELLA");
+
 	private PowerLoomNames() {
 		// static helpers only
 	}
@@ -88,6 +102,44 @@ public final class PowerLoomNames {
 			quoted.append(c);
 		}
 		return quoted.append('|').toString();
+	}
+
+	/**
+	 * The name of a state or of an instance as a symbol: like {@link #symbol(String)}, but a word that would be lost, such as Class, gets
+	 * another form, which reads back as the word. Its first letter is a code, in capitals so that Class and CLASS stay one name, as other names do.
+	 *
+	 * @param name a state or instance name; null is returned as null
+	 * @return the name, safe to concatenate into a command
+	 */
+	public static String value(String name) {
+		if (name != null && OTHER_WORDS.contains(name.toUpperCase(Locale.ROOT))) {
+			return String.format("~U%04X~%s", (int) Character.toUpperCase(name.charAt(0)), name.substring(1));
+		}
+		return symbol(name);
+	}
+
+	/**
+	 * Gives Class, Null and the other such words their other form where a file has them bare as an argument or a value of an assertion, typed by
+	 * hand or saved before (#5064). PowerLoom had saved Class as Concept. The module's header before the first assertion stays.
+	 *
+	 * @param text a file of assertions
+	 * @param conceptIsClass whether a bare Concept stands for Class, because the model has the name Class and no name Concept
+	 * @return the text, so that each name is the one that a command gives it
+	 */
+	static String withOtherWords(String text, boolean conceptIsClass) {
+		int first = text.toUpperCase(Locale.ROOT).indexOf("(ASSERT");
+		if (first < 0) {
+			return text;
+		}
+		Matcher found = STRING_OR_ARGUMENT.matcher(text.substring(first));
+		StringBuffer changed = new StringBuffer(text.substring(0, first));
+		while (found.find()) {
+			String word = found.group(1) == null ? "" : found.group(1).toUpperCase(Locale.ROOT);
+			String instead = OTHER_WORDS.contains(word) ? value(found.group())
+					: word.equals("CONCEPT") && conceptIsClass ? value("Class") : found.group();
+			found.appendReplacement(changed, Matcher.quoteReplacement(instead));
+		}
+		return found.appendTail(changed).toString();
 	}
 
 	/**
