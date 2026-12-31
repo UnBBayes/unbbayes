@@ -116,6 +116,23 @@ public class ReviewStepTest {
 	}
 
 	@Test
+	public void withoutResamplesThePanelSaysWhy() throws Exception {
+		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
+		LearnStep learn = new LearnStep(WORDS, () -> LearningRequest.of(data));
+		learn.choices.checkShares = false;
+		ReviewStep review = new ReviewStep(WORDS, learn);
+		learn.mainAction().actionPerformed(null);
+		for (int i = 0; i < 600 && learn.result() == null; i++) {
+			Thread.sleep(100);
+			javax.swing.SwingUtilities.invokeAndWait(() -> {
+			});
+		}
+		review.shown();
+		assertEquals("No percentages: Check how often each arc comes back was off.",
+				((JTextArea) find(review.component(), "reviewSaid")).getText());
+	}
+
+	@Test
 	public void theLegendNeverQuotesARequiredArc() throws Exception {
 		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
 		List<String> names = LearningRequest.of(data).build().getVariables();

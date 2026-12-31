@@ -171,7 +171,7 @@ public class ReviewStep implements LearningStep {
 	/** What is written on an arc: its share, <i>required</i>, or nothing. */
 	private String label(LearnedArc arc) {
 		if (arc.isRequired()) {
-			return words.getString("arc.MUST");
+			return words.getString("reviewRequiredArc");
 		}
 		return arc.getStrength().isPresent() ? share(arc.getStrength().getAsDouble()) : "";
 	}
@@ -200,9 +200,6 @@ public class ReviewStep implements LearningStep {
 	private String legendOf(LearningResult result) {
 		if (result == null || result.getArcs().isEmpty()) {
 			return "";
-		}
-		if (result.getNoShares().isPresent()) {
-			return words.getString("reviewNoShares." + result.getNoShares().get().name());
 		}
 		LearnedArc arc = quoted(result.getArcs(), picture.selected);
 		return arc == null ? "" : legend(words, arc.getStrength().getAsDouble(), result.getResamplesUsed(),
@@ -241,7 +238,7 @@ public class ReviewStep implements LearningStep {
 		String text = ReviewPicture.described(words, KnownPicture.shortened(arc.getFrom()),
 				KnownPicture.shortened(arc.getTo()), counted ? share(arc.getStrength().getAsDouble()) : null, resamples,
 				arc.isOpen());
-		return arc.isRequired() ? text + "; " + words.getString("reviewRequired") : text;
+		return arc.isRequired() ? text + "; " + words.getString("reviewRequiredArc") : text;
 	}
 
 	/** How often the two ends were connected, in words. */
@@ -263,6 +260,12 @@ public class ReviewStep implements LearningStep {
 		LearningResult result = shown;
 		String heading = "", text = words.getString(result == null ? "reviewNothing"
 				: result.getArcs().isEmpty() ? "reviewNoArcs" : "reviewChoose");
+		// without shares there is nothing to choose an arc for: say why
+		String why = result == null || result.getArcs().isEmpty() || !result.getNoShares().isPresent() ? null
+				: words.getString("reviewNoShares." + result.getNoShares().get().name());
+		if (why != null) {
+			text = why;
+		}
 		if (result != null && picture.selected >= 0) {
 			LearnedArc arc = result.getArcs().get(picture.selected);
 			// no arrow where the direction is open
@@ -271,7 +274,7 @@ public class ReviewStep implements LearningStep {
 			text = arc.isRequired() ? words.getString("reviewRequired")
 					: arc.getStrength().isPresent()
 							? connected(arc.getStrength().getAsDouble(), result.getResamplesUsed())
-							: "";
+							: why == null ? "" : why;
 			if (arc.isOpen()) {
 				text = (text + " " + words.getString("reviewDashed")).trim();
 			}
@@ -285,6 +288,6 @@ public class ReviewStep implements LearningStep {
 			dashed |= each.isOpen();
 		}
 		dashedLegend.setVisible(dashed);
-		picture.getAccessibleContext().setAccessibleDescription((heading + ". " + text).trim());
+		picture.getAccessibleContext().setAccessibleDescription(heading.isEmpty() ? text : heading + ". " + text);
 	}
 }
