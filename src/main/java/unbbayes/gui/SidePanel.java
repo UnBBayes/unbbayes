@@ -2,6 +2,7 @@ package unbbayes.gui;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.AWTEvent;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -9,10 +10,14 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.FocusEvent;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.awt.geom.Line2D;
 import java.util.ResourceBundle;
 
@@ -25,6 +30,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -34,6 +40,9 @@ import unbbayes.draw.CanvasPalette;
  * The panel at the right of the canvas, with everything about what is selected (Core 5.0, #2981): a shape and a title,
  * a <b>✕</b> that closes it, and below them the caller's component, which scrolls. {@link EditorColumns} gives it its
  * place and its width.
+ * <p>
+ * A control below that gets the focus is scrolled into view, so that whoever works with the keyboard sees where they
+ * are; not when the mouse gave it the focus, which would move the control from under the pointer.
  * <p>
  * It needs nothing from the main window, and it follows a change of theme while it is open. Use it on the interface
  * thread, like every Swing component.
@@ -52,6 +61,15 @@ public class SidePanel extends JPanel {
 	private final PanelSectionBox section = new PanelSectionBox();
 	private final JScrollPane scroll = new JScrollPane(body, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 			JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+
+	/** Watches for the focus reaching a control below the title, while the panel is on screen. */
+	private final AWTEventListener follow = this::follow;
+
+	/** Whether a mouse button is down. */
+	private boolean pressing;
+
+	/** What the mouse last pressed, until a key is pressed or what the release started has begun. */
+	private Object pressed;
 
 	/** An empty panel. */
 	public SidePanel() {
@@ -82,6 +100,66 @@ public class SidePanel extends JPanel {
 			}
 		});
 		applyTheme();
+	}
+
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		Toolkit.getDefaultToolkit().addAWTEventListener(follow,
+				AWTEvent.FOCUS_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
+	}
+
+	@Override
+	public void removeNotify() {
+		Toolkit.getDefaultToolkit().removeAWTEventListener(follow);
+		super.removeNotify();
+	}
+
+	private void follow(AWTEvent event) {
+		if (event.getID() == MouseEvent.MOUSE_PRESSED) {
+			pressing = true;
+			pressed = event.getSource();
+		} else if (event.getID() == MouseEvent.MOUSE_RELEASED) {
+			pressing = false;
+			Object released = pressed; // a list or a tree asks for the focus on the press, which can arrive after this
+			SwingUtilities.invokeLater(() -> pressed = pressed == released ? null : pressed);
+		} else if (event.getID() == KeyEvent.KEY_PRESSED) {
+			pressing = false;
+			pressed = null;
+		}
+		if (event.getID() != FocusEvent.FOCUS_GAINED || !(event.getSource() instanceof Component)) {
+			return;
+		}
+		FocusEvent.Cause cause = ((FocusEvent) event).getCause();
+		Component focused = (Component) event.getSource();
+		boolean mouse = pressing || focused == pressed; // lists and trees don't say that the mouse asked
+		if (!mouse && cause != FocusEvent.Cause.MOUSE_EVENT && cause != FocusEvent.Cause.ACTIVATION
+				&& SwingUtilities.isDescendingFrom(focused, body)) {
+			SwingUtilities.invokeLater(() -> reveal(focused)); // what was just shown has no place before the layout
+		}
+	}
+
+	/** Scrolls just enough to show all of the control, or its top when it is taller than what is seen. */
+	private void reveal(Component focused) {
+		if (!SwingUtilities.isDescendingFrom(focused, body)) {
+			return; // the panel shows something else by now
+		}
+		scroll.validate();
+		Component shown = focused;
+		for (Component each = focused; each != body; each = each.getParent()) {
+			if (each instanceof JScrollPane) {
+				shown = each; // a tree or a text with its own scrolling is shown as the box that holds it
+			}
+		}
+		Rectangle there = SwingUtilities.convertRectangle(shown.getParent(), shown.getBounds(), body);
+		Rectangle seen = body.getVisibleRect();
+		if (there.height > seen.height) {
+			if (there.intersects(seen)) {
+				return;
+			}
+			there.height = seen.height;
+		}
+		body.scrollRectToVisible(there);
 	}
 
 	/**

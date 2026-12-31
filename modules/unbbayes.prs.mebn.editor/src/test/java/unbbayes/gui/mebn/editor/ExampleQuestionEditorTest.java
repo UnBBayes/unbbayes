@@ -3,8 +3,14 @@ package unbbayes.gui.mebn.editor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.KeyboardFocusManager;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.io.File;
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
@@ -13,8 +19,10 @@ import java.util.List;
 import java.util.Locale;
 
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDesktopPane;
 import javax.swing.JFrame;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -65,6 +73,10 @@ public class ExampleQuestionEditorTest {
 
 	/** Opens the example in a window of this width, the way Core marks the window it opens an example in. */
 	private void open(int width) throws Exception {
+		open(width, 720);
+	}
+
+	private void open(int width, int height) throws Exception {
 		File file = new File(FOLDER, "StarTrek.ubf");
 		Constructor<OpenedExample.Evidence> set = OpenedExample.Evidence.class.getDeclaredConstructor(File.class, String.class, String.class);
 		set.setAccessible(true);
@@ -84,9 +96,9 @@ public class ExampleQuestionEditorTest {
 			JDesktopPane desktop = new JDesktopPane();
 			frame = new JFrame();
 			frame.add(desktop);
-			frame.setSize(1400, 800);
+			frame.setSize(1400, height + 80);
 			desktop.add(window);
-			window.setBounds(0, 0, width, 720);
+			window.setBounds(0, 0, width, height);
 			window.setVisible(true);
 			frame.setVisible(true);
 		});
@@ -133,6 +145,67 @@ public class ExampleQuestionEditorTest {
 			assertNull(editor.getQueryPanel().getNode());
 			assertNull(editor.getQueryPanel().suggestion());
 		});
+	}
+
+	/** In a low window the button that a click or <i>Tab</i> goes to is scrolled into view (#4968). */
+	@Test
+	public void theFocusedButtonOfAskIsInViewInALowWindow() throws Exception {
+		open(1280, 600);
+		SwingUtilities.invokeAndWait(() -> editor.getQueryPanel().suggestion().doClick());
+		settle();
+		SwingUtilities.invokeAndWait(() -> {
+			JComponent ask = find(window, "askNow");
+			assertEquals("the focus is on Ask", ask, KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
+			assertInView(ask);
+			Component previous = ask.getFocusCycleRootAncestor().getFocusTraversalPolicy().getComponentBefore(ask.getFocusCycleRootAncestor(), ask);
+			view(ask).setViewPosition(new Point());
+			previous.requestFocusInWindow();
+		});
+		settle();
+		SwingUtilities.invokeAndWait(() -> KeyboardFocusManager.getCurrentKeyboardFocusManager().focusNextComponent());
+		settle();
+		int[] at = new int[1];
+		SwingUtilities.invokeAndWait(() -> {
+			JComponent ask = find(window, "askNow");
+			assertEquals(ask, KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
+			assertInView(ask);
+			at[0] = view(ask).getViewPosition().y;
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().focusPreviousComponent(); // in view as well
+		});
+		settle();
+		SwingUtilities.invokeAndWait(() -> assertEquals("it stays still for what is in view", at[0], view(find(window, "askNow")).getViewPosition().y));
+	}
+
+	private static void settle() throws Exception {
+		for (int i = 0; i < 5; i++) {
+			Thread.sleep(40);
+			SwingUtilities.invokeAndWait(() -> { });
+		}
+	}
+
+	private static JViewport view(Component inside) {
+		return (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, inside);
+	}
+
+	private static void assertInView(JComponent component) {
+		JViewport view = view(component);
+		Rectangle there = SwingUtilities.convertRectangle(component.getParent(), component.getBounds(), view);
+		assertTrue(there + " in " + view.getSize(), there.y >= 0 && there.y + there.height <= view.getHeight());
+	}
+
+	private static JComponent find(Container in, String name) {
+		for (Component each : in.getComponents()) {
+			if (name.equals(each.getName())) {
+				return (JComponent) each;
+			}
+			if (each instanceof Container) {
+				JComponent found = find((Container) each, name);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 
 	private int observations() {
