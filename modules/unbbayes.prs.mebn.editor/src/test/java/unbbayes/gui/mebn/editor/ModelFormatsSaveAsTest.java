@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -32,6 +33,9 @@ import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.MainController;
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.io.BaseIO;
+import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.NodeNumber;
@@ -149,6 +153,29 @@ public class ModelFormatsSaveAsTest {
 
 		assertTrue(dialogs.toString(), dialogs.get(dialogs.size() - 1).contains("replaces this model's PR-OWL 2 ontology"));
 		assertTrue("nothing was written", Arrays.equals(read, Files.readAllBytes(file.toPath())));
+	}
+
+	/** The classic editor's window that is opened after a refused save knows the model's format, to ask by it. */
+	@Test
+	public void theClassicEditorsWindowKnowsTheFormatAfterARefusal() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			ResidentNode speed = ((MultiEntityBayesianNetwork) window.getPersistingGraph()).getDomainResidentNode("Speed");
+			speed.removeAllPossibleValues();
+			speed.setNumber(new NodeNumber(NumericType.REAL));
+		});
+		save(false, false);
+
+		SwingUtilities.invokeAndWait(() -> {
+			MEBNNetworkWindow classic = window.classicWindow();
+			try {
+				BaseIO known = ((FileExtensionIODelegator) classic.getIO()).getPresentFormat(file);
+				assertNotNull(known);
+				assertEquals(((FileExtensionIODelegator) window.getIO()).getPresentFormat(file).getFormatClass(),
+						known.getFormatClass());
+			} finally {
+				classic.dispose();
+			}
+		});
 	}
 
 	/** Save as, and what the window says after it. */

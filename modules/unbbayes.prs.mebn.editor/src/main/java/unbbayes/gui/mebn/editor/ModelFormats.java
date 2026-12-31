@@ -117,10 +117,14 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 				.findFirst().orElse(null);
 	}
 
-	/** Takes over the format that another window opened the model in, before this window was made. */
+	/**
+	 * Takes over the format that another window opened the model in, before this window was made. After a save that failed
+	 * there, this window knows that format too, so that it can say what another format would replace (#2223), and like the
+	 * other window it asks for the format at the next save.
+	 */
 	void openedBy(ModelFormats other) {
-		last = other.own == null ? null : new Format(other.own.format);
-		own = last;
+		last = other.last == null ? null : new Format(other.last.format);
+		own = other.own == null ? null : last;
 	}
 
 	/** A format, with what the window does when it saves. The main window may call it by itself, after it has asked for the format. */
