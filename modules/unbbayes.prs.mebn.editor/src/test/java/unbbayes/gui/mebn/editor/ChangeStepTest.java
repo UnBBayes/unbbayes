@@ -14,6 +14,8 @@ import java.awt.event.KeyEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.TreeSet;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -32,6 +34,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
@@ -39,6 +43,8 @@ import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.ResidentNode;
 
 /** A change of a name, a description or a colour is one step of <i>Undo</i> and <i>Redo</i> (#4820). */
@@ -96,13 +102,21 @@ public class ChangeStepTest {
 		StringBuilder all = new StringBuilder(String.join("\n", Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)));
 		all.append('\n').append(NodeStepTest.facts(new File(folder.getRoot(), "same.owl")));
 		all.append('\n').append(model.getName()).append(model.getDescription());
+		// the named states and the names in use, which a new state adds to
+		model.getCategoricalStatesEntityContainer().getListEntity()
+				.forEach(state -> all.append(' ').append(state.getName()).append(System.identityHashCode(state)));
+		all.append(new TreeSet<>(model.getNamesUsed()));
 		for (MFrag mfrag : model.getDomainMFragList()) {
 			all.append('\n').append(System.identityHashCode(mfrag)).append(mfrag.getName()).append(mfrag.getDescription());
 			for (Node node : mfrag.getNodes()) {
 				all.append('\n').append(System.identityHashCode(node)).append(node.getName()).append(node.getDescription())
 						.append(node.getColor());
 				if (node instanceof ResidentNode) {
-					all.append(((ResidentNode) node).getTableFunction());
+					ResidentNode resident = (ResidentNode) node;
+					all.append(resident.getTableFunction());
+					resident.getPossibleValueLinkList().forEach(link -> all.append(' ').append(System.identityHashCode(link))
+							.append(link.isGloballyExclusive()).append(link.getState().isPossibleValueOf(resident)));
+					resident.getRandomVariableFindingList().forEach(one -> all.append(' ').append(System.identityHashCode(one)));
 				}
 			}
 		}
@@ -110,15 +124,23 @@ public class ChangeStepTest {
 	}
 
 	/** Does a change that must be one step, takes it back and makes it again. */
+	/** What the last step left, so that the next one needn't save the model again; null after anything else. */
+	private String left;
+
 	private void oneStep(Step change) throws Exception {
-		String before = content();
+		String before = left != null ? left : content();
 		on(change);
 		String after = content();
 		assertFalse("nothing changed", before.equals(after));
 		on(() -> editor.getCanvas().undo());
 		assertEquals("undone", before, content());
 		on(() -> editor.getCanvas().redo());
-		assertEquals("redone", after, content());
+		left = content();
+		assertEquals("redone", after, left);
+	}
+
+	private String said() {
+		return editor.getStatus().getText();
 	}
 
 	private void rename(Object element, String name) {
@@ -149,6 +171,9 @@ public class ChangeStepTest {
 
 	private void everyStep(File file) throws Exception {
 		open(file);
+		left = null;
+		ResidentNode valued = withStates(editor.getController().residents());
+		List<ObjectEntityInstance> about = entitiesFor(valued); // not a step, so before the first one
 		String start = content();
 		MFrag mfrag = model.getDomainMFragList().get(0);
 		List<ResidentNode> residents = editor.getController().residents();
@@ -160,6 +185,7 @@ public class ChangeStepTest {
 		oneStep(() -> describe(residents.get(0), "what a node is"));
 		oneStep(() -> describe(mfrag, "what an MFrag is"));
 		oneStep(() -> describe(model, "what a model is"));
+		statesSteps(valued, about);
 		// one node and one variable of each model: a rename saves the whole model twice, too slow for all of them
 		ResidentNode named = mostUsed(residents);
 		oneStep(() -> rename(named, named.getName() + "X"));
@@ -177,6 +203,83 @@ public class ChangeStepTest {
 			on(() -> editor.getCanvas().redo());
 		}
 		assertEquals("all redone", end, content());
+	}
+
+	/** An observation put and taken back, the changes of the page <i>States</i> and a table applied, all to one node. */
+	private void statesSteps(ResidentNode node, List<ObjectEntityInstance> about) throws Exception {
+		PartHost host = editor.getPartHost();
+		NodeEdits edits = editor.getNodeEdits();
+		if (node.getRandomVariableFindingList().stream().noneMatch(one -> Arrays.asList(one.getArguments()).equals(about))) {
+			oneStep(() -> assertNull(editor.getEvidenceCommands().add(node, about, node.getPossibleValueList().get(0))));
+		}
+		oneStep(() -> editor.getEvidenceCommands().remove(node.getRandomVariableFindingList().get(0)));
+		if (NodeEdits.valuesOf(node) != NodeEdits.Values.ENTITIES) {
+			oneStep(() -> host.editStates(node, null, null, () -> assertNull(edits.addState(node, "StateOfUndo")), () -> null));
+			oneStep(() -> host.editStates(node, null, null,
+					() -> node.getPossibleValueLinkList().get(0).setGloballyExclusive(true), () -> null));
+			oneStep(() -> host.editStates(node, null, null,
+					() -> edits.removeState(node, node.getPossibleValueLinkList().get(0)), () -> null));
+		}
+		NodeEdits.Values other = NodeEdits.valuesOf(node) == NodeEdits.Values.TRUE_FALSE ? NodeEdits.Values.LIST
+				: NodeEdits.Values.TRUE_FALSE;
+		oneStep(() -> host.editStates(node, null, null, () -> edits.setValues(node, other, null), () -> null));
+		oneStep(() -> {
+			editor.openTable(node);
+			javax.swing.text.Document text = editor.getDock().getTable().getScript().getDocument();
+			insert(text, "\nnot a table yet");
+			editor.getDock().getTable().keep();
+		});
+	}
+
+	private static void insert(javax.swing.text.Document text, String typed) {
+		try {
+			text.insertString(text.getLength(), typed, null);
+		} catch (javax.swing.text.BadLocationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** What <i>Undo</i> takes out counts as removed by the user, and what it puts back doesn't (#4947). */
+	@Test
+	public void anObservationStepKeepsTheListOfRemovedOnes() throws Exception {
+		open(new File(EXAMPLES, "StarTrek/StarTrek.ubf"));
+		ResidentNode node = model.getDomainResidentNode("StarshipClass");
+		List<ObjectEntityInstance> about = entitiesFor(node);
+		RemovedObservations removed = RemovedObservations.of(model);
+
+		on(() -> assertNull(editor.getEvidenceCommands().add(node, about, node.getPossibleValueList().get(0))));
+		RandomVariableFinding added = node.getRandomVariableFindingList().get(node.getRandomVariableFindingList().size() - 1);
+		on(() -> editor.getCanvas().undo());
+		assertEquals(Collections.singletonList(added), removed.get());
+		on(() -> editor.getCanvas().redo());
+		assertTrue(removed.get().isEmpty());
+
+		on(() -> editor.getEvidenceCommands().remove(added));
+		assertEquals(1, removed.get().size());
+		on(() -> editor.getCanvas().undo());
+		assertTrue(removed.get().isEmpty());
+	}
+
+	/** A node with states, one with named states where there is one. */
+	private ResidentNode withStates(List<ResidentNode> residents) {
+		List<ResidentNode> found = new ArrayList<>(residents);
+		// an ordered entity is made with its place in the order, which the test leaves alone
+		found.removeIf(one -> NodeEdits.isNumber(one) || one.getPossibleValueList().isEmpty()
+				|| one.getOrdinaryVariableList().stream()
+						.anyMatch(argument -> model.getObjectEntityContainer().getObjectEntityByType(argument.getValueType()).isOrdereable()));
+		return found.stream().filter(one -> NodeEdits.valuesOf(one) == NodeEdits.Values.LIST).findFirst().orElse(found.get(0));
+	}
+
+	/** Entities that an observation of the node can be about, created where the model has none. */
+	private List<ObjectEntityInstance> entitiesFor(ResidentNode node) throws Exception {
+		List<ObjectEntityInstance> found = new ArrayList<>();
+		for (OrdinaryVariable argument : node.getOrdinaryVariableList()) {
+			ObjectEntity type = model.getObjectEntityContainer().getObjectEntityByType(argument.getValueType());
+			String name = "entityOfUndo" + found.size();
+			on(() -> editor.getController().getModelController().createEntityInstance(type, name));
+			found.add(model.getObjectEntityContainer().getEntityInstanceByName(name));
+		}
+		return found;
 	}
 
 	/** The node that the most tables name: its rename has the most to take back. */
@@ -332,6 +435,34 @@ public class ChangeStepTest {
 		on(() -> editor.getCanvas().undo());
 		assertEquals(told.toString(), 1, told.size());
 		assertTrue(told.get(0), told.get(0).contains(table.getName()));
+	}
+
+	/** A file can have a name that nobody may give: <i>Undo</i> of its rename says so, and nothing fails. */
+	@Test
+	public void anOldNameThatIsNotAllowedDoesntComeBack() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		ResidentNode node = editor.getController().residents().get(0);
+		on(() -> node.setName("exists")); // a reserved word, as a file can have
+		on(() -> rename(node, "Renamed"));
+		on(() -> editor.getCanvas().undo());
+		on(() -> {
+		});
+		assertEquals("Renamed", node.getName());
+		assertFalse(editor.getCanvas().canUndo() || editor.getCanvas().canRedo());
+		assertEquals("The name stays Renamed: exists is a reserved word. There is nothing left to undo.", said());
+	}
+
+	/** With polymorphism, a name another node has makes an alias, which isn't a step. */
+	@Test
+	public void aRenameThatMakesAnAliasIsNoStep() throws Exception {
+		open(new File(EXAMPLES, "ServerRoom/ServerRoom.ubf"));
+		List<ResidentNode> residents = editor.getController().residents();
+		ResidentNode node = residents.get(0), other = residents.get(1);
+		on(() -> editor.getController().getModelController().setPolymorphismEnabled(true));
+		on(() -> editor.getPartHost().setColour(Collections.<Node>singletonList(other), Color.PINK));
+		on(() -> rename(node, other.getName()));
+		assertTrue(node.getName(), node.getName().endsWith(other.getName()) && !node.getName().equals(other.getName()));
+		assertFalse(editor.getCanvas().canUndo());
 	}
 
 	@Test
