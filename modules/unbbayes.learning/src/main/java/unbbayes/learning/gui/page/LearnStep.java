@@ -295,7 +295,9 @@ public class LearnStep implements LearningStep {
 
 	@Override
 	public boolean hasChanges() {
-		return view != null;
+		// what the person typed would be lost too, whether or not it was learned from
+		return view != null
+				|| choices.known.lines.stream().anyMatch(line -> line.first != null || line.second != null);
 	}
 
 	@Override

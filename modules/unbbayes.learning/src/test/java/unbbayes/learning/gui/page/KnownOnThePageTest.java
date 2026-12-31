@@ -133,6 +133,21 @@ public class KnownOnThePageTest {
 		assertEquals("What you know is about a variable that is left out: gone.", step.problem());
 	}
 
+	@Test
+	public void aTypedLineIsAskedAboutBeforeItIsDropped() {
+		button("addKnown").doClick();
+		assertFalse("an empty line is nothing to lose", page.hasChanges());
+
+		choose("firstVariable1", "a");
+		assertTrue(page.hasChanges());
+		step.back();
+		assertTrue(page.hasChanges());
+
+		button("addKnown").doClick();
+		button("removeLine1").doClick();
+		assertFalse(page.hasChanges());
+	}
+
 	/** Set {@code -Dlearning.pictures=<folder>} to look at the card and the page. */
 	@Test
 	public void pictures() throws Exception {
