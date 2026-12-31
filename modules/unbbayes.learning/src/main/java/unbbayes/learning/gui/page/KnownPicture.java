@@ -136,7 +136,7 @@ class KnownPicture extends JComponent {
 	}
 
 	/** A name of thousands of characters would take seconds to measure again and again. */
-	private static String shortened(String name) {
+	static String shortened(String name) {
 		return shortened(name, 300);
 	}
 
