@@ -134,6 +134,36 @@ public class PowerLoomKBNameEscapingTest {
 		}
 	}
 
+	/** An instance called not, as an ontology can have one, took negation away from every false observation (#5064). */
+	@Test
+	public void aFalseObservationWithAnInstanceNamedLikeAnOperator() throws Exception {
+		for (String name : new String[] { "not", "And", "or", "forall", "exists" }) {
+			setUp();
+			MultiEntityBayesianNetwork m = new MultiEntityBayesianNetwork("plain");
+			ObjectEntity type = m.getObjectEntityContainer().createObjectEntity("Step");
+			MFrag f = new MFrag("f", m);
+			m.addDomainMFrag(f);
+			ResidentNode node = new ResidentNode("first", f);
+			f.addResidentNode(node);
+			node.setTypeOfStates(ResidentNode.BOOLEAN_RV_STATES);
+			OrdinaryVariable ov = new OrdinaryVariable("t", type.getType(), f);
+			f.addOrdinaryVariable(ov);
+			node.addArgument(ov, false);
+			ObjectEntityInstance step = type.addInstance("T1");
+			m.getObjectEntityContainer().addEntityInstance(step);
+			ObjectEntityInstance other = type.addInstance(name);
+			m.getObjectEntityContainer().addEntityInstance(other);
+			kb.createGenerativeKnowledgeBase(m);
+			kb.insertEntityInstance(other);
+			kb.insertEntityInstance(step);
+
+			kb.insertRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { step },
+					m.getBooleanStatesEntityContainer().getFalseStateEntity(), m));
+
+			assertTrue(name, kb.existEntity(name));
+		}
+	}
+
 	/** A condition of a context node writes the name as the finding does (#5064). */
 	@Test
 	public void aConditionOnSuchAStateOrInstanceHolds() throws Exception {

@@ -65,6 +65,12 @@ public final class PowerLoomNames {
 			"IDL-USER-THEORY", "KIF-FRAME-ONTOLOGY", "LOGIC", "LOOM-API", "PL-ANONYMOUS", "PL-KERNEL-KB", "PL-USER", "PLI",
 			"ROOT-MODULE", "STELLA");
 
+	/**
+	 * PowerLoom's operators. An instance or a state of such a name takes the operator away: with one called not, no false
+	 * observation was accepted (#5064). A file's own operators must stay, so these are not among {@link #OTHER_WORDS}.
+	 */
+	private static final Set<String> OPERATORS = Set.of("AND", "EXISTS", "FORALL", "NOT", "OR");
+
 	private PowerLoomNames() {
 		// static helpers only
 	}
@@ -112,7 +118,8 @@ public final class PowerLoomNames {
 	 * @return the name, safe to concatenate into a command
 	 */
 	public static String value(String name) {
-		if (name != null && OTHER_WORDS.contains(name.toUpperCase(Locale.ROOT))) {
+		if (name != null && (OTHER_WORDS.contains(name.toUpperCase(Locale.ROOT))
+				|| OPERATORS.contains(name.toUpperCase(Locale.ROOT)))) {
 			return String.format("~U%04X~%s", (int) Character.toUpperCase(name.charAt(0)), name.substring(1));
 		}
 		return symbol(name);
