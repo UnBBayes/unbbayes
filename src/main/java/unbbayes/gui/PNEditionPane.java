@@ -36,6 +36,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.swing.SwingUtilities;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.BoxLayout;
@@ -1490,20 +1491,23 @@ public class PNEditionPane extends JPanel {
 			txtName.setText(node.getName());
 			txtDescription.setText(node.getDescription());
 		} else if (matcher.matches()) {
-			// one "Rename" undo step (issue #12)
-			netWindow.getGraphPane().recordingNodeEdit(node, "renameEdit", new Runnable() {
-				public void run() {
-					if (controller != null) {
-						controller.setNodeName(node, name);
-					} else {
-						node.setName(name);
+			try {
+				// one "Rename" undo step (issue #12)
+				netWindow.getGraphPane().recordingNodeEdit(node, "renameEdit", new Runnable() {
+					public void run() {
+						if (controller != null) {
+							controller.setNodeName(node, name);
+						} else {
+							node.setName(name);
+						}
 					}
-				}
-			});
+				});
+			} catch (IllegalArgumentException e) { // another node has this name; nothing was changed
+				refuse(txtName, e.getMessage(), node.getName(), confirmed);
+				return;
+			}
 		} else {
-			JOptionPane.showMessageDialog(netWindow, resource.getString("nameError"),
-					resource.getString("nameException"), JOptionPane.ERROR_MESSAGE);
-			txtName.selectAll();
+			refuse(txtName, resource.getString("nameError"), node.getName(), confirmed);
 			return;
 		}
 		redraw(node, confirmed);
@@ -1516,9 +1520,7 @@ public class PNEditionPane extends JPanel {
 		final String description = txtDescription.getText();
 		matcher = descriptionPattern.matcher(description);
 		if (!matcher.matches()) {
-			JOptionPane.showMessageDialog(netWindow, resource.getString("descriptionError"),
-					resource.getString("nameException"), JOptionPane.ERROR_MESSAGE);
-			txtDescription.selectAll();
+			refuse(txtDescription, resource.getString("descriptionError"), node.getDescription(), confirmed);
 			return;
 		}
 		// one "Edit Description" undo step (issue #12)
@@ -1528,6 +1530,20 @@ public class PNEditionPane extends JPanel {
 			}
 		});
 		redraw(node, confirmed);
+	}
+
+	/**
+	 * Says why a text of the row can't be taken. After Enter it stays to be corrected; after the field was only left, the node's
+	 * text is back. The message comes once the event of now has ended, as it may be a press on the canvas.
+	 */
+	private void refuse(JTextField field, String why, String kept, boolean confirmed) {
+		if (confirmed) {
+			field.selectAll();
+		} else {
+			field.setText(kept);
+		}
+		SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(netWindow, why, resource.getString("nameException"),
+				JOptionPane.ERROR_MESSAGE));
 	}
 
 	/**

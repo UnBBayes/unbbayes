@@ -141,6 +141,41 @@ public class NodePanelTest {
 		assertEquals("Not confirmed", node.getDescription());
 	}
 
+	/** A name that another node has is refused with a message, whether the field was left or Save asked for it (#5054). */
+	@Test
+	public void aTakenNameTypedInTheRowChangesNothingAndIsSaid() throws Throwable {
+		Node node = net.getNodes().get(0);
+		String name = node.getName(), taken = net.getNodes().get(1).getName();
+		typingInTheRow(node);
+		JTextField field = window.getNetWindowEdition().getTxtName();
+		takeKeyboard(field);
+		EdtTestSupport.runOnEdt(() -> {
+			field.setText(taken);
+			window.applyTypedText();
+			assertEquals("the node's name is back", name, field.getText());
+		});
+		assertEquals(name, node.getName());
+		closeMessage();
+	}
+
+	/** Waits for the message and closes it. */
+	private void closeMessage() throws Throwable {
+		long deadline = System.currentTimeMillis() + 10000;
+		boolean[] closed = new boolean[1];
+		while (!closed[0]) {
+			assertTrue("a message says why", System.currentTimeMillis() < deadline);
+			Thread.sleep(10);
+			EdtTestSupport.runOnEdt(() -> {
+				for (java.awt.Window each : java.awt.Window.getWindows()) {
+					if (each instanceof javax.swing.JDialog && each.isShowing()) {
+						each.dispose();
+						closed[0] = true;
+					}
+				}
+			});
+		}
+	}
+
 	/** Shows the row, with a node the panel doesn't edit in the network, and puts the keyboard in its description. */
 	private JTextField typingInTheRow(Node node) throws Throwable {
 		EdtTestSupport.runOnEdt(() -> {
