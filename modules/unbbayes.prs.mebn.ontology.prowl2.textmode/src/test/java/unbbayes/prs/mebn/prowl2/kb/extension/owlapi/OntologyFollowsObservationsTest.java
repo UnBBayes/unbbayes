@@ -234,6 +234,57 @@ public class OntologyFollowsObservationsTest {
 		assertNotEquals(facts, facts());
 	}
 
+	@Test
+	public void aSecondClearTakesNothingFromTheFile() throws Exception {
+		answer();
+		Set<String> facts = facts();
+		RandomVariableFinding terrain = finding("TerrainType", "Rgn1");
+		ObjectEntity type = terrain.getArguments()[0].getInstanceOf();
+		for (boolean asked : new boolean[] { false, true }) {
+			controller().clearFindings();
+			ObjectEntityInstance region = type.addInstance("Rgn1");
+			model.getObjectEntityContainer().addEntityInstance(region);
+			model.getNamesUsed().add("Rgn1");
+			Entity other = terrain.getNode().getPossibleValueListIncludingEntityInstances().stream()
+					.filter(one -> !one.getName().equals(terrain.getState().getName()) && !one.getName().equals("absurd"))
+					.findFirst().get();
+			controller().addFinding(terrain.getNode(), new ObjectEntityInstance[] { region }, other);
+			if (asked) {
+				controller().takeOutRemovedFindings();
+			}
+			controller().clearFindings();
+			save();
+			assertEquals(facts, facts());
+			controller().loadFindings((File) null);
+		}
+	}
+
+	/** As the 2.0 editor loads: it reads, the model stays as it was, then the user confirms. */
+	@Test
+	public void readingEvidenceAfterClearBringsEverythingBack() throws Exception {
+		answer();
+		int individuals = model.getObjectEntityContainer().getListEntityInstances().size();
+		long observations = observations();
+		controller().clearFindings();
+		controller().takeOutRemovedFindings();
+		controller().readFindings(null); // the user cancels
+		assertEquals(0, model.getObjectEntityContainer().getListEntityInstances().size());
+		assertEquals(0, observations());
+		controller().loadFindings(controller().readFindings(null), null);
+		assertEquals(individuals, model.getObjectEntityContainer().getListEntityInstances().size());
+		assertEquals(observations, observations());
+	}
+
+	@Test
+	public void individualsOfADeletedTypeStayAway() throws Exception {
+		answer();
+		ObjectEntity type = finding("TerrainType", "Rgn1").getArguments()[0].getInstanceOf();
+		controller().clearFindings();
+		model.getObjectEntityContainer().removeEntity(type);
+		controller().loadFindings((File) null);
+		assertTrue(model.getObjectEntityContainer().getListEntityInstances().stream().noneMatch(one -> one.getInstanceOf() == type));
+	}
+
 	private long observations() {
 		return model.getDomainResidentNodes().stream().mapToLong(node -> node.getRandomVariableFindingList().size()).sum();
 	}

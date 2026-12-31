@@ -77,7 +77,8 @@ public final class RemovedObservations {
 	/** Puts back into the model the individuals that <i>Clear</i> took, but those whose name is in use now. */
 	public void takeBackIndividuals() {
 		for (ObjectEntityInstance instance : clearedIndividuals) {
-			if (model.getObjectEntityContainer().getEntityInstanceByName(instance.getName()) == null
+			if (model.getObjectEntityContainer().getListEntity().contains(instance.getInstanceOf()) // the type wasn't deleted
+					&& model.getObjectEntityContainer().getEntityInstanceByName(instance.getName()) == null
 					&& !model.getNamesUsed().contains(instance.getName())) {
 				try {
 					instance.getInstanceOf().putBack(instance);
@@ -88,12 +89,12 @@ public final class RemovedObservations {
 				}
 			}
 		}
-		clearedIndividuals.clear();
 	}
 
 	/** Records an individual that the user deletes, for a knowledge base that would read it again from its own file. */
 	public void record(ObjectEntityInstance individual) {
 		removedIndividuals.add(individual);
+		clearedIndividuals.removeIf(one -> one.getName().equalsIgnoreCase(individual.getName()));
 	}
 
 	/** @return the individuals that the user deleted; one of them may be in the model again */
@@ -123,7 +124,13 @@ public final class RemovedObservations {
 		// a value that was cleared and then replaced by this one is removed with it
 		List<String> arguments = arguments(names(finding));
 		ofNode.forEach((names, one) -> one.cleared &= !arguments(names).equals(arguments));
-		ofNode.put(names(finding), new Removed(finding, copy(finding)));
+		add(finding);
+	}
+
+	private Removed add(RandomVariableFinding finding) {
+		Removed one = new Removed(finding, copy(finding));
+		removed.computeIfAbsent(finding.getNode(), node -> new LinkedHashMap<List<String>, Removed>()).put(names(finding), one);
+		return one;
 	}
 
 	/**
@@ -131,8 +138,7 @@ public final class RemovedObservations {
 	 * count, but a file that stated it keeps it (#5126).
 	 */
 	public void clear(RandomVariableFinding finding) {
-		record(finding);
-		removed.get(finding.getNode()).get(names(finding)).cleared = true;
+		add(finding).cleared = true; // a second Clear leaves the first one's facts as they are
 	}
 
 	/**
@@ -235,6 +241,8 @@ public final class RemovedObservations {
 
 	/** Forgets what a load that the user asked for has read. */
 	public void forget(Collection<RandomVariableFinding> read) {
+		// the individuals that are back aren't cleared any more
+		clearedIndividuals.removeIf(model.getObjectEntityContainer().getListEntityInstances()::contains);
 		for (RandomVariableFinding finding : read) {
 			Map<List<String>, Removed> ofNode = removed.get(finding.getNode());
 			if (ofNode != null) {
