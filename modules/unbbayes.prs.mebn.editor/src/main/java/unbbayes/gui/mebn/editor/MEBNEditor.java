@@ -860,6 +860,7 @@ public class MEBNEditor extends JPanel {
 				if (isMap()) {
 					map.read(getModel().getDomainMFragList());
 					markOnMap();
+					sayMap(); // also after Undo and Redo: a moved frame changes how large the names are in print
 				}
 			};
 			if (context.isEditingPaused()) {
@@ -870,9 +871,9 @@ public class MEBNEditor extends JPanel {
 			}
 			step.setThen(show);
 			canvas.addStep(step);
-			sayMap(); // a moved frame changes how large the names are in print
+			sayMap();
 			if (step.isArrange()) {
-				canvas.offerUndo(words.get("framesArranged"));
+				canvas.offerUndo(words.get("framesArranged") + " " + map.inPrint()); // whether it made the names larger
 			}
 		}
 

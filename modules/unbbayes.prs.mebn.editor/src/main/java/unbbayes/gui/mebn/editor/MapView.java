@@ -29,6 +29,7 @@ import javax.swing.JTextArea;
 import com.formdev.flatlaf.ui.FlatLineBorder;
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.draw.NodeStyle;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UCanvas;
 import unbbayes.gui.ViewSwitch;
@@ -43,8 +44,8 @@ class MapView extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	/** The size of a name at 100%, and from how many points on it is easy to read in print. */
-	private static final int NAME_SIZE = 13, EASY_TO_READ = 6;
+	/** From how many points on a name is easy to read in print. */
+	private static final int EASY_TO_READ = 6;
 
 	/** What the map asks the editor for. */
 	interface Commands {
@@ -286,7 +287,7 @@ class MapView extends JPanel {
 		if (shown < 2 || drawn == null) {
 			return counted + ".";
 		}
-		double points = Math.round(10 * UIScale.scale(NAME_SIZE) * FramePacking.Shape.TALL.scaleOf(drawn.getSize())) / 10.0;
+		double points = Math.round(10 * NodeStyle.labelFont().getSize2D() * FramePacking.Shape.TALL.scaleOf(drawn.getSize())) / 10.0;
 		return counted + ". " + words.get("mapPrintPoints", words.decimal(points))
 				+ (points < EASY_TO_READ ? " " + words.get("mapPrintSmall") : "");
 	}
