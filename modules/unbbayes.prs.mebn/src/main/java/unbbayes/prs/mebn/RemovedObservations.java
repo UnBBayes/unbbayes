@@ -39,7 +39,8 @@ public final class RemovedObservations {
 
 	private final MultiEntityBayesianNetwork model;
 	/** By node, then by the names of the entities and the value. Nodes by identity, because a node is equal to one of its name. */
-	private final Map<ResidentNode, Map<List<String>, Removed>> removed = new IdentityHashMap<ResidentNode, Map<List<String>, Removed>>();
+	/** Not followed by <i>Undo</i>'s copies of the model, which would forget what was removed since (#4820). */
+	private final transient Map<ResidentNode, Map<List<String>, Removed>> removed = new IdentityHashMap<ResidentNode, Map<List<String>, Removed>>();
 
 	private RemovedObservations(MultiEntityBayesianNetwork model) {
 		this.model = model;
