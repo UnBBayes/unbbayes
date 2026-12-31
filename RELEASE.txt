@@ -62,6 +62,7 @@ Number	Request ID	Summary
 54	2223		**New:** *File > Save as* shows a *Format* list when the formats that can save a model say what each keeps: choose one, and the file gets its ending. A format can add one box of its own. *Save* then keeps the file's format, without asking.
 55	3135		A tab whose page finishes its work while another tab is in front now has a dot, and the status line says that it is ready.
 56	2223		**New:** A save that is refused offers *Save as…*, with the format that would keep what was refused already chosen.
+57	2995		UnBBayes now opens the new window. For the classic one, start it with the Java option `-Dunbbayes.window=classic`: `JAVA_OPTS="-Dunbbayes.window=classic" ./unbbayes.sh`, or on Windows `set JAVA_OPTS=-Dunbbayes.window=classic` and then `unbbayes.bat`. A program that uses UnBBayes as a library and sets nothing now draws nodes and tables in the new style; the same option brings the earlier one back.
 
 BUG LIST
 Number	Request ID	Summary
@@ -133,6 +134,7 @@ Number	Request ID	Summary
 66	5079		Saving as .xml or .fg now says in both windows that the notes are not kept, and closing asks also when nothing was changed. Notes are kept in a .net file. Known limit: a network with a continuous node can only be saved as .xml, so its notes can't be kept in a file yet.
 67	5054		New window: the row above the canvas, shown for networks with nodes the panel doesn't edit, no longer keeps a deselected node's name, and what you type there and don't confirm goes to that node.
 68	5029		Explanation phrases has clearer words in both languages (Kind of evidence, Complementary, Excluding, None (not shown)), its frame follows the theme, and Esc cancels.
+69	5116		The plug-in manager puts a plug-in made for UnBBayes 4 under *Need your attention* also when its plugin.xml asks for UnBBayes "4 or newer", as one added by hand may. Before, it showed it as one in use, though UnBBayes had not loaded it.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
