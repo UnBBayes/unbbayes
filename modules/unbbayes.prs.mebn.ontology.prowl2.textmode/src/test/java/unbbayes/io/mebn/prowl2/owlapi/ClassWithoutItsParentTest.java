@@ -62,6 +62,26 @@ public class ClassWithoutItsParentTest {
 		assertTrue(io.getLoadWarnings().get(0).getMessage().contains(": Nord = Norte = North."));
 	}
 
+	/** A link through a name that is no entity counts; names that differ only in case are one entity (#4267). */
+	@Test(timeout = TIME_LIMIT)
+	public void namesThroughAnotherAndInAnotherCase() throws Exception {
+		open(individual("#North") + individual("#Nord") + individual("#East") + individual("#EAST")
+				+ same("#North", "#Hidden") + same("#Hidden", "#Nord") + same("#East", "#EAST"));
+		assertEquals(Collections.singletonList(ReadingWarnings.SEVERAL_NAMES), codes());
+		assertTrue(io.getLoadWarnings().get(0).getMessage().contains(": Nord = North."));
+	}
+
+	/** A long group is cut, as other lists are. */
+	@Test(timeout = TIME_LIMIT)
+	public void manyNamesOfOneIndividual() throws Exception {
+		StringBuilder axioms = new StringBuilder(individual("#R10"));
+		for (int i = 11; i < 30; i++) {
+			axioms.append(individual("#R" + i)).append(same("#R10", "#R" + i));
+		}
+		open(axioms.toString());
+		assertTrue(io.getLoadWarnings().get(0).getMessage().contains("R19 = R20 and 9 more"));
+	}
+
 	private static String individual(String name) {
 		return "<Declaration><NamedIndividual IRI=\"" + name + "\"/></Declaration>\n<ClassAssertion><Class IRI=\"#Region\"/>"
 				+ "<NamedIndividual IRI=\"" + name + "\"/></ClassAssertion>\n";

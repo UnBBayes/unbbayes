@@ -98,8 +98,13 @@ public final class ReadingWarnings {
 
 	/** @return the names in one line; of a long list, the first ones and how many more there are */
 	public static String list(Collection<String> names) {
+		return list(", ", names);
+	}
+
+	/** @return as {@link #list(Collection)}, with this between the names */
+	static String list(String between, Collection<String> names) {
 		int shown = names.size() > LONGEST_LIST ? LONGEST_LIST - 1 : names.size();
-		String first = String.join(", ", new ArrayList<String>(names).subList(0, shown));
+		String first = String.join(between, new ArrayList<String>(names).subList(0, shown));
 		return shown == names.size() ? first : text(NAMES_MORE, first, names.size() - shown);
 	}
 

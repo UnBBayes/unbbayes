@@ -1403,23 +1403,30 @@ public class OWLAPICompatiblePROWL2IO
 	private void warnAboutSeveralNames(OWLOntology ontology, MultiEntityBayesianNetwork mebn) {
 		List<Set<String>> individuals = new ArrayList<Set<String>>();
 		ontology.axioms(AxiomType.SAME_INDIVIDUAL, Imports.INCLUDED).forEach(same -> {
-			Set<String> names = new java.util.TreeSet<String>();
-			same.individuals().filter(OWLIndividual::isNamed)
+			Set<String> names = same.individuals().filter(OWLIndividual::isNamed)
 					.map(individual -> this.extractName(individual.asOWLNamedIndividual()))
-					.filter(name -> mebn.getObjectEntityContainer().getEntityInstanceByName(name) != null)
-					.forEach(names::add);
+					.collect(Collectors.toCollection(java.util.TreeSet::new));
 			for (Iterator<Set<String>> known = individuals.iterator(); known.hasNext();) {
 				Set<String> one = known.next();
-				if (!Collections.disjoint(one, names)) { // A is B, and B is C
+				if (!Collections.disjoint(one, names)) { // A is B, and B is C, even if B is no entity
 					names.addAll(one);
 					known.remove();
 				}
 			}
 			individuals.add(names);
 		});
-		List<String> shown = individuals.stream().filter(names -> names.size() > 1)
-				.map(names -> String.join(" = ", names)).sorted().collect(Collectors.toList());
+		List<String> shown = new ArrayList<String>();
+		for (Set<String> names : individuals) {
+			// names that differ only in upper and lower case give one entity
+			Set<String> entities = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+			names.stream().filter(name -> mebn.getObjectEntityContainer().getEntityInstanceByName(name) != null)
+					.forEach(entities::add);
+			if (entities.size() > 1) {
+				shown.add(ReadingWarnings.list(" = ", entities));
+			}
+		}
 		if (!shown.isEmpty()) {
+			Collections.sort(shown);
 			this.readingWarnings.add(ReadingWarnings.SEVERAL_NAMES, ReadingWarnings.list(shown));
 		}
 	}
