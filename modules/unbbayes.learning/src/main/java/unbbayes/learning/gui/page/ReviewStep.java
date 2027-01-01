@@ -77,6 +77,7 @@ public class ReviewStep implements LearningStep {
 	/** The shown result with the person's changes; null without one */
 	private ReviewModel model;
 	private final ReviewChoices choices;
+	private final LearnStep.Warning conflict = new LearnStep.Warning();
 	private Runnable changed = () -> {
 	};
 	/** How many other arcs the last choice left with one direction */
@@ -119,10 +120,12 @@ public class ReviewStep implements LearningStep {
 		panel.setName("reviewPanel");
 		panel.add(heading);
 		panel.add(arcSaid);
-		choices = new ReviewChoices(words, this::direct);
+		choices = new ReviewChoices(words, this::direct, this::useDirectionsThatFit, this::describe);
 		for (Component each : choices.parts()) {
 			panel.add(each);
 		}
+		conflict.setName("reviewConflict");
+		conflict.setVisible(false);
 		learn.onReviewed(() -> model != null && model.canUndo() && learn.result() == shown ? model.createNetwork()
 				: null);
 		bind(Shortcuts.menuKey(KeyEvent.VK_Z), "reviewUndo", () -> step(false));
@@ -144,7 +147,11 @@ public class ReviewStep implements LearningStep {
 			}
 		});
 		JScrollPane scroll = new JScrollPane(picture);
-		root.add(top, BorderLayout.NORTH);
+		JPanel head = new JPanel(new BorderLayout(0, UIScale.scale(8)));
+		head.setOpaque(false);
+		head.add(top, BorderLayout.NORTH);
+		head.add(conflict, BorderLayout.SOUTH);
+		root.add(head, BorderLayout.NORTH);
 		root.add(zoomed(scroll), BorderLayout.CENTER);
 		JPanel below = new JPanel(new BorderLayout(0, UIScale.scale(4)));
 		below.setOpaque(false);
@@ -167,7 +174,7 @@ public class ReviewStep implements LearningStep {
 			public void doLayout() {
 				boolean narrow = isNarrow();
 				sayBelow(); // what stands below depends on the width
-				boolean panelOpen = !narrow || picture.selected >= 0 || isEmpty(shown);
+				boolean panelOpen = !narrow || picture.selected >= 0 || isEmpty(shown) || choices.isConflict();
 				panel.setVisible(panelOpen);
 				close.setVisible(narrow && picture.selected >= 0);
 				int width = Math.min(getWidth(), UIScale.scale(260));
@@ -244,6 +251,12 @@ public class ReviewStep implements LearningStep {
 			}
 		}
 		redraw(new String[] { from, to });
+	}
+
+	private void useDirectionsThatFit() {
+		model.useDirectionsThatFit();
+		followed = 0;
+		redraw(selectedPair());
 	}
 
 	private void step(boolean again) {
@@ -584,7 +597,9 @@ public class ReviewStep implements LearningStep {
 			dashed |= each.isOpen();
 		}
 		LearnedArc selected = result != null && picture.selected >= 0 ? drawn.get(picture.selected) : null;
-		choices.describe(selected);
+		boolean clash = choices.describe(selected, conflict);
+		arcTitle.setVisible(!heading.isEmpty() && !clash);
+		arcSaid.setVisible(!clash);
 		dashedLegend.setVisible(dashed);
 		picture.getAccessibleContext().setAccessibleDescription(heading.isEmpty() ? text : heading + ". " + text);
 		panel.getParent().revalidate(); // in a narrow window the panel comes and goes with the selection

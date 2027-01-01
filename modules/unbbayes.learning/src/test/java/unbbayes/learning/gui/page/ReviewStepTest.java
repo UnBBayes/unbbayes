@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import static org.junit.Assert.assertFalse;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
@@ -21,6 +22,7 @@ import java.util.ResourceBundle;
 import javax.imageio.ImageIO;
 import javax.swing.JRadioButton;
 import javax.swing.JComponent;
+import javax.swing.JButton;
 import javax.swing.JTextArea;
 
 import org.junit.Test;
@@ -99,9 +101,9 @@ public class ReviewStepTest {
 		paint(review.component(), "review-first");
 	}
 
-	/** Choosing one of the chest clinic's two open arcs leaves the other with one direction, which can be changed. */
+	/** The chest clinic's two open arcs meet at Fumante, so pointing both at it stops fitting. */
 	@Test
-	public void aChosenDirectionIsCountedAndCanBeUndone() throws Exception {
+	public void aChosenDirectionIsMarkedAndChoicesThatDoNotFitAreSaid() throws Exception {
 		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
 		LearnStep learn = new LearnStep(WORDS, () -> LearningRequest.of(data).resamples(20));
 		ReviewStep review = new ReviewStep(WORDS, learn);
@@ -128,13 +130,24 @@ public class ReviewStepTest {
 		ReviewPicture picture = (ReviewPicture) find(review.component(), "reviewPicture");
 		point(review, picture, open.get(0), "Fumante");
 		assertEquals("1 other arc had only one direction left.", review.status());
+		assertFalse(find(review.component(), "reviewConflict").isVisible());
 
 		point(review, picture, open.get(1), "Fumante");
-		assertEquals("You changed 2 directions.", review.status());
+		assertTrue(find(review.component(), "reviewConflict").isVisible());
+		JButton use = (JButton) find(review.component(), "reviewUseFitting");
+		assertEquals("Point both away from Fumante", use.getAccessibleContext().getAccessibleName());
+		layout(review.component());
+		paint(review.component(), "review-conflict");
 
+		javax.swing.SwingUtilities.invokeAndWait(use::doClick);
+		assertFalse(find(review.component(), "reviewConflict").isVisible());
+
+		// undone: the choices are back, and so is what is said about them
 		javax.swing.SwingUtilities.invokeAndWait(() -> ((JComponent) review.component()).getActionMap()
 				.get("reviewUndo").actionPerformed(null));
-		assertEquals("You changed 1 direction.", review.status());
+		assertTrue(find(review.component(), "reviewConflict").isVisible());
+		javax.swing.SwingUtilities.invokeAndWait(((JButton) find(review.component(), "reviewKeep"))::doClick);
+		assertFalse(find(review.component(), "reviewConflict").isVisible());
 	}
 
 	/** Selects the arc and chooses, in the panel, the direction that ends at {@code child}. */
