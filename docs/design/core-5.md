@@ -130,6 +130,11 @@ is one step, so one undo brings all of it back.
 - A file dropped anywhere on the window opens in a new tab.
 - Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
 
+> **31 December 2026, in review:** the six examples become nine, in groups by what they teach, and *Open example…* and
+> *Open from gallery…* become one window. The new page, its pictures and its words are in [Examples](examples.md#the-start-page)
+> ([#5134](https://github.com/UnBBayes/unbbayes/issues/5134), [#5137](https://github.com/UnBBayes/unbbayes/issues/5137)). Until
+> Rommel has said yes to it, the program stays as described here.
+
 **The six examples,** in this order. They are the first six of UnBBayes' own list of examples (`release-examples/examples.json`), so *Open example* has the same order. The others follow as they are today.
 
 | Example | Why it is here |
