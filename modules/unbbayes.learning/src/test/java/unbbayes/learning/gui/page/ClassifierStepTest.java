@@ -39,6 +39,15 @@ public class ClassifierStepTest {
 
 	@Test
 	public void asTheDataSayLearnsWithAMethodAndKeepsAnArcToEachClue() throws Exception {
+		learnsAndOpens(false);
+	}
+
+	@Test
+	public void anOrderSetForAnotherVariableToPredictDoesNotStopK2() throws Exception {
+		learnsAndOpens(true);
+	}
+
+	private void learnsAndOpens(boolean orderSetBefore) throws Exception {
 		List<String> lines = new ArrayList<String>();
 		lines.add("A,D,B,C");
 		for (int i = 0; i < 64; i++) {
@@ -59,9 +68,19 @@ public class ClassifierStepTest {
 			((AbstractButton) ClassifierVariablesTest.find(variables.component(), "data")).doClick();
 			step.shown();
 		});
-		assertFalse(ClassifierVariablesTest.find(step.component(), "addKnown").isEnabled());
+		assertFalse(ClassifierVariablesTest.find(step.component(), "addKnown").getParent().isVisible());
+		if (orderSetBefore) {
+			SwingUtilities.invokeAndWait(() -> {
+				((AbstractButton) ClassifierVariablesTest.find(step.component(), "method.K2")).doClick();
+				((AbstractButton) ClassifierVariablesTest.find(step.component(), "orderRight")).doClick();
+				((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("B");
+				step.shown();
+				((AbstractButton) ClassifierVariablesTest.find(step.component(), "orderRight")).doClick();
+			});
+		}
 		assertTrue((Boolean) step.mainAction().isEnabled());
 		SwingUtilities.invokeAndWait(() -> step.mainAction().actionPerformed(null));
+		String predicted = orderSetBefore ? "B" : "D";
 		assertNotNull(ready.poll(60, TimeUnit.SECONDS));
 		SwingUtilities.invokeAndWait(() -> { });
 		assertEquals(WORDS.getString("openNetwork"), step.mainAction().getValue(Action.NAME));
@@ -69,8 +88,8 @@ public class ClassifierStepTest {
 		ProbabilisticNetwork network = opened.poll(30, TimeUnit.SECONDS);
 		int fromPredicted = 0;
 		for (Edge edge : network.getEdges()) {
-			assertFalse(edge.getDestinationNode().getName().equals("D"));
-			if (edge.getOriginNode().getName().equals("D")) {
+			assertFalse(edge.getDestinationNode().getName().equals(predicted));
+			if (edge.getOriginNode().getName().equals(predicted)) {
 				fromPredicted++;
 			}
 		}

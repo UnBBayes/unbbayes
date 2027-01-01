@@ -2,6 +2,7 @@ package unbbayes.learning.gui.page;
 
 import unbbayes.learning.StructureConstraints;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.MathContext;
@@ -325,7 +326,8 @@ public class LearnChoices {
 	}
 
 	/** @return the order for K2: the person's, or else the order of the variables */
-	List<String> order(List<String> variables) {
+	List<String> order(List<String> all) {
+		List<String> variables = toOrder(all);
 		List<String> result = new ArrayList<String>();
 		if (order != null) {
 			result.addAll(order);
@@ -341,7 +343,7 @@ public class LearnChoices {
 
 	/** @return whether the person's order says where each of these variables goes: one set for other data doesn't */
 	boolean isOrderSet(List<String> variables) {
-		return order != null && order.containsAll(variables);
+		return order != null && order.containsAll(toOrder(variables));
 	}
 
 	/** <i>This order is right</i>, or a variable was moved. */
@@ -356,6 +358,16 @@ public class LearnChoices {
 	boolean pointSeparatesThousands;
 	/** For a classifier: what the arcs from the predicted variable require, in place of what the person knows. */
 	Function<List<String>, StructureConstraints> fixed;
+	/** For a classifier: what is predicted, which K2 takes first. The person orders only the others. */
+	Supplier<String> first;
+
+	private List<String> toOrder(List<String> variables) {
+		List<String> result = new ArrayList<String>(variables);
+		if (first != null) {
+			result.remove(first.get());
+		}
+		return result;
+	}
 
 	/** Puts the choices into the request. A field that can't be used is left out; see {@link #firstWrong()}. */
 	LearningRequest.Builder applyTo(LearningRequest.Builder builder) {
@@ -385,7 +397,11 @@ public class LearnChoices {
 			builder.resamples(0);
 		}
 		if (method == LearningMethod.K2 && isOrderSet(before.getVariables())) {
-			builder.order(order(before.getVariables()));
+			List<String> names = order(before.getVariables());
+			if (first != null) {
+				names.add(0, first.get());
+			}
+			builder.order(names);
 		}
 		return builder;
 	}

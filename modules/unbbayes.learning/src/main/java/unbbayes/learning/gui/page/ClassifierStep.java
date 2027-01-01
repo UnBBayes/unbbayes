@@ -32,7 +32,7 @@ public class ClassifierStep implements LearningStep {
 		this.variables = variables;
 		train = new TrainStep(words, variables, ready, open);
 		learn = new LearnStep(words, this::request);
-		learn.forClassifier(names -> {
+		learn.forClassifier(variables::predicted, names -> {
 			List<String> clues = new ArrayList<String>(names);
 			clues.remove(variables.predicted());
 			return ClassifierShape.asTheDataSay(variables.predicted(), clues);
