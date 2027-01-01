@@ -119,10 +119,15 @@ public final class ClueScores {
 	 * @throws IllegalArgumentException if there is no such column
 	 */
 	public static boolean areScores(LearningData data, String predicted) {
+		return areScores(data, predicted, data.getNames());
+	}
+
+	/** As {@link #areScores(LearningData, String)}, judging only these columns as clues. */
+	public static boolean areScores(LearningData data, String predicted, List<String> clues) {
 		data.getStates(predicted); // refuses a name that isn't there
 		boolean any = false;
 		boolean between = false; // columns of only 0 and 1 are states, not scores
-		for (String name : data.getNames()) {
+		for (String name : clues) {
 			if (name.equals(predicted)) {
 				continue;
 			}

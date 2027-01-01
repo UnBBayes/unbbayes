@@ -346,6 +346,7 @@ public class VariablesStep implements LearningStep {
 	}
 
 	private void drawShape() {
+		readKind(); // a tick may change whether the clues are scores
 		readBadCells();
 		String predicted = predicted();
 		// with nothing to predict there is no shape, and nothing to choose in
@@ -465,10 +466,18 @@ public class VariablesStep implements LearningStep {
 	/** Whether the clues are scores, which is asked of the file and not of the person. */
 	private void readKind() {
 		String predicted = predicted();
-		scores = classifier && predicted != null && ClueScores.areScores(shown, predicted);
+		// only the clues that are, or as scores would be, ticked are judged; not an id or an empty column
+		List<String> clues = new ArrayList<String>();
+		for (Column column : columns) {
+			if (predicted != null && !column.name.equals(predicted) && column.canBeTicked
+					&& choices.getOrDefault(column.name, tickedAsScore(column))) {
+				clues.add(column.name);
+			}
+		}
+		scores = classifier && predicted != null && ClueScores.areScores(shown, predicted, clues);
 		scoresSaid.setVisible(scores);
 		kinds.setVisible(!scores && predicted != null && !onlyScores);
-		notScores.setVisible(!scores && predicted != null && onlyScores);
+		notScores.setVisible(onlyScores && !scores && predicted != null && getVariables().size() > 1);
 	}
 
 	/**
@@ -731,7 +740,11 @@ public class VariablesStep implements LearningStep {
 
 	/** Scores are all different numbers, which in a network would leave a column out. */
 	private boolean tickedAtFirst(Column column) {
-		return scores ? column.canBeTicked : column.tickedAtFirst;
+		return scores ? column.canBeTicked && tickedAsScore(column) : column.tickedAtFirst;
+	}
+
+	private static boolean tickedAsScore(Column column) {
+		return column.looksLikeScores || column.tickedAtFirst;
 	}
 
 	/** @return the names of the columns whose box is ticked */
@@ -793,7 +806,7 @@ public class VariablesStep implements LearningStep {
 		if (classifier && !columns.isEmpty() && predicted() == null) {
 			return words.getString("nonePredictable");
 		}
-		if (onlyScores && predicted() != null && !scores) {
+		if (onlyScores && predicted() != null && !scores && getVariables().size() > 1) {
 			return words.getString("notScoresText");
 		}
 		if (getVariables().size() > (classifier && predicted() != null ? 1 : 0)) {

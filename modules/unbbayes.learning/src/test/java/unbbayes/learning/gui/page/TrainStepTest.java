@@ -91,6 +91,35 @@ public class TrainStepTest {
 		assertFalse(ClassifierVariablesTest.find(variables.component(), "shapeSaid").isVisible());
 	}
 
+	@Test
+	public void onlyTheTickedCluesHaveToBeScores() throws Exception {
+		// an id beside the scores, and an empty column, as a comma at the end of each line makes
+		VariablesStep variables = variables("id,D,A,B,E", "r1,x,0.9,0.1,", "r2,y,0.2,0.8,", "r3,x,0.7,0.3,",
+				"r4,y,0.4,0.6,");
+		variables.onlyScores();
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
+		JTable table = (JTable) ClassifierVariablesTest.find(variables.component(), "variableRows");
+		table.getModel().setValueAt(true, 0, 0);
+		assertEquals(WORDS.getString("notScoresText"), variables.problem());
+		table.getModel().setValueAt(false, 0, 0);
+		assertNull(variables.problem());
+		assertEquals(3, variables.clueScores().train().getNetwork().getNodeCount());
+	}
+
+	@Test
+	public void anIdIsNotTickedBesideScoresThatAreAllDifferent() throws Exception {
+		String[] lines = new String[31];
+		lines[0] = "id,D,A,B";
+		for (int i = 1; i < lines.length; i++) {
+			lines[i] = "r" + i + (i % 2 == 0 ? ",x" : ",y") + ",0." + (100 + i) + ",0." + (200 + i);
+		}
+		VariablesStep variables = variables(lines);
+		variables.onlyScores();
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
+		assertNull(variables.problem());
+		assertEquals(java.util.Arrays.asList("D", "A", "B"), variables.getVariables());
+	}
+
 	private static String name(TrainStep step) {
 		return (String) step.mainAction().getValue(Action.NAME);
 	}
