@@ -802,7 +802,7 @@ public class VariablesStep implements LearningStep {
 	}
 
 	/** @return the names of the columns whose box is ticked */
-	List<String> getVariables() {
+	public List<String> getVariables() {
 		follow();
 		List<String> ticked = new ArrayList<String>();
 		for (Column column : columns) {

@@ -20,7 +20,7 @@ import unbbayes.learning.api.LearningSetting;
  * What the person chose in step 3, <i>Learn</i>, with no window: the method, the score, the text of each setting as it
  * was typed, and the order for K2. {@link #applyTo(LearningRequest.Builder)} puts them into a request.
  */
-class LearnChoices {
+public class LearnChoices {
 
 	/** What a text field takes. */
 	enum Takes {
@@ -430,6 +430,20 @@ class LearnChoices {
 			default:
 				throw new IllegalArgumentException(setting + " is not typed");
 		}
+	}
+
+	/** @return whether the window has a control for all of what this asks: the API can ask for more */
+	public static boolean canShow(LearningRequest request) {
+		if (request.getMethod().getSettings().contains(LearningSetting.SCORE) && request.isSet(LearningSetting.SCORE)
+				&& !scores(request.getMethod()).contains(request.getScore())) {
+			return false;
+		}
+		for (String name : request.getVariables()) {
+			if (request.getMostParents(name) != request.getMostParents()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Takes the choices of a request, as of a settings file that was opened. */

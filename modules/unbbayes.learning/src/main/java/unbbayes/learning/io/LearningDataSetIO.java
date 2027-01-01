@@ -3,6 +3,7 @@
  */
 package unbbayes.learning.io;
 
+import unbbayes.gui.WindowStyle;
 import unbbayes.learning.api.LearningSettings;
 import unbbayes.learning.PublicApi;
 import java.io.File;
@@ -57,7 +58,9 @@ public class LearningDataSetIO implements BaseIO {
 	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
 		// CSV with a header row too (#1084): the readers convert it (CsvDataSet)
 		// and the settings of a learned network, which lead back to it (#1304)
-		String[] ret = {SUPPORTED_EXTENSION, CsvDataSet.EXTENSION, LearningSettings.EXTENSION.substring(1)};
+		String[] ret = WindowStyle.current() == WindowStyle.NEW
+				? new String[] {SUPPORTED_EXTENSION, CsvDataSet.EXTENSION, LearningSettings.EXTENSION.substring(1)}
+				: new String[] {SUPPORTED_EXTENSION, CsvDataSet.EXTENSION};
 		return ret;
 	}
 
@@ -109,7 +112,9 @@ public class LearningDataSetIO implements BaseIO {
 		
 		//compare file extension with the supported one
 		return SUPPORTED_EXTENSION.equalsIgnoreCase(fileExtension)
-				|| LearningSettings.EXTENSION.substring(1).equalsIgnoreCase(fileExtension);
+				// the classic window would read a settings file as data
+				|| (WindowStyle.current() == WindowStyle.NEW
+						&& LearningSettings.EXTENSION.substring(1).equalsIgnoreCase(fileExtension));
 	}
 
 }

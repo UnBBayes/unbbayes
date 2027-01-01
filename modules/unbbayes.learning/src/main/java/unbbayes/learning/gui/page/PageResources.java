@@ -235,6 +235,8 @@ public class PageResources extends ListResourceBundle {
 				{ "openNetwork", "Open the network" },
 				{ "learnedFrom", "Learned from" },
 				{ "saveSettings", "Save the settings\u2026" },
+				{ "leftOut", "The column {0} has no values, so the network is learned without it." },
+				{ "notAllShown", "The window can''t show every choice of {0}, so the network can be another one." },
 				{ "notSettings", "This file isn't a settings file of Learning." },
 				{ "noColumnForSettings", "These data have no column {0}, which the settings need. Choose other data." },
 				{ "chooseTheData", "Choose the data\u2026" },

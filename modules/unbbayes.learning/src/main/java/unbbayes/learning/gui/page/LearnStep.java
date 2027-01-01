@@ -399,7 +399,7 @@ public class LearnStep implements LearningStep {
 	/** The line goes when the person changes one of the choices. */
 	private void followSettings() {
 		LearningRequest now = fromFile == null ? null : request();
-		settingsSaid.setVisible(now != null && LearningSettings.hasSameChoices(fromFile, now));
+		settingsSaid.setVisible(now != null && !settingsSaid.getText().isEmpty() && LearningSettings.hasSameChoices(fromFile, now));
 		settingsNotes.setVisible(fromFile != null && !settingsNotes.getText().isEmpty());
 	}
 

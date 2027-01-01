@@ -294,6 +294,29 @@ public class LearningTabTest {
 		});
 	}
 
+	/** A column that has lost its values is named, and the file isn't said to be where the choices come from (#3137). */
+	@Test
+	public void aColumnWithNoValuesIsSaidToBeLeftOut() throws Exception {
+		File data = File.createTempFile("emptied", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b c", "x x x", "y y y", "x y x"));
+		File settings = new File(data.getPath().replace(".txt", LearningSettings.EXTENSION));
+		settings.deleteOnExit();
+		LearningSettings.write(settings, LearningRequest.of(LearningData.read(data)).build(), data.getName(), "0");
+		Files.write(data.toPath(), Arrays.asList("a b c", "x x ?", "y y ?", "x y ?"));
+
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				frame.addWindow(new LearningModule().openFile(settings));
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+			LearningPageModule module = (LearningPageModule) frame.getSelectedWindow();
+			assertTrue(!find(module.getPage(), "settingsSaid").isVisible());
+			assertTrue(find(module.getPage(), "settingsNotes").isVisible());
+		});
+	}
+
 	/** <i>File &rsaquo; Open…</i> and a dropped file come this way (#3137). */
 	@Test
 	public void anOpenedDataFileGoesToTheStepData() throws Exception {

@@ -29,6 +29,7 @@ import unbbayes.io.BaseIO;
 import unbbayes.learning.api.LearningRequest;
 import unbbayes.learning.api.LearningSettings;
 import unbbayes.learning.gui.page.DataStep;
+import unbbayes.learning.gui.page.LearnChoices;
 import unbbayes.learning.gui.page.LearnStep;
 import unbbayes.learning.gui.page.ReviewStep;
 import unbbayes.learning.gui.page.LearnedFrom;
@@ -207,9 +208,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	static String missingColumn(LearningSettings settings, File data) throws java.io.IOException {
 		List<String> names = settings.reader(data).countColumn(null).read().getNames();
-		List<String> needed = new ArrayList<String>(settings.getVariables());
-		settings.getCountColumn().ifPresent(needed::add);
-		for (String name : needed) {
+		for (String name : settings.getColumns()) {
 			if (!names.contains(name)) {
 				return name;
 			}
@@ -238,8 +237,21 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 			notes.add(MessageFormat.format(words.getString("otherVersion"), settings.getVersion(),
 					LearningSettings.currentVersion()));
 		}
-		learnStep.openSettings(settings.on(read),
-				MessageFormat.format(words.getString("choicesFrom"), file.getName()), notes);
+		LearningRequest asked = settings.on(read);
+		// what the steps can't take is said, and then the line that says where the choices come from is not
+		boolean whole = true;
+		List<String> lost = new ArrayList<String>(asked.getVariables());
+		lost.removeAll(variablesStep.getVariables());
+		for (String column : lost) {
+			notes.add(MessageFormat.format(words.getString("leftOut"), column));
+			whole = false;
+		}
+		if (!LearnChoices.canShow(asked)) {
+			notes.add(MessageFormat.format(words.getString("notAllShown"), file.getName()));
+			whole = false;
+		}
+		learnStep.openSettings(asked,
+				whole ? MessageFormat.format(words.getString("choicesFrom"), file.getName()) : "", notes);
 		page.open(1);
 		page.open(2);
 	}

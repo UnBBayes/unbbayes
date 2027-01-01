@@ -16,6 +16,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
+import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 import java.util.Optional;
@@ -111,6 +115,12 @@ public final class LearningSettings {
 		}
 	}
 
+	/** Every line that a settings file can have. */
+	private static final Pattern KEYS = Pattern.compile("format|end|learning|data|rows|fingerprint|method"
+			+ "|set\\.(" + Arrays.stream(LearningSetting.values()).map(Enum::name).collect(Collectors.joining("|")) + ")"
+			+ "|read\\.(separator|names|countColumn)|(variable|order|read\\.missing)\\.(\\d+|count)"
+			+ "|parentsOf\\.\\d+\\.(name|most)|(require|forbid|before)\\.\\d+\\.(from|to)|(tier|review)\\.\\d+\\.(\\d+|count)");
+
 	/**
 	 * @throws IOException if the file can't be read, isn't a settings file of Learning or isn't whole
 	 */
@@ -124,6 +134,12 @@ public final class LearningSettings {
 		if (!FORMAT.equals(values.getProperty("format")) || !"yes".equals(values.getProperty(END))) {
 			throw new IOException("Not a settings file of Learning");
 		}
+		for (String key : values.stringPropertyNames()) {
+			if (!KEYS.matcher(key).matches()) {
+				// a misspelt line would leave its setting at the default, and nothing would say so
+				throw new IOException("A settings file of Learning with an unknown line: " + key);
+			}
+		}
 		if (values.getProperty("learning", "").isEmpty() || values.getProperty("data", "").isEmpty() || !isComplete(values)) {
 			throw new IOException("A settings file of Learning with lines missing");
 		}
@@ -133,12 +149,17 @@ public final class LearningSettings {
 	/** @return whether no list has a line missing: they are numbered from 0, and newer files say how long each is */
 	private static boolean isComplete(Properties values) {
 		Pattern entry = Pattern.compile("(.*?)\\.(\\d{1,9})(\\..*)?");
-		for (String key : values.stringPropertyNames()) {
+		Set<String> keys = values.stringPropertyNames();
+		Set<String> starts = new HashSet<String>(keys); // every key, and what stands before each of its dots
+		for (String key : keys) {
+			for (int dot = key.indexOf('.'); dot >= 0; dot = key.indexOf('.', dot + 1)) {
+				starts.add(key.substring(0, dot));
+			}
+		}
+		for (String key : keys) {
 			Matcher found = entry.matcher(key);
 			if (found.matches() && !"0".equals(found.group(2))) {
-				String before = found.group(1) + "." + (Integer.parseInt(found.group(2)) - 1);
-				if (values.stringPropertyNames().stream().noneMatch(other -> other.equals(before)
-						|| other.startsWith(before + "."))) {
+				if (!starts.contains(found.group(1) + "." + (Integer.parseInt(found.group(2)) - 1))) {
 					return false;
 				}
 			}
@@ -161,6 +182,26 @@ public final class LearningSettings {
 			}
 		}
 		return true;
+	}
+
+	/** @return every column that the file names: the ones to learn from, the count's and what the person knew of */
+	public List<String> getColumns() {
+		Set<String> columns = new LinkedHashSet<String>(getVariables());
+		getCountColumn().ifPresent(columns::add);
+		columns.addAll(list("order"));
+		for (int i = 0; values.containsKey("parentsOf." + i + ".name"); i++) {
+			columns.add(values.getProperty("parentsOf." + i + ".name"));
+		}
+		for (String key : new String[] { "require", "forbid", "before" }) {
+			for (String[] arc : arcs(key)) {
+				columns.add(arc[0]);
+				columns.add(arc[1]);
+			}
+		}
+		for (int i = 0; values.containsKey("tier." + i + ".0"); i++) {
+			columns.addAll(list("tier." + i));
+		}
+		return new ArrayList<String>(columns);
 	}
 
 	/** @return the column that says how often each row occurs, if the data were read with one */
