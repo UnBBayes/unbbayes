@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.Collection;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Cursor;
@@ -27,6 +28,7 @@ import javax.swing.JPopupMenu;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.util.Debug;
 import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.controller.FileHistoryController;
@@ -466,7 +468,13 @@ class KnowledgeBaseMenu {
 	 *         (#5022); null if there is none
 	 */
 	String notInSavedModel() {
-		int left = AsOpened.of(commands.getModel()).observationsNotIn(inModelFile);
+		AsOpened now = AsOpened.of(commands.getModel());
+		if (now.observationsNotIn(inModelFile) > 0) {
+			Collection<RandomVariableFinding> written = writtenWithModel(); // a changed one, say
+			inModelFile = inModelFile.plus(written);
+			kept = kept.plus(written);
+		}
+		int left = now.observationsNotIn(inModelFile);
 		return left == 0 ? null : words.count("savedWithout", left);
 	}
 
@@ -547,6 +555,19 @@ class KnowledgeBaseMenu {
 	}
 
 	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
+	/** @return the observations that the plug-in finds in the model's own file; none if it can't say */
+	private Collection<RandomVariableFinding> writtenWithModel() {
+		KnowledgeBaseSection section = host.section();
+		if (section != null) {
+			try {
+				return section.inModelFile(commands.getModel(), observations());
+			} catch (RuntimeException | LinkageError e) {
+				Debug.println(getClass(), "The plug-in couldn't say what was saved", e);
+			}
+		}
+		return Collections.emptyList();
+	}
+
 	boolean loadsAndSaves() {
 		return host.paused() != null && before != null ? before.loadsAndSaves
 				: asksToLoadAndSave(host.section(), commands.getKnowledgeBaseInUse());

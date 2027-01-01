@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.extension.protege;
 
+import unbbayes.prs.mebn.RandomVariableFinding;
+import java.util.Collection;
 import java.io.File;
 import java.util.Collections;
 import java.util.List;
@@ -64,6 +66,12 @@ public class ProtegeFacts implements KnowledgeBaseSection {
 						AxiomType.NEGATIVE_DATA_PROPERTY_ASSERTION).flatMap(type -> ontology.getAxioms(type).stream()))
 				.map(axiom -> ((OWLPropertyAssertionAxiom<?, ?>) axiom).getProperty())
 				.anyMatch(property -> property.getSignature().stream().anyMatch(used -> properties.contains(used.getIRI())));
+	}
+
+	@Override
+	public Collection<RandomVariableFinding> inModelFile(MultiEntityBayesianNetwork model,
+			Collection<RandomVariableFinding> observations) {
+		return PROWL2KnowledgeBase.statedInModel(model, observations);
 	}
 
 	@Override
