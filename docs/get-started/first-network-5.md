@@ -84,7 +84,7 @@ Two nodes are enough: smoking and lung cancer.
 3. Choose **Chance** again, click lower down, type `Has lung cancer` in **Name** and press **Enter**.
 4. Choose **Arc**, then drag from *Smoker* to *Has lung cancer*.
 5. Choose **Select**, click *Has lung cancer* and press **Edit table**. Type these numbers; each column must
-   add up to 1.
+   add up to 1. Press **Enter** after the last one.
 
 | Has lung cancer | Smoker: yes | Smoker: no |
 |---|---:|---:|

@@ -38,10 +38,10 @@ public class NumericTutorialPageTest {
 	private static final int STEPS = 32;
 
 	private final ProbabilisticNetwork network = new ProbabilisticNetwork("machine");
-	private ProbabilisticNode faulty;
-	private ProbabilisticNode load;
-	private ProbabilisticNode temperature;
-	private ProbabilisticNode alarm;
+	ProbabilisticNode faulty;
+	ProbabilisticNode load;
+	ProbabilisticNode temperature;
+	ProbabilisticNode alarm;
 
 	private ProbabilisticNode add(String name, List<String> states, Node... parents) throws Exception {
 		ProbabilisticNode node = new ProbabilisticNode();
@@ -75,7 +75,7 @@ public class NumericTutorialPageTest {
 		throw new AssertionError(page + " has no distribution");
 	}
 
-	private void machine(TutorialPage page, String faultyName, String yes, String no, String loadName) throws Exception {
+	void machine(TutorialPage page, String faultyName, String yes, String no, String loadName) throws Exception {
 		List<String> states = Arrays.asList(yes, no);
 		ParentTypes nothing = ParentTypes.of(Collections.<String, NumericType>emptyMap(), Collections.<String, List<String>>emptyMap());
 		faulty = add(faultyName, states);
@@ -93,7 +93,7 @@ public class NumericTutorialPageTest {
 		NumericTables.compute(network);
 	}
 
-	private NumericEvidence ask(boolean isAlarmOn, Map<ProbabilisticNode, NumericFinding> observed) throws Exception {
+	NumericEvidence ask(boolean isAlarmOn, Map<ProbabilisticNode, NumericFinding> observed) throws Exception {
 		NumericEvidence question = NumericEvidence.of(network, observed);
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(question.getNetwork());
 		algorithm.run();
@@ -106,7 +106,7 @@ public class NumericTutorialPageTest {
 		return question;
 	}
 
-	private static String close(NumericEvidence question, Node node) {
+	static String close(NumericEvidence question, Node node) {
 		return question.precision(node).isExact() ? "" : "\u2248 ";
 	}
 
