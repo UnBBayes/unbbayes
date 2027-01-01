@@ -50,6 +50,7 @@ import org.semanticweb.owlapi.util.SimpleIRIMapper;
 import org.semanticweb.owlapi.vocab.OWL2Datatype;
 import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
+import unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBase;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.io.mebn.SaverPrOwlIO;
@@ -1023,6 +1024,7 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 		
 		this.saveGenerativeInputNodes(mebn,ontology); 
 		this.checkConditionsKept(mebn, ontology, file);
+		PROWL2KnowledgeBase.takeOutBeforeSave(mebn, ontology); // or what the user removed is back on opening (#4947)
 		
 		// save the ontology itself as owl xml file
 		final OWLOntology complete = ontology;
