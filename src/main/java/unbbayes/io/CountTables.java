@@ -1,6 +1,7 @@
 package unbbayes.io;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -53,6 +54,7 @@ final class CountTables {
 	/** Keeps these counts for the node. */
 	static void keep(SingleEntityNetwork net, ProbabilisticNode node, PotentialTable counts, boolean isNamedInFile) {
 		net.addProperty(key(node), counts);
+		remember(net, counts, checksum(counts));
 		if (isNamedInFile) {
 			List<Node> named = new ArrayList<Node>(namedInFile(net));
 			named.add(node);
@@ -60,9 +62,33 @@ final class CountTables {
 		}
 	}
 
-	/** @return whether these counts are the ones that the node's probabilities are the shares of: a file or a learner said so */
-	static boolean isNamed(Node node, SingleEntityNetwork net) {
-		return namedInFile(net).stream().anyMatch(each -> each == node);
+	/** The network's property with what each kept table of counts held when it was kept: a map by the table itself. */
+	private static final String AS_KEPT = "UnBBayes_Counts_As_Kept";
+
+	/** @return whether these counts were kept, and hold what they held then: nobody changed them since */
+	static boolean isAsKept(PotentialTable counts, SingleEntityNetwork net) {
+		Integer then = asKept(net).get(counts);
+		return then != null && then == checksum(counts);
+	}
+
+	private static int checksum(PotentialTable table) {
+		int sum = table.tableSize();
+		for (int i = 0; i < table.tableSize(); i++) {
+			sum = 31 * sum + Float.floatToIntBits(table.getValue(i));
+		}
+		return sum;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<PotentialTable, Integer> asKept(SingleEntityNetwork net) {
+		Object kept = net.getProperty(AS_KEPT);
+		return kept instanceof Map ? (Map<PotentialTable, Integer>) kept : new IdentityHashMap<PotentialTable, Integer>();
+	}
+
+	private static void remember(SingleEntityNetwork net, PotentialTable counts, int checksum) {
+		Map<PotentialTable, Integer> kept = new IdentityHashMap<PotentialTable, Integer>(asKept(net));
+		kept.put(counts, checksum);
+		net.addProperty(AS_KEPT, kept);
 	}
 
 	/** @return whether the counts have the size and the variables of the node's table: a state or a parent may have come since */
@@ -91,6 +117,10 @@ final class CountTables {
 				copied.setValue(i, counts.getValue(i));
 			}
 			copy.addProperty(key(there), copied);
+			Integer kept = asKept(original).get(counts);
+			if (kept != null) {
+				remember(copy, copied, kept); // changed counts stay changed
+			}
 			if (named.stream().anyMatch(each -> each == node)) {
 				List<Node> namedThere = new ArrayList<Node>(namedInFile(copy));
 				namedThere.add(there);
@@ -135,10 +165,25 @@ final class CountTables {
 		if (states == 0 || counts.tableSize() != table.tableSize() || !haveSameVariables(counts, table)) {
 			return null;
 		}
+		if (!hasTheShares(table, counts, states)) {
+			return null;
+		}
 		boolean isOfCounts = false;
 		for (Node named : namedInFile(net)) {
 			isOfCounts |= named == node;
 		}
+		for (int first = 0; first < table.tableSize(); first += states) {
+			double sum = 0;
+			for (int state = 0; state < states; state++) {
+				sum += counts.getValue(first + state);
+			}
+			isOfCounts |= Math.abs(sum - 1) > NOT_ROUNDING;
+		}
+		return isOfCounts ? counts : null;
+	}
+
+	/** @return whether every column of the table has the shares of its column of counts, as near as rounding allows */
+	private static boolean hasTheShares(PotentialTable table, PotentialTable counts, int states) {
 		for (int first = 0; first < table.tableSize(); first += states) {
 			double sum = 0;
 			double sumInTable = 0; // rounding made the whole column this much larger or smaller
@@ -147,19 +192,24 @@ final class CountTables {
 				sumInTable += table.getValue(first + state);
 			}
 			if (!(Math.abs(sumInTable - 1) <= states * ROUNDING)) {
-				return null;
+				return false;
 			}
 			for (int state = 0; state < states; state++) {
 				double probability = sum == 0 ? 1d / states : counts.getValue(first + state) / sum;
 				double inTable = table.getValue(first + state) / sumInTable;
 				// so a 0 is only the same as a 0: a rare event must not become an impossible one
 				if (!(Math.abs(probability - inTable) <= ROUNDING * Math.min(probability, inTable))) {
-					return null;
+					return false;
 				}
 			}
-			isOfCounts |= Math.abs(sum - 1) > NOT_ROUNDING;
 		}
-		return isOfCounts ? counts : null;
+		return true;
+	}
+
+	/** @return whether the node's table still has the probabilities of these counts */
+	static boolean isTableOf(PotentialTable counts, ProbabilisticNode node) {
+		int states = node.getStatesSize();
+		return states > 0 && hasTheShares(node.getProbabilityFunction(), counts, states);
 	}
 
 	static boolean isCalculated(Node node) {

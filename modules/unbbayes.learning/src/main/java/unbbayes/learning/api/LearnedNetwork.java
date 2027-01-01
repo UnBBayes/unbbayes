@@ -70,8 +70,7 @@ final class LearnedNetwork {
 	}
 
 	/**
-	 * Keeps beside each table the counts that its probabilities are the shares of, the added case included: its Dirichlet
-	 * parameters. So a plain .net saves them too, which it does only when the two agree.
+	 * Keeps beside each table the rows behind it, as today's learning does: what reads them adds the one case itself.
 	 */
 	private static void keepCounts(ProbabilisticNetwork network, ParameterFitter.Report report) {
 		for (Node node : network.getNodes()) {
@@ -79,7 +78,7 @@ final class LearnedNetwork {
 			double[] found = report.getCounts(node.getName());
 			PotentialTable counts = (PotentialTable) table.clone();
 			for (int cell = 0; cell < counts.tableSize(); cell++) {
-				counts.setValue(cell, (float) (found[cell] + 1));
+				counts.setValue(cell, (float) found[cell]);
 			}
 			CountCompatibleNetIO.keepCounts(network, (ProbabilisticNode) node, counts);
 		}

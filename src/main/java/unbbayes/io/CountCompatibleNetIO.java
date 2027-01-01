@@ -49,18 +49,19 @@ public class CountCompatibleNetIO extends NetIO {
 	
 	
 	/**
-	 * Keeps beside a node's table the counts that its probabilities are the shares of, as a file that names them does. So a
-	 * plain .net saves them, and after the table is changed no format writes them in its place.
+	 * Keeps the counts behind a node's table, as opening a file with counts does, and remembers what they held: a table
+	 * changed since is not replaced by counts that nobody changed.
 	 * @param counts with the variables of the node's table, in the same order; one node at a time
 	 */
 	public static void keepCounts(SingleEntityNetwork net, ProbabilisticNode node, PotentialTable counts) {
-		CountTables.keep(net, node, counts, true);
+		CountTables.keep(net, node, counts, false);
 	}
 
 	/**
 	 * This class writes the counts of every node that has some, also if its table has other probabilities, as today's learning
-	 * leaves it. Counts that the table had the shares of are written only while it has them, and no counts of another shape
-	 * are: the file couldn't be opened.
+	 * leaves it. Counts that were kept and that nobody changed since are written only while the table is their share: else the
+	 * table is written. Changed counts are written, also if the table was changed too. No counts of another shape than the
+	 * table are written: the file couldn't be opened.
 	 */
 	@Override
 	protected PotentialTable getCountsToSave(Node node, SingleEntityNetwork net) {
@@ -68,7 +69,7 @@ public class CountCompatibleNetIO extends NetIO {
 		if (counts == null || !CountTables.fits(counts, node)) {
 			return null;
 		}
-		return CountTables.isNamed(node, net) ? CountTables.ofUnchangedTable(node, net) : counts;
+		return CountTables.isAsKept(counts, net) && !CountTables.isTableOf(counts, (ProbabilisticNode) node) ? null : counts;
 	}
 
 	/** Does nothing yet: the tables are counts until {@link #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)} ends. */
