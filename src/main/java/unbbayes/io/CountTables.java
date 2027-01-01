@@ -20,6 +20,13 @@ final class CountTables {
 	/** The attribute of the {@code net} block with the names of the nodes whose tables are counts, separated by commas. */
 	static final String ATTRIBUTE = "UnBBayes_Count_Tables";
 
+	/**
+	 * The counts of the learned tables, which the file has as probabilities: {@code name count count;name count count} (#3137).
+	 * A learned table is not the share of its counts (learning adds one to each), so the counts can't stand in its place. A
+	 * reader that doesn't know this attribute gets the table as ever.
+	 */
+	static final String LEARNED_ATTRIBUTE = "UnBBayes_Learned_Counts";
+
 	/** The network's property with the nodes that the file named in {@link #ATTRIBUTE}, as a list. */
 	private static final String NAMED_IN_FILE = "UnBBayes_Count_Tables_Of_File";
 
@@ -189,6 +196,59 @@ final class CountTables {
 			isOfCounts |= Math.abs(sum - 1) > NOT_ROUNDING;
 		}
 		return isOfCounts ? counts : null;
+	}
+
+	/**
+	 * @return the node's counts, if its table is the share of those counts with one more in each cell and they are whole numbers
+	 * of cases: a learned table. Null otherwise
+	 */
+	static PotentialTable ofLearnedTable(Node node, SingleEntityNetwork net) {
+		PotentialTable counts = node instanceof ProbabilisticNode ? of(node, net) : null;
+		if (counts == null) {
+			return null;
+		}
+		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+		int states = node.getStatesSize();
+		if (states == 0 || counts.tableSize() != table.tableSize() || !haveSameVariables(counts, table)) {
+			return null;
+		}
+		PotentialTable more = (PotentialTable) counts.clone();
+		for (int cell = 0; cell < more.tableSize(); cell++) {
+			float count = counts.getValue(cell);
+			if (count < 0 || count != Math.rint(count)) {
+				return null;
+			}
+			more.setValue(cell, count + 1);
+		}
+		return hasTheShares(table, more, states) ? counts : null;
+	}
+
+	/** Keeps the counts of {@link #LEARNED_ATTRIBUTE}, once the tables are read. An entry that doesn't fit its node is left. */
+	static void keepLearned(SingleEntityNetwork net) {
+		String text = (String) net.getProperty(LEARNED_ATTRIBUTE);
+		if (text == null) {
+			return;
+		}
+		net.removeProperty(LEARNED_ATTRIBUTE);
+		for (String entry : text.split(";")) {
+			String[] parts = entry.trim().split(" ");
+			Node node = net.getNode(parts[0]);
+			if (!(node instanceof ProbabilisticNode)) {
+				continue;
+			}
+			PotentialTable counts = (PotentialTable) ((ProbabilisticNode) node).getProbabilityFunction().clone();
+			if (parts.length != counts.tableSize() + 1) {
+				continue;
+			}
+			try {
+				for (int cell = 0; cell < counts.tableSize(); cell++) {
+					counts.setValue(cell, Float.parseFloat(parts[cell + 1]));
+				}
+			} catch (NumberFormatException e) {
+				continue;
+			}
+			keep(net, (ProbabilisticNode) node, counts, true);
+		}
 	}
 
 	/** @return whether every column of the table has the shares of its column of counts, as near as rounding allows */

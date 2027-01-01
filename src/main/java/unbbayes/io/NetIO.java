@@ -879,6 +879,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
         } else if (st.sval.equals(CountTables.ATTRIBUTE)) {
 			getNext(st);
 			this.countTableNames = CountTables.names(st.sval);
+        } else if (st.sval.equals(CountTables.LEARNED_ATTRIBUTE)) {
+			getNext(st);
+			net.addProperty(CountTables.LEARNED_ATTRIBUTE, st.sval);
         } else if (st.sval.equals(NOTES)) {
 			getNext(st);
 			net.addProperty(NOTES, st.sval);
@@ -1103,6 +1106,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		net.updateNodeHierarchy();
 		// here, and not in load: the OOBN plug-in has a load of its own, which ends with this call
 		this.separateCounts(net); // first, because a distribution can depend on the probabilities above it
+		this.keepLearnedCounts(net);
 		this.loadNumericParts(net);
 	}
 
@@ -1124,6 +1128,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		this.countTableNames = null;
 	}
 
+	/** Keeps the counts of the learned tables that the file names (#3137). */
+	protected void keepLearnedCounts(SingleEntityNetwork net) {
+		CountTables.keepLearned(net);
+	}
+
 	/**
 	 * Writes the names of the nodes that are saved with their counts, if there are any (#4250).
 	 * @see #getCountsToSave(Node, SingleEntityNetwork)
@@ -1131,14 +1140,26 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void saveCountTableNodeList(PrintStream stream, SingleEntityNetwork net) {
 		this.savedWithCounts.clear();
 		StringBuilder names = new StringBuilder();
+		StringBuilder learned = new StringBuilder();
 		for (Node node : net.getNodes()) {
 			if (getCountsToSave(node, net) != null) {
 				this.savedWithCounts.add(node);
 				names.append(names.length() == 0 ? "" : ",").append(node.getName());
+				continue;
+			}
+			PotentialTable counts = CountTables.ofLearnedTable(node, net);
+			if (counts != null) {
+				learned.append(learned.length() == 0 ? "" : ";").append(node.getName());
+				for (int cell = 0; cell < counts.tableSize(); cell++) {
+					learned.append(' ').append((long) counts.getValue(cell));
+				}
 			}
 		}
 		if (names.length() > 0) {
 			stream.println("     " + CountTables.ATTRIBUTE + " = \"" + escapeString(names.toString()) + "\";");
+		}
+		if (learned.length() > 0) {
+			stream.println("     " + CountTables.LEARNED_ATTRIBUTE + " = \"" + escapeString(learned.toString()) + "\";");
 		}
 	}
 

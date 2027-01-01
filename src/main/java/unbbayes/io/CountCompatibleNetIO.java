@@ -141,6 +141,9 @@ public class CountCompatibleNetIO extends NetIO {
 			}
 		}
 		
+		// last, so that they replace the copy of the probabilities that was kept above
+		CountTables.keepLearned(net);
+
 		// the bins and tables of numbers depend on the probabilities above them, which are there only now (#2803)
 		loadNumericParts(net);
 		for (Node node : net.getNodes()) {
@@ -150,6 +153,14 @@ public class CountCompatibleNetIO extends NetIO {
 		}
 	}
 
+
+	/** Not while the file is read: {@link #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)} does it at its end. */
+	@Override
+	protected void keepLearnedCounts(SingleEntityNetwork net) {
+		if (!isReadingCounts) {
+			super.keepLearnedCounts(net);
+		}
+	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.io.NetIO#getSupportedFilesDescription(boolean)

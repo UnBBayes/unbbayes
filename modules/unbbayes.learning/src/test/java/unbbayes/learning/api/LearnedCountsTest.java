@@ -1,8 +1,10 @@
 package unbbayes.learning.api;
 
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
+import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -89,6 +91,30 @@ public class LearnedCountsTest {
 		ProbabilisticNode opened = (ProbabilisticNode) saveAsDirichlet(network).getNode("a");
 
 		assertEquals(.9f, opened.getProbabilityFunction().getValue(0), 1e-6);
+	}
+
+	/** The file has the probabilities as ever, and the counts beside them (#3137). */
+	@Test
+	public void aLearnedNetworkKeepsItsCountsAndTableInBothFormats() throws Exception {
+		ProbabilisticNetwork network = learn("a b", "x x", "x x", "x y", "y y");
+		for (NetIO format : new NetIO[] { new NetIO(), new CountCompatibleNetIO() }) {
+			File file = folder.newFile("saved" + System.nanoTime() + ".net");
+			format.save(file, network);
+			String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+			assertTrue(text, text.contains("UnBBayes_Learned_Counts"));
+
+			ProbabilisticNetwork opened = (ProbabilisticNetwork) (format instanceof CountCompatibleNetIO
+					? new CountCompatibleNetIO() : new NetIO()).load(file);
+
+			for (String node : new String[] { "a", "b" }) {
+				PotentialTable before = ((ProbabilisticNode) network.getNode(node)).getProbabilityFunction();
+				PotentialTable after = ((ProbabilisticNode) opened.getNode(node)).getProbabilityFunction();
+				for (int cell = 0; cell < before.tableSize(); cell++) {
+					assertEquals(node, before.getValue(cell), after.getValue(cell), 1e-6);
+					assertEquals(node, counts(network, node).getValue(cell), counts(opened, node).getValue(cell), 0);
+				}
+			}
+		}
 	}
 
 	@Test
