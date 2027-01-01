@@ -47,6 +47,15 @@ public class ClassifierStepTest {
 		learnsAndOpens(true);
 	}
 
+	/** D, which is predicted, is not the file's first column: K2 has to take it first all the same. */
+	@Test
+	public void k2TakesWhatIsPredictedFirstWithoutAnOrderFromThePerson() throws Exception {
+		method = "method.K2";
+		learnsAndOpens(false);
+	}
+
+	private String method;
+
 	private void learnsAndOpens(boolean orderSetBefore) throws Exception {
 		List<String> lines = new ArrayList<String>();
 		lines.add("A,D,B,C");
@@ -69,13 +78,16 @@ public class ClassifierStepTest {
 			step.shown();
 		});
 		assertFalse(ClassifierVariablesTest.find(step.component(), "addKnown").getParent().isVisible());
+		if (method != null) {
+			SwingUtilities.invokeAndWait(
+					() -> ((AbstractButton) ClassifierVariablesTest.find(step.component(), method)).doClick());
+		}
 		if (orderSetBefore) {
 			SwingUtilities.invokeAndWait(() -> {
 				((AbstractButton) ClassifierVariablesTest.find(step.component(), "method.K2")).doClick();
 				((AbstractButton) ClassifierVariablesTest.find(step.component(), "orderRight")).doClick();
 				((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("B");
 				step.shown();
-				((AbstractButton) ClassifierVariablesTest.find(step.component(), "orderRight")).doClick();
 			});
 		}
 		assertTrue((Boolean) step.mainAction().isEnabled());
@@ -94,5 +106,9 @@ public class ClassifierStepTest {
 			}
 		}
 		assertEquals(3, fromPredicted);
+		// the learned network is still there to lose after the other shape is picked
+		SwingUtilities.invokeAndWait(() -> ((AbstractButton) ClassifierVariablesTest.find(variables.component(), "tree"))
+				.doClick());
+		assertTrue(step.hasChanges());
 	}
 }

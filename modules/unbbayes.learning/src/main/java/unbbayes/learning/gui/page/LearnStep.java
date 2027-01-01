@@ -937,7 +937,7 @@ public class LearnStep implements LearningStep {
 		scoreText.setForeground(palette.mutedText());
 		scores.getAccessibleContext().setAccessibleDescription(scored ? scoreText.getText() : null);
 
-		checkArea.setVisible(!method.isAveraged());
+		checkArea.setVisible(!method.isAveraged() && choices.fixed == null);
 		check.setSelected(choices.checkShares && !choices.gapsStopTheCheck);
 		check.setEnabled(!choices.gapsStopTheCheck);
 		check.setForeground(palette.text());

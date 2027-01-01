@@ -41,16 +41,8 @@ public class ClassifierStep implements LearningStep {
 		learn.onOpen((network, request) -> open.accept(network));
 	}
 
-	/** What is predicted goes first: K2 goes through the variables in their order, and it has to come before them. */
 	private LearningRequest.Builder request() {
-		LearningRequest.Builder request = variables.isAsData() ? variables.request() : null;
-		if (request == null) {
-			return null;
-		}
-		List<String> names = new ArrayList<String>(request.build().getVariables());
-		names.remove(variables.predicted());
-		names.add(0, variables.predicted());
-		return request.variables(names);
+		return variables.isAsData() ? variables.request() : null;
 	}
 
 	private LearningStep current() {
@@ -115,7 +107,8 @@ public class ClassifierStep implements LearningStep {
 
 	@Override
 	public boolean hasChanges() {
-		return current().hasChanges();
+		// what was learned with the other shape is still there, and closing would lose it too
+		return train.hasChanges() || learn.hasChanges();
 	}
 
 	@Override

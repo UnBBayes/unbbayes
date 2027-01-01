@@ -260,7 +260,9 @@ public class LearnChoices {
 
 	/** <i>Resamples</i> is off while nothing is checked. */
 	boolean isOn(LearningSetting setting) {
-		return setting != LearningSetting.RESAMPLES || method.isAveraged() || checkShares && !gapsStopTheCheck;
+		// a classifier has no Review step, where the share of each arc would show
+		return setting != LearningSetting.RESAMPLES || method.isAveraged()
+				|| checkShares && !gapsStopTheCheck && fixed == null;
 	}
 
 	/** Set from the data: with missing values the arcs can't be checked. */
@@ -396,7 +398,8 @@ public class LearnChoices {
 		if (uses(LearningSetting.RESAMPLES) && !isOn(LearningSetting.RESAMPLES)) {
 			builder.resamples(0);
 		}
-		if (method == LearningMethod.K2 && isOrderSet(before.getVariables())) {
+		// a classifier's predicted variable goes first even before the person has set an order
+		if (method == LearningMethod.K2 && (first != null || isOrderSet(before.getVariables()))) {
 			List<String> names = order(before.getVariables());
 			if (first != null) {
 				names.add(0, first.get());
