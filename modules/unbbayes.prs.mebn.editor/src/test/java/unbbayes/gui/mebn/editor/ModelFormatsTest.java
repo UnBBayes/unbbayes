@@ -533,6 +533,27 @@ public class ModelFormatsTest {
 		assertEquals(1, saves.size());
 	}
 
+	/** <i>File &rsaquo; Save</i> can't keep an uncertain observation, so closing asks before it is lost (#5022). */
+	@Test
+	public void savingTheEvidenceAsksAboutUncertainObservationsFirst() throws Exception {
+		MEBNEditorWindow window = open(withFacts("menu-uncertain"));
+		List<String> saves = new ArrayList<String>();
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding known = node.getRandomVariableFindingList().get(0);
+			node.removeRandomVariableFinding(known);
+			node.addRandomVariableFinding(new RandomVariableFinding(node, known.getArguments(), new UncertainEvidence(
+					"uncertain", node, Collections.singletonMap(known.getState(), 70d), false), model(window)));
+			editorIn(window).setModelSaver(() -> saves.add("File > Save"));
+			editorIn(window).setConfirm(question -> false);
+			assertFalse(window.saveEvidence());
+			assertEquals(0, saves.size());
+			editorIn(window).setConfirm(question -> true);
+			assertTrue(window.saveEvidence());
+		});
+		assertEquals(1, saves.size());
+	}
+
 	/** A fact of an imported ontology stays there: <i>Save</i> doesn't write it into the model's (#5022). */
 	@Test
 	public void fileSaveDoesNotWriteAFactThatAnImportHas() throws Exception {

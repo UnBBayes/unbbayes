@@ -757,18 +757,19 @@ class KnowledgeBaseMenu {
 		boolean[] written = new boolean[1];
 		work("saveFailed", () -> {
 			KnowledgeBase base = commands.getKnowledgeBase();
-			if (!base.supportsLocalFile(false) && host.inModelFile(Collections.emptyList()) != null) {
-				// the observations are part of the model: File > Save writes them, in one safe save (#5022)
-				Boolean saved = host.saveModel();
-				if (saved != null) {
-					written[0] = saved;
-					return;
-				}
-			}
 			// no knowledge base gets uncertain evidence (MEBNQueryService), so this is said before it is lost (#3319)
 			int uncertain = evidence.countUncertain();
 			if (uncertain > 0 && !host.confirm(words.count("saveUncertain", uncertain), words.get("saveRest"))) {
 				return;
+			}
+			if (!base.supportsLocalFile(false) && host.inModelFile(Collections.emptyList()) != null) {
+				// the observations are part of the model: File > Save writes them, in one safe save (#5022)
+				Boolean saved = host.saveModel();
+				if (saved != null) {
+					// Save as, offered after a failure, may have chosen a format that keeps no facts
+					written[0] = saved && host.inModelFile(Collections.emptyList()) != null;
+					return;
+				}
 			}
 			if (!base.supportsLocalFile(false)) {
 				KnowledgeBaseSection section = host.section();
