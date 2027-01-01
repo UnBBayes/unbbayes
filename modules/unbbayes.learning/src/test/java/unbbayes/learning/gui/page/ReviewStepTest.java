@@ -135,6 +135,13 @@ public class ReviewStepTest {
 		javax.swing.SwingUtilities.invokeAndWait(() -> ((JComponent) review.component()).getActionMap()
 				.get("reviewUndo").actionPerformed(null));
 		assertEquals("You chose 1 direction.", review.status());
+
+		// the direction it got from the first choice, pressed: the button stays marked
+		LearnedArc other = open.get(1);
+		point(review, picture, other, other.getFrom().equals("Fumante") ? other.getTo() : other.getFrom());
+		assertEquals("You chose 2 directions.", review.status());
+		assertTrue(((JRadioButton) find(review.component(), "reviewForward")).isSelected()
+				|| ((JRadioButton) find(review.component(), "reviewBackward")).isSelected());
 	}
 
 	/** Selects the arc and chooses, in the panel, the direction that ends at {@code child}. */

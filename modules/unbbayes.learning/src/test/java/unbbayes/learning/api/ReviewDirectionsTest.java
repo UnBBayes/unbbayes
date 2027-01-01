@@ -105,6 +105,22 @@ public class ReviewDirectionsTest {
 		assertEquals(text(fresh.getArcs()), text(review.getArcs()));
 	}
 
+	/** To press the direction that an arc got from another choice is a choice too, and no later one turns it. */
+	@Test
+	public void aPressedFollowerIsAChoice() {
+		ReviewModel review = review("a-b", "b-c");
+		review.direct("a", "b"); // so b -> c
+		review.direct("b", "c");
+		assertTrue(review.isChosen(review.getArcs().get(1)));
+		review.undo();
+		assertFalse(review.isChosen(review.getArcs().get(1)));
+		assertEquals("a>b b>c", text(review.getArcs()));
+		review.redo();
+		review.direct("b", "a");
+		assertEquals("b>a b>c", text(review.getArcs()));
+		assertTrue(review.isChosen(LearnedArc.find(review.getArcs(), "b", "c")));
+	}
+
 	/** The choices fit, but an arc that followed from an older choice doesn't fit them any more. */
 	@Test
 	public void choicesThatFitAreKept() {

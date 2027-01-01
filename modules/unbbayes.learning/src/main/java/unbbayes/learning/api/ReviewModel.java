@@ -180,7 +180,7 @@ public final class ReviewModel {
 	/**
 	 * Leaves out the learned arcs that fewer of the resamples connected. A lower share brings back those that a higher one
 	 * left out, and 0 all of them; an arc that would close a circle by now stays out. An arc that is required, or that
-	 * the person drew or directed, always stays; confirming an arc that isn't open doesn't count. Before the
+	 * the person drew or directed, always stays; confirming an arc whose direction the data told doesn't count. Before the
 	 * shares are there, this waits for {@link #useShares}.
 	 *
 	 * @param share from 0 to 1
@@ -225,7 +225,8 @@ public final class ReviewModel {
 	/**
 	 * Says that an arc points this way, also if it does already. It is no longer open, and other open arcs can get their
 	 * direction from it: with {@code a - b - c}, {@code c -> b} leaves only {@code b -> a}. If it points that way already
-	 * and isn't open, nothing changes.
+	 * and isn't open, nothing changes, unless the data couldn't tell its direction and the person hasn't chosen it yet: then
+	 * it counts as their choice.
 	 *
 	 * @return why it isn't possible, or empty
 	 */
@@ -272,7 +273,9 @@ public final class ReviewModel {
 			return problem(Kind.CHANGE_AGAINST_KNOWLEDGE, Arrays.asList(from, to));
 		}
 		LearnedArc old = find(now.all, from, to);
-		if (now.arcs.contains(old) && !old.isOpen() && old.getFrom().equals(from)) {
+		LearnedArc learnt = LearnedArc.find(first, from, to);
+		boolean untold = learnt != null && learnt.isOpen() && old != null && !now.chosen.contains(pair(old));
+		if (now.arcs.contains(old) && !old.isOpen() && old.getFrom().equals(from) && !untold) {
 			return Optional.empty(); // nothing to change, so nothing to undo
 		}
 		State next = chosen(now, from, to);
@@ -345,10 +348,6 @@ public final class ReviewModel {
 		return new State(arcs, out, chosen, state.level, learned);
 	}
 
-	/**
-	 * Gives each open arc a direction, the one it has now where the sure ones allow it, so that they fit together: they
-	 * close no circle, and no two of them meet in a new way.
-	 */
 	/** Gives {@code graph} the direction that the person chose for those two in {@code chosen}, if they chose one. */
 	private void keep(Pdag graph, Pdag chosen, Set<String> choice) {
 		Iterator<String> two = choice.iterator();
@@ -360,6 +359,10 @@ public final class ReviewModel {
 		}
 	}
 
+	/**
+	 * Gives each open arc a direction, the one it has now where the sure ones allow it, so that they fit together: they
+	 * close no circle, and no two of them meet in a new way.
+	 */
 	private Pdag directionsNear(Pdag learned, List<LearnedArc> base, State state) {
 		Pdag shown = new Pdag(learned);
 		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
