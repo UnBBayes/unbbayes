@@ -151,7 +151,8 @@ it, and *Something to try* compares the effects. The last line says what we chan
 ![A starship in five parts: an observation in one part changes another](../assets/design/examples/light/09-parts.png#only-light)
 ![A starship in five parts: an observation in one part changes another](../assets/design/examples/dark/09-parts.png#only-dark)
 
-**An ontology with probabilities.** The first one is Rommel's model again, as an ontology of PR-OWL 2. Its tutorial is
+**An ontology with probabilities.** The first one is Rommel's model again, as an ontology of PR-OWL 2 RL, with 17
+MFrags. It is in that plug-in's download already, and only that plug-in reads it. Its tutorial is
 [part of the PR-OWL 2 tutorial](../tutorials/prowl2.md), in [Portuguese](../pt/prowl2.md) too. The pictures of the model are
 today's, and the script paints them anew.
 
@@ -343,7 +344,7 @@ The fields after the empty line are new.
 | `changed` | Only in the gallery's list: one line and the full text. Its authors, licence and source are there already |
 | `tryWith` | For a plug-in that only calculates, in place of `file`: up to three `id`s of UnBBayes' own list, and its steps |
 
-**A list is only data.** `file`, `evidence` and `pagePictures.file` must stay inside the plug-in's own folder. A path that leaves it, an
+**A list is only data.** `file`, `evidence`, `question.evidence` and `pagePictures.file` must stay inside the plug-in's own folder. A path that leaves it, an
 address, or a link in the file system to somewhere else is left out. Tests hold this for `file` and `evidence` today, and get
 the same cases for `pagePictures.file`.
 
@@ -380,6 +381,7 @@ Where *Made by* isn't certain, the line is left out. For MEBN, from the papers a
 | Drones for hospitals | Shou Matsumoto |
 | Server room | Rommel Carvalho, for UnBBayes, 2026 |
 | Fraud in public procurement | Rommel Carvalho |
+| Fraud in procurement, an ontology | Rommel Carvalho. PR-OWL 2 RL version added by Laécio Santos, in 2016 |
 | Conference in Lahore | Kathryn B. Laskey, Paulo C. G. Costa and Terry Janssen ([Fusion 2008](http://seor.vse.gmu.edu/~klaskey/papers/Fusion08_Laskey_etal.pdf)). In UnBBayes: Rommel Carvalho. Later changes: Shou Matsumoto and Laécio Santos |
 | Hepar II, many patients | MEBN version added by Laécio Santos. The medical network is HEPAR II, by Agnieszka Oniśko and colleagues |
 
@@ -421,9 +423,9 @@ Checked in the repository on 31 December 2026: which files each one has under `e
 | UnBBayes itself | 11, with a list | 11 pages | Networks, decision, numbers |
 | Gallery | 27 to download | 25 pages, as 2 are UnBBayes' own | Brown trout |
 | MEBN | 7, with a list. *Fraud in public procurement* is in the repository only | 8 pages | Star Trek, Fraud |
-| PR-OWL 2 | None in its own folder. Its tutorial uses `VehicleIdentification.owl` of the next plug-in | 2 pages, *Ontologies*: Fraud in procurement first, then Vehicles. With copies of both files | Ontology |
-| PR-OWL 2 in Protégé | 6 folders with ontologies: MDA, Procurement Fraud Detection, SPL, VehicleIdentification, requirements, scicast | 1 to 3 more pages, *Ontologies*. Without PR-OWL 2 also its two | Ontology |
-| PR-OWL 2 RL | The same procurement ontology, and its tutorial's data | Try it with *Fraud in procurement, an ontology* | Calculating plug-in |
+| PR-OWL 2 | None in its own folder. Its tutorial uses `VehicleIdentification.owl` of the next plug-in | 1 page, *Ontologies*: Vehicles, with a copy of that file | Ontology |
+| PR-OWL 2 in Protégé | 6 folders with ontologies: MDA, Procurement Fraud Detection, SPL, VehicleIdentification, requirements, scicast | 1 to 3 more pages, *Ontologies*. Its *Procurement Fraud Detection* is another version of the next row's ontology, with 13 MFrags, so it gets no page beside that one | Ontology |
+| PR-OWL 2 RL | `FraudInPublicProcurement.ubf`, with 17 MFrags, and its tutorial's data | 1 page, *Ontologies*: Fraud in procurement | Ontology |
 | UMP-ST | `procurement.ump` and one more project | 1 page, *Ontologies*. *Open* shows the project in the plug-in's window | Ontology |
 | MEBN Learning | None under `examples/`, but six tables of vehicles and their `database.json` in its jar, behind *Try example tables* | 1 page, *Data to learn from*. *Open* does what *Try example tables* does today | Data table |
 | Learning | `Chest_Clinic.txt` (1,000 cases), contact lenses, zoo | 3 pages, *Data to learn from* | Data table |
@@ -473,7 +475,7 @@ Each team chooses the files and writes the pages. Files without a page stay in t
 | Data to learn from · From tables of a database · Ontologies | Dados para aprender · De tabelas de um banco de dados · Ontologias |
 | Kind · Size · Shows · Facts · Made by · Licence · Comes with · Source | Tipo · Tamanho · Mostra · Fatos · Feito por · Licença · Vem com · Fonte |
 | In UnBBayes: {0} · Later changes: {0} (after *Made by*) | No UnBBayes: {0} · Mudanças posteriores: {0} |
-| MEBN version added by {0} (in the place of *Made by*) | Versão MEBN acrescentada por {0} |
+| {0} version added by {1} (after *Made by*, or in its place), such as *MEBN version added by* | Versão {0} acrescentada por {1} |
 | Changed by us: {0} · The authors have not checked it. · Everything we changed | Alterado por nós: {0} · Os autores não conferiram. · Tudo o que alteramos |
 | Installed with {0} · From the gallery · Needs the plug-in {0} | Instalado com {0} · Da galeria · Precisa do plug-in {0} |
 | What it is about · Good to know: · Something to try | Do que trata · Bom saber: · Algo para experimentar |
@@ -603,4 +605,4 @@ goes out with today's two windows.
 | 8 | The gallery's 16 come with UnBBayes, after Rommel's yes | The test on the finished ZIP and desktop app finds each notice. They open without internet |
 | 9 | Iris flowers and When to leave (part 3 of #5134) | They survive *Save*, and their answers agree with values worked out another way |
 | 10 | Pages for the gallery's 25 | The same tests, on the files with the known SHA-256 |
-| 11 | One issue for each plug-in team, from the table above. PR-OWL 2's two pages come first | Its row of the table is true |
+| 11 | One issue for each plug-in team, from the table above. The pages of PR-OWL 2 and PR-OWL 2 RL come first | Its row of the table is true |
