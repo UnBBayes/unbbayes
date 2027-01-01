@@ -231,6 +231,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		done.addAll(removed);
 		knowledgeBase.setIsToResetCache(true);
 		knowledgeBase.resetCache(); // what was removed isn't there any more
+		knowledgeBase.catchUp(); // or what an earlier save took out would still seem to follow
 		for (RandomVariableFinding now : present) {
 			// uncertain evidence is written as "true", which the file may not have said
 			if (!(now.getState() instanceof SoftEvidenceEntity)) {
@@ -241,6 +242,15 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 					ontology.getOWLOntologyManager().addAxioms(ontology, written);
 				}
 			}
+		}
+	}
+
+	/** Lets the reasoner see what has changed in the ontology since it was last asked. */
+	private void catchUp() {
+		try {
+			getDefaultOWLReasoner().flush();
+		} catch (RuntimeException e) { // the reasoner can't tell
+			Debug.println(getClass(), "The reasoner can't be brought up to date", e);
 		}
 	}
 
@@ -260,6 +270,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		PROWL2KnowledgeBase knowledgeBase = writerFor(mebn);
 		knowledgeBase.setIsToResetCache(true); // entities may have been renamed since
 		knowledgeBase.resetCache();
+		knowledgeBase.catchUp();
 		OWLOntology ontology = knowledgeBase.getDefaultOWLReasoner().getRootOntology();
 		return findings.stream().filter(one -> !(one.getState() instanceof SoftEvidenceEntity)).filter(one -> {
 			Set<OWLAxiom> written = knowledgeBase.axiomsOf(one);
