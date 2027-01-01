@@ -155,8 +155,11 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 					@Override
 					public void internalFrameClosed(InternalFrameEvent e) {
 						links.remove(gone.get(0)); // or the closed network would be kept
-						if (lastOpened == window && window.getFile() == null) {
-							learn.lost(); // it was never saved
+						if (lastOpened == window) {
+							lastOpened = null;
+							if (window.getFile() == null) {
+								page.lost(); // it was never saved
+							}
 						}
 					}
 				};

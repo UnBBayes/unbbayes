@@ -62,6 +62,10 @@ public interface LearningStep {
 	default void kept() {
 	}
 
+	/** The network that was opened was closed without being saved: what it held is to be lost again. */
+	default void lost() {
+	}
+
 	/** @param changed to run when {@link #line()} or {@link #problem()} changed */
 	default void onChange(Runnable changed) {
 	}

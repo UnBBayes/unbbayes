@@ -567,8 +567,18 @@ public class DataStep implements LearningStep {
 
 	@Override
 	public void kept() {
+		keptChange |= changedByPerson;
 		changedByPerson = false;
 	}
+
+	@Override
+	public void lost() {
+		changedByPerson |= keptChange;
+		keptChange = false;
+	}
+
+	/** Whether an opened network holds a change of the person's. */
+	private boolean keptChange;
 
 	@Override
 	public String problem() {
