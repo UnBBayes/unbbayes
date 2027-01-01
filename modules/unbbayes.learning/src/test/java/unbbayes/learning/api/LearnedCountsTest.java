@@ -16,6 +16,7 @@ import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 
 /** The learned network keeps the counts of its tables, also after a plain .net is saved and opened (#3137). */
 public class LearnedCountsTest {
@@ -49,6 +50,31 @@ public class LearnedCountsTest {
 				assertEquals(node.getName(), before.getValue(cell), after.getValue(cell), 1e-4);
 			}
 		}
+	}
+
+	@Test
+	public void aChangedTableIsNotReplacedByTheLearnedCounts() throws Exception {
+		ProbabilisticNetwork network = learn("a", "x", "x", "x", "y");
+		((ProbabilisticNode) network.getNode("a")).getProbabilityFunction().setValue(0, .9f);
+		((ProbabilisticNode) network.getNode("a")).getProbabilityFunction().setValue(1, .1f);
+
+		ProbabilisticNode opened = (ProbabilisticNode) saveAsDirichlet(network).getNode("a");
+
+		assertEquals(.9f, opened.getProbabilityFunction().getValue(0), 1e-6);
+	}
+
+	@Test
+	public void aNewStateStillMakesAFileThatOpens() throws Exception {
+		ProbabilisticNetwork network = learn("a b", "x x", "x y", "y y", "y y");
+		network.getNode("a").appendState("z");
+
+		assertEquals(3, saveAsDirichlet(network).getNode("a").getStatesSize());
+	}
+
+	private ProbabilisticNetwork saveAsDirichlet(ProbabilisticNetwork network) throws Exception {
+		File file = folder.newFile("dirichlet.net");
+		new CountCompatibleNetIO().save(file, network);
+		return (ProbabilisticNetwork) new CountCompatibleNetIO().load(file);
 	}
 
 	private ProbabilisticNetwork learn(String... lines) throws Exception {

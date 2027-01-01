@@ -47,12 +47,28 @@ final class CountTables {
 
 	/** Keeps a copy of the node's table, which has counts, in the network. */
 	static void keep(SingleEntityNetwork net, ProbabilisticNode node, boolean isNamedInFile) {
-		net.addProperty(key(node), node.getProbabilityFunction().clone());
+		keep(net, node, (PotentialTable) node.getProbabilityFunction().clone(), isNamedInFile);
+	}
+
+	/** Keeps these counts for the node. */
+	static void keep(SingleEntityNetwork net, ProbabilisticNode node, PotentialTable counts, boolean isNamedInFile) {
+		net.addProperty(key(node), counts);
 		if (isNamedInFile) {
 			List<Node> named = new ArrayList<Node>(namedInFile(net));
 			named.add(node);
 			net.addProperty(NAMED_IN_FILE, named);
 		}
+	}
+
+	/** @return whether these counts are the ones that the node's probabilities are the shares of: a file or a learner said so */
+	static boolean isNamed(Node node, SingleEntityNetwork net) {
+		return namedInFile(net).stream().anyMatch(each -> each == node);
+	}
+
+	/** @return whether the counts have the size and the variables of the node's table: a state or a parent may have come since */
+	static boolean fits(PotentialTable counts, Node node) {
+		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+		return counts.tableSize() == table.tableSize() && haveSameVariables(counts, table);
 	}
 
 	/**

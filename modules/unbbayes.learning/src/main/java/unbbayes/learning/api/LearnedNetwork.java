@@ -81,7 +81,7 @@ final class LearnedNetwork {
 			for (int cell = 0; cell < counts.tableSize(); cell++) {
 				counts.setValue(cell, (float) (found[cell] + 1));
 			}
-			network.addProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName(), counts);
+			CountCompatibleNetIO.keepCounts(network, (ProbabilisticNode) node, counts);
 		}
 	}
 }
