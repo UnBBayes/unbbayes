@@ -26,7 +26,11 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
+import unbbayes.learning.StructureConstraints;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.function.BiFunction;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
@@ -128,7 +132,8 @@ public class LearnStep implements LearningStep {
 	private final JButton addKnown = new JButton();
 	private final JLabel[] knownNames = { new JLabel(), new JLabel(), new JLabel() },
 			knownCounts = { new JLabel(), new JLabel(), new JLabel() };
-	private final Text knownAbout = new Text(), knownLine = new Text();
+	private final Text knownAbout = new Text(), knownLine = new Text(),
+			orderFirst = new Text();
 	private final JLabel knownTitle = new JLabel();
 	KnownPanel knownPanel;
 	private boolean showOthers, showMore, updating, knowing;
@@ -137,6 +142,8 @@ public class LearnStep implements LearningStep {
 	/** What a run that ended well learned, and its network while no window has it. */
 	private LearningResult learned;
 	private ProbabilisticNetwork unopened;
+	/** For a classifier: what was predicted when the run started. The data and the variables don't tell. */
+	private String learnedFor;
 	private BiConsumer<ProbabilisticNetwork, LearningRequest> opener = (network, request) -> { };
 	private final JButton toChoices = new JButton();
 	private Runnable whenLearned = () -> { };
@@ -157,6 +164,13 @@ public class LearnStep implements LearningStep {
 		choices.pointSeparatesThousands = "pt".equals(words.getLocale().getLanguage());
 		this.views = (request, outcome) -> new RunningView(words, request, outcome);
 		build();
+		refresh();
+	}
+
+	/** Sets the arcs a classifier has to have; <i>What you already know</i> is then off, as it can't obey more. */
+	void forClassifier(Supplier<String> predicted, Function<List<String>, StructureConstraints> arcs) {
+		choices.first = predicted;
+		choices.fixed = arcs;
 		refresh();
 	}
 
@@ -280,8 +294,8 @@ public class LearnStep implements LearningStep {
 			return null;
 		}
 		LearningRequest now = request(), then = learned.getRequest();
-		return now != null && now.getData() == then.getData() && now.getVariables().equals(then.getVariables()) ? learned
-				: null;
+		return now != null && now.getData() == then.getData() && now.getVariables().equals(then.getVariables())
+				&& Objects.equals(learnedFor, predicted()) ? learned : null;
 	}
 
 	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */
@@ -422,7 +436,12 @@ public class LearnStep implements LearningStep {
 	}
 
 	/** Learns from the choices as they are now. */
+	private String predicted() {
+		return choices.first == null ? null : choices.first.get();
+	}
+
 	private void learn() {
+		learnedFor = predicted();
 		view = views.apply(request(), new RunningView.Outcome() {
 			@Override
 			public void learned(LearningResult result, ProbabilisticNetwork network) {
@@ -564,6 +583,14 @@ public class LearnStep implements LearningStep {
 					.setAccessibleName(knownNames[i].getText() + ": " + knownCounts[i].getText());
 		}
 		addKnown.setText(words.getString(any ? "changeKnown" : "addKnown"));
+		if (choices.fixed != null) {
+			knownAbout.setText(words.getString("knownOffClassifier"));
+			addKnown.setEnabled(false);
+			addKnown.getParent().setVisible(false);
+			for (JLabel name : knownNames) {
+				name.getParent().setVisible(false);
+			}
+		}
 	}
 
 	private String message(LearnChoices.Wrong wrong) {
@@ -752,6 +779,8 @@ public class LearnStep implements LearningStep {
 		move.add(later);
 		top.add(move, BorderLayout.EAST);
 		orderCard.add(top);
+		orderFirst.setName("orderFirst");
+		orderCard.add(orderFirst);
 		chips.setName("order");
 		chips.setOpaque(false);
 		flush(chips);
@@ -880,7 +909,7 @@ public class LearnStep implements LearningStep {
 		title.setFont(font(Font.BOLD, 6f));
 		title.setForeground(palette.text());
 
-		boolean lines = built != null && !choices.known.constraints(variables).isEmpty();
+		boolean lines = built != null && (choices.fixed != null || !choices.known.constraints(variables).isEmpty());
 		showCard(variables, palette);
 		for (MethodRow row : methods.values()) {
 			row.show(palette, lines);
@@ -916,7 +945,7 @@ public class LearnStep implements LearningStep {
 		scoreText.setForeground(palette.mutedText());
 		scores.getAccessibleContext().setAccessibleDescription(scored ? scoreText.getText() : null);
 
-		checkArea.setVisible(!method.isAveraged());
+		checkArea.setVisible(!method.isAveraged() && choices.fixed == null);
 		check.setSelected(choices.checkShares && !choices.gapsStopTheCheck);
 		check.setEnabled(!choices.gapsStopTheCheck);
 		check.setForeground(palette.text());
@@ -993,6 +1022,11 @@ public class LearnStep implements LearningStep {
 		int at = order.indexOf(selected);
 		earlier.setEnabled(at > 0);
 		later.setEnabled(at >= 0 && at < order.size() - 1);
+		orderFirst.setVisible(choices.first != null);
+		if (choices.first != null) {
+			orderFirst.setText(MessageFormat.format(words.getString("orderPredictedFirst"), choices.first.get()));
+			orderFirst.setForeground(palette.mutedText());
+		}
 		boolean set = choices.isOrderSet(variables);
 		orderWarning.setVisible(!set);
 		orderWarning.title.setForeground(palette.text());
@@ -1148,7 +1182,7 @@ public class LearnStep implements LearningStep {
 			button.setForeground(off ? palette.mutedText() : palette.text());
 			String text = MessageFormat.format(words.getString("about." + method.name()), choices.averagedResamples());
 			if (off) {
-				text = words.getString("problem.KNOWLEDGE_NOT_OBEYED") + " " + text;
+				text = words.getString(choices.fixed != null ? "offClassifier" : "problem.KNOWLEDGE_NOT_OBEYED") + " " + text;
 			}
 			about.setText(text);
 			// a method that is off but not chosen stops nothing

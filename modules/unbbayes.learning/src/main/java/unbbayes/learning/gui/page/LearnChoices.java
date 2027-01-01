@@ -1,5 +1,8 @@
 package unbbayes.learning.gui.page;
 
+import unbbayes.learning.StructureConstraints;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.MathContext;
@@ -83,6 +86,10 @@ public class LearnChoices {
 	/** @return whether the method has this setting on the page now */
 	boolean uses(LearningSetting setting) {
 		if (!method.getSettings().contains(setting)) {
+			return false;
+		}
+		// for a classifier only the averaged method resamples
+		if (setting == LearningSetting.RESAMPLES && fixed != null && !method.isAveraged()) {
 			return false;
 		}
 		if (setting == LearningSetting.EQUIVALENT_ROWS) {
@@ -257,7 +264,9 @@ public class LearnChoices {
 
 	/** <i>Resamples</i> is off while nothing is checked. */
 	boolean isOn(LearningSetting setting) {
-		return setting != LearningSetting.RESAMPLES || method.isAveraged() || checkShares && !gapsStopTheCheck;
+		// a classifier has no Review step, where the share of each arc would show
+		return setting != LearningSetting.RESAMPLES || method.isAveraged()
+				|| checkShares && !gapsStopTheCheck && fixed == null;
 	}
 
 	/** Set from the data: with missing values the arcs can't be checked. */
@@ -323,7 +332,8 @@ public class LearnChoices {
 	}
 
 	/** @return the order for K2: the person's, or else the order of the variables */
-	List<String> order(List<String> variables) {
+	List<String> order(List<String> all) {
+		List<String> variables = toOrder(all);
 		List<String> result = new ArrayList<String>();
 		if (order != null) {
 			result.addAll(order);
@@ -339,7 +349,7 @@ public class LearnChoices {
 
 	/** @return whether the person's order says where each of these variables goes: one set for other data doesn't */
 	boolean isOrderSet(List<String> variables) {
-		return order != null && order.containsAll(variables);
+		return order != null && order.containsAll(toOrder(variables));
 	}
 
 	/** <i>This order is right</i>, or a variable was moved. */
@@ -352,6 +362,18 @@ public class LearnChoices {
 
 	/** Whether a thousand is written <i>1.000</i>, as in Portuguese */
 	boolean pointSeparatesThousands;
+	/** For a classifier: what the arcs from the predicted variable require, in place of what the person knows. */
+	Function<List<String>, StructureConstraints> fixed;
+	/** For a classifier: what is predicted, which K2 takes first. The person orders only the others. */
+	Supplier<String> first;
+
+	private List<String> toOrder(List<String> variables) {
+		List<String> result = new ArrayList<String>(variables);
+		if (first != null) {
+			result.remove(first.get());
+		}
+		return result;
+	}
 
 	/** Puts the choices into the request. A field that can't be used is left out; see {@link #firstWrong()}. */
 	LearningRequest.Builder applyTo(LearningRequest.Builder builder) {
@@ -359,7 +381,8 @@ public class LearnChoices {
 			builder.reset(setting);
 		}
 		builder.method(method);
-		builder.knowledge(known.constraints(builder.build().getVariables()));
+		List<String> variables = builder.build().getVariables();
+		builder.knowledge(fixed != null ? fixed.apply(variables) : known.constraints(variables));
 		LearningRequest before = builder.build();
 		if (method.getSettings().contains(LearningSetting.SCORE)) {
 			builder.score(score());
@@ -376,11 +399,16 @@ public class LearnChoices {
 		if (uses(LearningSetting.LIMIT_SPARSE_TESTS) && noLimit) {
 			builder.limitSparseTests(false);
 		}
-		if (uses(LearningSetting.RESAMPLES) && !isOn(LearningSetting.RESAMPLES)) {
+		if (method.getSettings().contains(LearningSetting.RESAMPLES) && !isOn(LearningSetting.RESAMPLES)) {
 			builder.resamples(0);
 		}
-		if (method == LearningMethod.K2 && isOrderSet(before.getVariables())) {
-			builder.order(order(before.getVariables()));
+		// a classifier's predicted variable goes first even before the person has set an order
+		if (method == LearningMethod.K2 && (first != null || isOrderSet(before.getVariables()))) {
+			List<String> names = order(before.getVariables());
+			if (first != null) {
+				names.add(0, first.get());
+			}
+			builder.order(names);
 		}
 		return builder;
 	}

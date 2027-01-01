@@ -209,6 +209,11 @@ public class VariablesStep implements LearningStep {
 		return scores;
 	}
 
+	/** @return whether <i>As the data say</i> is what will be learned */
+	boolean isAsData() {
+		return !scores && !fileScores && asData.isSelected();
+	}
+
 	/** @return whether <i>Each on at most one other</i> is what will be learned */
 	boolean isTree() {
 		return !scores && !fileScores && tree.isSelected();
@@ -364,7 +369,7 @@ public class VariablesStep implements LearningStep {
 		shape = new JPanel(new BorderLayout(0, UIScale.scale(4)));
 		shape.setName("shape");
 		shape.setOpaque(false);
-		shape.setPreferredSize(new Dimension(UIScale.scale(PANEL_WIDTH), 0));
+		shape.setPreferredSize(new Dimension(UIScale.scale(PANEL_WIDTH - 20), 0)); // as wide as its picture
 		JLabel heading = new JLabel(words.getString("shapeTitle"));
 		heading.putClientProperty("FlatLaf.styleClass", "h4");
 		picture.setName("shapePicture");
@@ -428,7 +433,6 @@ public class VariablesStep implements LearningStep {
 			kinds.add(new KindRow(kind, words.getString(key + "Text")), row);
 		}
 		tree.setSelected(true);
-		asData.setEnabled(false); // not learned on this page yet
 		scoresSaid.setName("scoresSaid");
 		scoresSaid.setText(words.getString("scoresText"));
 		JPanel both = new JPanel(new BorderLayout());
@@ -677,6 +681,10 @@ public class VariablesStep implements LearningStep {
 		}
 		table.getColumnModel().getColumn(1).setMinWidth(Math.min(UIScale.scale(WIDEST_NAME), longest + UIScale.scale(12)));
 		table.getColumnModel().getColumn(classifier ? 3 : 4).setMinWidth(Math.min(UIScale.scale(WIDEST_WORTH), widest + UIScale.scale(32)));
+		if (classifier) {
+			// the states get the room: a range or "and 29 more" is longer than "Clue"
+			table.getColumnModel().getColumn(2).setPreferredWidth(UIScale.scale(3 * WIDEST_NAME));
+		}
 		if (!columns.isEmpty()) {
 			int row = 0;
 			for (int i = 0; i < columns.size(); i++) {

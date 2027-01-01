@@ -87,7 +87,7 @@ public class TrainStepTest {
 				"x,a1,b1,c0", "y,a0,b0,c1");
 		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
 		assertNull(variables.problem());
-		assertFalse(ClassifierVariablesTest.find(variables.component(), "data").isEnabled());
+		assertTrue(ClassifierVariablesTest.find(variables.component(), "data").isEnabled());
 		BlockingQueue<Boolean> ready = new ArrayBlockingQueue<Boolean>(1);
 		TrainStep step = new TrainStep(WORDS, variables, () -> ready.add(true), opened::add);
 		step.shown();
