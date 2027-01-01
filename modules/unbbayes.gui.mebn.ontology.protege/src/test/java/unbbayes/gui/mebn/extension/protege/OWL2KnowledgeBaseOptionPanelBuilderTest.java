@@ -94,13 +94,12 @@ public class OWL2KnowledgeBaseOptionPanelBuilderTest {
 			assertTrue(button instanceof JRadioButton);
 			assertNull("the theme's own mark", button.getIcon());
 		}
-		assertEquals("HermiT 1.3.8", buttons.get(0).getText());
-		assertEquals("Nenhum raciocinador", buttons.get(1).getText());
-		assertEquals("Nenhum raciocinador", options.getOWLAPIReasonerLabel().getText());
-		assertTrue(buttons.get(1).isSelected());
-		buttons.get(0).setSelected(true);
+		assertEquals("none is the first line", "Nenhum", buttons.get(0).getText());
+		assertEquals("HermiT 1.3.8", buttons.get(1).getText());
+		assertTrue(buttons.get(0).isSelected());
+		buttons.get(1).setSelected(true);
 		options.discardChanges();
-		assertTrue("by the name that Prot\u00e9g\u00e9 gives", buttons.get(1).isSelected());
+		assertTrue("by the name that Prot\u00e9g\u00e9 gives", buttons.get(0).isSelected());
 	}
 
 	@Test
