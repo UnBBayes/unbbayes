@@ -14,6 +14,8 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.Random;
 import java.util.Arrays;
 
 import org.junit.Rule;
@@ -168,9 +170,59 @@ public class LearningSettingsTest {
 
 		assertTrue(read.changeAgain(again).isEmpty());
 		assertEquals(review.getArcs().toString(), again.getArcs().toString());
-		assertEquals(review.chosenArcs().size(), again.chosenArcs().size());
 		assertFalse("the version is set by the build", LearningSettings.currentVersion().startsWith("$"));
 		assertFalse(LearningSettings.currentVersion().isEmpty());
+	}
+
+	/** Random changes, also turning back and undo, come back as the same network. */
+	@Test
+	public void anyChangesOfReviewGiveTheSameNetworkAgain() throws Exception {
+		Random random = new Random(1);
+		String[] rows = new String[60];
+		for (int i = 0; i < rows.length; i++) {
+			int a = random.nextInt(2);
+			int b = random.nextInt(4) == 0 ? 1 - a : a;
+			int c = random.nextInt(4) == 0 ? 1 - b : b;
+			int d = random.nextInt(4) == 0 ? 1 - c : c;
+			rows[i] = a + " " + b + " " + c + " " + d;
+		}
+		List<String> lines = new ArrayList<String>(Arrays.asList("a b c d"));
+		lines.addAll(Arrays.asList(rows));
+		LearningData data = data(lines.toArray(new String[0]));
+		LearningRequest made = LearningRequest.of(data).resamples(20).build();
+		LearningResult result = new LearningRun(made).learn();
+		File file = folder.newFile("s" + System.nanoTime() + LearningSettings.EXTENSION);
+		for (int sequence = 0; sequence < 200; sequence++) {
+			ReviewModel review = new ReviewModel(result);
+			for (int step = 0; step < 6; step++) {
+				int one = random.nextInt(4);
+				String from = made.getVariables().get(one);
+				String to = made.getVariables().get((one + 1 + random.nextInt(3)) % 4);
+				switch (random.nextInt(6)) {
+				case 0:
+					review.leaveOutBelow(random.nextDouble());
+					break;
+				case 1:
+					review.useDirectionsThatFit();
+					break;
+				case 2:
+					review.undo();
+					break;
+				case 3:
+					if (review.getArcs().stream().anyMatch(arc -> Arrays.asList(arc.getFrom(), arc.getTo()).containsAll(Arrays.asList(from, to)))) {
+						review.remove(from, to);
+					}
+					break;
+				default:
+					review.add(from, to);
+				}
+			}
+			LearningSettings.write(file, made, "rows.txt", "2.0.0", review);
+			ReviewModel again = new ReviewModel(result);
+
+			assertTrue(LearningSettings.read(file).changeAgain(again).isEmpty());
+			assertEquals("sequence " + sequence, review.getArcs().toString(), again.getArcs().toString());
+		}
 	}
 
 	private LearningData data(String... lines) throws IOException {

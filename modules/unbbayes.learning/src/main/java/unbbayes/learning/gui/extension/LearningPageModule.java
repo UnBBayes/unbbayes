@@ -156,12 +156,19 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				window.setPanelSection(from);
 				page.kept();
 				lastOpened = window;
+				Runnable forget = () -> {
+					from.settingsGone(); // the link holds the data
+					window.setPanelSection(from);
+				};
 				List<Runnable> gone = new ArrayList<Runnable>(2);
 				InternalFrameListener closed = new InternalFrameAdapter() {
 					@Override
 					public void internalFrameClosed(InternalFrameEvent e) {
 						links.remove(gone.get(0)); // or the closed network would be kept
 						watches.remove(gone.get(1));
+						if (settingsLinks.remove(forget)) {
+							forget.run();
+						}
 						if (lastOpened == window) {
 							lastOpened = null;
 							if (window.getFile() == null) {
@@ -176,10 +183,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				});
 				// it outlives the link: also after another run, closing the network unsaved loses what it held
 				gone.add(() -> window.removeInternalFrameListener(closed)); // or the network would keep this tab
-				settingsLinks.add(() -> {
-					from.settingsGone();
-					window.setPanelSection(from);
-				});
+				settingsLinks.add(forget);
 				links.add(gone.get(0));
 				watches.add(gone.get(1));
 				window.addInternalFrameListener(closed);

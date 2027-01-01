@@ -83,10 +83,9 @@ public final class LearningSettings {
 			putReading(values, data, data.getReader().get());
 		}
 		if (review != null) {
-			putArcs(values, "review.chosen", review.chosenArcs());
-			putArcs(values, "review.removed", review.removedArcs());
-			values.setProperty("review.level", String.valueOf(review.level()));
-			values.setProperty("review.fitted", String.valueOf(review.isFitted()));
+			for (int i = 0; i < review.steps().size(); i++) {
+				put(values, "review." + i, Arrays.asList(review.steps().get(i)));
+			}
 		}
 		store(values, file.toPath().toAbsolutePath());
 	}
@@ -166,31 +165,38 @@ public final class LearningSettings {
 	}
 
 	/**
-	 * Makes the person's changes again.
+	 * Makes the person's changes again, one by one as they were made.
 	 *
 	 * @param review what was just learned with {@link #on(LearningData)}
-	 * @return the arcs, each as {@code from, to}, that couldn't be made again and were left out
+	 * @return the arcs, each as {@code from, to}, that couldn't be drawn or turned and were left as they are
 	 */
 	public List<List<String>> changeAgain(ReviewModel review) {
-		for (String[] arc : arcs("review.removed")) {
-			if (review.isConnected(arc[0], arc[1])) {
-				review.remove(arc[0], arc[1]);
-			}
-		}
 		List<List<String>> impossible = new ArrayList<List<String>>();
-		for (String[] arc : arcs("review.chosen")) {
-			if (review.add(arc[0], arc[1]).isPresent()) {
-				impossible.add(Arrays.asList(arc[0], arc[1]));
-			} else {
-				review.hold(arc[0], arc[1]);
+		for (int i = 0; !list("review." + i).isEmpty(); i++) {
+			List<String> step = list("review." + i);
+			switch (step.get(0)) {
+			case "add":
+				if (review.add(step.get(1), step.get(2)).isPresent()) {
+					impossible.add(Arrays.asList(step.get(1), step.get(2)));
+				}
+				break;
+			case "remove":
+				for (LearnedArc arc : review.getArcs()) {
+					if (Arrays.asList(arc.getFrom(), arc.getTo()).containsAll(step.subList(1, 3))) {
+						review.remove(step.get(1), step.get(2));
+						break;
+					}
+				}
+				break;
+			case "level":
+				review.leaveOutBelow(Double.parseDouble(step.get(1)));
+				break;
+			case "fit":
+				review.useDirectionsThatFit();
+				break;
+			default:
+				throw new IllegalArgumentException("A change that this version doesn't know: " + step.get(0));
 			}
-		}
-		if (Boolean.parseBoolean(values.getProperty("review.fitted"))) {
-			review.useDirectionsThatFit();
-		}
-		double level = Double.parseDouble(values.getProperty("review.level", "0"));
-		if (level > 0) {
-			review.leaveOutBelow(level);
 		}
 		return impossible;
 	}

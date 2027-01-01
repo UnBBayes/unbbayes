@@ -232,6 +232,7 @@ public class LearningTabTest {
 			});
 		}
 
+		PanelSection[] closed = new PanelSection[1];
 		SwingUtilities.invokeAndWait(() -> {
 			assertNull("it would lead to the choices of the newer network", first[0].getHeadingAction(null));
 			((AbstractButton) find(module[0].getPage(), "act")).doClick();
@@ -243,9 +244,11 @@ public class LearningTabTest {
 			assertNull(module[0].getCloseQuestion());
 			((AbstractButton) find(module[0].getPage(), "act")).doClick();
 			assertNull(module[0].getCloseQuestion());
-			Arrays.stream(frame.getDesktop().getAllFrames())
+			NetworkWindow third = (NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
 					.filter(window -> window instanceof NetworkWindow && (name + " 3").equals(window.getTitle()))
-					.findFirst().get().dispose(); // closed without being saved
+					.findFirst().get();
+			closed[0] = third.getPanelSection();
+			third.dispose(); // closed without being saved
 			assertNotNull("what was learned is no longer open", module[0].getCloseQuestion());
 			int listeners = other.getInternalFrameListeners().length;
 			module[0].dispose();
@@ -254,6 +257,8 @@ public class LearningTabTest {
 			assertEquals("the network no longer holds on to the closed tab", listeners - 1,
 					other.getInternalFrameListeners().length);
 		});
+		SwingUtilities.invokeAndWait(() -> assertNull("a closed network is let go",
+				find((Container) closed[0].getContent(null), "saveSettings")));
 	}
 
 	/** <i>File &rsaquo; Open…</i> and a dropped file come this way (#3137). */

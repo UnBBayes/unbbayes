@@ -42,8 +42,8 @@ public final class ReviewModel {
 		private final Set<Set<String>> chosen;
 		/** Below this share, arcs are left out. */
 		private final double level;
-		/** Whether the person took the {@link ReviewModel#useDirectionsThatFit directions that fit}. */
-		private boolean fitted;
+		/** What the person did to get here, in order, see {@link ReviewModel#steps()}. */
+		private List<String[]> steps = Collections.emptyList();
 		/**
 		 * The learned connections, with the directions that are sure. It keeps those that were removed, because removing an
 		 * arc tells nothing about the direction of the others.
@@ -108,57 +108,12 @@ public final class ReviewModel {
 		now = new State(result.getArcs(), Collections.<LearnedArc>emptyList(), Collections.<Set<String>>emptySet(), 0, learned);
 	}
 
-	/** @return the arcs that the person drew or directed, as they point now, the newest choice last */
-	List<String[]> chosenArcs() {
-		List<String[]> arcs = new ArrayList<String[]>();
-		for (Set<String> pair : now.chosen) {
-			for (LearnedArc arc : now.all) {
-				if (pair.equals(pair(arc))) {
-					arcs.add(new String[] { arc.getFrom(), arc.getTo() });
-				}
-			}
-		}
-		return arcs;
-	}
-
-	/** @return the learned connections that the person removed */
-	List<String[]> removedArcs() {
-		List<String[]> arcs = new ArrayList<String[]>();
-		List<String> names = request.getVariables();
-		for (int i = 0; i < names.size(); i++) {
-			for (int j = i + 1; j < names.size(); j++) {
-				if (found.isAdjacent(names.get(i), names.get(j)) && find(now.all, names.get(i), names.get(j)) == null) {
-					arcs.add(new String[] { names.get(i), names.get(j) });
-				}
-			}
-		}
-		return arcs;
-	}
-
-	/** @return the share below which arcs are left out */
-	double level() {
-		return now.level;
-	}
-
-	boolean isFitted() {
-		return now.fitted;
-	}
-
-	/** @return whether the two have an arc, also one that was left out */
-	boolean isConnected(String one, String other) {
-		return find(now.all, one, other) != null;
-	}
-
-	/** Counts a pair as chosen also where choosing it changed nothing, so that no level leaves it out. Not a step to undo. */
-	void hold(String from, String to) {
-		Set<String> pair = new HashSet<String>(Arrays.asList(from, to));
-		if (!now.chosen.contains(pair)) {
-			Set<Set<String>> chosen = new LinkedHashSet<Set<String>>(now.chosen);
-			chosen.add(pair);
-			State held = new State(now.all, now.out(), chosen, now.level, now.learned);
-			held.fitted = now.fitted;
-			now = held;
-		}
+	/**
+	 * @return what the person did to get to these arcs, in order: {@code add from to}, {@code remove from to},
+	 *         {@code level share} or {@code fit}. Doing the same to a new review of the same result gives the same arcs
+	 */
+	List<String[]> steps() {
+		return now.steps;
 	}
 
 	/** @return the arcs as they are now, in the order of {@link LearningResult#getArcs()} */
@@ -209,7 +164,7 @@ public final class ReviewModel {
 		}
 		State shared = leaveOut(new State(arcs, Collections.<LearnedArc>emptyList(), state.chosen, state.level, state.learned),
 				state.level);
-		shared.fitted = state.fitted;
+		shared.steps = state.steps;
 		return shared;
 	}
 
@@ -227,7 +182,7 @@ public final class ReviewModel {
 		}
 		State next = leaveOut(now, share);
 		if (share != now.level || !next.arcs.equals(now.arcs)) {
-			change(next);
+			change(next, "level", String.valueOf(share));
 		}
 	}
 
@@ -299,7 +254,7 @@ public final class ReviewModel {
 		}
 		List<LearnedArc> arcs = new ArrayList<LearnedArc>(now.all);
 		arcs.remove(arc);
-		change(new State(arcs, now.out(), now.chosen, now.level, now.learned));
+		change(new State(arcs, now.out(), now.chosen, now.level, now.learned), "remove", from, to);
 		return Optional.empty();
 	}
 
@@ -351,7 +306,7 @@ public final class ReviewModel {
 		if (!circle.isEmpty()) {
 			return problem(Kind.CHANGE_CLOSES_CIRCLE, circle);
 		}
-		change(next);
+		change(next, "add", from, to);
 		return Optional.empty();
 	}
 
@@ -479,9 +434,7 @@ public final class ReviewModel {
 				out.add(next);
 			}
 		}
-		State fitted = new State(byVariable(arcs), out, now.chosen, now.level, learned);
-		fitted.fitted = true;
-		change(fitted);
+		change(new State(byVariable(arcs), out, now.chosen, now.level, learned), "fit");
 		return true;
 	}
 
@@ -660,8 +613,10 @@ public final class ReviewModel {
 		return Optional.of(new LearningProblem(kind, variables, null));
 	}
 
-	private void change(State next) {
-		next.fitted |= now.fitted;
+	private void change(State next, String... step) {
+		List<String[]> steps = new ArrayList<String[]>(now.steps);
+		steps.add(step);
+		next.steps = Collections.unmodifiableList(steps);
 		before.push(now);
 		after.clear();
 		now = next;
