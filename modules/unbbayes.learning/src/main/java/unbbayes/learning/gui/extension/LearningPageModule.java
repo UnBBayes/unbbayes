@@ -52,6 +52,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 	private String fileName;
 	/** Takes away the <i>Learn again…</i> of each open network that still has one. */
 	private final List<Runnable> links = new ArrayList<Runnable>();
+	private final List<Runnable> watches = new ArrayList<Runnable>();
 
 	LearningPageModule(String name) {
 		setName(name);
@@ -142,6 +143,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 			putClientProperty(PageWindow.READY, MessageFormat.format(words.getString("readyElsewhere"), name));
 		});
 		endLinks();
+		lastOpened = null; // a network of the task before says nothing about this one
 		learn.onOpen((network, request) -> {
 			try {
 				NetworkWindow window = getUnbbayesFrame().openUnsaved(network, name,
@@ -150,22 +152,28 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				window.setPanelSection(from);
 				page.kept();
 				lastOpened = window;
-				List<Runnable> gone = new ArrayList<Runnable>(1);
+				List<Runnable> gone = new ArrayList<Runnable>(2);
 				InternalFrameListener closed = new InternalFrameAdapter() {
 					@Override
 					public void internalFrameClosed(InternalFrameEvent e) {
 						links.remove(gone.get(0)); // or the closed network would be kept
-						if (lastOpened == window && window.getFile() == null) {
-							learn.lost(); // it was never saved
+						watches.remove(gone.get(1));
+						if (lastOpened == window) {
+							lastOpened = null;
+							if (window.getFile() == null) {
+								page.lost(); // it was never saved
+							}
 						}
 					}
 				};
 				gone.add(() -> {
 					from.linkGone();
-					window.removeInternalFrameListener(closed); // or the network would keep this tab
 					window.setPanelSection(from);
 				});
+				// it outlives the link: also after another run, closing the network unsaved loses what it held
+				gone.add(() -> window.removeInternalFrameListener(closed)); // or the network would keep this tab
 				links.add(gone.get(0));
+				watches.add(gone.get(1));
 				window.addInternalFrameListener(closed);
 			} catch (Throwable t) {
 				showError(t);
@@ -211,6 +219,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 			page.close();
 		}
 		endLinks();
+		watches.forEach(Runnable::run);
+		watches.clear();
 		super.dispose();
 	}
 

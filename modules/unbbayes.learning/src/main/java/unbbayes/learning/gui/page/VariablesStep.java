@@ -708,6 +708,11 @@ public class VariablesStep implements LearningStep {
 	}
 
 	@Override
+	public void lost() {
+		keptTicks = null;
+	}
+
+	@Override
 	public boolean hasChanges() {
 		follow();
 		for (Column column : columns) {

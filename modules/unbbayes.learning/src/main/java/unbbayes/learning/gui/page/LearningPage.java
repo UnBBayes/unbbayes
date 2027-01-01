@@ -271,6 +271,11 @@ public class LearningPage extends JPanel {
 		steps.forEach(LearningStep::kept);
 	}
 
+	/** The network that was opened was closed without being saved. */
+	public void lost() {
+		steps.forEach(LearningStep::lost);
+	}
+
 	/** Puts the focus on the start page's main button. */
 	public void focusStart() {
 		start.focusFirst();

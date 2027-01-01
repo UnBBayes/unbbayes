@@ -255,6 +255,9 @@ public class VariablesStepTest {
 		assertEquals("the opened network has it", false, step.hasChanges());
 		table(step).setValueAt(true, 1, 0);
 		assertEquals(true, step.hasChanges());
+		table(step).setValueAt(false, 1, 0);
+		step.lost();
+		assertEquals("closed without saving", true, step.hasChanges());
 	}
 
 	@Test

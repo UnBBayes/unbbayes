@@ -104,6 +104,8 @@ public class DataStepTest {
 		assertEquals(true, step.hasChanges());
 		step.kept();
 		assertEquals("the opened network has it", false, step.hasChanges());
+		step.lost();
+		assertEquals("closed without saving", true, step.hasChanges());
 	}
 
 	@Test
