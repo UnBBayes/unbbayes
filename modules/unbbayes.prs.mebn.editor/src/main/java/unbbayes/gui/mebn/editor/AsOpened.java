@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.stream.Collectors;
 import java.util.Collection;
 import java.util.Set;
 import java.util.HashSet;
@@ -57,8 +58,10 @@ final class AsOpened {
 		private final ResidentNode node;
 		private final List<String> arguments = new ArrayList<String>();
 		private final Object value;
+		private final RandomVariableFinding finding;
 
 		private Observation(RandomVariableFinding finding) {
+			this.finding = finding;
 			node = finding.getNode();
 			for (ObjectEntityInstance argument : finding.getArguments()) {
 				arguments.add(argument.getName());
@@ -101,6 +104,21 @@ final class AsOpened {
 		all.instances.addAll(instances);
 		all.observations.addAll(observations);
 		findings.stream().map(Observation::new).filter(one -> !all.observations.contains(one)).forEach(all.observations::add);
+		return all;
+	}
+
+	/** @return the observations of this that the other one doesn't have */
+	List<RandomVariableFinding> findingsNotIn(AsOpened other) {
+		return observations.stream().filter(one -> !other.observations.contains(one)).map(one -> one.finding)
+				.collect(Collectors.toList());
+	}
+
+	/** @return this without these observations, as a file doesn't have them any more */
+	AsOpened without(Collection<RandomVariableFinding> findings) {
+		AsOpened all = new AsOpened();
+		all.instances.addAll(instances);
+		all.observations.addAll(observations);
+		findings.stream().map(Observation::new).forEach(all.observations::remove);
 		return all;
 	}
 

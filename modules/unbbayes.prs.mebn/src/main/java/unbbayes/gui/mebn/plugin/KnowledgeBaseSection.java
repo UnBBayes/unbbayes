@@ -33,11 +33,11 @@ public interface KnowledgeBaseSection {
 	/**
 	 * Asked after the model is saved, as only the plug-in knows what went into the model's own file.
 	 *
-	 * @return those of these observations that the model's file states now; none for a knowledge base that Save never writes
+	 * @return those of these observations that the model's file states now; null for a knowledge base that Save never writes
 	 */
 	default Collection<RandomVariableFinding> inModelFile(MultiEntityBayesianNetwork model,
 			Collection<RandomVariableFinding> observations) {
-		return Collections.emptyList();
+		return null;
 	}
 
 	/** @return whether this section is for the knowledge base that is in use */

@@ -445,6 +445,39 @@ public class ModelFormatsTest {
 		on(() -> assertEquals(had[0] - 1, observations(model(copy))));
 	}
 
+	/** After a save, closing compares with what the saved file has: the new value, not the one it had (#5022). */
+	@Test
+	public void closingAfterSaveComparesWithWhatTheFileHas() throws Exception {
+		File file = withFacts("close-after-save");
+		MEBNEditorWindow window = open(file);
+		Entity[] states = new Entity[2];
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			states[0] = node.getRandomVariableFindingList().get(0).getState();
+			states[1] = node.getPossibleValueList().stream().filter(one -> one != states[0]).findFirst().get();
+		});
+		changeTerrain(window, states[1]);
+		on(() -> {
+			assertTrue(window.hasUnsavedEvidence());
+			window.getIO().save(file, window.getPersistingGraph());
+		});
+		on(() -> assertFalse("the file has it", window.hasUnsavedEvidence()));
+		changeTerrain(window, states[0]);
+		on(() -> assertTrue("the file has the other one", window.hasUnsavedEvidence()));
+	}
+
+	/** Changes the first observation about terrain, as removing it and adding another does. */
+	private void changeTerrain(MEBNEditorWindow window, Entity state) throws Exception {
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().stream()
+					.filter(one -> one.getArguments()[0].getName().equals("Rgn2")).findFirst().get();
+			ModelController commands = editorIn(window).getController().getModelController();
+			commands.removeFinding(first);
+			commands.addFinding(node, first.getArguments(), state);
+		});
+	}
+
 	/** @return a copy of the example whose ontology has facts */
 	private File withFacts(String name) throws Exception {
 		File copy = folder.newFolder(name);
