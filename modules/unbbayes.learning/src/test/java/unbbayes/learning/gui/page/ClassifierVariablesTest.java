@@ -217,12 +217,36 @@ public class ClassifierVariablesTest {
 		if (component instanceof javax.swing.text.JTextComponent) {
 			all.append(((javax.swing.text.JTextComponent) component).getText()).append('\n');
 		}
+		if (component instanceof javax.swing.JButton) {
+			all.append(((javax.swing.JButton) component).getText()).append('\n');
+		}
 		if (component instanceof Container) {
 			for (Component child : ((Container) component).getComponents()) {
 				all.append(texts(child));
 			}
 		}
 		return all.toString();
+	}
+
+	@Test
+	public void cellsThatAreNotScoresAreNamedBeforeLearning() throws Exception {
+		String[] lines = new String[31];
+		lines[0] = "Disease,Cough,Fever";
+		for (int i = 1; i < lines.length; i++) {
+			lines[i] = (i % 2 == 0 ? "flu" : "cold") + "," + (i == 3 ? "high" : (i % 10) / 10.0) + ","
+					+ (i == 7 ? "?" : i / 100.0);
+		}
+		VariablesStep step = step(file(lines));
+		((javax.swing.JComboBox<?>) find(step.component(), "predict")).setSelectedItem("Disease");
+		assertTrue(find(step.component(), "badCells").isVisible());
+		assertTrue(texts(step.component()), step.badCellLines().contains("3, Cough: high"));
+		assertTrue(step.badCellLines(), step.badCellLines().contains("7, Fever: missing"));
+		javax.swing.JOptionPane window = step.badCellsWindow();
+		assertTrue(texts(window), texts(window).contains("below the column names"));
+		assertTrue(texts(window), texts(window).contains("Close"));
+		// a column that is not a clue any more has no cell to name
+		((JTable) find(step.component(), "variableRows")).getModel().setValueAt(false, 1, 0);
+		assertTrue(step.badCellLines(), !step.badCellLines().contains("Cough"));
 	}
 
 	@Test
