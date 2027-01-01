@@ -1,5 +1,8 @@
 package unbbayes.learning.api;
 
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.Node;
+import unbbayes.io.CountCompatibleNetIO;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -53,7 +56,8 @@ final class LearnedNetwork {
 			rows.add(row);
 			counts[r] = data.getCount(r);
 		}
-		new ParameterFitter(network).fit(names.toArray(new String[0]), rows, data.hasCounts() ? counts : null);
+		keepCounts(network, new ParameterFitter(network).fit(names.toArray(new String[0]), rows,
+				data.hasCounts() ? counts : null));
 		new GraphLayoutUtil(network).doLayout();
 		if (data.isFromFile()) {
 			List<String> columns = new ArrayList<String>();
@@ -63,5 +67,20 @@ final class LearnedNetwork {
 			LearnedFromFileNote.write(network, columns); // last: a change of the arcs can clear it
 		}
 		return network;
+	}
+
+	/**
+	 * Keeps beside each table the rows behind it, as today's learning does: what reads them adds the one case itself.
+	 */
+	private static void keepCounts(ProbabilisticNetwork network, ParameterFitter.Report report) {
+		for (Node node : network.getNodes()) {
+			PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+			double[] found = report.getCounts(node.getName());
+			PotentialTable counts = (PotentialTable) table.clone();
+			for (int cell = 0; cell < counts.tableSize(); cell++) {
+				counts.setValue(cell, (float) found[cell]);
+			}
+			CountCompatibleNetIO.keepCounts(network, (ProbabilisticNode) node, counts);
+		}
 	}
 }

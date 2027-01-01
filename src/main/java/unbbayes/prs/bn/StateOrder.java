@@ -72,7 +72,12 @@ public final class StateOrder {
 		for (Map.Entry<String, Object> property : network.getProperties().entrySet()) {
 			if (property.getKey().startsWith(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX)
 					&& property.getValue() instanceof PotentialTable) {
-				permute((PotentialTable) property.getValue(), node, order);
+				PotentialTable counts = (PotentialTable) property.getValue();
+				if (network instanceof SingleEntityNetwork) {
+					CountCompatibleNetIO.moveCounts((SingleEntityNetwork) network, counts, () -> permute(counts, node, order));
+				} else {
+					permute(counts, node, order);
+				}
 			}
 		}
 	}
