@@ -144,6 +144,11 @@
         <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeTabs$PropertiesToNodes" />
         <parameter id="name" value="Properties to nodes" />
     </extension>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorInspectorPanel" id="OwlPropertyOfNode">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeTabs$NodeProperty" />
+        <parameter id="name" value="OWL property" />
+        <parameter id="nodeClass" value="unbbayes.prs.mebn.ResidentNode" />
+    </extension>
     <extension plugin-id="unbbayes.prs.mebn" point-id="EditorSideBarTab" id="OwlProperties">
         <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeTabs$OwlProperties" />
         <parameter id="name" value="OWL properties" />

@@ -315,4 +315,34 @@ public class PropertiesToNodesTabTest {
 					|| IRIAwareMultiEntityBayesianNetwork.getIsSubjectFromMEBN(model, one).isEmpty());
 		});
 	}
+	@Test
+	public void theNodesPanelShowsItsPropertyAndChangesIt() {
+		ResidentNode node = model.getDomainMFragList().get(0).getResidentNodeList().get(0);
+		ModelOntology ontology = ontology();
+		OwlPropertyNodePanel.View panel = new OwlPropertyNodePanel.View(editor.context(model), ontology, node) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			String askProperty() {
+				return OTHER.toString();
+			}
+
+			@Override
+			boolean confirms(String words) {
+				return yes;
+			}
+		};
+		panel.change.doClick();
+		assertEquals(OTHER.toString(), ontology.getProperty(node));
+		yes = false;
+		panel.remove.doClick();
+		assertEquals("Cancel keeps the link", OTHER.toString(), ontology.getProperty(node));
+		yes = true;
+		panel.remove.doClick();
+		assertEquals(null, ontology.getProperty(node));
+		assertEquals("None", panel.value.getText());
+		assertFalse(panel.remove.isEnabled());
+		assertEquals("one edit each, so the model counts as changed", 2, editor.edits);
+	}
+
 }

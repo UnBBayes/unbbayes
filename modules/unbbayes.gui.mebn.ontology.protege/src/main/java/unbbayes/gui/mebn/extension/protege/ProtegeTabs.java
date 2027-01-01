@@ -8,6 +8,7 @@ import unbbayes.gui.mebn.plugin.EditorPanel;
 import unbbayes.gui.mebn.plugin.ontology.ImportsTab;
 import unbbayes.gui.mebn.plugin.ontology.ModelOntology;
 import unbbayes.gui.mebn.plugin.ontology.OwlPropertiesTab;
+import unbbayes.gui.mebn.plugin.ontology.OwlPropertyNodePanel;
 import unbbayes.gui.mebn.plugin.ontology.PropertiesToNodesTab;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
@@ -28,6 +29,15 @@ public final class ProtegeTabs {
 
 	/** <i>Properties to nodes</i>, above the editor. */
 	public static class PropertiesToNodes extends PropertiesToNodesTab {
+
+		@Override
+		protected ModelOntology ontologyOf(MultiEntityBayesianNetwork model) {
+			return ProtegeOntology.of(model);
+		}
+	}
+
+	/** The OWL property in a resident node's panel. */
+	public static class NodeProperty extends OwlPropertyNodePanel {
 
 		@Override
 		protected ModelOntology ontologyOf(MultiEntityBayesianNetwork model) {

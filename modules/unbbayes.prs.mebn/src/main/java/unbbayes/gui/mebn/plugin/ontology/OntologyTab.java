@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.plugin.ontology;
 
+import java.util.Collection;
 import java.awt.Component;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -11,6 +12,7 @@ import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.UIManager;
 
+import unbbayes.prs.mebn.Argument;
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorPanel;
 import unbbayes.prs.mebn.MFrag;
@@ -70,6 +72,25 @@ public abstract class OntologyTab implements EditorPanel {
 	}
 
 	/** Asks before something is removed. @param remove the name of the button that does it, and the window's title */
+	/** Links a node to another property. How an argument fitted the old one is forgotten: it is to be said again. */
+	static void link(ModelOntology ontology, ResidentNode node, String property) {
+		String old = ontology.getProperty(node);
+		for (Argument argument : node.getArgumentList()) {
+			Collection<String> subjects = ontology.getSubjectOf(argument);
+			Collection<String> objects = ontology.getObjectOf(argument);
+			if (old != null && (subjects != null && subjects.contains(old) || objects != null && objects.contains(old))) {
+				ontology.clear(argument);
+			}
+		}
+		ontology.setProperty(node, property);
+	}
+
+	/** Takes a node's link away, with how its arguments fit. */
+	static void unlink(ModelOntology ontology, ResidentNode node) {
+		ontology.setProperty(node, null);
+		node.getArgumentList().forEach(ontology::clear);
+	}
+
 	static boolean confirms(Component parent, String question, String remove) {
 		Object[] answers = {remove, Texts.get("cancel")};
 		Muted words = Muted.wrapped(question);

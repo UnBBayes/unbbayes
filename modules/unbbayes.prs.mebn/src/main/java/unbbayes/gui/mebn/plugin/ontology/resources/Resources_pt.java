@@ -45,6 +45,8 @@ public class Resources_pt extends ListResourceBundle {
 				{"none", "Nenhuma"},
 				{"chooseProperty", "Escolher uma propriedade\u2026"},
 				{"matchArguments", "Associar os argumentos\u2026"},
+				{"change", "Mudar\u2026"},
+				{"noProperty", "Nenhuma"},
 				{"removeLink", "Remover a liga\u00e7\u00e3o"},
 				{"removeLinkQuestion", "Remover a liga\u00e7\u00e3o entre {0} e a propriedade {1}? A associa\u00e7\u00e3o dos argumentos tamb\u00e9m ser\u00e1 removida. N\u00e3o d\u00e1 para desfazer."},
 				{"cancel", "Cancelar"},

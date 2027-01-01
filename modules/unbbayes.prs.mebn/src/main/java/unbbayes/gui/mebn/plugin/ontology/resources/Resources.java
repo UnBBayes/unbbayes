@@ -45,6 +45,8 @@ public class Resources extends ListResourceBundle {
 				{"none", "None"},
 				{"chooseProperty", "Choose a property\u2026"},
 				{"matchArguments", "Match the arguments\u2026"},
+				{"change", "Change\u2026"},
+				{"noProperty", "None"},
 				{"removeLink", "Remove the link"},
 				{"removeLinkQuestion", "Remove the link between {0} and the property {1}? How its arguments fit is removed too. This can''t be undone."},
 				{"cancel", "Cancel"},
