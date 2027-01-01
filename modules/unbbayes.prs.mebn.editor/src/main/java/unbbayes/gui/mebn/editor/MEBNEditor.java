@@ -1326,6 +1326,21 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public Collection<RandomVariableFinding> inModelFile(List<RandomVariableFinding> observations) {
+			for (EditorPlugins.Added<KnowledgeBaseSection> section : plugins.knowledgeBaseSections) {
+				try {
+					Collection<RandomVariableFinding> stated = section.code.inModelFile(getModel(), observations);
+					if (stated != null) {
+						return stated;
+					}
+				} catch (RuntimeException | LinkageError e) {
+					Debug.println(getClass(), "The plug-in couldn't say what was saved", e);
+				}
+			}
+			return null;
+		}
+
+		@Override
 		public void failed(Throwable error) {
 			context.failed(error);
 		}
