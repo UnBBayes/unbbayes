@@ -71,6 +71,26 @@ public final class ClassifierShape {
 	}
 
 	/**
+	 * @return how many rows have a value of what is predicted and miss one of a clue: {@link #tree} doesn't use them
+	 */
+	public static int rowsNotForTree(LearningData data, String predicted, List<String> clues) {
+		int of = data.indexOf(predicted), left = 0;
+		int[] columns = new int[clues.size()];
+		for (int c = 0; c < columns.length; c++) {
+			columns[c] = data.indexOf(clues.get(c));
+		}
+		for (int r = 0; r < data.getRowCount(); r++) {
+			for (int c = 0; data.state(r, of) >= 0 && c < columns.length; c++) {
+				if (data.state(r, columns[c]) < 0) {
+					left++;
+					break;
+				}
+			}
+		}
+		return left;
+	}
+
+	/**
 	 * <i>Each on at most one other</i> (TAN): the tree that joins the clues that tell most about each other once what is
 	 * predicted is known. A row with no value in one of these columns is left out of the choice.
 	 *

@@ -2,7 +2,9 @@ package unbbayes.learning.gui.page;
 
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.text.MessageFormat;
@@ -97,15 +99,17 @@ public class TrainStep implements LearningStep {
 	/** @return what will be learned, and how many rows and cells can't be used; it stays while the network is ready */
 	private String text() {
 		String predicted = variables.predicted();
-		if (variables.isTree()) {
-			return words.getString("trainTreeText");
-		}
-		String text = MessageFormat.format(words.getString("trainScoresText"), predicted);
+		boolean tree = variables.isTree();
+		String text = tree ? words.getString("trainTreeText")
+				: MessageFormat.format(words.getString("trainScoresText"), predicted);
 		int leftOut = variables.rowsWithoutPredicted();
 		if (leftOut == 1) {
 			text += "\n" + MessageFormat.format(words.getString("trainRowLeftOut"), predicted);
 		} else if (leftOut > 1) {
 			text += "\n" + MessageFormat.format(words.getString("trainRowsLeftOut"), leftOut, predicted);
+		}
+		if (tree) {
+			return text + notForTree(predicted);
 		}
 		ClueScores scores = variables.clueScores();
 		long bad = scores == null ? 0 : scores.getBadCellCount();
@@ -115,6 +119,19 @@ public class TrainStep implements LearningStep {
 			text += "\n" + MessageFormat.format(words.getString("badCells"), bad);
 		}
 		return text;
+	}
+
+	/** @return the line about rows that miss a value of a clue, or nothing when there is none */
+	private String notForTree(String predicted) {
+		LearningRequest.Builder request = variables.request();
+		if (request == null) {
+			return "";
+		}
+		List<String> clues = new ArrayList<String>(variables.getVariables());
+		clues.remove(predicted);
+		int rows = ClassifierShape.rowsNotForTree(request.build().getData(), predicted, clues);
+		return rows == 0 ? "" : "\n" + (rows == 1 ? words.getString("trainTreeGap")
+				: MessageFormat.format(words.getString("trainTreeGaps"), rows));
 	}
 
 	@Override

@@ -104,6 +104,19 @@ public class TrainStepTest {
 	}
 
 	@Test
+	public void aTreeSaysWhatRowsWithGapsAreUsedFor() throws Exception {
+		VariablesStep variables = variables("D,A,B", "x,a0,b0", "y,?,b1", "x,a1,?", "?,a0,b1", "y,a1,b1", "x,a0,b0");
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
+		TrainStep step = new TrainStep(WORDS, variables, () -> {
+		}, opened::add);
+		step.shown();
+		String said = ((javax.swing.text.JTextComponent) ClassifierVariablesTest.find(step.component(), "trainSaid"))
+				.getText();
+		assertTrue(said, said.contains("1 row has no value for D and will be left out."));
+		assertTrue(said, said.contains("2 rows have missing values. They aren't used to choose the tree"));
+	}
+
+	@Test
 	public void onlyTheTickedCluesHaveToBeScores() throws Exception {
 		// an id beside the scores, and an empty column, as a comma at the end of each line makes
 		VariablesStep variables = variables("id,D,A,B,E", "r1,x,0.9,0.1,", "r2,y,0.2,0.8,", "r3,x,0.7,0.3,",

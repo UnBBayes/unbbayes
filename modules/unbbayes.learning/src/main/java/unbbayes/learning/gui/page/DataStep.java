@@ -125,12 +125,22 @@ public class DataStep implements LearningStep {
 	};
 	/** True while the controls are set from what was read, so that doesn't read the file again. */
 	private boolean showing;
+	private boolean classifier;
 
 	public DataStep(ResourceBundle words, File file, Runnable chooseAnother) {
 		this.words = words;
 		this.file = file;
 		build(chooseAnother);
 		read(LearningData.from(file), Change.SHAPE);
+	}
+
+	/** A classifier has no recommended method and no check of its arcs, so the note about them is left out. */
+	public void forClassifier() {
+		classifier = true;
+		String text = gapsText();
+		if (text != null) {
+			gaps.setText(text);
+		}
 	}
 
 	private void build(Runnable chooseAnother) {
@@ -518,7 +528,10 @@ public class DataStep implements LearningStep {
 		if (with.size() > GAPS_SHOWN) {
 			text.append("<br>").append(MessageFormat.format(words.getString("andMore"), with.size() - GAPS_SHOWN));
 		}
-		return text.append("<br><br>").append(words.getString("gapsNote")).append("</div></html>").toString();
+		if (!classifier) {
+			text.append("<br><br>").append(words.getString("gapsNote"));
+		}
+		return text.append("</div></html>").toString();
 	}
 
 	private static String escape(String text) {
