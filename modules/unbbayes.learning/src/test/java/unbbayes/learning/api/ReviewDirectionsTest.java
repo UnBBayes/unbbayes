@@ -72,6 +72,27 @@ public class ReviewDirectionsTest {
 		assertEquals("b>a c>a", text(review.getArcs()));
 	}
 
+	/** What followed a choice goes with it: a changed choice leaves the arcs as if it had been the first. */
+	@Test
+	public void aChangedChoiceIsAsAFirstOne() {
+		ReviewModel fresh = review("a-b", "b-c");
+		fresh.direct("b", "a");
+		ReviewModel review = review("a-b", "b-c");
+		review.direct("a", "b"); // so b -> c
+		assertFalse(review.direct("b", "a").isPresent());
+		assertEquals(text(fresh.getArcs()), text(review.getArcs()));
+
+		fresh = review("a-b", "b-c");
+		fresh.direct("b", "c");
+		review = review("a-b", "b-c");
+		review.direct("b", "c");
+		review.direct("c", "b"); // so b -> a
+		review.direct("b", "c");
+		assertEquals(text(fresh.getArcs()), text(review.getArcs()));
+		review.undo();
+		assertEquals("b>a c>b", text(review.getArcs()));
+	}
+
 	/** The choices fit, but an arc that followed from an older choice doesn't fit them any more. */
 	@Test
 	public void choicesThatFitAreKept() {
@@ -79,12 +100,12 @@ public class ReviewDirectionsTest {
 		review.direct("a", "b"); // so b -> c and c -> d
 		review.direct("d", "c");
 		assertEquals(Arrays.asList("a", "b", "c", "d"), review.checkDirections().getInTheWay());
-		review.direct("b", "a"); // now b -> c <- d is left
+		review.remove("a", "b"); // now b -> c <- d is left
 		DirectionCheck check = review.checkDirections();
 		assertFalse(check.isFitting());
 		assertEquals(Collections.<String>emptyList(), check.getInTheWay());
 		assertTrue(review.useDirectionsThatFit());
-		assertEquals("b>a c>b d>c", text(review.getArcs()));
+		assertEquals("c>b d>c", text(review.getArcs()));
 	}
 
 	/** Every other set of directions closes a circle with the arc that was drawn, so the search must go back. */

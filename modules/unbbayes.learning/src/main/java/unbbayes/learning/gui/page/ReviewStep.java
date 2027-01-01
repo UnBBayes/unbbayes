@@ -50,7 +50,7 @@ public class ReviewStep implements LearningStep {
 
 	private final ResourceBundle words;
 	private final LearnStep learn;
-	private final ReviewPicture picture = new ReviewPicture(this::describe);
+	private final ReviewPicture picture = new ReviewPicture(this::selected);
 	private final LearnStep.Text title = new LearnStep.Text();
 	private final LearnStep.Text sentence = new LearnStep.Text();
 	private final LearnStep.Text legend = new LearnStep.Text();
@@ -553,6 +553,15 @@ public class ReviewStep implements LearningStep {
 			return ">99%";
 		}
 		return share > 0 && share < 0.01 ? "<1%" : Math.round(share * 100) + "%";
+	}
+
+	/** Another arc is selected: what was said about a refused direction goes. */
+	private void selected() {
+		if (refused != null) {
+			refused = null;
+			changed.run();
+		}
+		describe();
 	}
 
 	/** Says what the panel and the legend show for the selected arc. */

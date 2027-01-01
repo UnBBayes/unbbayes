@@ -82,6 +82,8 @@ public final class ReviewModel {
 	private final Pdag found;
 	/** The same connections, with only the directions that every network has that fits the data as well and obeys the facts. */
 	private final Pdag sure;
+	/** The arcs as they were learned */
+	private final List<LearnedArc> first;
 	private State now;
 	private List<LeftOutPair> pairs;
 	private boolean hasShares;
@@ -104,6 +106,7 @@ public final class ReviewModel {
 			}
 		}
 		found = learned;
+		first = result.getArcs();
 		sure = KnownDirections.of(shown, facts);
 		now = new State(result.getArcs(), Collections.<LearnedArc>emptyList(), Collections.<Set<String>>emptySet(), 0, learned);
 	}
@@ -121,15 +124,15 @@ public final class ReviewModel {
 		return now.arcs;
 	}
 
-	/**
-	 * @return the pairs that at least one resample connected but that have no arc now, the most frequent first. That
-	 *         includes learned arcs that were removed or left out. {@link #add} brings one back. Empty without shares
-	 */
 	/** @return whether the person chose the direction of this arc */
 	public boolean isChosen(LearnedArc arc) {
 		return now.chosen.contains(pair(arc));
 	}
 
+	/**
+	 * @return the pairs that at least one resample connected but that have no arc now, the most frequent first. That
+	 *         includes learned arcs that were removed or left out. {@link #add} brings one back. Empty without shares
+	 */
 	public List<LeftOutPair> getLeftOut() {
 		return LearnedArc.without(pairs, now.arcs);
 	}
@@ -271,18 +274,61 @@ public final class ReviewModel {
 		if (now.arcs.contains(old) && !old.isOpen() && old.getFrom().equals(from)) {
 			return Optional.empty(); // nothing to change, so nothing to undo
 		}
-		Pdag learned = now.learned;
+		// a changed choice: what followed the old one goes with it
+		State base = old != null && !old.getFrom().equals(from) && now.chosen.contains(pair(old))
+				? without(now, pair(old))
+				: now;
+		State next = chosen(base, from, to);
+		List<String> circle = circle(next.arcs, from, to);
+		if (!circle.isEmpty()) {
+			return problem(Kind.CHANGE_CLOSES_CIRCLE, circle);
+		}
+		change(next, "add", from, to);
+		return Optional.empty();
+	}
+
+	/** The state with the other choices of {@code state} made again, in their order, and not that one. */
+	private State without(State state, Set<String> choice) {
+		List<LearnedArc> all = new ArrayList<LearnedArc>();
+		List<LearnedArc> out = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : state.all) {
+			LearnedArc was = LearnedArc.find(first, arc.getFrom(), arc.getTo());
+			LearnedArc next = was == null ? arc : arc(was.getFrom(), was.getTo(), was.isOpen());
+			all.add(next);
+			if (!state.arcs.contains(arc)) {
+				out.add(next);
+			}
+		}
+		Set<Set<String>> removed = new LinkedHashSet<Set<String>>(state.chosen);
+		removed.remove(choice);
+		State again = new State(byVariable(all), out, Collections.<Set<String>>emptySet(), state.level, found);
+		for (Set<String> pair : state.chosen) {
+			for (LearnedArc arc : state.all) {
+				if (!pair.equals(choice) && pair(arc).equals(pair)) {
+					again = chosen(again, arc.getFrom(), arc.getTo());
+					removed.remove(pair);
+				}
+			}
+		}
+		again.chosen.addAll(removed); // chosen, then removed: still the person's
+		return again;
+	}
+
+	/** {@code state} with the arc {@code from -> to} chosen, and what follows from it. */
+	private State chosen(State state, String from, String to) {
+		LearnedArc old = find(state.all, from, to);
+		Pdag learned = state.learned;
 		Pdag shown = learned;
 		if (learned.isAdjacent(from, to)) {
 			learned = new Pdag(learned);
 			learned.addDirected(from, to);
 			KnownDirections.applyAllRules(learned);
-			shown = directionsNear(learned);
+			shown = directionsNear(learned, state);
 		}
 		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
 		List<LearnedArc> turned = new ArrayList<LearnedArc>();
 		List<LearnedArc> out = new ArrayList<LearnedArc>();
-		for (LearnedArc arc : now.all) {
+		for (LearnedArc arc : state.all) {
 			if (arc == old) {
 				if (arc.getFrom().equals(from)) {
 					arcs.add(arc(from, to, false));
@@ -294,7 +340,7 @@ public final class ReviewModel {
 			boolean turns = arc.isOpen() && wasLearned && shown.isDirected(arc.getTo(), arc.getFrom());
 			LearnedArc next = turns ? arc(arc.getTo(), arc.getFrom(), open) : arc(arc.getFrom(), arc.getTo(), open);
 			(turns ? turned : arcs).add(next);
-			if (!now.arcs.contains(arc)) {
+			if (!state.arcs.contains(arc)) {
 				out.add(next);
 			}
 		}
@@ -303,26 +349,20 @@ public final class ReviewModel {
 		}
 		arcs.addAll(turned); // a new parent comes after the others in the table
 		arcs = byVariable(arcs);
-		Set<Set<String>> chosen = new LinkedHashSet<Set<String>>(now.chosen);
+		Set<Set<String>> chosen = new LinkedHashSet<Set<String>>(state.chosen);
 		chosen.remove(pair(arc(from, to, false))); // the newest choice is the last one
 		chosen.add(pair(arc(from, to, false)));
-		State next = new State(arcs, out, chosen, now.level, learned);
-		List<String> circle = circle(next.arcs, from, to);
-		if (!circle.isEmpty()) {
-			return problem(Kind.CHANGE_CLOSES_CIRCLE, circle);
-		}
-		change(next, "add", from, to);
-		return Optional.empty();
+		return new State(arcs, out, chosen, state.level, learned);
 	}
 
 	/**
 	 * Gives each open arc a direction, the one it has now where the sure ones allow it, so that they fit together: they
 	 * close no circle, and no two of them meet in a new way.
 	 */
-	private Pdag directionsNear(Pdag learned) {
+	private Pdag directionsNear(Pdag learned, State state) {
 		Pdag shown = new Pdag(learned);
-		List<LearnedArc> arcs = new ArrayList<LearnedArc>(now.arcs);
-		arcs.addAll(now.out()); // last, so that they turn none of the others
+		List<LearnedArc> arcs = new ArrayList<LearnedArc>(state.arcs);
+		arcs.addAll(state.out()); // last, so that they turn none of the others
 		for (LearnedArc arc : arcs) {
 			if (shown.isAdjacent(arc.getFrom(), arc.getTo()) && shown.isUndirected(arc.getFrom(), arc.getTo())) {
 				shown.addDirected(arc.getFrom(), arc.getTo());
