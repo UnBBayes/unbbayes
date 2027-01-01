@@ -1,7 +1,9 @@
 package unbbayes.util;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
+import java.io.File;
 import java.net.URI;
 import java.util.Locale;
 
@@ -80,7 +82,28 @@ public class DocsLinksTest {
 	public void theStartPagesLinksFollowTheLanguage() {
 		assertEquals(URI.create(DocsLinks.SITE + "get-started/first-network/"), DocsLinks.firstNetwork(Locale.ENGLISH));
 		assertEquals(URI.create(DocsLinks.SITE + "pt/primeira-rede/"), DocsLinks.firstNetwork(new Locale("pt", "BR")));
-		assertEquals(URI.create(DocsLinks.SITE + "project/whats-new/"), DocsLinks.whatsNew(Locale.ENGLISH));
-		assertEquals(URI.create(DocsLinks.SITE + "pt/novidades/"), DocsLinks.whatsNew(new Locale("pt", "BR")));
+	}
+
+	@Test
+	public void whatsNewOpensTheVersionsOwnPageOnlyForAFinalRelease() {
+		Locale pt = new Locale("pt", "BR");
+		assertEquals(URI.create(DocsLinks.SITE + "project/whats-new/5.0.0/"), DocsLinks.whatsNew(Locale.ENGLISH, "5.0.0"));
+		assertEquals(URI.create(DocsLinks.SITE + "pt/novidades/5.1.0/"), DocsLinks.whatsNew(pt, "5.1.0"));
+		for (String other : new String[] { "5.0.0-SNAPSHOT", "5.0.0-rc1", "5.0.1", null }) {
+			assertEquals(other, URI.create(DocsLinks.SITE + "project/whats-new/"), DocsLinks.whatsNew(Locale.ENGLISH, other));
+			assertEquals(other, URI.create(DocsLinks.SITE + "pt/novidades/"), DocsLinks.whatsNew(pt, other));
+		}
+	}
+
+	/** A release can't go out without its page (#5135): this fails in the build of a final version that lacks one. */
+	@Test
+	public void theVersionBeingReleasedHasItsWhatsNewPages() {
+		String version = ApplicationPropertyHolder.getProperty().getProperty("version");
+		if (DocsLinks.hasOwnWhatsNew(version)) {
+			for (String folder : new String[] { "docs/project/whats-new/", "docs/pt/novidades/" }) {
+				String page = folder + version.trim() + ".md";
+				assertTrue(page + " is missing", new File(page).isFile());
+			}
+		}
 	}
 }
