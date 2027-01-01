@@ -185,4 +185,9 @@
         <parameter id="name" value="UnBBayes File" />
     </extension>
      -->
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorInspectorPanel" id="OwlPropertyOfNode">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeTabs$NodeProperty" />
+        <parameter id="nodeClass" value="unbbayes.prs.mebn.ResidentNode" />
+    </extension>
+
 </plugin>
