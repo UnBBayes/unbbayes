@@ -139,6 +139,11 @@ public class LearningTabTest {
 			AbstractButton act = (AbstractButton) find(module[0].getPage(), "act");
 			assertEquals("Learn the network", act.getText());
 			assertNotNull("edited choices alone take no link away", from.getHeadingAction(null));
+			assertNull("the choices are in the opened network, so closing asks nothing", module[0].getCloseQuestion());
+			((AbstractButton) find(module[0].getPage(), "method.HILL_CLIMBING")).doClick(0);
+			assertNotNull("a choice changed since", module[0].getCloseQuestion());
+			((AbstractButton) find(module[0].getPage(), "method.GES")).doClick(0);
+			assertNull("and changed back", module[0].getCloseQuestion());
 			act.doClick();
 		});
 

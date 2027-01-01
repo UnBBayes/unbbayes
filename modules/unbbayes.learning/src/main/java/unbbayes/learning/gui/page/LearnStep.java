@@ -318,10 +318,21 @@ public class LearnStep implements LearningStep {
 
 	@Override
 	public boolean hasChanges() {
+		if (keptState != null) {
+			return !keptState.equals(choices.state());
+		}
 		// what the person chose or typed would be lost too, whether or not it was learned from
 		return view != null || !choices.isRecommended()
 				|| choices.known.lines.stream().anyMatch(line -> line.first != null || line.second != null);
 	}
+
+	@Override
+	public void kept() {
+		keptState = choices.state();
+	}
+
+	/** The choices when their network was opened; null before that, and again once it learns anew. */
+	private String keptState;
 
 	@Override
 	public void close() {
@@ -367,6 +378,7 @@ public class LearnStep implements LearningStep {
 			}
 		});
 		show(view);
+		keptState = null; // what it finds now is in no network yet
 		view.start();
 		changed.run();
 	}

@@ -566,6 +566,11 @@ public class DataStep implements LearningStep {
 	}
 
 	@Override
+	public void kept() {
+		changedByPerson = false;
+	}
+
+	@Override
 	public String problem() {
 		return problem != null ? problem : refused;
 	}

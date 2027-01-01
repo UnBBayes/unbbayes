@@ -299,6 +299,16 @@ class LearnChoices {
 				&& (checkShares || gapsStopTheCheck);
 	}
 
+	/** @return everything the person can choose here, to tell whether any of it changed */
+	String state() {
+		StringBuilder state = new StringBuilder().append(method).append(score()).append(checkShares).append(turning)
+				.append(noLimit).append(order).append(typed).append(averagedResamples);
+		for (KnownLines.Line line : known.lines) {
+			state.append(line.kind).append(line.first).append('>').append(line.second);
+		}
+		return state.toString();
+	}
+
 	/** <i>Use the recommended settings</i>: every setting goes back; the method, score and order stay. */
 	void useRecommended() {
 		typed.clear();

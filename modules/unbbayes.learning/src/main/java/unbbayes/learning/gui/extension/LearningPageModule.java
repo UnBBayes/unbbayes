@@ -148,6 +148,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 						data.getAbsoluteFile().getParentFile());
 				LearnedFrom from = new LearnedFrom(words, data.getName(), request, () -> learnAgain(learn));
 				window.setPanelSection(from);
+				page.kept();
 				List<Runnable> gone = new ArrayList<Runnable>(1);
 				InternalFrameListener closed = new InternalFrameAdapter() {
 					@Override
