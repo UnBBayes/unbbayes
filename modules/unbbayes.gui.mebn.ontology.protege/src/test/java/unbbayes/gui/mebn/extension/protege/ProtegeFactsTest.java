@@ -11,9 +11,11 @@ import java.util.Collections;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.protege.editor.owl.model.inference.NoOpReasoner;
+import org.semanticweb.owlapi.model.OWLOntology;
 
 import unbbayes.io.mebn.UbfIO2;
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.io.mebn.owlapi.OWLAPIStorageImplementorDecorator;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -64,8 +66,11 @@ public class ProtegeFactsTest {
 	@Test
 	public void aModelWhoseReasonerStoppedKeepsMebnsOwn() throws Exception {
 		MultiEntityBayesianNetwork model = open("/VehicleIdentification/VehicleIdentification.ubf");
-		IOWLAPIStorageImplementorDecorator storage = (IOWLAPIStorageImplementorDecorator) model.getStorageImplementor();
-		storage.setOWLReasoner(new NoOpReasoner(storage.getAdaptee()));
+		OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) model.getStorageImplementor()).getAdaptee();
+		// the reader's own storage may hand the reasoner to Protégé, which keeps its choice, so the model gets a plain one
+		OWLAPIStorageImplementorDecorator stopped = OWLAPIStorageImplementorDecorator.newInstance(ontology);
+		stopped.setOWLReasoner(new NoOpReasoner(ontology));
+		model.setStorageImplementor(stopped);
 		assertNull(new ProtegeFacts().getKnowledgeBaseFor(model));
 	}
 
