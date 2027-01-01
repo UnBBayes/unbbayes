@@ -105,5 +105,5 @@ Bastam dois nós: fumar e câncer de pulmão.
 
 ## Depois
 
-[Tomar uma decisão com um diagrama de influência](diagramas-de-influencia.md) e os outros
+[Tomar uma decisão](diagramas-de-influencia-5.md) e os outros
 [tutoriais](../tutorials/index.md).

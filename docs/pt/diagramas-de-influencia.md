@@ -1,4 +1,7 @@
-# Tomar uma decisão com um diagrama de influência
+# Tomar uma decisão, janela clássica
+
+*Usa a janela nova do UnBBayes 5? Siga [os passos da janela nova](diagramas-de-influencia-5.md). Esta página é
+para o UnBBayes 4 e para a janela clássica do 5.*
 
 Uma rede bayesiana diz o quanto as coisas são prováveis. Um **diagrama de influência** também diz o que
 *fazer*: ele acrescenta nós de **decisão** (as escolhas que você pode fazer) e nós de **utilidade** (quanto vale

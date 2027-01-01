@@ -1,4 +1,7 @@
-# Make a decision with an influence diagram
+# Make a decision, classic window
+
+*Using the new window of UnBBayes 5? Follow [the steps for the new window](influence-diagrams-5.md). This page
+is for UnBBayes 4 and for the classic window of 5.*
 
 A Bayesian network tells you how likely things are. An **influence diagram** also tells you what to *do*: it
 adds **decision** nodes (the choices you can make) and **utility** nodes (what each outcome is worth), and
