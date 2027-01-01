@@ -298,6 +298,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "trainScoresText", "A rede ter\u00E1 um arco de {0} para cada pista. As pistas n\u00E3o dependem umas das outras, ent\u00E3o n\u00E3o h\u00E1 mais nada a escolher." },
 				{ "trainRowLeftOut", "1 linha n\u00E3o tem valor em {0} e ficar\u00E1 de fora." },
 				{ "trainRowsLeftOut", "{0} linhas n\u00E3o t\u00EAm valor em {1} e ficar\u00E3o de fora." },
+				{ "untickNotScores", "Desmarque as colunas que n\u00E3o s\u00E3o pontua\u00E7\u00F5es, n\u00FAmeros de 0 a 1: {0}." },
 				{ "trainReady", "A rede est\u00E1 pronta." },
 				{ "trainFailed", "N\u00E3o foi poss\u00EDvel aprender a rede." },
 				{ "trainNoMemory", "N\u00E3o h\u00E1 mem\u00F3ria suficiente para este arquivo. Desmarque algumas pistas e tente de novo." },

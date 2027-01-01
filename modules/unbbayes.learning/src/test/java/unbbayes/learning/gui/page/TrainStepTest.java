@@ -100,7 +100,7 @@ public class TrainStepTest {
 		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
 		JTable table = (JTable) ClassifierVariablesTest.find(variables.component(), "variableRows");
 		table.getModel().setValueAt(true, 0, 0);
-		assertEquals(WORDS.getString("notScoresText"), variables.problem());
+		assertEquals("Untick the columns that aren't scores, numbers from 0 to 1: id.", variables.problem());
 		table.getModel().setValueAt(false, 0, 0);
 		assertNull(variables.problem());
 		assertEquals(3, variables.clueScores().train().getNetwork().getNodeCount());
@@ -118,6 +118,10 @@ public class TrainStepTest {
 		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
 		assertNull(variables.problem());
 		assertEquals(java.util.Arrays.asList("D", "A", "B"), variables.getVariables());
+		((JTable) ClassifierVariablesTest.find(variables.component(), "variableRows")).getModel().setValueAt(true, 0, 0);
+		assertEquals("a tick doesn't untick another box", java.util.Arrays.asList("id", "D", "A", "B"),
+				variables.getVariables());
+		assertEquals("Untick the columns that aren't scores, numbers from 0 to 1: id.", variables.problem());
 	}
 
 	private static String name(TrainStep step) {

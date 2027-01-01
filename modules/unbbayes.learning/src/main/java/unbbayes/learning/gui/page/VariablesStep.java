@@ -176,6 +176,29 @@ public class VariablesStep implements LearningStep {
 		follow();
 	}
 
+	/** Names the ticked clues to untick, when others are scores; else says that none is. */
+	private String notScoresSentence() {
+		List<String> others = new ArrayList<String>();
+		boolean any = false;
+		for (Column column : columns) {
+			if (!column.name.equals(predicted()) && isTicked(column)) {
+				any |= column.looksLikeScores;
+				if (!ClueScores.holdsScores(shown, column.name)) {
+					others.add(column.name);
+				}
+			}
+		}
+		if (!any || others.isEmpty()) {
+			return words.getString("notScoresText");
+		}
+		if (others.size() > 3) {
+			String more = MessageFormat.format(words.getString("andMore"), others.size() - 3);
+			others = new ArrayList<String>(others.subList(0, 3));
+			others.add(more);
+		}
+		return MessageFormat.format(words.getString("untickNotScores"), String.join(", ", others));
+	}
+
 	/** Stops the task here when the clues aren't scores, as nothing else can be learned yet. */
 	public void onlyScores() {
 		onlyScores = true;
@@ -402,7 +425,6 @@ public class VariablesStep implements LearningStep {
 		JPanel both = new JPanel(new BorderLayout());
 		both.setOpaque(false);
 		notScores.setName("notScores");
-		notScores.setText(words.getString("notScoresText"));
 		notScores.setVisible(false);
 		JPanel said = new JPanel(new BorderLayout());
 		said.setOpaque(false);
@@ -478,6 +500,7 @@ public class VariablesStep implements LearningStep {
 		scoresSaid.setVisible(scores);
 		kinds.setVisible(!scores && predicted != null && !onlyScores);
 		notScores.setVisible(onlyScores && !scores && predicted != null && getVariables().size() > 1);
+		notScores.setText(notScores.isVisible() ? notScoresSentence() : "");
 	}
 
 	/**
@@ -740,7 +763,16 @@ public class VariablesStep implements LearningStep {
 
 	/** Scores are all different numbers, which in a network would leave a column out. */
 	private boolean tickedAtFirst(Column column) {
-		return scores ? column.canBeTicked && tickedAsScore(column) : column.tickedAtFirst;
+		// where only scores can be learned it depends on the file alone: a tick never unticks another box
+		return scores || onlyScores ? column.canBeTicked && tickedAsScore(column) : column.tickedAtFirst;
+	}
+
+	/**
+	 * Whether a column is shown with its range rather than its states. Where only scores can be learned it is the
+	 * column's own, so that a tick doesn't change what is said of the others.
+	 */
+	private boolean readAsScores(Column column) {
+		return onlyScores ? column.looksLikeScores : scores;
 	}
 
 	private static boolean tickedAsScore(Column column) {
@@ -807,7 +839,7 @@ public class VariablesStep implements LearningStep {
 			return words.getString("nonePredictable");
 		}
 		if (onlyScores && predicted() != null && !scores && getVariables().size() > 1) {
-			return words.getString("notScoresText");
+			return notScoresSentence();
 		}
 		if (getVariables().size() > (classifier && predicted() != null ? 1 : 0)) {
 			return null;
@@ -935,7 +967,7 @@ public class VariablesStep implements LearningStep {
 			}
 		}
 		Column selected = row >= 0 && row < columns.size() ? columns.get(row) : null;
-		String said = selected == null || scores ? null
+		String said = selected == null || readAsScores(selected) ? null
 				: selected.note != null ? selected.note + (selected.next == null ? "" : " " + selected.next)
 						: classifier ? selected.worth : null;
 		under.setText(said == null ? "" : said);
@@ -947,13 +979,13 @@ public class VariablesStep implements LearningStep {
 
 	/** The column's sentence in the panel, and what to do about it. */
 	private void addSentence(Column column) {
-		if (column.note != null && !scores) { // what is said of a column is said of states
+		if (column.note != null && !readAsScores(column)) { // what is said of a column is said of states
 			LearnStep.Text note = new LearnStep.Text();
 			note.setName("variableNote");
 			note.setText(column.note);
 			side.add(note);
 		}
-		if (column.next != null && !scores) {
+		if (column.next != null && !readAsScores(column)) {
 			LearnStep.Text next = new LearnStep.Text();
 			next.setText(column.next);
 			next.setForeground(CanvasPalette.current().mutedText());
@@ -1226,7 +1258,7 @@ public class VariablesStep implements LearningStep {
 				if (classifier && isTicked(c)) {
 					return words.getString(isPredicted(c) ? "toPredict" : "clue");
 				}
-				return c.worth == null || scores ? "" : c.worth;
+				return c.worth == null || readAsScores(c) ? "" : c.worth;
 			}
 		}
 
@@ -1253,8 +1285,8 @@ public class VariablesStep implements LearningStep {
 			putClientProperty("html.disable", Boolean.TRUE);
 			boolean strong = at == 1 || classifier && at == 4 && isPredicted(column); // its name, and "To predict"
 			setFont(strong ? in.getFont().deriveFont(Font.BOLD) : in.getFont());
-			boolean warned = at == 4 && column.worth != null && !scores;
-			boolean ranged = at == 2 && scores && !isPredicted(column) && column.range != null;
+			boolean warned = at == 4 && column.worth != null && !readAsScores(column);
+			boolean ranged = at == 2 && readAsScores(column) && !isPredicted(column) && column.range != null;
 			setIcon(warned ? new Sign() : null);
 			setIconTextGap(UIScale.scale(8));
 			// beside "Clue" the sign stands for what is worth knowing, which the tooltip then says

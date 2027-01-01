@@ -140,6 +140,11 @@ public final class ClueScores {
 		return any && between;
 	}
 
+	/** @return whether most of a column's cells are numbers from 0 to 1, so it can be a clue read as a score */
+	public static boolean holdsScores(LearningData data, String column) {
+		return isMostlyScores(data, column);
+	}
+
 	/** @return whether a column by itself looks like scores, so it isn't what a person would predict */
 	public static boolean isScoreColumn(LearningData data, String column) {
 		return isMostlyScores(data, column) && hasScoreBetween(data, column);

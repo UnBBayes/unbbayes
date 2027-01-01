@@ -298,6 +298,7 @@ public class PageResources extends ListResourceBundle {
 				{ "trainScoresText", "The network will have an arc from {0} to each clue. The clues don''t depend on each other, so there is nothing else to choose." },
 				{ "trainRowLeftOut", "1 row has no value for {0} and will be left out." },
 				{ "trainRowsLeftOut", "{0} rows have no value for {1} and will be left out." },
+				{ "untickNotScores", "Untick the columns that aren''t scores, numbers from 0 to 1: {0}." },
 				{ "trainReady", "The network is ready." },
 				{ "trainFailed", "The network could not be learned." },
 				{ "trainNoMemory", "There isn't enough memory for this file. Untick some clues and try again." },
