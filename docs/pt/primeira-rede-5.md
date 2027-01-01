@@ -85,7 +85,7 @@ Bastam dois nós: fumar e câncer de pulmão.
    **Enter**.
 4. Escolha **Arco** e arraste de *Fumante* até *Câncer de pulmão*.
 5. Escolha **Seleção**, clique em *Câncer de pulmão* e aperte **Editar tabela**. Digite estes números; cada
-   coluna deve somar 1.
+   coluna deve somar 1. Tecle **Enter** depois do último.
 
 | Câncer de pulmão | Fumante: sim | Fumante: não |
 |---|---:|---:|

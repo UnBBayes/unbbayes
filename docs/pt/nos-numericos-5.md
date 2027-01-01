@@ -36,7 +36,7 @@ máquina em dez está com **defeito**, e então fica quente seja qual for a carg
 ## 2. Acrescente Defeito
 
 Escolha **Probabilidade**, clique no desenho e chame o nó de `Defeito`. Ele fica com os estados *sim* e *não*.
-Aperte **Editar tabela** e digite `0,1` para **sim** e `0,9` para **não**.
+Aperte **Editar tabela**, digite `0,1` para **sim** e `0,9` para **não** e tecle **Enter**.
 
 ## 3. Faça a Temperatura depender dos dois
 
@@ -71,7 +71,7 @@ case {
 2. Escolha **Arco** e arraste de `Temperatura` até `Alarme`. Escolha **Seleção**, clique em `Alarme` e aperte
    **Editar tabela**. Como o pai é um número, as chances são dadas por limites.
 3. Clique em **Adicionar um limite**. Digite `90` no lugar de `100`. Digite `0` sob **sim** na linha de baixo
-   do limite e `100` sob **sim** na linha *de 90 °C para cima*. O outro estado recebe o resto.
+   do limite e `100` sob **sim** na linha *de 90 °C para cima*, com **Enter** depois de cada um. O outro estado recebe o resto.
 
 ![A tabela do Alarme por limites: desligado abaixo de 90 °C e ligado de 90 °C para cima](../assets/tutorials/numbers-5-pt/light/3-alarm.png#only-light)
 ![A tabela do Alarme por limites: desligado abaixo de 90 °C e ligado de 90 °C para cima](../assets/tutorials/numbers-5-pt/dark/3-alarm.png#only-dark)

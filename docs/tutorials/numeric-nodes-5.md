@@ -36,7 +36,7 @@ is **faulty**, and then it is hot whatever the load is. An **alarm** starts at 9
 ## 2. Add Faulty
 
 Choose **Chance**, click the drawing and name the node `Faulty`. It keeps the states *yes* and *no*. Press
-**Edit table** and type `0.1` for **yes** and `0.9` for **no**.
+**Edit table**, type `0.1` for **yes** and `0.9` for **no**, and press **Enter**.
 
 ## 3. Make Temperature depend on both
 
@@ -70,7 +70,7 @@ case {
 2. Choose **Arc** and drag from `Temperature` to `Alarm`. Choose **Select**, click `Alarm` and press
    **Edit table**. Because its parent is a number, you give chances **By limits**.
 3. Click **Add a limit**. Type `90` in place of `100`. Type `0` under **yes** in the line *below*, and `100`
-   under **yes** in the line *from 90 °C up*. The other state gets the rest.
+   under **yes** in the line *from 90 °C up*, pressing **Enter** after each. The other state gets the rest.
 
 ![The table of Alarm by limits: off below 90 °C and on from 90 °C up](../assets/tutorials/numbers-5/light/3-alarm.png#only-light)
 ![The table of Alarm by limits: off below 90 °C and on from 90 °C up](../assets/tutorials/numbers-5/dark/3-alarm.png#only-dark)
