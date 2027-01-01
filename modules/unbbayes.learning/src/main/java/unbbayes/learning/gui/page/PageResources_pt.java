@@ -236,7 +236,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "learnedFrom", "Aprendida de" },
 				{ "saveSettings", "Salvar os ajustes\u2026" },
 				{ "leftOut", "A coluna {0} n\u00e3o tem valores, ent\u00e3o a rede \u00e9 aprendida sem ela." },
-				{ "notAllShown", "A janela n\u00e3o consegue mostrar todas as escolhas de {0}, ent\u00e3o a rede pode ser outra." },
+				{ "notAllShown", "{0} tem escolhas que esta p\u00e1gina n\u00e3o consegue mostrar. Elas n\u00e3o s\u00e3o usadas, ent\u00e3o a rede pode ser outra." },
 				{ "notSettings", "Este arquivo n\u00e3o \u00e9 um arquivo de ajustes da Aprendizagem." },
 				{ "noColumnForSettings", "Estes dados n\u00e3o t\u00eam a coluna {0}, de que os ajustes precisam. Escolha outros dados." },
 				{ "chooseTheData", "Escolher os dados\u2026" },

@@ -376,7 +376,9 @@ public class LearnStep implements LearningStep {
 
 	/** The request of a settings file that was opened, as the steps make it; null without one. */
 	private LearningRequest fromFile;
-	private final Text settingsSaid = new Text(), settingsNotes = new Text();
+	private final Text settingsSaid = new Text();
+	/** One warning box a note */
+	private final JPanel settingsNotes = new JPanel(new GridBagLayout()); // each as tall as its words
 
 	/**
 	 * Shows the choices of a settings file that was opened.
@@ -390,8 +392,18 @@ public class LearnStep implements LearningStep {
 		showChoices();
 		fromFile = request();
 		settingsSaid.setText(said);
-		settingsNotes.setText(String.join(" ", notes));
-		settingsNotes.setVisible(!notes.isEmpty());
+		settingsNotes.removeAll();
+		for (String note : notes) {
+			Warning box = new Warning();
+			box.title.setVisible(false);
+			box.text.setText(note);
+			GridBagConstraints place = new GridBagConstraints();
+			place.gridx = 0;
+			place.weightx = 1;
+			place.fill = GridBagConstraints.HORIZONTAL;
+			place.insets = new Insets(settingsNotes.getComponentCount() == 0 ? 0 : UIScale.scale(8), 0, 0, 0);
+			settingsNotes.add(box, place);
+		}
 		changed.run();
 		refresh();
 	}
@@ -400,7 +412,7 @@ public class LearnStep implements LearningStep {
 	private void followSettings() {
 		LearningRequest now = fromFile == null ? null : request();
 		settingsSaid.setVisible(now != null && !settingsSaid.getText().isEmpty() && LearningSettings.hasSameChoices(fromFile, now));
-		settingsNotes.setVisible(fromFile != null && !settingsNotes.getText().isEmpty());
+		settingsNotes.setVisible(settingsNotes.getComponentCount() > 0);
 	}
 
 	/** Learns from the choices as they are now. */
@@ -676,6 +688,7 @@ public class LearnStep implements LearningStep {
 		settingsSaid.setName("settingsSaid");
 		settingsSaid.setVisible(false);
 		settingsNotes.setName("settingsNotes");
+		settingsNotes.setOpaque(false);
 		settingsNotes.setVisible(false);
 		page.addRow(settingsSaid);
 		page.addRow(settingsNotes);
@@ -938,8 +951,18 @@ public class LearnStep implements LearningStep {
 				: words.getString(choices.method == LearningMethod.K2 && !choices.isOrderSet(variables) ? "needsOrder"
 						: choices.isRecommended() ? "learnReady" : "choicesSet");
 		followSettings();
+		// where the choices come from takes this line's place, unless the line says why learning can't start as it is
+		boolean needed = stops != null || choices.method == LearningMethod.K2 && !choices.isOrderSet(variables);
+		if (needed) {
+			settingsSaid.setVisible(false);
+		}
+		subtitle.setVisible(!settingsSaid.isVisible());
 		subtitle.setText(line);
 		subtitle.setForeground(stops != null ? palette.warning() : palette.mutedText());
+		settingsSaid.setForeground(palette.mutedText());
+		for (Component box : settingsNotes.getComponents()) {
+			((Warning) box).text.setForeground(palette.text());
+		}
 	}
 
 	private void showOrder(List<String> variables, CanvasPalette palette) {
