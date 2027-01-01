@@ -2982,6 +2982,10 @@ public class MEBNEditor extends JPanel {
 		if (!tabsForThisModel().equals(shownTabs)) {
 			showPlugins();
 		}
+		String left = knowledgeBase.notInSavedModel();
+		if (left != null) {
+			say(left);
+		}
 	}
 
 	private List<EditorPlugins.Added<EditorPanel>> tabsForThisModel() {

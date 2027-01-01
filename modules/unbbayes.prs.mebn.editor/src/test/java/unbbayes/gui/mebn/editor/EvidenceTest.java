@@ -538,6 +538,8 @@ public class EvidenceTest {
 			assertEquals("Knowledge base: 1 observation", button().getText());
 			assertEquals("the choice stays", 3, ((JComboBox<?>) part("argument")).getSelectedIndex());
 			((JComboBox<?>) part("value")).setSelectedIndex(0);
+			editor.modelSaved(); // File > Save writes no observation (#5022)
+			assertEquals("Model saved. 1 observation isn't in the file.", editor.getStatus().getText());
 			press(part("addObservation"));
 			assertEquals("one value for the same entity", 1, node.getRandomVariableFindingList().size());
 			assertTrue(part("evidenceProblem").isVisible());
@@ -547,6 +549,8 @@ public class EvidenceTest {
 		on(() -> {
 			assertTrue(node.getRandomVariableFindingList().isEmpty());
 			assertEquals("Removed " + added + ".", editor.getStatus().getText());
+			editor.modelSaved();
+			assertEquals("nothing is left out, so nothing more is said", "Removed " + added + ".", editor.getStatus().getText());
 			assertTrue(part("evidenceNone").isVisible());
 		});
 	}

@@ -462,6 +462,15 @@ class KnowledgeBaseMenu {
 	 * Loads a set into the example as it was opened, in the place of what is there. What the user added or changed is asked
 	 * about first. If the file can't be read, what was there stays.
 	 */
+	/**
+	 * @return what to say after <i>File &rsaquo; Save</i>, which writes the model and no observation that was added or changed
+	 *         (#5022); null if there is none
+	 */
+	String notInSavedModel() {
+		int left = AsOpened.of(commands.getModel()).observationsNotIn(kept);
+		return left == 0 ? null : words.count("savedWithout", left);
+	}
+
 	void loadSet(ExampleSet one) {
 		work("loadFailed", () -> {
 			AsOpened now = AsOpened.of(commands.getModel());
