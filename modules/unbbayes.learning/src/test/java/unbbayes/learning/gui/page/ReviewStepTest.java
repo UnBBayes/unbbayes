@@ -204,7 +204,9 @@ public class ReviewStepTest {
 		assertTrue(panel.isVisible() && !close.isVisible());
 		assertTrue("beside the canvas", panel.getX() >= scroll.getWidth());
 
-		resize(review, 900);
+		assertEquals("", ((JTextArea) find(review.component(), "reviewLegend")).getText());
+
+		resize(review, 900); // narrowed with nothing selected: the reason moves below
 		assertTrue(!panel.isVisible());
 		assertEquals("the canvas has the whole width", scroll.getParent().getWidth(), scroll.getWidth());
 		assertEquals("No percentages: Check how often each arc comes back was off.",

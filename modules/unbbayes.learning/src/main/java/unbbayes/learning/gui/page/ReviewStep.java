@@ -143,6 +143,7 @@ public class ReviewStep implements LearningStep {
 			@Override
 			public void doLayout() {
 				boolean narrow = isNarrow();
+				sayBelow(); // what stands below depends on the width
 				boolean panelOpen = !narrow || picture.selected >= 0 || isEmpty(shown);
 				panel.setVisible(panelOpen);
 				close.setVisible(narrow && picture.selected >= 0);
@@ -201,6 +202,25 @@ public class ReviewStep implements LearningStep {
 			}
 		}
 		return false;
+	}
+
+	/** Why there are no percentages, or null: without shares there is nothing to choose an arc for. */
+	private String noShares(LearningResult result) {
+		return result == null || result.getArcs().isEmpty() || !result.getNoShares().isPresent() ? null
+				: words.getString("reviewNoShares." + result.getNoShares().get().name());
+	}
+
+	/** The line below the canvas: the share in words, or, where no panel shows, why there is none. */
+	private void sayBelow() {
+		String said = legendOf(shown);
+		String why = noShares(shown);
+		// a narrow window shows no panel until an arc is pressed, so the reason stands below
+		said = said.isEmpty() && why != null && picture.selected < 0 && isNarrow() ? why : said;
+		if (!said.equals(legend.getText()) || legend.isVisible() == said.isEmpty()) {
+			legend.setText(said);
+			legend.setVisible(!said.isEmpty()); // or its place stays empty
+			root.revalidate();
+		}
 	}
 
 	/** Whether the page, or the step where it stands alone, is too narrow for the panel beside the canvas. */
@@ -372,8 +392,7 @@ public class ReviewStep implements LearningStep {
 		String heading = "", text = words.getString(result == null ? "reviewNothing"
 				: result.getArcs().isEmpty() ? "reviewNoArcs" : "reviewChoose");
 		// without shares there is nothing to choose an arc for: say why
-		String why = result == null || result.getArcs().isEmpty() || !result.getNoShares().isPresent() ? null
-				: words.getString("reviewNoShares." + result.getNoShares().get().name());
+		String why = noShares(result);
 		if (why != null) {
 			text = why;
 		}
@@ -393,10 +412,7 @@ public class ReviewStep implements LearningStep {
 		arcTitle.setText(heading);
 		arcTitle.setVisible(!heading.isEmpty());
 		arcSaid.setText(text);
-		String said = legendOf(result);
-		// a narrow window shows no panel until an arc is pressed, so the reason for no percentages stands below
-		legend.setText(said.isEmpty() && why != null && picture.selected < 0 && isNarrow() ? why : said);
-		legend.setVisible(!legend.getText().isEmpty()); // or its place stays empty
+		sayBelow();
 		boolean dashed = false;
 		for (LearnedArc each : result == null ? new ArrayList<LearnedArc>() : result.getArcs()) {
 			dashed |= each.isOpen();
