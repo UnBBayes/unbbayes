@@ -1013,6 +1013,14 @@ public class LearnStep implements LearningStep {
 		}
 
 		@Override
+		public Dimension getPreferredSize() {
+			// it takes the width that it is given: before it has one, a wrapping text asks for its whole length,
+			// and a layout that can't give that much falls back to minimum sizes for everything beside it
+			Dimension size = super.getPreferredSize();
+			return new Dimension(Math.min(size.width, UIScale.scale(80)), size.height);
+		}
+
+		@Override
 		public void updateUI() {
 			super.updateUI();
 			setFont(LearnStep.font(Font.PLAIN, 0f));
