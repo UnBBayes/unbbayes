@@ -144,7 +144,8 @@ nav:
           - Início rápido do MEBN: pt/mebn-inicio-rapido.md
           - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md
           - Abrir e salvar outros formatos com a API: pt/formatos-de-arquivo-api.md
-          - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
+          - Tomar uma decisão: pt/diagramas-de-influencia-5.md
+          - Tomar uma decisão, janela clássica: pt/diagramas-de-influencia.md
           - Tomar uma decisão com um diagrama de influência com a API: pt/diagramas-de-influencia-api.md
           - Veja quão certa é uma resposta: pt/respostas-em-intervalo.md
           - Nós numéricos: pt/nos-numericos.md
@@ -245,7 +246,8 @@ nav:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
       - Open and save other formats with the API: tutorials/file-formats-tutorial-api.md
-      - Make a decision with an influence diagram: tutorials/influence-diagrams.md
+      - Make a decision: tutorials/influence-diagrams-5.md
+      - Make a decision, classic window: tutorials/influence-diagrams.md
       - Make a decision with the API: tutorials/influence-diagrams-api.md
       - See how sure an answer is: tutorials/interval-answers.md
       - Build a network with a number in it: tutorials/numeric-nodes.md

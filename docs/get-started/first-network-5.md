@@ -104,5 +104,5 @@ Two nodes are enough: smoking and lung cancer.
 
 ## Next
 
-[Make a decision with an influence diagram](../tutorials/influence-diagrams.md), and the other
+[Make a decision](../tutorials/influence-diagrams-5.md), and the other
 [tutorials](../tutorials/index.md).
