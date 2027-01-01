@@ -1,10 +1,15 @@
 package unbbayes.learning.api;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import unbbayes.learning.LearnedFromFileNote;
+import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -195,6 +200,83 @@ public final class ClueScores {
 		even(target);
 		new GraphLayoutUtil(network).doLayout();
 		return network;
+	}
+
+	/** A trained network, and how many rows it was not trained with. */
+	public static final class Trained {
+		private final ProbabilisticNetwork network;
+		private final long rowsLeftOut;
+
+		private Trained(ProbabilisticNetwork network, long rowsLeftOut) {
+			this.network = network;
+			this.rowsLeftOut = rowsLeftOut;
+		}
+
+		public ProbabilisticNetwork getNetwork() {
+			return network;
+		}
+
+		/** @return how many cases have no value in the column to predict, so they teach nothing */
+		public long getRowsLeftOut() {
+			return rowsLeftOut;
+		}
+	}
+
+	/**
+	 * The network of {@link #createNetwork()}, trained by Virtual Evidence Learning with the data as they were read:
+	 * any separator the reader takes, rows counted as often as they occur, and columns whose names differ only in
+	 * capitals kept apart. A clue's cell that isn't a number from 0 to 1 is left out, and the rest of its row is used.
+	 *
+	 * @throws IllegalStateException if no row has a value in the column to predict
+	 */
+	public Trained train() {
+		ProbabilisticNetwork network = createNetwork();
+		List<String> columns = new ArrayList<String>();
+		columns.add(predicted);
+		columns.addAll(clues);
+		// the trainer finds a column's node by name without regard to capitals: numbers can't be mistaken
+		List<String> stand = new ArrayList<String>();
+		for (int i = 0; i < columns.size(); i++) {
+			stand.add("c" + i);
+		}
+		List<Node> nodes = new ArrayList<Node>();
+		for (String column : columns) {
+			nodes.add(network.getNode(column));
+		}
+		for (int i = 0; i < nodes.size(); i++) {
+			nodes.get(i).setName(stand.get(i));
+		}
+		StringBuilder text = new StringBuilder(String.join(",", stand)).append('\n');
+		long leftOut = 0, used = 0;
+		for (int row = 0; row < data.getRowCount(); row++) {
+			if (!data.getValue(row, predicted).isPresent()) {
+				leftOut += data.getCount(row);
+				continue;
+			}
+			StringBuilder line = new StringBuilder();
+			for (String column : columns) {
+				line.append(line.length() == 0 ? "" : ",").append('"')
+						.append(data.getValue(row, column).orElse("").replace("\"", "\"\"")).append('"');
+			}
+			line.append('\n');
+			for (int times = 0; times < data.getCount(row); times++) {
+				text.append(line);
+				used++;
+			}
+		}
+		if (used == 0) {
+			throw new IllegalStateException("No row has a value in the column to predict, " + predicted);
+		}
+		// in the charset that the trainer reads with
+		CSVLikelihoodEvidenceParameterLearning.getInstance(network,
+				new ByteArrayInputStream(text.toString().getBytes(Charset.defaultCharset()))).run();
+		for (int i = 0; i < nodes.size(); i++) {
+			nodes.get(i).setName(columns.get(i));
+		}
+		// what the trainer noted has the numbers; the network must name the columns of the file
+		network.removeProperty(LearnedFromFileNote.PROPERTY);
+		LearnedFromFileNote.write(network, columns);
+		return new Trained(network, leftOut);
 	}
 
 	private static ProbabilisticNode node(String name, List<String> states) {

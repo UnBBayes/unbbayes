@@ -27,7 +27,7 @@ public class ClueScoresTest {
 	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private File file(String... lines) throws Exception {
-		File file = folder.newFile("scores.csv");
+		File file = folder.newFile();
 		Files.write(file.toPath(), Arrays.asList(lines), StandardCharsets.UTF_8);
 		return file;
 	}
@@ -80,5 +80,31 @@ public class ClueScoresTest {
 	@Test(expected = IllegalArgumentException.class)
 	public void theColumnToPredictMustBeThere() throws Exception {
 		ClueScores.of(LearningData.read(file("C,A", "x,0.2")), "D");
+	}
+
+	@Test
+	public void trainsFromAFileThatThePageReads() throws Exception {
+		ProbabilisticNetwork plain = ClueScores
+				.of(LearningData.read(file("D,Cough,Fever", "flu,0.9,0.8", "cold,0.2,0.1", "flu,0.7,0.6")), "D").train()
+				.getNetwork();
+		// semicolons, two columns that differ only in capitals, and a row with nothing to predict
+		ClueScores.Trained trained = ClueScores.of(LearningData.read(file("D;Cough;cough", "flu;0.9;0.8",
+				"cold;0.2;0.1", "?;0.5;0.5", "flu;0.7;0.6")), "D").train();
+		assertEquals(1, trained.getRowsLeftOut());
+		assertEquals(table(plain, "Cough"), table(trained.getNetwork(), "Cough"));
+		assertEquals(table(plain, "Fever"), table(trained.getNetwork(), "cough"));
+		assertEquals(table(plain, "D"), table(trained.getNetwork(), "D"));
+		String note = (String) trained.getNetwork().getProperty(unbbayes.learning.LearnedFromFileNote.PROPERTY);
+		assertTrue(note, note.contains("\"cough\"") && !note.contains("\"c0\""));
+	}
+
+	private static java.util.List<Float> table(ProbabilisticNetwork network, String name) {
+		ProbabilisticNode node = (ProbabilisticNode) network.getNodes().stream().filter(n -> n.getName().equals(name))
+				.findFirst().get();
+		java.util.List<Float> values = new java.util.ArrayList<Float>();
+		for (int i = 0; i < node.getProbabilityFunction().tableSize(); i++) {
+			values.add(node.getProbabilityFunction().getValue(i));
+		}
+		return values;
 	}
 }
