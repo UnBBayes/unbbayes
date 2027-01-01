@@ -29,6 +29,7 @@ import javax.swing.JTextField;
 import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
 
+import com.formdev.flatlaf.util.UIScale;
 import org.junit.Test;
 
 import com.formdev.flatlaf.FlatDarkLaf;
@@ -344,6 +345,29 @@ public class LearnStepTest {
 		assertFalse(step.hasChanges());
 		click(step, "method.AVERAGED_TABU");
 		assertTrue(step.hasChanges());
+	}
+
+	/**
+	 * A wrapping text that asked for the width it had would keep the step from getting narrower, and the layout would
+	 * then put every part at its smallest: cut sentences, a field a few pixels wide (#3137).
+	 */
+	@Test
+	public void theStepGetsNarrowerAfterItHasBeenWide() {
+		LearnStep step = step(new Locale("pt", "BR"), data("x x x", "y y y", "x y x"));
+		step.shown();
+		click(step, "method.AVERAGED_TABU");
+		JPanel window = new JPanel(new BorderLayout());
+		window.add(step.component());
+
+		for (int width : new int[] { 1400, 900 }) {
+			window.setSize(UIScale.scale(width), UIScale.scale(760));
+			for (int pass = 0; pass < 4; pass++) {
+				layout(window);
+			}
+		}
+
+		int asked = part(step, JTextField.class, "field.SHARE_TO_KEEP").getParent().getParent().getPreferredSize().width;
+		assertTrue("the methods ask for " + asked, asked <= UIScale.scale(600));
 	}
 
 	private static LearnStep stepOnCounts(String... lines) throws IOException {
