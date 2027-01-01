@@ -215,8 +215,11 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		Set<RandomVariableFinding> settled = RemovedObservations.of(mebn).settledIn(ontology);
 		List<RandomVariableFinding> removed = gone.stream().filter(one -> !done.contains(one) && !settled.contains(one))
 				.collect(Collectors.toList());
-		List<RandomVariableFinding> inPlace = RemovedObservations.of(mebn).inPlace();
-		if (removed.isEmpty() && inPlace.isEmpty()) {
+		// every observation: the ones that were added since the ontology was read are written too (#5022)
+		List<RandomVariableFinding> present = mebn.getDomainResidentNodes().stream()
+				.flatMap(node -> node.getRandomVariableFindingList().stream()).collect(Collectors.toList());
+		present.addAll(RemovedObservations.of(mebn).inPlace());
+		if (removed.isEmpty() && present.isEmpty()) {
 			return;
 		}
 		PROWL2KnowledgeBase knowledgeBase = writerFor(mebn);
@@ -226,15 +229,28 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 				.collect(Collectors.toList());
 		knowledgeBase.observations.remove(ontology, removed, axioms, knowledgeBase::axiomsOf);
 		done.addAll(removed);
-		for (RandomVariableFinding now : inPlace) {
+		knowledgeBase.setIsToResetCache(true);
+		knowledgeBase.resetCache(); // what was removed isn't there any more
+		for (RandomVariableFinding now : present) {
 			// uncertain evidence is written as "true", which the file may not have said
 			if (!(now.getState() instanceof SoftEvidenceEntity)) {
 				Set<OWLAxiom> written = knowledgeBase.axiomsOf(now);
 				if (ontology.getImportsClosure().stream()
-						.allMatch(one -> knowledgeBase.observations.statements.of(one, written).isEmpty())) {
+						.allMatch(one -> knowledgeBase.observations.statements.of(one, written).isEmpty())
+						&& !knowledgeBase.follows(written)) {
 					ontology.getOWLOntologyManager().addAxioms(ontology, written);
 				}
 			}
+		}
+	}
+
+	/** @return whether the ontology already says this without stating it, as with an inferred fact, which isn't written */
+	private boolean follows(Set<OWLAxiom> axioms) {
+		try {
+			return !axioms.isEmpty() && getDefaultOWLReasoner().isEntailed(axioms);
+		} catch (RuntimeException e) { // the reasoner can't tell
+			Debug.println(getClass(), "Written without asking the reasoner: " + axioms, e);
+			return false;
 		}
 	}
 

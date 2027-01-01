@@ -33,6 +33,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.io.ReaderChoices;
@@ -271,6 +272,75 @@ public class ModelFormatsTest {
 			editor.modelSaved();
 			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
 		});
+	}
+
+	/** <i>File &rsaquo; Save</i> writes a changed observation into the model's ontology, once (#5022). */
+	@Test
+	public void fileSaveWritesAChangedObservationIntoTheOntology() throws Exception {
+		File file = withFacts("file-save");
+		File ontology = new File(file.getParentFile(), "VehicleIdentification.owl");
+		MEBNEditorWindow window = open(file);
+		String[] changed = new String[1];
+		long[] sizes = new long[2];
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+			Entity other = node.getPossibleValueList().stream().filter(state -> state != first.getState()).findFirst().get();
+			ModelController commands = editorIn(window).getController().getModelController();
+			commands.removeFinding(first);
+			commands.addFinding(node, first.getArguments(), other);
+			changed[0] = first.getArguments()[0].getName() + " " + other.getName();
+		});
+		for (int i = 0; i < 2; i++) {
+			int time = i;
+			on(() -> {
+				window.getIO().save(file, window.getPersistingGraph());
+				sizes[time] = ontology.length();
+			});
+		}
+		assertEquals("saving again adds nothing", sizes[0], sizes[1]);
+		MEBNEditorWindow again = open(file);
+		on(() -> {
+			RandomVariableFinding now = model(again).getDomainResidentNode("TerrainType").getRandomVariableFindingList().stream()
+					.filter(one -> changed[0].startsWith(one.getArguments()[0].getName() + " ")).findFirst().get();
+			assertEquals(changed[0], now.getArguments()[0].getName() + " " + now.getState().getName());
+		});
+	}
+
+	/** A new observation about a new entity is in the ontology after <i>File &rsaquo; Save</i> (#5022). */
+	@Test
+	public void fileSaveWritesANewObservationIntoTheOntology() throws Exception {
+		File file = withFacts("file-save-new");
+		File ontology = new File(file.getParentFile(), "VehicleIdentification.owl");
+		MEBNEditorWindow window = open(file);
+		int[] had = new int[1];
+		long[] sizes = new long[2];
+		on(() -> {
+			MultiEntityBayesianNetwork mebn = model(window);
+			had[0] = observations(mebn);
+			ResidentNode node = mebn.getDomainResidentNode("ReportedRegion");
+			RandomVariableFinding existing = node.getRandomVariableFindingList().get(0);
+			ObjectEntityInstance report;
+			try {
+				report = existing.getArguments()[0].getInstanceOf().addInstance("zzReport");
+				mebn.getObjectEntityContainer().addEntityInstance(report);
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+			editorIn(window).getController().getModelController().addFinding(node,
+					new ObjectEntityInstance[] {report},
+					existing.getState());
+		});
+		for (int i = 0; i < 2; i++) {
+			int time = i;
+			on(() -> {
+				window.getIO().save(file, window.getPersistingGraph());
+				sizes[time] = ontology.length();
+			});
+		}
+		assertEquals("saving again adds nothing", sizes[0], sizes[1]);
+		MEBNEditorWindow again = open(file);
+		on(() -> assertEquals(had[0] + 1, observations(model(again))));
 	}
 
 	/** @return a copy of the example whose ontology has facts */
