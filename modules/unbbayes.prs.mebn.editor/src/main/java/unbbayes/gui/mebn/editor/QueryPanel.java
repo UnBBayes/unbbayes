@@ -276,6 +276,9 @@ class QueryPanel extends JPanel {
 			part.setAlignmentX(LEFT_ALIGNMENT);
 			explained.add(part);
 		}
+		for (JTextArea heading : new JTextArea[] { conditionTitle, helpsTitle }) { // set apart from what is above it
+			heading.setBorder(javax.swing.BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(2), 0));
+		}
 		cards.setName("queryExamples");
 		load = new Card("queryLoad");
 		load.setText(words.get("loadEvidence"));
