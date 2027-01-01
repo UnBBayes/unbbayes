@@ -383,7 +383,7 @@ public class VariablesStep implements LearningStep {
 			widest = column.worth == null ? widest : Math.max(widest, metrics.stringWidth(column.worth));
 		}
 		table.getColumnModel().getColumn(1).setMinWidth(Math.min(UIScale.scale(WIDEST_NAME), longest + UIScale.scale(12)));
-		table.getColumnModel().getColumn(4).setMinWidth(Math.min(UIScale.scale(WIDEST_WORTH), widest + UIScale.scale(32)));
+		table.getColumnModel().getColumn(classifier ? 3 : 4).setMinWidth(Math.min(UIScale.scale(WIDEST_WORTH), widest + UIScale.scale(32)));
 		if (!columns.isEmpty()) {
 			int row = 0;
 			for (int i = 0; i < columns.size(); i++) {
