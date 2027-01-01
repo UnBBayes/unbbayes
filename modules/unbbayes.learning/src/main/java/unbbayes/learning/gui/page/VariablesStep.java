@@ -484,14 +484,8 @@ public class VariablesStep implements LearningStep {
 		show.setName("showThem");
 		show.putClientProperty("JButton.buttonType", "borderless");
 		show.setForeground(CanvasPalette.current().accent());
-		show.addActionListener(e -> {
-			JTextArea list = new JTextArea(badCellLines(), 12, 40);
-			list.setEditable(false);
-			list.getAccessibleContext().setAccessibleName(badCellsSaid.getText());
-			list.setCaretPosition(0);
-			JOptionPane.showMessageDialog(panel, new JScrollPane(list), badCellsSaid.getText(),
-					JOptionPane.PLAIN_MESSAGE);
-		});
+		show.addActionListener(
+				e -> badCellsWindow().createDialog(panel, words.getString("badCellsTitle")).setVisible(true));
 		badCells.add(badCellsSaid);
 		badCells.add(show);
 		return badCells;
@@ -504,7 +498,25 @@ public class VariablesStep implements LearningStep {
 		long bad = clueScores == null ? 0 : clueScores.getBadCellCount();
 		badCellsSaid.setText(bad == 0 ? ""
 				: bad == 1 ? words.getString("badCell") : MessageFormat.format(words.getString("badCells"), bad));
+		showThem.getAccessibleContext().setAccessibleDescription(badCellsSaid.getText());
 		badCells.setVisible(bad > 0);
+	}
+
+	/** What <b>Show them</b> opens: how many cells, how the rows are counted, and the cells. */
+	JOptionPane badCellsWindow() {
+		LearnStep.Text said = new LearnStep.Text();
+		said.setText(badCellsSaid.getText() + "\n" + words.getString("badCellsRows"));
+		JTextArea list = new JTextArea(badCellLines(), 12, 40);
+		list.setName("badCellsList");
+		list.setEditable(false);
+		list.getAccessibleContext().setAccessibleName(words.getString("badCellsTitle"));
+		list.setCaretPosition(0);
+		JPanel content = new JPanel(new BorderLayout(0, UIScale.scale(8)));
+		content.add(said, BorderLayout.NORTH);
+		content.add(new JScrollPane(list), BorderLayout.CENTER);
+		String close = words.getString("reviewClose");
+		return new JOptionPane(content, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null,
+				new Object[] { close }, close);
 	}
 
 	/** @return a line for each cell that will be left out, as far as they are kept */
@@ -515,7 +527,7 @@ public class VariablesStep implements LearningStep {
 		}
 		for (ClueScores.Cell cell : clueScores.getBadCells()) {
 			lines.append(MessageFormat.format(words.getString("badCellLine"), Integer.toString(cell.getRow() + 1),
-					cell.getClue(), cell.getText().isEmpty() ? words.getString("emptyCell") : cell.getText()))
+					cell.getClue(), cell.getText().isEmpty() ? words.getString("missingCell") : cell.getText()))
 					.append('\n');
 		}
 		long more = clueScores.getBadCellCount() - clueScores.getBadCells().size();
