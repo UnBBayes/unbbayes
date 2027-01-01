@@ -269,6 +269,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "reviewDashed", "Tracejado: os dados n\u00E3o dizem a dire\u00E7\u00E3o." },
 				{ "reviewArcs", "{0,choice,0#Nenhum arco encontrado|1#1 arco aprendido|1<{0} arcos aprendidos}." },
 				{ "reviewPicture", "Os arcos aprendidos" },
+				{ "reviewClose", "Fechar" },
 				{ "reviewNoShares.NOT_ASKED_FOR", "Sem porcentagens: Conferir quantas vezes cada arco se repete estava desligado." },
 				{ "reviewNoShares.GAPS", "Sem porcentagens: algumas linhas t\u00EAm valores faltando, e a confer\u00EAncia precisa de linhas completas." },
 				{ "reviewNoShares.STOPPED", "Sem porcentagens: o aprendizado parou antes de terminar a primeira reamostra." },

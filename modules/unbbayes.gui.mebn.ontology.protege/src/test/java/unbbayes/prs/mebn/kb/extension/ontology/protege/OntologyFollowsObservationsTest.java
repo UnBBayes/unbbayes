@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn.kb.extension.ontology.protege;
 
+import static org.junit.Assume.assumeTrue;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -134,6 +136,28 @@ public class OntologyFollowsObservationsTest {
 		Set<String> observed = facts();
 		observed.removeIf(fact -> fact.contains("<http://www.pr-owl.org/pr-owl"));
 		return observed;
+	}
+
+	/** Save evidence writes a new file beside the old one first, so a save that fails leaves the ontology as it was (#5022). */
+	@Test
+	public void saveEvidenceThatFailsLeavesTheOntologyFile() throws Exception {
+		answer();
+		controller().removeFinding(finding("TerrainType", "Rgn1"));
+		File folder = ubf.getParentFile();
+		File owl = new File(folder, "VehicleIdentification.owl");
+		byte[] before = Files.readAllBytes(owl.toPath());
+		assumeTrue(folder.setWritable(false));
+		try {
+			assumeFalse(folder.canWrite()); // an administrator can always write
+			try {
+				save();
+				fail("the new file has nowhere to be written");
+			} catch (Exception expected) {
+				assertArrayEquals(before, Files.readAllBytes(owl.toPath()));
+			}
+		} finally {
+			folder.setWritable(true);
+		}
 	}
 
 	private void fileSave() throws Exception {
