@@ -216,8 +216,10 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		List<RandomVariableFinding> removed = gone.stream().filter(one -> !done.contains(one) && !settled.contains(one))
 				.collect(Collectors.toList());
 		// every observation: the ones that were added since the ontology was read are written too (#5022)
-		List<RandomVariableFinding> present = mebn.getDomainResidentNodes().stream()
-				.flatMap(node -> node.getRandomVariableFindingList().stream()).collect(Collectors.toList());
+		// not into the file of a model whose facts are in a file or a store of another knowledge base
+		List<RandomVariableFinding> present = !RemovedObservations.of(mebn).isFactsInModel() ? new ArrayList<>()
+				: mebn.getDomainResidentNodes().stream()
+						.flatMap(node -> node.getRandomVariableFindingList().stream()).collect(Collectors.toList());
 		present.addAll(RemovedObservations.of(mebn).inPlace());
 		if (removed.isEmpty() && present.isEmpty()) {
 			return;
@@ -243,6 +245,11 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 				}
 			}
 		}
+	}
+
+	@Override
+	public boolean keepsFactsInModel() {
+		return getClass() == PROWL2KnowledgeBase.class; // a triplestore's knowledge base extends this one
 	}
 
 	/** Lets the reasoner see what has changed in the ontology since it was last asked. */

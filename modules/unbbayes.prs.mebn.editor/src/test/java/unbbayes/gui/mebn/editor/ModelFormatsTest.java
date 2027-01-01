@@ -554,6 +554,65 @@ public class ModelFormatsTest {
 		assertEquals(1, saves.size());
 	}
 
+	/** With PowerLoom chosen, <i>File &rsaquo; Save</i> adds no observation to the model's ontology (#5022). */
+	@Test
+	public void fileSaveAddsNoObservationWhenPowerLoomIsChosen() throws Exception {
+		File file = withFacts("power-loom-adds");
+		MEBNEditorWindow window = open(file);
+		int[] had = new int[1];
+		on(() -> {
+			had[0] = observations(model(window));
+			MultiEntityBayesianNetwork mebn = model(window);
+			ResidentNode node = mebn.getDomainResidentNode("ReportedRegion");
+			RandomVariableFinding existing = node.getRandomVariableFindingList().get(0);
+			ModelController commands = editorIn(window).getController().getModelController();
+			commands.setKnowledgeBase(PowerLoomKB.getNewInstanceKB());
+			try {
+				ObjectEntityInstance report = existing.getArguments()[0].getInstanceOf().addInstance("zzReport");
+				mebn.getObjectEntityContainer().addEntityInstance(report);
+				commands.addFinding(node, new ObjectEntityInstance[] {report}, existing.getState());
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+			window.getIO().save(file, window.getPersistingGraph());
+		});
+		MEBNEditorWindow again = open(file);
+		on(() -> assertEquals("the observation was written", had[0], observations(model(again))));
+	}
+
+	/** What only an imported ontology states isn't written into the model's (#5022). */
+	@Test
+	public void fileSaveDoesNotCopyAFactOutOfAnImport() throws Exception {
+		File file = withFacts("only-imported");
+		File ontology = new File(file.getParentFile(), "VehicleIdentification.owl");
+		File imported = new File(file.getParentFile(), "Imported.owl");
+		String text = new String(Files.readAllBytes(ontology.toPath()), "UTF-8");
+		java.util.regex.Matcher fact = java.util.regex.Pattern.compile(
+				"\\s*<ObjectPropertyAssertion>\\s*<ObjectProperty IRI=\"#TerrainType\"/>\\s*<NamedIndividual IRI=\"#Rgn1\"/>"
+						+ "\\s*<NamedIndividual IRI=\"#VeryRough\"/>\\s*</ObjectPropertyAssertion>").matcher(text);
+		assertTrue(fact.find());
+		String base = "http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentification2.owl";
+		Files.write(imported.toPath(), ("<?xml version=\"1.0\"?>\n<Ontology xmlns=\"http://www.w3.org/2002/07/owl#\" "
+				+ "ontologyIRI=\"http://example.org/imported.owl\">" + fact.group().replace("IRI=\"#", "IRI=\"" + base + "#")
+				+ "\n</Ontology>\n").getBytes("UTF-8"));
+		text = (text.substring(0, fact.start()) + text.substring(fact.end()))
+				.replace("<Import>", "<Import>" + imported.toURI() + "</Import>\n    <Import>");
+		Files.write(ontology.toPath(), text.getBytes("UTF-8"));
+		MEBNEditorWindow window = open(file);
+		on(() -> {
+			assertFalse("the imported fact is read", model(window).getDomainResidentNode("TerrainType")
+					.getRandomVariableFindingList().isEmpty());
+			window.getIO().save(file, window.getPersistingGraph());
+		});
+		org.semanticweb.owlapi.model.OWLOntology written = org.semanticweb.owlapi.apibinding.OWLManager.createOWLOntologyManager()
+				.loadOntologyFromOntologyDocument(new org.semanticweb.owlapi.io.FileDocumentSource(ontology),
+						new org.semanticweb.owlapi.model.OWLOntologyLoaderConfiguration().setMissingImportHandlingStrategy(
+								org.semanticweb.owlapi.model.MissingImportHandlingStrategy.SILENT));
+		assertFalse("the imported fact was copied",
+				written.axioms(org.semanticweb.owlapi.model.AxiomType.OBJECT_PROPERTY_ASSERTION).map(Object::toString)
+						.anyMatch(axiom -> axiom.contains("#TerrainType>") && axiom.contains("#Rgn1>")));
+	}
+
 	/** A fact of an imported ontology stays there: <i>Save</i> doesn't write it into the model's (#5022). */
 	@Test
 	public void fileSaveDoesNotWriteAFactThatAnImportHas() throws Exception {

@@ -146,6 +146,9 @@ public class ModelController {
 	 */
 	public void setKnowledgeBase(KnowledgeBase knowledgeBase) {
 		this.knowledgeBase = knowledgeBase;
+		if (model != null) {
+			RemovedObservations.of(model).setFactsInModel(knowledgeBase != null && knowledgeBase.keepsFactsInModel());
+		}
 	}
 
 	/** Empties the knowledge base, then puts in the model, its entities and its findings. */

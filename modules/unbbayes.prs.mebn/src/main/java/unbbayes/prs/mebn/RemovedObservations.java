@@ -43,6 +43,18 @@ public final class RemovedObservations {
 	}
 
 	private final MultiEntityBayesianNetwork model;
+	/** Whether the knowledge base in use keeps the facts in the model's ontology; false until one that does is chosen. */
+	private transient boolean factsInModel;
+
+	/** @see unbbayes.prs.mebn.kb.KnowledgeBase#keepsFactsInModel() */
+	public void setFactsInModel(boolean factsInModel) {
+		this.factsInModel = factsInModel;
+	}
+
+	/** @return whether saving the model writes its observations into its ontology (#5022) */
+	public boolean isFactsInModel() {
+		return factsInModel;
+	}
 	/** By node, then by the names of the entities and the value. Nodes by identity, because a node is equal to one of its name. */
 	/** Not followed by <i>Undo</i>'s copies of the model, which would forget what was removed since (#4820). */
 	private final transient Map<ResidentNode, Map<List<String>, Removed>> removed = new IdentityHashMap<ResidentNode, Map<List<String>, Removed>>();

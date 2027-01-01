@@ -762,7 +762,7 @@ class KnowledgeBaseMenu {
 			if (uncertain > 0 && !host.confirm(words.count("saveUncertain", uncertain), words.get("saveRest"))) {
 				return;
 			}
-			if (!base.supportsLocalFile(false) && host.inModelFile(Collections.emptyList()) != null) {
+			if (base.keepsFactsInModel() && host.inModelFile(Collections.emptyList()) != null) {
 				// the observations are part of the model: File > Save writes them, in one safe save (#5022)
 				Boolean saved = host.saveModel();
 				if (saved != null) {
