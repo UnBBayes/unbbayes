@@ -40,6 +40,11 @@ public interface LearningStep {
 		return false;
 	}
 
+	/** @return whether <i>Continue to</i> the next step shows beside this one's own button: false until it leads somewhere */
+	default boolean offersNext() {
+		return true;
+	}
+
 	/** @return whether <i>Back</i> stayed inside the step, which had a page of its own open */
 	default boolean back() {
 		return false;

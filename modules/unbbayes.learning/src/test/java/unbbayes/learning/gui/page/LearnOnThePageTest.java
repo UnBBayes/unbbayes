@@ -140,6 +140,37 @@ public class LearnOnThePageTest {
 		assertTrue(step.busy());
 	}
 
+	/** The designer's note on #1096: nothing to continue to before a run ended well. */
+	@Test
+	public void reviewIsOfferedOnlyWhenSomethingIsLearned() {
+		page.start("Learn", Arrays.asList(step, new LearningStep() {
+			private final javax.swing.JPanel panel = new javax.swing.JPanel();
+
+			@Override
+			public String name() {
+				return "Review";
+			}
+
+			@Override
+			public javax.swing.JComponent component() {
+				return panel;
+			}
+
+			@Override
+			public String line() {
+				return null;
+			}
+		}), null);
+		assertFalse(button("next").isVisible());
+
+		button("act").doClick();
+		work.remove(0).run();
+		page.open(0);
+
+		assertTrue(button("next").isVisible());
+		assertEquals("Continue to Review", button("next").getText());
+	}
+
 	/** Cancel takes the place of Learn: the second click of a double click mustn't reach it. */
 	@Test
 	public void aDoubleClickDoesNotCancel() {

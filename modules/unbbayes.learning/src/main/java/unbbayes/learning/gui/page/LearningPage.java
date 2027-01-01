@@ -313,7 +313,7 @@ public class LearningPage extends JPanel {
 		boolean busy = working && steps.get(current).busy();
 		Action action = working ? steps.get(current).mainAction() : null;
 		back.setVisible(working && current > 0 && !busy);
-		next.setVisible(working && current < steps.size() - 1 && !busy);
+		next.setVisible(working && current < steps.size() - 1 && !busy && steps.get(current).offersNext());
 		act.setVisible(action != null);
 		if (action != null) {
 			act.setText((String) action.getValue(Action.NAME));
