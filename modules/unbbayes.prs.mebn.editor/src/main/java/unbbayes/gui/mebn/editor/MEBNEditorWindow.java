@@ -125,6 +125,11 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	}
 
 	@Override
+	public boolean canSaveEvidence() {
+		return editor.canSaveEvidence();
+	}
+
+	@Override
 	public boolean saveEvidence() {
 		return editor.saveEvidence();
 	}

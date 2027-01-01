@@ -280,6 +280,37 @@ public class UnsavedChangesTest {
 		assertTrue(saved[0]);
 	}
 
+	/** A triplestore can't save observations, so the question doesn't offer to (#5022). */
+	@Test(timeout = 120000)
+	public void observationsThatCannotBeSavedAreAskedAboutWithoutASaveButton() throws Exception {
+		NetworkWindow window = onEdt(() -> {
+			NetworkWindow made = new NetworkWindow(new ProbabilisticNetwork("evidence")) {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public boolean hasUnsavedEvidence() {
+					return true;
+				}
+
+				@Override
+				public boolean canSaveEvidence() {
+					return false;
+				}
+			};
+			frame.addWindow(made);
+			made.setVisible(true);
+			return made;
+		});
+		FutureTask<Boolean> closing = close(window);
+		JDialog question = question("closeQuestionTitle");
+		assertEquals(2, (int) onEdt(() -> all(question, JOptionPane.class, new ArrayList<>()).get(0).getOptions().length));
+		press(question, "closeCancel");
+		assertFalse(result(closing));
+		closing = close(window);
+		press(question("closeQuestionTitle"), "closeDontSave");
+		assertTrue(result(closing));
+	}
+
 	@Test(timeout = 120000)
 	public void saveWritesTheChangesAndCloses() throws Exception {
 		NetworkWindow window = open("a.net");

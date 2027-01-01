@@ -442,6 +442,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"closeQuestion","Salvar as mudanças em {0}?"},
         {"closeSave","Salvar"},
         {"closeEvidence", "As observa\u00e7\u00f5es de {0} n\u00e3o foram salvas. Salv\u00e1-las antes de fechar?"},
+        {"closeEvidenceNoSave", "As observa\u00e7\u00f5es de {0} n\u00e3o foram salvas, e esta base de conhecimento n\u00e3o as salva em arquivo. Fechar mesmo assim?"},
         {"closeSaveEvidence", "Salvar evid\u00eancias\u2026"},
         {"closeDontSave","Não salvar"},
         {"closeCancel","Cancelar"},

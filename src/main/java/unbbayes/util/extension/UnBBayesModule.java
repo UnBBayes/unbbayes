@@ -202,6 +202,11 @@ public abstract class UnBBayesModule extends JInternalFrame implements
 		return false;
 	}
 
+	/** @return whether {@link #saveEvidence()} can write them; if not, closing asks without offering to */
+	public boolean canSaveEvidence() {
+		return true;
+	}
+
 	/** Saves the observations, asking what it needs to. @return whether they were written */
 	public boolean saveEvidence() {
 		return false;

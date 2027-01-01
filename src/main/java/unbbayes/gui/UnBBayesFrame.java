@@ -2185,13 +2185,20 @@ public class UnBBayesFrame extends JFrame {
 			return true;
 		}
 		bringToFront(module);
-		Object[] answers = { resource.getString("closeSaveEvidence"), resource.getString("closeDontSave"),
-				resource.getString("closeCancel") };
+		List<Object> answers = new ArrayList<Object>();
+		if (module.canSaveEvidence()) {
+			answers.add(resource.getString("closeSaveEvidence"));
+		}
+		answers.add(resource.getString("closeDontSave"));
+		answers.add(resource.getString("closeCancel"));
 		int answer = JOptionPane.showOptionDialog(this,
-				java.text.MessageFormat.format(resource.getString("closeEvidence"), nameOf(module)),
+				java.text.MessageFormat.format(
+						resource.getString(module.canSaveEvidence() ? "closeEvidence" : "closeEvidenceNoSave"), nameOf(module)),
 				resource.getString("closeQuestionTitle"), JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-				answers, answers[0]);
-		return answer == 1 || answer == 0 && module.saveEvidence();
+				answers.toArray(), answers.get(module.canSaveEvidence() ? 0 : 1)); // without a save, Cancel
+		Object chosen = answer < 0 ? null : answers.get(answer);
+		return resource.getString("closeDontSave").equals(chosen)
+				|| resource.getString("closeSaveEvidence").equals(chosen) && module.saveEvidence();
 	}
 
 	/**

@@ -444,6 +444,7 @@ public class GuiResources extends ListResourceBundle {
         {"closeQuestion","Save changes to {0}?"},
         {"closeSave","Save"},
         {"closeEvidence", "The observations of {0} aren\u0027\u0027t saved. Save them before closing?"},
+        {"closeEvidenceNoSave", "The observations of {0} aren\u0027\u0027t saved, and this knowledge base can\u0027\u0027t save them to a file. Close anyway?"},
         {"closeSaveEvidence", "Save evidence\u2026"},
         {"closeDontSave","Don't save"},
         {"closeCancel","Cancel"},
