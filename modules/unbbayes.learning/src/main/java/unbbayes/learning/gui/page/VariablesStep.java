@@ -271,8 +271,9 @@ public class VariablesStep implements LearningStep {
 				changed.run();
 			}
 		});
-		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(8), 0));
+		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
 		row.setOpaque(false);
+		question.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, UIScale.scale(8)));
 		row.add(question);
 		row.add(predict);
 		return row;
@@ -441,6 +442,9 @@ public class VariablesStep implements LearningStep {
 		} else if (column.cases[column.rarest] < RARE) {
 			column.worth = MessageFormat.format(words.getString("onlyRows"), column.cases[column.rarest],
 					column.states.get(column.rarest));
+			if (classifier) { // the advice is about arcs that can be missed and added, which a classifier has not
+				return;
+			}
 			column.note = MessageFormat.format(words.getString(column.total < cases ? "rareStateWithGaps" : "rareState"),
 					column.cases[column.rarest], column.total, column.states.get(column.rarest));
 			column.next = words.getString("addInNext");
@@ -621,7 +625,7 @@ public class VariablesStep implements LearningStep {
 			}
 		}
 		Column selected = row >= 0 && row < columns.size() ? columns.get(row) : null;
-		under.setText(selected == null || selected.note == null ? ""
+		under.setText(selected == null || selected.note == null || scores ? ""
 				: selected.note + (selected.next == null ? "" : " " + selected.next));
 		under.setVisible(!wide && !under.getText().isEmpty());
 		side.revalidate();
@@ -630,13 +634,13 @@ public class VariablesStep implements LearningStep {
 
 	/** The column's sentence in the panel, and what to do about it. */
 	private void addSentence(Column column) {
-		if (column.note != null) {
+		if (column.note != null && !scores) { // what is said of a column is said of states
 			LearnStep.Text note = new LearnStep.Text();
 			note.setName("variableNote");
 			note.setText(column.note);
 			side.add(note);
 		}
-		if (column.next != null) {
+		if (column.next != null && !scores) {
 			LearnStep.Text next = new LearnStep.Text();
 			next.setText(column.next);
 			next.setForeground(CanvasPalette.current().mutedText());
