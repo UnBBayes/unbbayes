@@ -69,6 +69,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		editor = new MEBNEditor(model, this::openExample, this::openInClassicEditor,
 				ResourceController.newInstance().getDefaultLocale(), holder);
 		editor.setOpenAnswer(this::openAnswer);
+		editor.setModelSaver(() -> getUnbbayesFrame() == null ? null : getUnbbayesFrame().save(this));
 		setLayout(new BorderLayout());
 		add(editor, BorderLayout.CENTER);
 		setResizable(true);

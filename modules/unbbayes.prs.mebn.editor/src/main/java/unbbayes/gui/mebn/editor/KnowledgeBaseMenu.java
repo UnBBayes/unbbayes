@@ -64,6 +64,11 @@ class KnowledgeBaseMenu {
 			return null;
 		}
 
+		/** Saves the model as <i>File &rsaquo; Save</i> does. @return whether it was saved; null if it can't be from here */
+		default Boolean saveModel() {
+			return null;
+		}
+
 		/** A plug-in's section failed. */
 		void failed(Throwable error);
 
@@ -752,6 +757,14 @@ class KnowledgeBaseMenu {
 		boolean[] written = new boolean[1];
 		work("saveFailed", () -> {
 			KnowledgeBase base = commands.getKnowledgeBase();
+			if (!base.supportsLocalFile(false) && host.inModelFile(Collections.emptyList()) != null) {
+				// the observations are part of the model: File > Save writes them, in one safe save (#5022)
+				Boolean saved = host.saveModel();
+				if (saved != null) {
+					written[0] = saved;
+					return;
+				}
+			}
 			// no knowledge base gets uncertain evidence (MEBNQueryService), so this is said before it is lost (#3319)
 			int uncertain = evidence.countUncertain();
 			if (uncertain > 0 && !host.confirm(words.count("saveUncertain", uncertain), words.get("saveRest"))) {

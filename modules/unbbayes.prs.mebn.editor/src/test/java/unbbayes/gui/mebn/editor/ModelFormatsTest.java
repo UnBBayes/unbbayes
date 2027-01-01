@@ -518,6 +518,63 @@ public class ModelFormatsTest {
 		});
 	}
 
+	/** The menu's item runs <i>File &rsaquo; Save</i> itself, so it asks nothing of its own (#5022). */
+	@Test
+	public void savingTheEvidenceIsFileSaveWhereTheFactsAreInTheModel() throws Exception {
+		MEBNEditorWindow window = open(withFacts("menu-save"));
+		List<String> saves = new ArrayList<String>();
+		on(() -> {
+			editorIn(window).setModelSaver(() -> saves.add("File > Save"));
+			editorIn(window).setConfirm(question -> {
+				throw new AssertionError(question);
+			});
+			named(editorIn(window).knowledgeBaseMenu(), "saveEvidence").doClick();
+		});
+		assertEquals(1, saves.size());
+	}
+
+	/** A fact of an imported ontology stays there: <i>Save</i> doesn't write it into the model's (#5022). */
+	@Test
+	public void fileSaveDoesNotWriteAFactThatAnImportHas() throws Exception {
+		File file = withFacts("imported");
+		File ontology = new File(file.getParentFile(), "VehicleIdentification.owl");
+		MEBNEditorWindow window = open(file);
+		long[] sizes = new long[2];
+		int[] had = new int[1];
+		for (int i = 0; i < 2; i++) {
+			int time = i;
+			on(() -> {
+				had[0] = observations(model(window));
+				window.getIO().save(file, window.getPersistingGraph());
+				sizes[time] = ontology.length();
+			});
+		}
+		assertEquals("saving what was only read adds nothing", sizes[0], sizes[1]);
+		MEBNEditorWindow again = open(file);
+		on(() -> assertEquals(had[0], observations(model(again))));
+	}
+
+	/** A save that fails, here as the model's file can't be replaced, leaves the ontology as it was (#5022). */
+	@Test
+	public void aSaveThatFailsKeepsTheOntology() throws Exception {
+		File file = withFacts("save-fails");
+		File ontology = new File(file.getParentFile(), "VehicleIdentification.owl");
+		byte[] facts = Files.readAllBytes(ontology.toPath());
+		MEBNEditorWindow window = open(file);
+		assertTrue(file.delete() && file.mkdir() && new File(file, "in the way").createNewFile()); // for any user
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			editorIn(window).getController().getModelController().removeFinding(node.getRandomVariableFindingList().get(0));
+			try {
+				window.getIO().save(file, window.getPersistingGraph());
+				fail("the model's file can't be written");
+			} catch (Exception expected) {
+				assertTrue(window.hasUnsavedEvidence());
+			}
+		});
+		assertArrayEquals(facts, Files.readAllBytes(ontology.toPath()));
+	}
+
 	/** @return a copy of the example whose ontology has facts */
 	private File withFacts(String name) throws Exception {
 		File copy = folder.newFolder(name);
