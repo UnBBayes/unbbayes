@@ -294,6 +294,7 @@ public class VariablesStep implements LearningStep {
 				chosen = (String) predict.getSelectedItem();
 				answered = false;
 				readKind();
+				showSelected(); // the sentence under the table depends on whether the clues are scores
 				rows.fireTableRowsUpdated(0, Math.max(0, columns.size() - 1));
 				changed.run();
 			}
@@ -398,6 +399,8 @@ public class VariablesStep implements LearningStep {
 			button.getAccessibleContext().setAccessibleDescription(text);
 			add(button, BorderLayout.NORTH);
 			add(about, BorderLayout.CENTER);
+			// not while painting: a new font each time would ask to be painted again, for ever
+			button.addItemListener(e -> style());
 			style();
 		}
 
@@ -418,7 +421,6 @@ public class VariablesStep implements LearningStep {
 
 		@Override
 		protected void paintComponent(Graphics g) {
-			style(); // the line's colour follows the choice and the theme
 			if (button.isSelected()) {
 				Graphics2D g2 = (Graphics2D) g.create();
 				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

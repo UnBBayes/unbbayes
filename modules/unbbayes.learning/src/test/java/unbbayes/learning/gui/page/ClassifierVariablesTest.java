@@ -3,6 +3,7 @@ package unbbayes.learning.gui.page;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -173,6 +174,55 @@ public class ClassifierVariablesTest {
 				assertEquals("and " + (clues - 3) + " more", picture.names().get(4));
 			}
 		}
+	}
+
+	@Test
+	public void paintingTheCardsOfTheCluesChangesNoFont() throws Exception {
+		VariablesStep step = step(file("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q"));
+		javax.swing.JRadioButton tree = (javax.swing.JRadioButton) find(step.component(), "tree");
+		java.awt.Font font = tree.getFont();
+		javax.swing.JComponent card = (javax.swing.JComponent) tree.getParent();
+		card.setSize(card.getPreferredSize());
+		card.paint(new java.awt.image.BufferedImage(card.getWidth(), card.getHeight(),
+				java.awt.image.BufferedImage.TYPE_INT_ARGB).getGraphics());
+		// a new font asks for another painting, which would never end
+		assertSame(font, tree.getFont());
+	}
+
+	@Test
+	public void theSentenceUnderTheTableFollowsWhatIsPredicted() throws Exception {
+		String[] lines = new String[31];
+		lines[0] = "Disease,Cough,Fever";
+		for (int i = 1; i < lines.length; i++) {
+			lines[i] = (i % 2 == 0 ? "flu" : "cold") + "," + (i % 10) / 10.0 + "," + i / 100.0;
+		}
+		VariablesStep step = step(file(lines));
+		javax.swing.JComboBox<?> predict = (javax.swing.JComboBox<?>) find(step.component(), "predict");
+		predict.setSelectedItem("Disease");
+		((JTable) find(step.component(), "variableRows")).setRowSelectionInterval(2, 2);
+		String asScores = texts(step.component());
+		predict.setSelectedItem("Cough");
+		String asStates = texts(step.component());
+		assertTrue(asStates, asStates.contains("30"));
+		predict.setSelectedItem("Disease");
+		assertEquals(asScores, texts(step.component()));
+	}
+
+	/** @return the texts of the page that are shown */
+	private static String texts(Component component) {
+		if (!component.isVisible()) {
+			return "";
+		}
+		StringBuilder all = new StringBuilder();
+		if (component instanceof javax.swing.text.JTextComponent) {
+			all.append(((javax.swing.text.JTextComponent) component).getText()).append('\n');
+		}
+		if (component instanceof Container) {
+			for (Component child : ((Container) component).getComponents()) {
+				all.append(texts(child));
+			}
+		}
+		return all.toString();
 	}
 
 	@Test
