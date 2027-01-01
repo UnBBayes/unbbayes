@@ -97,12 +97,10 @@ public class ClassifierVariablesTest {
 			lines[i] = (i % 2 == 0 ? "flu" : "cold") + ",0." + (100 + i) + ",0." + (200 + i);
 		}
 		VariablesStep step = step(file(lines));
-		@SuppressWarnings("unchecked")
-		JComboBox<String> predict = (JComboBox<String>) find(step.component(), "predict");
-		predict.setSelectedItem("Disease");
+		assertEquals("scores are not what is predicted", "Disease", step.predicted());
 		assertEquals(VariablesStep.Clues.SCORES, step.clues());
 		assertTrue(find(step.component(), "scoresSaid").isVisible());
 		assertEquals("numbers that are all different are left in", 3, step.getVariables().size());
-		assertFalse(find(step.component(), "tree").getParent().isVisible());
+		assertFalse(find(step.component(), "tree").getParent().getParent().isVisible());
 	}
 }

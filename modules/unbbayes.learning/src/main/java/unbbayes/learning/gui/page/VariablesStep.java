@@ -287,11 +287,14 @@ public class VariablesStep implements LearningStep {
 		for (JRadioButton kind : new JRadioButton[] { tree, asData }) {
 			String key = kind == tree ? "tree" : "data";
 			kind.setName(key);
-			kind.setText(words.getString(key + "Title") + ". " + words.getString(key + "Text"));
+			kind.setText(words.getString(key + "Title"));
 			kind.setOpaque(false);
-			kind.addActionListener(e -> changed.run());
+			kind.addActionListener(e -> {
+				kinds.repaint();
+				changed.run();
+			});
 			group.add(kind);
-			kinds.add(kind);
+			kinds.add(new KindRow(kind, words.getString(key + "Text")));
 		}
 		tree.setSelected(true);
 		scoresSaid.setName("scoresSaid");
@@ -303,6 +306,51 @@ public class VariablesStep implements LearningStep {
 		return both;
 	}
 
+	/** One of the two kinds, as a method in step Learn: its name, a line about it, and the fill when chosen. */
+	private static final class KindRow extends JPanel {
+		private static final long serialVersionUID = 1L;
+		private final JRadioButton button;
+		private final LearnStep.Text about = new LearnStep.Text();
+
+		KindRow(JRadioButton button, String text) {
+			super(new BorderLayout());
+			this.button = button;
+			setOpaque(false);
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(8), UIScale.scale(6),
+					UIScale.scale(8)));
+			about.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(24), 0, 0));
+			about.setText(text);
+			button.getAccessibleContext().setAccessibleDescription(text);
+			add(button, BorderLayout.NORTH);
+			add(about, BorderLayout.CENTER);
+			style();
+		}
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			if (button != null) {
+				style(); // the theme changed
+			}
+		}
+
+		private void style() {
+			button.setFont(UIManager.getFont("Label.font").deriveFont(Font.BOLD));
+			about.setForeground(CanvasPalette.current().mutedText());
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			if (button.isSelected()) {
+				Graphics2D g2 = (Graphics2D) g.create();
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g2.setColor(CanvasPalette.current().selectionFill());
+				g2.fillRoundRect(0, 0, getWidth(), getHeight(), UIScale.scale(12), UIScale.scale(12));
+				g2.dispose();
+			}
+		}
+	}
+
 	/** Whether the clues are scores, which is asked of the file and not of the person. */
 	private void readKind() {
 		String predicted = predicted();
@@ -311,19 +359,22 @@ public class VariablesStep implements LearningStep {
 		kinds.setVisible(!scores && predicted != null);
 	}
 
-	/** @return the column to predict; null if none can be, or for <i>Learn a network</i> */
+	/**
+	 * @return the column to predict: the one chosen, or the last that <i>Learn a network</i> would tick at first,
+	 *         as scores are not what is predicted; null if none can be, or for <i>Learn a network</i> */
 	String predicted() {
 		follow();
-		String last = null;
+		String last = null, ticked = null;
 		for (Column column : columns) {
 			if (classifier && column.states.size() > 1) {
 				if (column.name.equals(chosen)) {
 					return chosen;
 				}
 				last = column.name;
+				ticked = column.tickedAtFirst ? column.name : ticked;
 			}
 		}
-		return last;
+		return ticked != null ? ticked : last;
 	}
 
 	/** @return how the clues may depend on each other */
@@ -937,7 +988,8 @@ public class VariablesStep implements LearningStep {
 			column = columns.get(row);
 			at = in.convertColumnIndexToModel(col);
 			putClientProperty("html.disable", Boolean.TRUE);
-			setFont(at == 1 ? in.getFont().deriveFont(Font.BOLD) : in.getFont());
+			boolean strong = at == 1 || classifier && at == 4 && isPredicted(column); // its name, and "To predict"
+			setFont(strong ? in.getFont().deriveFont(Font.BOLD) : in.getFont());
 			setIcon(at == 4 && column.worth != null && !scores && !(classifier && isTicked(column)) ? new Sign() : null);
 			setIconTextGap(UIScale.scale(8));
 			setToolTipText(value.toString().isEmpty() ? null : at == 2 || at == 3 ? sharesText(column) : value.toString());
