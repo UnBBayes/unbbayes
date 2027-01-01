@@ -261,7 +261,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		if (finding.getArguments().length < 2) {
 			return true;
 		}
-		List<String> named = axioms.stream().flatMap(axiom -> axiom.individualsInSignature())
+		List<String> named = axioms.stream().flatMap(axiom -> axiom.getIndividualsInSignature().stream())
 				.map(individual -> individual.getIRI().toString()).collect(Collectors.toList());
 		return Arrays.stream(finding.getArguments()).allMatch(argument -> named.stream()
 				.anyMatch(iri -> iri.endsWith("#" + argument.getName()) || iri.endsWith("/" + argument.getName())));
