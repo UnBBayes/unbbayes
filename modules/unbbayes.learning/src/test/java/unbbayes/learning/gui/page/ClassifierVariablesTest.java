@@ -226,6 +226,24 @@ public class ClassifierVariablesTest {
 	}
 
 	@Test
+	public void cellsThatAreNotScoresAreNamedBeforeLearning() throws Exception {
+		String[] lines = new String[31];
+		lines[0] = "Disease,Cough,Fever";
+		for (int i = 1; i < lines.length; i++) {
+			lines[i] = (i % 2 == 0 ? "flu" : "cold") + "," + (i == 3 ? "high" : (i % 10) / 10.0) + ","
+					+ (i == 7 ? "?" : i / 100.0);
+		}
+		VariablesStep step = step(file(lines));
+		((javax.swing.JComboBox<?>) find(step.component(), "predict")).setSelectedItem("Disease");
+		assertTrue(find(step.component(), "badCells").isVisible());
+		assertTrue(texts(step.component()), step.badCellLines().contains("3, Cough: high"));
+		assertTrue(step.badCellLines(), step.badCellLines().contains("7, Fever: (empty)"));
+		// a column that is not a clue any more has no cell to name
+		((JTable) find(step.component(), "variableRows")).getModel().setValueAt(false, 1, 0);
+		assertTrue(step.badCellLines(), !step.badCellLines().contains("Cough"));
+	}
+
+	@Test
 	public void aScoreColumnShowsItsRange() throws Exception {
 		VariablesStep step = step(file("Disease,Cough", "flu,0.4", "cold,0.15", "flu,0.9", "cold,?"));
 		JTable table = (JTable) find(step.component(), "variableRows");

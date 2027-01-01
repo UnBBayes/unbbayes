@@ -74,11 +74,12 @@ public final class ClueScores {
 	private final boolean scores;
 	private long badCellCount;
 
-	private ClueScores(LearningData data, String predicted) {
+	private ClueScores(LearningData data, String predicted, List<String> chosen) {
 		this.data = data;
 		this.predicted = predicted;
 		scores = areScores(data, predicted);
-		for (String name : data.getNames()) {
+		for (String name : chosen) {
+			data.getStates(name); // refuses a name that isn't there
 			if (!name.equals(predicted)) {
 				clues.add(name);
 			}
@@ -149,7 +150,14 @@ public final class ClueScores {
 	 * @throws IllegalArgumentException if there is no such column
 	 */
 	public static ClueScores of(LearningData data, String predicted) {
-		return new ClueScores(data, predicted);
+		List<String> others = new ArrayList<String>(data.getNames());
+		others.remove(predicted);
+		return new ClueScores(data, predicted, others);
+	}
+
+	/** As {@link #of(LearningData, String)}, with only these columns as clues, in this order. */
+	public static ClueScores of(LearningData data, String predicted, List<String> clues) {
+		return new ClueScores(data, predicted, clues);
 	}
 
 	/** @return the number from 0 to 1 that a cell holds, or NaN */
