@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.plugin.ontology;
 
+import java.awt.Dimension;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import javax.swing.JOptionPane;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -31,6 +33,7 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
 
 
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.SvgIcons;
 import unbbayes.gui.mebn.plugin.EditorContext;
@@ -149,6 +152,10 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 		final JButton choose = button("chooseProperty");
 		final JButton match = button("matchArguments");
 		final JButton remove = button("removeLink");
+		final JButton make = button("makeNode");
+		/** The list of <i>OWL properties</i>, beside the table: what <i>Make a node</i> makes nodes of, and what can be dragged. */
+		final OwlPropertiesTab.View properties;
+		private final transient PropertyDrop drop;
 		final JLabel count = new JLabel();
 		private final JLabel title = new JLabel(Texts.get("nodesTitle"));
 
@@ -208,6 +215,11 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 				}
 			});
 			add(new JScrollPane(table), BorderLayout.CENTER);
+			drop = new PropertyDrop(context, ontology);
+			properties = new OwlPropertiesTab.View(context, ontology, drop);
+			properties.setPreferredSize(new Dimension(260, 0));
+			add(properties, BorderLayout.WEST);
+			properties.list.addListSelectionListener(e -> showButtons());
 
 			choose.addActionListener(e -> choose());
 			match.addActionListener(e -> match());
@@ -218,6 +230,8 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 			buttons.add(choose);
 			buttons.add(match);
 			buttons.add(remove);
+			buttons.add(make);
+			make.addActionListener(e -> makeNodes());
 			count.setName("nodesCount");
 			JPanel bottom = new JPanel(new BorderLayout(0, 10));
 			bottom.setOpaque(false);
@@ -309,6 +323,7 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 		}
 
 		private void showButtons() {
+			make.setEnabled(properties != null && !properties.list.isSelectionEmpty() && !context.isEditingPaused());
 			Row row = selected();
 			boolean on = row != null && !context.isEditingPaused();
 			choose.setEnabled(on);
@@ -360,6 +375,29 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 				ontology.setProperty(row.node, null);
 				row.node.getArgumentList().forEach(ontology::clear);
 			});
+		}
+
+		/** What dragging the selected properties to an MFrag does, without a mouse: the MFrag is chosen in a list. */
+		private void makeNodes() {
+			List<OwlProperty> chosen = properties.list.getSelectedValuesList();
+			List<MFrag> mfrags = new ArrayList<MFrag>(context.getModel().getDomainMFragList());
+			if (chosen.isEmpty() || mfrags.isEmpty()) {
+				context.say(Texts.get(chosen.isEmpty() ? "chooseAPropertyFirst" : "noMFragForANode"));
+				return;
+			}
+			MFrag mfrag = askMFrag(mfrags);
+			if (mfrag != null) {
+				context.showMFrag(mfrag);
+				drop.addAll(chosen, null);
+			}
+		}
+
+		MFrag askMFrag(List<MFrag> mfrags) {
+			String[] names = mfrags.stream().map(MFrag::getName).toArray(String[]::new);
+			MFrag current = context.getCurrentMFrag();
+			Object name = JOptionPane.showInputDialog(this, Texts.get("inWhichMFrag"), Texts.get("makeNode"),
+					JOptionPane.QUESTION_MESSAGE, null, names, current == null ? names[0] : current.getName());
+			return mfrags.stream().filter(mfrag -> mfrag.getName().equals(name)).findFirst().orElse(null);
 		}
 
 		/** Asks with a window. A test answers in its place, as for the two below. */

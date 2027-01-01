@@ -315,4 +315,31 @@ public class PropertiesToNodesTabTest {
 					|| IRIAwareMultiEntityBayesianNetwork.getIsSubjectFromMEBN(model, one).isEmpty());
 		});
 	}
+	@Test
+	public void aNodeIsMadeFromAPropertyWithoutAMouse() {
+		MFrag mfrag = model.getDomainMFragList().get(0);
+		ModelOntology ontology = ontology();
+		PropertiesToNodesTab.View tab = new PropertiesToNodesTab.View(editor.context(model), ontology) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			MFrag askMFrag(java.util.List<MFrag> mfrags) {
+				return mfrag;
+			}
+		};
+		assertFalse("no property chosen yet", tab.make.isEnabled());
+		List<String> taken = OntologyTab.nodes(model).stream().map(ResidentNode::getName).collect(java.util.stream.Collectors.toList());
+		int free = 0; // a property that no node is called after
+		while (taken.contains(tab.properties.list.getModel().getElementAt(free).getName().replace(':', '_'))) {
+			free++;
+		}
+		OwlProperty property = tab.properties.list.getModel().getElementAt(free);
+		String name = property.getName().replace(':', '_');
+		tab.properties.list.setSelectedIndex(free);
+		assertTrue(tab.make.isEnabled());
+		tab.make.doClick();
+		assertTrue(editor.added.stream().anyMatch(node -> node.getName().equals(name)
+				&& property.getAddress().equals(ontology.getProperty(node))));
+	}
+
 }
