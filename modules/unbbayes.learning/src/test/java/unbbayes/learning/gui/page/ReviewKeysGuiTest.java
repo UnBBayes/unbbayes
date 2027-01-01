@@ -20,6 +20,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.JFrame;
+import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -28,6 +29,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.draw.UShapeLine;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.learning.api.LearningData;
 import unbbayes.learning.api.LearningRequest;
 
@@ -114,6 +116,27 @@ public class ReviewKeysGuiTest {
 
 		click(arc, on(() -> middle(arc))); // the same arc opens it again
 		assertEquals(0, (int) on(() -> picture.selected));
+	}
+
+	@Test
+	public void theChosenDirectionKeepsTheFocusAndCtrlZUndoes() throws Exception {
+		for (UShapeLine arc : on(this::arcs)) { // up to one whose direction is open
+			click(arc, on(() -> middle(arc)));
+			if (on(() -> find(review.component(), "reviewForward").isVisible())) {
+				break;
+			}
+		}
+		JRadioButton forward = (JRadioButton) on(() -> find(review.component(), "reviewForward"));
+		SwingUtilities.invokeAndWait(forward::requestFocusInWindow);
+		settle();
+
+		key(KeyEvent.VK_SPACE, 0);
+		assertTrue(on(forward::isSelected));
+		assertTrue(on(forward::isFocusOwner));
+
+		key(KeyEvent.VK_Z, Shortcuts.menuMask());
+		assertTrue(!on(forward::isSelected));
+		assertTrue(on(forward::isFocusOwner));
 	}
 
 	private List<UShapeLine> arcs() {

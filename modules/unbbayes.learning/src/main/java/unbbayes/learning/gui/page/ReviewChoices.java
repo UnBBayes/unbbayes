@@ -81,24 +81,28 @@ class ReviewChoices {
 	 * @param selected the selected arc, or null
 	 */
 	void describe(LearnedArc selected) {
-		for (Component each : parts()) {
-			each.setVisible(false);
-		}
 		Font plain = LearnStep.font(Font.PLAIN, 0f), bold = LearnStep.font(Font.BOLD, 0f);
 		title.setFont(bold);
 		openTitle.setFont(bold);
 		CanvasPalette palette = CanvasPalette.current();
 		leave.setForeground(palette.mutedText());
 		said.setFont(plain);
-		if (selected != null) {
-			ask(selected);
+		boolean asked = selected != null && ask(selected);
+		boolean open = asked && openList.getText().length() > 0;
+		// only what changes: a part that is hidden loses the focus, although it shows again at once
+		for (Component each : parts()) {
+			boolean wanted = each == openTitle || each == openList || each == leave ? open : asked;
+			if (each.isVisible() != wanted) {
+				each.setVisible(wanted);
+			}
 		}
 	}
 
-	private void ask(LearnedArc selected) {
+	/** @return whether there is a question about that arc: its direction was open when it was learned */
+	private boolean ask(LearnedArc selected) {
 		LearnedArc learned = ReviewStep.between(result.getArcs(), selected.getFrom(), selected.getTo());
 		if (learned == null || !learned.isOpen()) {
-			return;
+			return false;
 		}
 		from = learned.getFrom();
 		to = learned.getTo();
@@ -109,7 +113,13 @@ class ReviewChoices {
 		if (model.isChosen(selected)) {
 			(selected.getFrom().equals(from) ? forward : backward).setSelected(true);
 		}
-		said.setText(words.getString("reviewBoth"));
+		int chosen = 0;
+		for (LearnedArc arc : model.getArcs()) {
+			chosen += model.isChosen(arc) ? 1 : 0;
+		}
+		// an arc that followed a choice no longer fits both ways
+		said.setText(words.getString(selected.isOpen() || model.isChosen(selected) ? "reviewBoth"
+				: chosen > 1 ? "reviewOnlyThese" : "reviewOnlyThis"));
 		StringBuilder open = new StringBuilder();
 		for (LearnedArc arc : model.getArcs()) {
 			if (arc.isOpen()) {
@@ -119,12 +129,7 @@ class ReviewChoices {
 			}
 		}
 		openList.setText(open.toString());
-		for (Component each : new Component[] { title, forward, backward, said }) {
-			each.setVisible(true);
-		}
-		for (Component each : new Component[] { openTitle, openList, leave }) {
-			each.setVisible(open.length() > 0);
-		}
+		return true;
 	}
 
 	private static String arrow(String from, String to) {

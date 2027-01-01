@@ -142,7 +142,9 @@ class ReviewPicture extends UCanvas {
 	 */
 	void redraw(List<String[]> arcs, List<String> labels, List<Boolean> dashed, List<String> said, int selection) {
 		setArcKeys(null);
+		boolean focused = false;
 		for (UShapeLine line : lines) {
+			focused |= line.isFocusOwner();
 			remove(line);
 		}
 		lines.clear();
@@ -154,6 +156,9 @@ class ReviewPicture extends UCanvas {
 		selected = selection;
 		if (selection >= 0) {
 			lines.get(selection).setState(UShape.STATE_SELECTED, null);
+		}
+		if (focused) { // or it goes elsewhere, and the keys of the step with it
+			(selection >= 0 ? lines.get(selection) : this).requestFocusInWindow();
 		}
 		repaint();
 	}

@@ -413,7 +413,7 @@ public class ReviewStep implements LearningStep {
 			return count("reviewFollowed", followed);
 		}
 		if (chosen > 0) {
-			return count("reviewChanged", chosen);
+			return count("reviewChose", chosen);
 		}
 		return open > 0 ? count("reviewOpen", open) : count("reviewArcs", result.getArcs().size());
 	}

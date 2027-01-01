@@ -130,11 +130,11 @@ public class ReviewStepTest {
 		assertEquals("1 other arc had only one direction left.", review.status());
 
 		point(review, picture, open.get(1), "Fumante");
-		assertEquals("You changed 2 directions.", review.status());
+		assertEquals("You chose 2 directions.", review.status());
 
 		javax.swing.SwingUtilities.invokeAndWait(() -> ((JComponent) review.component()).getActionMap()
 				.get("reviewUndo").actionPerformed(null));
-		assertEquals("You changed 1 direction.", review.status());
+		assertEquals("You chose 1 direction.", review.status());
 	}
 
 	/** Selects the arc and chooses, in the panel, the direction that ends at {@code child}. */
