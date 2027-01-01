@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.extension.kb;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import java.util.Locale;
 
@@ -21,4 +22,10 @@ public class TriplestoreKnowledgeBaseNameTest {
 		assertEquals("In a triplestore (PR-OWL 2 RL)", name(Locale.ENGLISH));
 		assertEquals("Em um triplestore (PR-OWL 2 RL)", name(new Locale("pt", "BR")));
 	}
+	/** <i>File &rsaquo; Save</i> adds no observation to the model's ontology while the facts are in a triplestore (#5022). */
+	@Test
+	public void itsFactsAreNotKeptInTheModel() {
+		assertFalse(new unbbayes.prs.mebn.kb.extension.triplestore.TriplestoreKnowledgeBase().keepsFactsInModel());
+	}
+
 }

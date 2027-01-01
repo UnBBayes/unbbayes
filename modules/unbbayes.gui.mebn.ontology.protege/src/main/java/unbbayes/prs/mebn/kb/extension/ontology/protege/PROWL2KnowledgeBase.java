@@ -249,7 +249,8 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 
 	@Override
 	public boolean keepsFactsInModel() {
-		return getClass() == PROWL2KnowledgeBase.class; // a triplestore's knowledge base extends this one
+		// not with "Keep the facts in a separate ontology file", nor in a subclass, as a triplestore's is
+		return getClass() == PROWL2KnowledgeBase.class && isToUseSameOntology();
 	}
 
 	/** Lets the reasoner see what has changed in the ontology since it was last asked. */

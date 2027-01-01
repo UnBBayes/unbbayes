@@ -557,7 +557,19 @@ public class ModelFormatsTest {
 	/** With PowerLoom chosen, <i>File &rsaquo; Save</i> adds no observation to the model's ontology (#5022). */
 	@Test
 	public void fileSaveAddsNoObservationWhenPowerLoomIsChosen() throws Exception {
-		File file = withFacts("power-loom-adds");
+		assertNoObservationAdded("power-loom-adds", model -> model.setKnowledgeBase(PowerLoomKB.getNewInstanceKB()));
+	}
+
+	@Test
+	public void fileSaveAddsNoObservationWhenTheFactsAreInASeparateFile() throws Exception {
+		assertNoObservationAdded("separate-file", model -> {
+			((unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBase) model.getKnowledgeBaseInUse()).setToUseSameOntology(false);
+			assertFalse(model.getKnowledgeBaseInUse().keepsFactsInModel());
+		});
+	}
+
+	private void assertNoObservationAdded(String name, java.util.function.Consumer<ModelController> choose) throws Exception {
+		File file = withFacts(name);
 		MEBNEditorWindow window = open(file);
 		int[] had = new int[1];
 		on(() -> {
@@ -566,7 +578,7 @@ public class ModelFormatsTest {
 			ResidentNode node = mebn.getDomainResidentNode("ReportedRegion");
 			RandomVariableFinding existing = node.getRandomVariableFindingList().get(0);
 			ModelController commands = editorIn(window).getController().getModelController();
-			commands.setKnowledgeBase(PowerLoomKB.getNewInstanceKB());
+			choose.accept(commands);
 			try {
 				ObjectEntityInstance report = existing.getArguments()[0].getInstanceOf().addInstance("zzReport");
 				mebn.getObjectEntityContainer().addEntityInstance(report);
