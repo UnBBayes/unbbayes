@@ -5,6 +5,7 @@ package unbbayes.gui.mebn.extension.kb.protege;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.awt.event.HierarchyEvent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -28,6 +29,8 @@ import javax.swing.border.TitledBorder;
 
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
+import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.controller.IconController;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.gui.mebn.extension.kb.IKBOptionPanelBuilder;
@@ -122,7 +125,9 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		// extract current OWL reasoner to compare to the loaded reasoners
 		OWLReasoner currentReasoner = owl2KB.getDefaultOWLReasoner();
 		if (currentReasoner == null) {
-			return this.createDefaultErrorPanel();
+			MultiEntityBayesianNetwork mebn = owl2KB.getDefaultMEBN();
+			return mebn != null && mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator
+					? this.createDefaultErrorPanel() : this.createErrorPanel("noOntology");
 		}
 		
 		// extract the current reasoner name
@@ -137,6 +142,12 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		this.getProtege41ReasonerOptionPanel().setOpaque(false);
 		this.getProtege41ReasonerOptionPanel().setBorder(new TitledBorder(word("reasoner")));
 		
+		// the window of the classic editor is kept, so the choice is read again each time it is shown
+		this.getProtege41ReasonerOptionPanel().addHierarchyListener(e -> {
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && e.getComponent().isShowing()) {
+				selectCurrentReasoner();
+			}
+		});
 		// create radio boxes to select a reasoner.
 		try {
 			// reset previously selected reasoner option
@@ -215,7 +226,13 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	 * @return
 	 */
 	protected JComponent createDefaultErrorPanel() {
-		JTextArea textArea = new JTextArea(word("noKnowledgeBase"));
+		return createErrorPanel("noKnowledgeBase");
+	}
+
+	private JComponent createErrorPanel(String key) {
+		JTextArea textArea = new JTextArea(word(key));
+		textArea.setLineWrap(true);
+		textArea.setWrapStyleWord(true);
 		textArea.setEditable(false);
 		textArea.setOpaque(false);
 		return textArea;
@@ -331,13 +348,22 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		// extract the kb
 		OWL2KnowledgeBase owl2KB = ((OWL2KnowledgeBase)this.getKB());
 		
-		// extract current OWL reasoner to compare to the loaded reasoners
-		OWLReasoner currentReasoner = owl2KB.getDefaultOWLReasoner();
-		
 		// the check box first, because a model that isn't in an ontology has no reasoner
 		if (owl2KB instanceof PROWL2KnowledgeBase && getChooseFileCheckBox() != null) {
 			getChooseFileCheckBox().setSelected(!((PROWL2KnowledgeBase) owl2KB).isToUseSameOntology());
 		}
+		selectCurrentReasoner();
+	}
+
+	/** Marks the reasoner that is in use, which may have been changed in Prot&eacute;g&eacute;'s own menu. */
+	private void selectCurrentReasoner() {
+		if (!(this.getKB() instanceof OWL2KnowledgeBase)) {
+			return;
+		}
+		OWL2KnowledgeBase owl2KB = (OWL2KnowledgeBase) this.getKB();
+		// extract current OWL reasoner to compare to the loaded reasoners
+		OWLReasoner currentReasoner = owl2KB.getDefaultOWLReasoner();
+		
 		if (currentReasoner == null) {
 			return;
 		}
