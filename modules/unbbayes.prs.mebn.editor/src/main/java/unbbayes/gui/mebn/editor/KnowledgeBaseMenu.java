@@ -469,13 +469,18 @@ class KnowledgeBaseMenu {
 	 */
 	String notInSavedModel() {
 		AsOpened now = AsOpened.of(commands.getModel());
-		if (now.observationsNotIn(inModelFile) > 0) {
+		int missing = now.observationsNotIn(inModelFile);
+		if (missing > 0) {
 			Collection<RandomVariableFinding> written = writtenWithModel(); // a changed one, say
 			inModelFile = inModelFile.plus(written);
 			kept = kept.plus(written);
 		}
 		int left = now.observationsNotIn(inModelFile);
-		return left == 0 ? null : words.count("savedWithout", left);
+		if (missing == left) {
+			return left == 0 ? null : words.count("savedWithout", left);
+		}
+		String written = words.count("savedNew", missing - left);
+		return left == 0 ? written : written + " " + words.count("leftOut", left);
 	}
 
 	/** @return whether <i>Save evidence</i> works with this knowledge base: a triplestore has no way to */

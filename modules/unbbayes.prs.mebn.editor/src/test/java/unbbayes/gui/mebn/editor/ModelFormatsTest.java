@@ -404,7 +404,7 @@ public class ModelFormatsTest {
 		on(() -> {
 			now.removeAll(described(model(again)));
 			if (now.isEmpty()) {
-				assertFalse(name + ": " + line[0], line[0].contains("in the file"));
+				assertEquals(name, "Model saved with 1 new observation.", line[0]);
 			} else {
 				assertTrue(name + ": " + line[0], line[0].contains(" " + now.size() + " observation"));
 			}
@@ -423,6 +423,26 @@ public class ModelFormatsTest {
 			}
 		}
 		return all;
+	}
+
+	/** <i>File &rsaquo; Save</i> takes a removed observation out, and <i>Save as</i> leaves the first file alone (#5022). */
+	@Test
+	public void fileSaveTakesOutARemovedObservationAndSaveAsLeavesTheFirstFile() throws Exception {
+		File file = withFacts("save-removed");
+		File ontology = new File(file.getParentFile(), "VehicleIdentification.owl");
+		byte[] first = Files.readAllBytes(ontology.toPath());
+		File other = new File(folder.newFolder("save-removed-as"), "Copy.ubf");
+		MEBNEditorWindow window = open(file);
+		int[] had = new int[1];
+		on(() -> {
+			had[0] = observations(model(window));
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			editorIn(window).getController().getModelController().removeFinding(node.getRandomVariableFindingList().get(0));
+			window.getIO().save(other, window.getPersistingGraph());
+		});
+		assertArrayEquals("the first file is unchanged", first, Files.readAllBytes(ontology.toPath()));
+		MEBNEditorWindow copy = open(other);
+		on(() -> assertEquals(had[0] - 1, observations(model(copy))));
 	}
 
 	/** @return a copy of the example whose ontology has facts */
