@@ -19,10 +19,13 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
+import java.util.stream.Collectors;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.function.Supplier;
 
@@ -502,6 +505,12 @@ public class VariablesStep implements LearningStep {
 		}
 	}
 
+	/** The columns that were ticked when a network was opened; null until then. */
+	private Set<String> keptTicks;
+	/** What a classifier was to predict, and how its clues could depend, at that time. */
+	private String keptPredicted;
+	private boolean keptAsData;
+
 	private boolean isTicked(Column column) {
 		Boolean choice = choices.get(column.name);
 		return isPredicted(column) || column.canBeTicked && (choice == null ? tickedAtFirst(column) : choice);
@@ -579,15 +588,28 @@ public class VariablesStep implements LearningStep {
 	}
 
 	@Override
+	public void kept() {
+		follow();
+		keptTicks = columns.stream().filter(this::isTicked).map(column -> column.name).collect(Collectors.toSet());
+		keptPredicted = predicted();
+		keptAsData = asData.isSelected();
+	}
+
+	@Override
 	public boolean hasChanges() {
 		follow();
 		for (Column column : columns) {
-			if (!isPredicted(column) && isTicked(column) != (column.canBeTicked && tickedAtFirst(column))) {
+			boolean kept = keptTicks == null ? column.canBeTicked && tickedAtFirst(column) : keptTicks.contains(column.name);
+			if (!isPredicted(column) && isTicked(column) != kept) {
 				return true;
 			}
 		}
 		// choosing what to predict and how the clues depend is work too
-		return classifier && (chosen != null || asData.isSelected());
+		if (!classifier) {
+			return false;
+		}
+		return keptTicks == null ? chosen != null || asData.isSelected()
+				: !Objects.equals(predicted(), keptPredicted) || asData.isSelected() != keptAsData;
 	}
 
 	@Override

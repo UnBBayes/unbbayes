@@ -148,11 +148,16 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 						data.getAbsoluteFile().getParentFile());
 				LearnedFrom from = new LearnedFrom(words, data.getName(), request, () -> learnAgain(learn));
 				window.setPanelSection(from);
+				page.kept();
+				lastOpened = window;
 				List<Runnable> gone = new ArrayList<Runnable>(1);
 				InternalFrameListener closed = new InternalFrameAdapter() {
 					@Override
 					public void internalFrameClosed(InternalFrameEvent e) {
 						links.remove(gone.get(0)); // or the closed network would be kept
+						if (lastOpened == window && window.getFile() == null) {
+							learn.lost(); // it was never saved
+						}
 					}
 				};
 				gone.add(() -> {
@@ -169,6 +174,9 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		page.start(words.getString("learnNetworkTitle"), Arrays.asList(read, variables, learn, new ReviewStep(words, learn)),
 				data.getName());
 	}
+
+	/** The network that was opened last from this tab. */
+	private NetworkWindow lastOpened;
 
 	/** Shows step 3 of the task in this tab, with its choices. */
 	private void learnAgain(LearnStep learn) {

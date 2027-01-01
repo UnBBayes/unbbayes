@@ -251,6 +251,10 @@ public class VariablesStepTest {
 
 		assertEquals(Arrays.asList("A", "C"), step.request().build().getVariables());
 		assertEquals(true, step.hasChanges());
+		step.kept();
+		assertEquals("the opened network has it", false, step.hasChanges());
+		table(step).setValueAt(true, 1, 0);
+		assertEquals(true, step.hasChanges());
 	}
 
 	@Test

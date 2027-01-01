@@ -87,6 +87,10 @@ public class ClassifierVariablesTest {
 		table.getModel().setValueAt(false, 2, 0);
 		assertEquals("A", step.predicted());
 		assertTrue(step.hasChanges());
+		step.kept();
+		assertFalse("what is in an opened network is no longer work to lose", step.hasChanges());
+		predict.setSelectedItem("B");
+		assertTrue(step.hasChanges());
 	}
 
 	@Test
