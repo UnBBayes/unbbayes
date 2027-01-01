@@ -7,7 +7,10 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Graphics2D;
 import java.awt.Graphics;
@@ -18,6 +21,7 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.text.DecimalFormatSymbols;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.stream.Collectors;
@@ -55,6 +59,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 
+import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
@@ -137,9 +142,12 @@ public class VariablesStep implements LearningStep {
 	private final LearnStep.Text scoresSaid = new LearnStep.Text();
 	private ReviewPicture picture;
 	private List<String> drawnShape;
-	private final JPanel kinds = new JPanel(new GridLayout(0, 1, 0, UIScale.scale(2)));
+	private final JPanel kinds = new JPanel(new GridBagLayout());
 	/** What the person chose to predict, or null for the last column that can be. */
 	private String chosen;
+	/** The answer of {@link #predicted()} until the data or the choice change; it is asked for every column. */
+	private String answer;
+	private boolean answered;
 	private boolean scores, filling;
 
 	public VariablesStep(ResourceBundle words, Supplier<LearningData> data, Supplier<LearningRequest.Builder> builder) {
@@ -282,6 +290,7 @@ public class VariablesStep implements LearningStep {
 		predict.addActionListener(e -> {
 			if (!filling && predict.getSelectedItem() != null) {
 				chosen = (String) predict.getSelectedItem();
+				answered = false;
 				readKind();
 				rows.fireTableRowsUpdated(0, Math.max(0, columns.size() - 1));
 				changed.run();
@@ -368,7 +377,12 @@ public class VariablesStep implements LearningStep {
 	private JPanel kindsPanel() {
 		kinds.setOpaque(false);
 		JLabel question = new JLabel(words.getString("cluesQuestion"));
-		kinds.add(question);
+		GridBagConstraints row = new GridBagConstraints(); // each as high as it is
+		row.gridwidth = GridBagConstraints.REMAINDER;
+		row.fill = GridBagConstraints.HORIZONTAL;
+		row.weightx = 1;
+		row.insets = new Insets(0, 0, UIScale.scale(2), 0);
+		kinds.add(question, row);
 		ButtonGroup group = new ButtonGroup();
 		for (JRadioButton kind : new JRadioButton[] { tree, asData }) {
 			String key = kind == tree ? "tree" : "data";
@@ -380,7 +394,7 @@ public class VariablesStep implements LearningStep {
 				changed.run();
 			});
 			group.add(kind);
-			kinds.add(new KindRow(kind, words.getString(key + "Text")));
+			kinds.add(new KindRow(kind, words.getString(key + "Text")), row);
 		}
 		tree.setSelected(true);
 		scoresSaid.setName("scoresSaid");
@@ -422,11 +436,14 @@ public class VariablesStep implements LearningStep {
 
 		private void style() {
 			button.setFont(UIManager.getFont("Label.font").deriveFont(Font.BOLD));
-			about.setForeground(CanvasPalette.current().mutedText());
+			CanvasPalette palette = CanvasPalette.current();
+			// on the fill of the chosen card in dark, the muted colour is hard to read
+			about.setForeground(button.isSelected() && FlatLaf.isLafDark() ? palette.text() : palette.mutedText());
 		}
 
 		@Override
 		protected void paintComponent(Graphics g) {
+			style(); // the line's colour follows the choice and the theme
 			if (button.isSelected()) {
 				Graphics2D g2 = (Graphics2D) g.create();
 				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -450,17 +467,19 @@ public class VariablesStep implements LearningStep {
 	 *         as scores are not what is predicted; null if none can be, or for <i>Learn a network</i> */
 	String predicted() {
 		follow();
-		String last = null, likely = null;
-		for (Column column : columns) {
-			if (classifier && column.states.size() > 1) {
-				if (column.name.equals(chosen)) {
-					return chosen;
+		if (!answered) {
+			String last = null, likely = null, asked = null;
+			for (Column column : columns) {
+				if (classifier && column.states.size() > 1) {
+					asked = column.name.equals(chosen) ? chosen : asked;
+					last = column.name;
+					likely = column.tickedAtFirst && !column.looksLikeScores ? column.name : likely;
 				}
-				last = column.name;
-				likely = column.tickedAtFirst && !column.looksLikeScores ? column.name : likely;
 			}
+			answer = asked != null ? asked : likely != null ? likely : last;
+			answered = true;
 		}
-		return likely != null ? likely : last;
+		return answer;
 	}
 
 	/** @return how the clues may depend on each other */
@@ -499,6 +518,11 @@ public class VariablesStep implements LearningStep {
 		String name = selected < 0 || selected >= columns.size() ? null : columns.get(selected).name;
 		shown = data;
 		columns = data == null ? new ArrayList<Column>() : read(data);
+		answered = false;
+		// another file without that column to predict: the choice is gone, and nothing to lose
+		if (columns.stream().noneMatch(column -> column.states.size() > 1 && column.name.equals(chosen))) {
+			chosen = null;
+		}
 		if (classifier) {
 			filling = true;
 			predict.removeAllItems();
@@ -576,7 +600,9 @@ public class VariablesStep implements LearningStep {
 				high = Math.max(high, number);
 			}
 		}
-		return MessageFormat.format(words.getString("range"), lowest, highest);
+		char decimal = DecimalFormatSymbols.getInstance().getDecimalSeparator(); // as the shares are written
+		return MessageFormat.format(words.getString("range"), String.valueOf(lowest).replace('.', decimal),
+				String.valueOf(highest).replace('.', decimal));
 	}
 
 	/** The one thing worth knowing about a column, the first that applies. */
@@ -810,6 +836,7 @@ public class VariablesStep implements LearningStep {
 		under.setText(selected == null || selected.note == null || scores ? ""
 				: selected.note + (selected.next == null ? "" : " " + selected.next));
 		under.setVisible(!wide && !under.getText().isEmpty());
+		under.getParent().setVisible(classifier || under.isVisible()); // or its gap stays above it
 		side.revalidate();
 		side.repaint();
 	}

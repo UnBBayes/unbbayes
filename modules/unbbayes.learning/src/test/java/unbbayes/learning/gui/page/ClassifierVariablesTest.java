@@ -149,7 +149,8 @@ public class ClassifierVariablesTest {
 		VariablesStep step = step(file("Disease,Cough", "flu,0.4", "cold,0.15", "flu,0.9", "cold,?"));
 		JTable table = (JTable) find(step.component(), "variableRows");
 		Component cell = table.prepareRenderer(table.getCellRenderer(1, 2), 1, 2);
-		assertEquals("0.15 to 0.9", ((javax.swing.JLabel) cell).getText());
+		char decimal = java.text.DecimalFormatSymbols.getInstance().getDecimalSeparator();
+		assertEquals("from 0.15 to 0.9".replace('.', decimal), ((javax.swing.JLabel) cell).getText());
 	}
 
 	private static int arcs(ReviewPicture picture) {
@@ -158,5 +159,19 @@ public class ClassifierVariablesTest {
 			arcs += each instanceof unbbayes.draw.UShapeLine ? 1 : 0;
 		}
 		return arcs;
+	}
+
+	@Test
+	public void aChoiceIsForgottenWithAFileThatHasNoSuchColumn() throws Exception {
+		LearningData[] data = { LearningData.read(file("A,B", "x,p", "y,q")) };
+		VariablesStep step = new VariablesStep(WORDS, () -> data[0], () -> LearningRequest.of(data[0]), true);
+		step.component();
+		@SuppressWarnings("unchecked")
+		JComboBox<String> predict = (JComboBox<String>) find(step.component(), "predict");
+		predict.setSelectedItem("A");
+		assertTrue(step.hasChanges());
+		data[0] = LearningData.read(file("C,D", "x,p", "y,q"));
+		assertEquals("D", step.predicted());
+		assertFalse(step.hasChanges());
 	}
 }

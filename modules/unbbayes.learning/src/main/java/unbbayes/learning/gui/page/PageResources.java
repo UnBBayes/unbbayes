@@ -284,7 +284,7 @@ public class PageResources extends ListResourceBundle {
 				{ "nonePredictable", "No column has two different values, so there is nothing to predict." },
 				{ "shapeTitle", "The shape it will have" },
 				{ "shapeText", "The arcs between the clues are learned." },
-				{ "range", "{0} to {1}" },
+				{ "range", "from {0} to {1}" },
 				{ "tickClue", "Tick at least one clue." },
 				{ "reviewPicture", "The learned arcs" },
 				{ "reviewClose", "Close" },
