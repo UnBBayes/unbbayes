@@ -156,6 +156,9 @@ public class VariablesStep implements LearningStep {
 	private String answer;
 	private boolean answered;
 	private boolean scores, filling;
+	/** Whether only clues that are scores can be learned; until TAN and BAN are on the page. */
+	private boolean onlyScores;
+	private final LearnStep.Text notScores = new LearnStep.Text();
 
 	public VariablesStep(ResourceBundle words, Supplier<LearningData> data, Supplier<LearningRequest.Builder> builder) {
 		this(words, data, builder, false);
@@ -171,6 +174,17 @@ public class VariablesStep implements LearningStep {
 		table = new JTable(rows); // after the words, which name its columns
 		build();
 		follow();
+	}
+
+	/** Stops the task here when the clues aren't scores, as nothing else can be learned yet. */
+	public void onlyScores() {
+		onlyScores = true;
+		readKind();
+	}
+
+	/** @return in how many rows what is predicted has no value */
+	int rowsWithoutPredicted() {
+		return predicted() == null ? 0 : source.get().getMissingCount(predicted());
 	}
 
 	private void build() {
@@ -341,6 +355,7 @@ public class VariablesStep implements LearningStep {
 		this.none.setEnabled(!none);
 		table.setEnabled(!none);
 		shapeSaid.setText(words.getString(scores ? "shapeScores" : "shapeText"));
+		shapeSaid.setVisible(scores || !onlyScores); // arcs between the clues are not learned here
 		List<String> clues = new ArrayList<String>(predicted == null ? new ArrayList<String>() : getVariables());
 		clues.remove(predicted);
 		if (clues.size() > ShapePicture.MOST_CLUES) {
@@ -384,7 +399,14 @@ public class VariablesStep implements LearningStep {
 		scoresSaid.setText(words.getString("scoresText"));
 		JPanel both = new JPanel(new BorderLayout());
 		both.setOpaque(false);
-		both.add(scoresSaid, BorderLayout.NORTH);
+		notScores.setName("notScores");
+		notScores.setText(words.getString("notScoresText"));
+		notScores.setVisible(false);
+		JPanel said = new JPanel(new BorderLayout());
+		said.setOpaque(false);
+		said.add(scoresSaid, BorderLayout.NORTH);
+		said.add(notScores, BorderLayout.SOUTH);
+		both.add(said, BorderLayout.NORTH);
 		both.add(badCellsRow(), BorderLayout.CENTER);
 		both.add(kinds, BorderLayout.SOUTH);
 		return both;
@@ -444,7 +466,8 @@ public class VariablesStep implements LearningStep {
 		String predicted = predicted();
 		scores = classifier && predicted != null && ClueScores.areScores(shown, predicted);
 		scoresSaid.setVisible(scores);
-		kinds.setVisible(!scores && predicted != null);
+		kinds.setVisible(!scores && predicted != null && !onlyScores);
+		notScores.setVisible(!scores && predicted != null && onlyScores);
 	}
 
 	/**
@@ -768,6 +791,9 @@ public class VariablesStep implements LearningStep {
 	public String problem() {
 		if (classifier && !columns.isEmpty() && predicted() == null) {
 			return words.getString("nonePredictable");
+		}
+		if (onlyScores && predicted() != null && !scores) {
+			return words.getString("notScoresText");
 		}
 		if (getVariables().size() > (classifier && predicted() != null ? 1 : 0)) {
 			return null;

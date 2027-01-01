@@ -233,7 +233,12 @@ public class LearningPage extends JPanel {
 
 	/** @return the drawing for the card <i>Learn a network</i> */
 	public static JComponent networkPicture() {
-		return new NetworkPicture();
+		return new NetworkPicture(false);
+	}
+
+	/** @return the picture of <i>Learn a classifier</i>: a table whose last column is predicted, and its shape */
+	public static JComponent classifierPicture() {
+		return new NetworkPicture(true);
 	}
 
 	/** Goes to the start page; the task stays. */

@@ -73,7 +73,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 					}
 				});
 		StartTask classifier = new StartTask("classifier", words.getString("learnClassifierTitle"),
-				words.getString("learnClassifierText"), words.getString("chooseData"), null, () -> {
+				words.getString("learnClassifierText"), words.getString("chooseData"), LearningPage.classifierPicture(), () -> {
 					try {
 						chooseData(this::openClassifier);
 					} catch (Throwable t) {
@@ -203,12 +203,14 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				() -> made[0] = new DataStep(words, data, () -> chooseData(this::openClassifier)));
 		DataStep read = made[0];
 		VariablesStep variables = new VariablesStep(words, read::data, read::request, true);
+		variables.onlyScores();
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
-		TrainStep train = new TrainStep(words, variables, network -> {
+		Runnable ready = () -> putClientProperty(PageWindow.READY,
+				MessageFormat.format(words.getString("readyElsewhere"), name));
+		TrainStep train = new TrainStep(words, variables, ready, network -> {
 			try {
 				getUnbbayesFrame().openUnsaved(network, name, data.getAbsoluteFile().getParentFile());
 				page.kept(); // the new network has its own question before it is lost
-				putClientProperty(PageWindow.READY, MessageFormat.format(words.getString("readyElsewhere"), name));
 			} catch (Throwable t) {
 				showError(t);
 			}

@@ -22,6 +22,12 @@ class NetworkPicture extends JComponent {
 
 	private static final long serialVersionUID = 1L;
 
+	private final boolean classifier;
+
+	NetworkPicture(boolean classifier) {
+		this.classifier = classifier;
+	}
+
 	@Override
 	public Dimension getPreferredSize() {
 		return UIScale.scale(new Dimension(300, 78));
@@ -34,6 +40,10 @@ class NetworkPicture extends JComponent {
 		g.scale(UIScale.getUserScaleFactor(), UIScale.getUserScaleFactor());
 		CanvasPalette p = CanvasPalette.current();
 		g.setStroke(new BasicStroke(1f));
+		if (classifier) { // the column to predict
+			g.setColor(NodeStyle.withAlpha(p.accent(), 70));
+			g.fillRect(75, 6, 25, 65);
+		}
 		g.setColor(p.outline());
 		for (int row = 0; row <= 5; row++) {
 			g.drawLine(0, 6 + row * 13, 100, 6 + row * 13);
@@ -46,6 +56,16 @@ class NetworkPicture extends JComponent {
 		arrow(g, 118, 39, 160, 39);
 		g.setStroke(new BasicStroke(1.4f));
 		g.setColor(p.arc());
+		if (classifier) {
+			for (int clue = 0; clue < 4; clue++) {
+				g.setColor(p.arc());
+				arrow(g, 224 + 5 * clue, 22, 188 + 31 * clue, 54);
+				box(g, p, p.badge(NodeStyle.Kind.CHANCE), 174 + 31 * clue, 54, 27);
+			}
+			box(g, p, p.accent(), 212, 2, 40);
+			g.dispose();
+			return;
+		}
 		arrow(g, 232, 22, 213, 54);
 		arrow(g, 244, 22, 266, 54);
 		arrow(g, 233, 64, 248, 64);
@@ -56,8 +76,11 @@ class NetworkPicture extends JComponent {
 	}
 
 	private static void node(Graphics2D g, CanvasPalette p, int x, int y) {
-		RoundRectangle2D box = new RoundRectangle2D.Double(x, y, 40, 20, 8, 8);
-		Color chance = p.badge(NodeStyle.Kind.CHANCE);
+		box(g, p, p.badge(NodeStyle.Kind.CHANCE), x, y, 40);
+	}
+
+	private static void box(Graphics2D g, CanvasPalette p, Color chance, int x, int y, int width) {
+		RoundRectangle2D box = new RoundRectangle2D.Double(x, y, width, 20, 8, 8);
 		g.setColor(p.nodeFill());
 		g.fill(box);
 		g.setColor(NodeStyle.withAlpha(chance, 28));

@@ -1,8 +1,10 @@
 package unbbayes.learning.gui.page;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +15,8 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 
+import javax.swing.Action;
+import javax.swing.JComboBox;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 
@@ -43,22 +47,38 @@ public class TrainStepTest {
 	}
 
 	@Test
-	public void theTickedCluesAreTrainedAndTheNetworkIsOpened() throws Exception {
+	public void theTickedCluesAreLearnedAndTheNetworkIsOpenedWhenAsked() throws Exception {
 		VariablesStep variables = variables("D,A,B", "x,0.9,0.1", "y,0.2,0.8", "x,0.7,0.3", "y,0.4,0.6");
-		((javax.swing.JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
 		((JTable) ClassifierVariablesTest.find(variables.component(), "variableRows")).getModel().setValueAt(false, 2, 0);
-		TrainStep step = new TrainStep(WORDS, variables, opened::add);
+		BlockingQueue<Boolean> ready = new ArrayBlockingQueue<Boolean>(1);
+		TrainStep step = new TrainStep(WORDS, variables, () -> ready.add(true), opened::add);
 		step.shown();
-		assertNotNull(step.mainAction());
-		SwingUtilities.invokeAndWait(() -> step.mainAction().actionPerformed(null));
-		ProbabilisticNetwork network = opened.poll(30, TimeUnit.SECONDS);
-		assertEquals(2, network.getNodeCount());
+		assertEquals(WORDS.getString("learn"), name(step));
+		press(step);
+		assertNotNull(ready.poll(30, TimeUnit.SECONDS));
+		assertTrue(step.hasChanges());
+		assertTrue(opened.isEmpty());
+		assertEquals(WORDS.getString("openNetwork"), name(step));
+		press(step);
+		assertEquals(2, opened.poll().getNodeCount());
+		assertFalse(step.hasChanges());
 	}
 
 	@Test
-	public void aFileOfStatesIsNotLearnedHere() throws Exception {
-		TrainStep step = new TrainStep(WORDS, variables("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q"), opened::add);
-		step.shown();
-		assertNull(step.mainAction());
+	public void cluesThatAreNotScoresStopAtStepTwo() throws Exception {
+		VariablesStep variables = variables("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q");
+		assertNull(variables.problem());
+		variables.onlyScores();
+		assertEquals(WORDS.getString("notScoresText"), variables.problem());
+		assertTrue(ClassifierVariablesTest.find(variables.component(), "notScores").isVisible());
+	}
+
+	private static String name(TrainStep step) {
+		return (String) step.mainAction().getValue(Action.NAME);
+	}
+
+	private static void press(TrainStep step) throws Exception {
+		SwingUtilities.invokeAndWait(() -> step.mainAction().actionPerformed(null));
 	}
 }
