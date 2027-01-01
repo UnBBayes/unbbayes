@@ -77,6 +77,29 @@ public class LearningSettingsTest {
 		}
 	}
 
+	@Test
+	public void anEmptyTierAndALeftOutColumnInTheOrderLoseNothing() throws Exception {
+		LearningData data = data("a b c", "x x x", "y y y");
+		LearningRequest made = LearningRequest.of(data).variables(Arrays.asList("a", "b"))
+				.order(Arrays.asList("c", "b", "a"))
+				.knowledge(new StructureConstraints().addTier(Arrays.<String>asList()).addTier(Arrays.asList("a")))
+				.build();
+
+		LearningRequest again = saved(made).on(data("a b", "x x", "y y"));
+
+		assertEquals(Arrays.asList("b", "a"), again.getOrder());
+		assertEquals(Arrays.asList(Arrays.asList("a")), again.getKnowledge().getTiers());
+	}
+
+	@Test(expected = IOException.class)
+	public void aFileThatWasCutIsRefused() throws Exception {
+		File file = folder.newFile("cut" + LearningSettings.EXTENSION);
+		LearningSettings.write(file, LearningRequest.of(data("a b", "x x", "y y")).build(), "rows.txt", "2.0.0");
+		byte[] whole = Files.readAllBytes(file.toPath());
+		Files.write(file.toPath(), Arrays.copyOf(whole, whole.length - 10));
+		LearningSettings.read(file);
+	}
+
 	@Test(expected = IOException.class)
 	public void anotherTextFileIsNotASettingsFile() throws Exception {
 		File file = folder.newFile();

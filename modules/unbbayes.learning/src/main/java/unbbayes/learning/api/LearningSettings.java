@@ -7,7 +7,10 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -27,6 +30,7 @@ public final class LearningSettings {
 	public static final String EXTENSION = ".learning-settings";
 
 	private static final String FORMAT = "unbbayes.learning-settings";
+	private static final String END = "end";
 
 	private final Properties values;
 
@@ -64,13 +68,29 @@ public final class LearningSettings {
 			}
 		}
 		putKnowledge(values, request.getKnowledge(), data.getNames());
-		try (Writer out = new OutputStreamWriter(Files.newOutputStream(file.toPath()), StandardCharsets.UTF_8)) {
-			values.store(out, "UnBBayes Learning: the choices of a learned network");
+		store(values, file.toPath().toAbsolutePath());
+	}
+
+	/** Writes beside the file and then moves over it, so that a save that fails leaves the old file as it was. */
+	private static void store(Properties values, Path file) throws IOException {
+		Path written = Files.createTempFile(file.getParent(), "settings", ".tmp");
+		try {
+			try (Writer out = new OutputStreamWriter(Files.newOutputStream(written), StandardCharsets.UTF_8)) {
+				values.store(out, "UnBBayes Learning: the choices of a learned network");
+				out.write(END + "=yes\n"); // the last line: a file that was cut doesn't have it
+			}
+			try {
+				Files.move(written, file, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(written, file, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(written);
 		}
 	}
 
 	/**
-	 * @throws IOException if the file can't be read, or isn't a settings file of Learning
+	 * @throws IOException if the file can't be read, isn't a settings file of Learning or isn't whole
 	 */
 	public static LearningSettings read(File file) throws IOException {
 		Properties values = new Properties();
@@ -79,7 +99,7 @@ public final class LearningSettings {
 		} catch (IllegalArgumentException e) {
 			throw new IOException("Not a settings file of Learning", e);
 		}
-		if (!FORMAT.equals(values.getProperty("format"))) {
+		if (!FORMAT.equals(values.getProperty("format")) || !"yes".equals(values.getProperty(END))) {
 			throw new IOException("Not a settings file of Learning");
 		}
 		return new LearningSettings(values);
@@ -135,7 +155,9 @@ public final class LearningSettings {
 		case EQUIVALENT_ROWS: value = request.getEquivalentRows(); break;
 		case MOST_PARENTS: value = request.getMostParents(); break;
 		case ORDER:
-			put(values, "order", request.getOrder());
+			List<String> order = new ArrayList<String>(request.getOrder());
+			order.retainAll(request.getVariables()); // a column that is left out is not needed to open the file
+			put(values, "order", order);
 			value = "";
 			break;
 		case LEAST_GAIN: value = request.getLeastGain(); break;
@@ -193,7 +215,9 @@ public final class LearningSettings {
 		putArcs(values, "before", before);
 		int tier = 0;
 		for (List<String> of : knowledge.getTiers()) {
-			put(values, "tier." + tier++, of);
+			if (!of.isEmpty()) { // the tiers are read until a number is missing
+				put(values, "tier." + tier++, of);
+			}
 		}
 	}
 

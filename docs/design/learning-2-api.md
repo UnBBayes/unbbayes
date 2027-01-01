@@ -131,6 +131,16 @@ classDiagram
 | `LeftOutPair` | Two variables with no arc between them that some resamples connected, with the share and the more frequent direction |
 | `ReviewModel` | The arcs after the person's changes |
 
+## The fingerprint of the rows
+
+`LearningData.getFingerprint()` is the SHA-256, as 64 hexadecimal digits, of these UTF-8 bytes. A *text* is its length in bytes, a colon and the bytes; a missing value is `?`.
+
+1. The number of columns and the number of rows, each followed by `;`.
+2. The name of each column, as a text.
+3. For each row, in the order they were read: each value as a text, then the row's count as a text.
+
+The separator and the blanks of the file don't change it. The order of the rows and of the columns does.
+
 ## Key decisions
 
 - **D1. The request can't change after it is built.** The run works on another thread, so a request that the page still edits could change under it. The result can also keep the request for *Learned from* and *Learn again…*. The steps write to the builder, and `toBuilder()` starts from an old request. `StructureConstraints` can change, so the request keeps a copy.
