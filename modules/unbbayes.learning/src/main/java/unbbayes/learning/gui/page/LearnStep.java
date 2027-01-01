@@ -331,6 +331,11 @@ public class LearnStep implements LearningStep {
 		keptState = choices.state();
 	}
 
+	/** The network that was opened was closed without being saved: what was learned is to be lost again. */
+	public void lost() {
+		keptState = null;
+	}
+
 	/** The choices when their network was opened; null before that, and again once it learns anew. */
 	private String keptState;
 

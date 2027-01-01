@@ -149,6 +149,15 @@ public class KnownOnThePageTest {
 	}
 
 	@Test
+	public void anEmptyLineBringsNoQuestionBackOnceTheNetworkIsOpen() {
+		step.kept();
+		button("addKnown").doClick();
+		step.back();
+
+		assertFalse(page.hasChanges());
+	}
+
+	@Test
 	public void aTypedLineIsAskedAboutBeforeItIsDropped() {
 		button("addKnown").doClick();
 		assertFalse("an empty line is nothing to lose", page.hasChanges());

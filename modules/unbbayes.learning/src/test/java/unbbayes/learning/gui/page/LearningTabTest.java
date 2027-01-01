@@ -167,6 +167,13 @@ public class LearningTabTest {
 					.findFirst().get();
 			PanelSection second = other.getPanelSection();
 			assertNotNull(second.getHeadingAction(null));
+			assertNull(module[0].getCloseQuestion());
+			((AbstractButton) find(module[0].getPage(), "act")).doClick();
+			assertNull(module[0].getCloseQuestion());
+			Arrays.stream(frame.getDesktop().getAllFrames())
+					.filter(window -> window instanceof NetworkWindow && (name + " 3").equals(window.getTitle()))
+					.findFirst().get().dispose(); // closed without being saved
+			assertNotNull("what was learned is no longer open", module[0].getCloseQuestion());
 			int listeners = other.getInternalFrameListeners().length;
 			module[0].dispose();
 			assertNull("no steps to go back to", second.getHeadingAction(null));
