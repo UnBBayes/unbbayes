@@ -71,17 +71,18 @@ public final class ClassifierShape {
 	}
 
 	/**
-	 * @return how many rows have a value of what is predicted and miss one of a clue: {@link #tree} doesn't use them
+	 * @return how many rows miss a value of what is predicted or of a clue: {@link #tree} doesn't use them
 	 */
 	public static int rowsNotForTree(LearningData data, String predicted, List<String> clues) {
-		int of = data.indexOf(predicted), left = 0;
-		int[] columns = new int[clues.size()];
-		for (int c = 0; c < columns.length; c++) {
-			columns[c] = data.indexOf(clues.get(c));
+		int left = 0;
+		int[] columns = new int[clues.size() + 1];
+		columns[0] = data.indexOf(predicted);
+		for (int c = 0; c < clues.size(); c++) {
+			columns[c + 1] = data.indexOf(clues.get(c));
 		}
 		for (int r = 0; r < data.getRowCount(); r++) {
-			for (int c = 0; data.state(r, of) >= 0 && c < columns.length; c++) {
-				if (data.state(r, columns[c]) < 0) {
+			for (int column : columns) {
+				if (data.state(r, column) < 0) {
 					left++;
 					break;
 				}

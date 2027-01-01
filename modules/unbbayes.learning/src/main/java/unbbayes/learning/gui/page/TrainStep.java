@@ -102,14 +102,14 @@ public class TrainStep implements LearningStep {
 		boolean tree = variables.isTree();
 		String text = tree ? words.getString("trainTreeText")
 				: MessageFormat.format(words.getString("trainScoresText"), predicted);
+		if (tree) {
+			return text + notForTree(predicted); // a row with a gap still counts in the tables
+		}
 		int leftOut = variables.rowsWithoutPredicted();
 		if (leftOut == 1) {
 			text += "\n" + MessageFormat.format(words.getString("trainRowLeftOut"), predicted);
 		} else if (leftOut > 1) {
 			text += "\n" + MessageFormat.format(words.getString("trainRowsLeftOut"), leftOut, predicted);
-		}
-		if (tree) {
-			return text + notForTree(predicted);
 		}
 		ClueScores scores = variables.clueScores();
 		long bad = scores == null ? 0 : scores.getBadCellCount();
@@ -121,7 +121,7 @@ public class TrainStep implements LearningStep {
 		return text;
 	}
 
-	/** @return the line about rows that miss a value of a clue, or nothing when there is none */
+	/** @return the line about rows that miss a value, or nothing when there is none */
 	private String notForTree(String predicted) {
 		LearningRequest.Builder request = variables.request();
 		if (request == null) {

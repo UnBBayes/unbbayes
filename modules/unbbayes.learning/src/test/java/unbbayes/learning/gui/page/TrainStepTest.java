@@ -112,8 +112,8 @@ public class TrainStepTest {
 		step.shown();
 		String said = ((javax.swing.text.JTextComponent) ClassifierVariablesTest.find(step.component(), "trainSaid"))
 				.getText();
-		assertTrue(said, said.contains("1 row has no value for D and will be left out."));
-		assertTrue(said, said.contains("2 rows have missing values. They aren't used to choose the tree"));
+		assertFalse(said, said.contains("left out"));
+		assertTrue(said, said.contains("3 rows have missing values. They aren't used to choose the tree"));
 	}
 
 	@Test
