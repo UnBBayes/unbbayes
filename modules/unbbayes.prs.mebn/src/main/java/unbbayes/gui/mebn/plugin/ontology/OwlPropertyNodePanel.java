@@ -3,6 +3,8 @@ package unbbayes.gui.mebn.plugin.ontology;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 
+import java.util.Objects;
+
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -43,9 +45,15 @@ public abstract class OwlPropertyNodePanel implements InspectorPanel {
 		final JLabel value = new JLabel();
 		final JButton change = new JButton(Texts.get("change"));
 		final JButton remove = new JButton(Texts.get("removeLink"));
+		private transient String shown; // the address the label names
 		private final transient EditorContextListener listener = new EditorContextListener() {
 			@Override
 			public void modelChanged() {
+				fill();
+			}
+
+			@Override
+			public void editingPausedChanged() {
 				fill();
 			}
 		};
@@ -87,9 +95,14 @@ public abstract class OwlPropertyNodePanel implements InspectorPanel {
 
 		private void fill() {
 			String address = ontology.getProperty(node);
-			value.setText(address == null ? Texts.get("noProperty") : nameOf(address));
-			value.setToolTipText(address);
-			remove.setEnabled(address != null);
+			// the name is looked up only when the link changes: a save changes the ontology hundreds of times
+			if (value.getText().isEmpty() || !Objects.equals(address, shown)) {
+				shown = address;
+				value.setText(address == null ? Texts.get("noProperty") : nameOf(address));
+				value.setToolTipText(address);
+			}
+			change.setEnabled(!context.isEditingPaused()); // context.edit refuses then
+			remove.setEnabled(address != null && !context.isEditingPaused());
 		}
 
 		private String nameOf(String address) {

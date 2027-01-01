@@ -332,8 +332,16 @@ public class PropertiesToNodesTabTest {
 				return yes;
 			}
 		};
+		panel.addNotify();
 		panel.change.doClick();
 		assertEquals(OTHER.toString(), ontology.getProperty(node));
+		editor.paused = true;
+		editor.listeners.forEach(listener -> listener.editingPausedChanged());
+		assertFalse("editing is paused", panel.change.isEnabled());
+		assertFalse("editing is paused", panel.remove.isEnabled());
+		editor.paused = false;
+		editor.listeners.forEach(listener -> listener.editingPausedChanged());
+		assertTrue(panel.remove.isEnabled());
 		yes = false;
 		panel.remove.doClick();
 		assertEquals("Cancel keeps the link", OTHER.toString(), ontology.getProperty(node));
