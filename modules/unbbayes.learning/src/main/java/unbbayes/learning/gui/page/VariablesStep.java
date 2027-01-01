@@ -46,9 +46,11 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
@@ -140,6 +142,10 @@ public class VariablesStep implements LearningStep {
 	private final JComboBox<String> predict = new JComboBox<String>();
 	private final JRadioButton tree = new JRadioButton(), asData = new JRadioButton();
 	private final LearnStep.Text scoresSaid = new LearnStep.Text();
+	private final JButton showThem = new JButton();
+	private final JPanel badCells = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+	private final JLabel badCellsSaid = new JLabel();
+	private ClueScores clueScores;
 	private final ShapePicture picture = new ShapePicture();
 	private final LearnStep.Text shapeSaid = new LearnStep.Text();
 	private JPanel shape;
@@ -325,6 +331,7 @@ public class VariablesStep implements LearningStep {
 	}
 
 	private void drawShape() {
+		readBadCells();
 		String predicted = predicted();
 		// with nothing to predict there is no shape, and nothing to choose in
 		boolean none = predicted == null && !columns.isEmpty();
@@ -378,6 +385,7 @@ public class VariablesStep implements LearningStep {
 		JPanel both = new JPanel(new BorderLayout());
 		both.setOpaque(false);
 		both.add(scoresSaid, BorderLayout.NORTH);
+		both.add(badCellsRow(), BorderLayout.CENTER);
 		both.add(kinds, BorderLayout.SOUTH);
 		return both;
 	}
@@ -463,6 +471,78 @@ public class VariablesStep implements LearningStep {
 	Clues clues() {
 		follow();
 		return scores ? Clues.SCORES : asData.isSelected() ? Clues.AS_DATA : Clues.TREE;
+	}
+
+	/** <i>3 cells aren't numbers from 0 to 1 and will be left out</i>, with <b>Show them</b>. */
+	private JPanel badCellsRow() {
+		badCells.setName("badCells");
+		badCells.setOpaque(false);
+		badCells.setVisible(false);
+		badCellsSaid.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, UIScale.scale(8)));
+		JButton show = showThem;
+		show.setText(words.getString("showThem"));
+		show.setName("showThem");
+		show.putClientProperty("JButton.buttonType", "borderless");
+		show.setForeground(CanvasPalette.current().accent());
+		show.addActionListener(
+				e -> badCellsWindow().createDialog(panel, words.getString("badCellsTitle")).setVisible(true));
+		badCells.add(badCellsSaid);
+		badCells.add(show);
+		return badCells;
+	}
+
+	/** Reads the ticked clues of a file of scores for cells that will be left out. */
+	private void readBadCells() {
+		String predicted = predicted();
+		clueScores = scores && predicted != null ? ClueScores.of(shown, predicted, getVariables()) : null;
+		long bad = clueScores == null ? 0 : clueScores.getBadCellCount();
+		badCellsSaid.setText(bad == 0 ? ""
+				: bad == 1 ? words.getString("badCell") : MessageFormat.format(words.getString("badCells"), bad));
+		showThem.getAccessibleContext().setAccessibleDescription(badCellsSaid.getText());
+		badCells.setVisible(bad > 0);
+	}
+
+	/** What <b>Show them</b> opens: how many cells, how the rows are counted, and the cells. */
+	JOptionPane badCellsWindow() {
+		LearnStep.Text said = new LearnStep.Text();
+		said.setText(badCellsSaid.getText() + "\n" + words.getString("badCellsRows"));
+		JTextArea list = new JTextArea(badCellLines(), 12, 40);
+		list.setName("badCellsList");
+		list.setEditable(false);
+		list.getAccessibleContext().setAccessibleName(words.getString("badCellsTitle"));
+		list.setCaretPosition(0);
+		JPanel content = new JPanel(new BorderLayout(0, UIScale.scale(8)));
+		content.add(said, BorderLayout.NORTH);
+		content.add(new JScrollPane(list), BorderLayout.CENTER);
+		String close = words.getString("reviewClose");
+		return new JOptionPane(content, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null,
+				new Object[] { close }, close);
+	}
+
+	/**
+	 * @return the scores of the ticked clues, whose number of cells the page says: what is trained, so that what is left
+	 *         out is what the page said; null if the clues aren't scores
+	 */
+	ClueScores clueScores() {
+		return clueScores;
+	}
+
+	/** @return a line for each cell that will be left out, as far as they are kept */
+	String badCellLines() {
+		StringBuilder lines = new StringBuilder();
+		if (clueScores == null) {
+			return "";
+		}
+		for (ClueScores.Cell cell : clueScores.getBadCells()) {
+			lines.append(MessageFormat.format(words.getString("badCellLine"), Integer.toString(cell.getRow() + 1),
+					cell.getClue(), cell.getText().isEmpty() ? words.getString("missingCell") : cell.getText()))
+					.append('\n');
+		}
+		long more = clueScores.getBadCellCount() - clueScores.getBadCells().size();
+		if (more > 0) {
+			lines.append(MessageFormat.format(words.getString("andMore"), more)).append('\n');
+		}
+		return lines.toString();
 	}
 
 	private boolean isPredicted(Column column) {
@@ -854,6 +934,7 @@ public class VariablesStep implements LearningStep {
 		subtitle.setForeground(p.mutedText());
 		all.setForeground(p.accent());
 		none.setForeground(p.accent());
+		showThem.setForeground(p.accent());
 		// pale, so that the most common state's square and bar stay visible on the selected row
 		Color back = UIManager.getColor("Table.background"), fill = p.selectionFill();
 		if (back != null) {

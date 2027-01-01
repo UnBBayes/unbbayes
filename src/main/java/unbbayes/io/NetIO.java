@@ -879,6 +879,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
         } else if (st.sval.equals(CountTables.ATTRIBUTE)) {
 			getNext(st);
 			this.countTableNames = CountTables.names(st.sval);
+        } else if (st.sval.equals(CountTables.LEARNED_ATTRIBUTE)) {
+			getNext(st);
+			net.addProperty(CountTables.LEARNED_ATTRIBUTE, st.sval);
         } else if (st.sval.equals(NOTES)) {
 			getNext(st);
 			net.addProperty(NOTES, st.sval);
@@ -1103,6 +1106,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		net.updateNodeHierarchy();
 		// here, and not in load: the OOBN plug-in has a load of its own, which ends with this call
 		this.separateCounts(net); // first, because a distribution can depend on the probabilities above it
+		this.keepLearnedCounts(net);
 		this.loadNumericParts(net);
 	}
 
@@ -1124,6 +1128,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		this.countTableNames = null;
 	}
 
+	/** Keeps the counts of the learned tables that the file names (#3137). */
+	protected void keepLearnedCounts(SingleEntityNetwork net) {
+		CountTables.keepLearned(net);
+	}
+
 	/**
 	 * Writes the names of the nodes that are saved with their counts, if there are any (#4250).
 	 * @see #getCountsToSave(Node, SingleEntityNetwork)
@@ -1131,14 +1140,27 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void saveCountTableNodeList(PrintStream stream, SingleEntityNetwork net) {
 		this.savedWithCounts.clear();
 		StringBuilder names = new StringBuilder();
+		StringBuilder learned = new StringBuilder();
 		for (Node node : net.getNodes()) {
 			if (getCountsToSave(node, net) != null) {
 				this.savedWithCounts.add(node);
 				names.append(names.length() == 0 ? "" : ",").append(node.getName());
+				continue;
+			}
+			PotentialTable counts = CountTables.ofLearnedTable(node, net);
+			if (counts != null) {
+				learned.append(learned.length() == 0 ? "" : ";").append(node.getName());
+				for (int cell = 0; cell < counts.tableSize(); cell++) {
+					float count = counts.getValue(cell);
+					learned.append(' ').append(count == (long) count ? Long.toString((long) count) : Float.toString(count));
+				}
 			}
 		}
 		if (names.length() > 0) {
 			stream.println("     " + CountTables.ATTRIBUTE + " = \"" + escapeString(names.toString()) + "\";");
+		}
+		if (learned.length() > 0) {
+			stream.println("     " + CountTables.LEARNED_ATTRIBUTE + " = \"" + escapeString(learned.toString()) + "\";");
 		}
 	}
 
@@ -1147,7 +1169,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * table still agrees with them. Null to write the table
 	 */
 	protected PotentialTable getCountsToSave(Node node, SingleEntityNetwork net) {
-		return CountTables.ofUnchangedTable(node, net);
+		// a learned table is written as it is, also where even counts have the same shares: older readers take the numbers as they are
+		return CountTables.ofLearnedTable(node, net) != null ? null : CountTables.ofUnchangedTable(node, net);
 	}
 
 	/**

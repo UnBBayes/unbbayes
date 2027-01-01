@@ -27,7 +27,7 @@ public class ClueScoresTest {
 	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private File file(String... lines) throws Exception {
-		File file = folder.newFile("scores.csv");
+		File file = folder.newFile();
 		Files.write(file.toPath(), Arrays.asList(lines), StandardCharsets.UTF_8);
 		return file;
 	}
@@ -80,5 +80,57 @@ public class ClueScoresTest {
 	@Test(expected = IllegalArgumentException.class)
 	public void theColumnToPredictMustBeThere() throws Exception {
 		ClueScores.of(LearningData.read(file("C,A", "x,0.2")), "D");
+	}
+
+	@Test
+	public void trainsFromAFileThatThePageReads() throws Exception {
+		ProbabilisticNetwork plain = ClueScores
+				.of(LearningData.read(file("D,Cough,Fever", "flu,0.9,0.8", "cold,0.2,0.1", "flu,0.7,0.6")), "D").train()
+				.getNetwork();
+		// semicolons, two columns that differ only in capitals, and a row with nothing to predict
+		ClueScores.Trained trained = ClueScores.of(LearningData.read(file("D;Cough;cough", "flu;0.9;0.8",
+				"cold;0.2;0.1", "?;0.5;0.5", "flu;0.7;0.6")), "D").train();
+		assertEquals(1, trained.getRowsLeftOut());
+		assertEquals(table(plain, "Cough"), table(trained.getNetwork(), "Cough"));
+		assertEquals(table(plain, "Fever"), table(trained.getNetwork(), "cough"));
+		assertEquals(table(plain, "D"), table(trained.getNetwork(), "D"));
+		String note = (String) trained.getNetwork().getProperty(unbbayes.learning.LearnedFromFileNote.PROPERTY);
+		assertTrue(note, note.contains("\"cough\"") && !note.contains("\"c0\""));
+	}
+
+	/** A row that stands for millions of cases is read once, not written out millions of times. */
+	@Test(timeout = 60000)
+	public void trainsAFileWithLargeCounts() throws Exception {
+		ProbabilisticNetwork network = ClueScores.of(LearningData.from(file("D,Cough,count", "flu,0.9,400000000",
+				"cold,0.2,300000000", "flu,0.4,100000000")).countColumn("count").read(), "D").train().getNetwork();
+		// P(flu) = 5/8; Cough true given flu = (4 * 0.9 + 1 * 0.4) / 5
+		assertEquals(0.625, Math.max(table(network, "D").get(0), table(network, "D").get(1)), 1e-6);
+		assertTrue(table(network, "Cough").toString(), table(network, "Cough").stream().anyMatch(v -> Math.abs(v - 0.8) < 1e-6));
+	}
+
+	/** Columns named like the names that stand in while the trainer runs are still found by their own. */
+	@Test
+	public void findsEachColumnByItsOwnName() throws Exception {
+		ProbabilisticNetwork plain = ClueScores
+				.of(LearningData.read(file("D,A,B", "flu,0.9,0.8", "cold,0.2,0.1", "flu,0.7,0.6")), "D").train()
+				.getNetwork();
+		ProbabilisticNetwork network = ClueScores
+				.of(LearningData.read(file("class,c2,C1", "flu,0.9,0.8", "cold,0.2,0.1", "flu,0.7,0.6")), "class").train()
+				.getNetwork();
+		for (String name : new String[] { "class", "c2", "C1" }) {
+			assertEquals(name, network.getNode(name).getName());
+		}
+		assertEquals(table(plain, "A"), table(network, "c2"));
+		assertEquals(table(plain, "B"), table(network, "C1"));
+	}
+
+	private static java.util.List<Float> table(ProbabilisticNetwork network, String name) {
+		ProbabilisticNode node = (ProbabilisticNode) network.getNodes().stream().filter(n -> n.getName().equals(name))
+				.findFirst().get();
+		java.util.List<Float> values = new java.util.ArrayList<Float>();
+		for (int i = 0; i < node.getProbabilityFunction().tableSize(); i++) {
+			values.add(node.getProbabilityFunction().getValue(i));
+		}
+		return values;
 	}
 }

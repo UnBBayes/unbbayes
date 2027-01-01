@@ -316,6 +316,50 @@ public class PropertiesToNodesTabTest {
 		});
 	}
 	@Test
+	public void thePanelSuggestsTheOnlyArgumentsPlaceAndFillsItWhenAsked() {
+		ResidentNode node = null;
+		ModelOntology ontology = ontology();
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			for (ResidentNode one : mfrag.getResidentNodeList()) {
+				if (node == null && one.getArgumentList().size() == 1 && ontology.getProperty(one) != null) {
+					node = one;
+				}
+			}
+		}
+		ontology.clear(node.getArgumentList().get(0));
+		OwlPropertyNodePanel.View panel = new OwlPropertyNodePanel.View(editor.context(model), ontology, node);
+		panel.addNotify();
+		assertTrue("suggested, not filled in", panel.use.isVisible());
+		assertTrue(ontology.getSubjectOf(node.getArgumentList().get(0)) == null
+				|| ontology.getSubjectOf(node.getArgumentList().get(0)).isEmpty());
+		panel.use.doClick();
+		assertTrue(ontology.getSubjectOf(node.getArgumentList().get(0)).contains(ontology.getProperty(node)));
+		assertFalse(panel.use.isVisible());
+		assertTrue(panel.arguments.getText(), panel.arguments.getText().contains("is the subject"));
+
+		// the window writes to the model itself, so the panel tells the editor; a cancel tells it nothing
+		ResidentNode matched = node;
+		boolean[] cancel = {true};
+		OwlPropertyNodePanel.View asking = new OwlPropertyNodePanel.View(editor.context(model), ontology, node) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			void askArguments() {
+				if (!cancel[0]) {
+					ontology.clear(matched.getArgumentList().get(0));
+				}
+			}
+		};
+		asking.addNotify();
+		int before = editor.edits;
+		asking.match.doClick();
+		assertEquals(before, editor.edits);
+		cancel[0] = false;
+		asking.match.doClick();
+		assertEquals(before + 1, editor.edits);
+	}
+
+	@Test
 	public void theNodesPanelShowsItsPropertyAndChangesIt() {
 		ResidentNode node = model.getDomainMFragList().get(0).getResidentNodeList().get(0);
 		ModelOntology ontology = ontology();
