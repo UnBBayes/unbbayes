@@ -1080,6 +1080,20 @@ def resolve(versions, suffix="", core_suffix=None):
     return out
 
 
+def missing_whats_new(root, core):
+    """The *What's new* pages that a final release of ``core`` lacks (#5135).
+
+    A final version ending in ``.0``, from 5.0.0 on, has a page in English and one in Portuguese, which the
+    program's Start page opens. A release candidate, a snapshot or a repair such as 5.0.1 has none. This is
+    checked where the version is written, because a release build reuses an earlier run and skips the tests.
+    """
+    final = re.fullmatch(r"(\d+)\.\d+\.0", core or "")
+    if not final or int(final.group(1)) < 5:
+        return []
+    pages = [f"docs/project/whats-new/{core}.md", f"docs/pt/novidades/{core}.md"]
+    return [page for page in pages if not (root / page).is_file()]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("versions", help="file of 'artifactId version' lines")
@@ -1232,6 +1246,11 @@ def main(argv=None):
         return 1 if mismatches_found else 0
 
     versions = resolve(read_versions(args.versions), args.suffix, args.core_suffix)
+    missing = missing_whats_new(root, versions.get(CORE))
+    for page in missing:
+        print(f"error: {page} is missing; a final {versions[CORE]} can't go out without it (#5135)", file=sys.stderr)
+    if missing:
+        return 1
     apply(root, versions, check=args.check)
     if not args.check:
         stale = stale_library_paths(root)

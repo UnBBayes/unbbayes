@@ -148,6 +148,23 @@ class SetVersionsTest(unittest.TestCase):
         self.assertEqual(copy, self.read("modules/mebn/plugins/unbbayes.io.NetIO/plugin.xml"))
         self.assertEqual([], self.run_apply(versions), "a second run changes nothing")
 
+    def test_a_final_release_needs_its_whats_new_pages(self):
+        # the release commit is where the version becomes final; its build skips the tests (#5135)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            english, portuguese = "docs/project/whats-new/5.0.0.md", "docs/pt/novidades/5.0.0.md"
+            self.assertEqual([english, portuguese], sv.missing_whats_new(root, "5.0.0"))
+            for core in ("5.0.0-SNAPSHOT", "5.0.0-rc1", "5.0.1", "4.55.0", None):
+                self.assertEqual([], sv.missing_whats_new(root, core), core)
+            (root / english).parent.mkdir(parents=True)
+            (root / english).write_text("page", encoding="utf-8")
+            self.assertEqual([portuguese], sv.missing_whats_new(root, "5.0.0"))
+            versions = root / "versions.txt"
+            versions.write_text("unbbayes 5.0.0\n", encoding="utf-8")
+            with contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(1, sv.main([str(versions), "--root", folder]))
+            self.assertIn(portuguese, errors.getvalue())
+
     def test_release_branch_suffixes(self):
         versions = sv.resolve({"unbbayes": "4.37.52", "unbbayes.modules": "@core",
                                "unbbayes.prs.mebn": "1.20.18"}, suffix="", core_suffix="-rc1")
