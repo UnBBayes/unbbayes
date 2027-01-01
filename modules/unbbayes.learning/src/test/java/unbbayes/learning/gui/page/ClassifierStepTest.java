@@ -78,6 +78,9 @@ public class ClassifierStepTest {
 			step.shown();
 		});
 		assertFalse(ClassifierVariablesTest.find(step.component(), "addKnown").getParent().isVisible());
+		if (method == null) {
+			assertFalse(ClassifierVariablesTest.find(step.component(), "field.RESAMPLES").getParent().isVisible());
+		}
 		if (method != null) {
 			SwingUtilities.invokeAndWait(
 					() -> ((AbstractButton) ClassifierVariablesTest.find(step.component(), method)).doClick());

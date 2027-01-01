@@ -88,6 +88,10 @@ public class LearnChoices {
 		if (!method.getSettings().contains(setting)) {
 			return false;
 		}
+		// for a classifier only the averaged method resamples
+		if (setting == LearningSetting.RESAMPLES && fixed != null && !method.isAveraged()) {
+			return false;
+		}
 		if (setting == LearningSetting.EQUIVALENT_ROWS) {
 			return score() == LearningScore.BDEU;
 		}
@@ -395,7 +399,7 @@ public class LearnChoices {
 		if (uses(LearningSetting.LIMIT_SPARSE_TESTS) && noLimit) {
 			builder.limitSparseTests(false);
 		}
-		if (uses(LearningSetting.RESAMPLES) && !isOn(LearningSetting.RESAMPLES)) {
+		if (method.getSettings().contains(LearningSetting.RESAMPLES) && !isOn(LearningSetting.RESAMPLES)) {
 			builder.resamples(0);
 		}
 		// a classifier's predicted variable goes first even before the person has set an order
