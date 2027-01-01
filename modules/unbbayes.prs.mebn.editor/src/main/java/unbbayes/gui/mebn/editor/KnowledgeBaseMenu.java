@@ -780,8 +780,7 @@ class KnowledgeBaseMenu {
 				loaded.clear();
 				loadedFiles.clear();
 				set = null;
-				kept = AsOpened.of(commands.getModel());
-				host.modelChanged();
+				host.modelChanged(); // what was removed is still in its file, so closing asks (#5022)
 				host.say(words.get("clearedNow"));
 			});
 		}

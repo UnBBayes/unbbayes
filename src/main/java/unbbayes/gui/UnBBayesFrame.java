@@ -2178,9 +2178,9 @@ public class UnBBayesFrame extends JFrame {
 
 	/**
 	 * Asks about evidence that no file has (#5022), and saves it if the user wants that.
-	 * @return whether the window can close
+	 * @return whether the window can close, or hand its model to a window that won't ask
 	 */
-	private boolean confirmEvidence(UnBBayesModule module) {
+	public boolean confirmEvidence(UnBBayesModule module) {
 		if (!module.hasUnsavedEvidence()) {
 			return true;
 		}

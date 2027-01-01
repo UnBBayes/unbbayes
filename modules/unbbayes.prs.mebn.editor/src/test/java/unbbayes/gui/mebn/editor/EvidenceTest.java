@@ -510,6 +510,17 @@ public class EvidenceTest {
 		});
 	}
 
+	/** The file keeps what <i>Clear all</i> took away here, so closing asks (#5022). */
+	@Test
+	public void closingAsksAfterClearingWhatAFileHas() throws Exception {
+		on(() -> load(SITUATION));
+		on(() -> {
+			assertFalse(editor.hasUnsavedEvidence());
+			choose("clearEvidence");
+		});
+		on(() -> assertTrue(editor.hasUnsavedEvidence()));
+	}
+
 	@Test
 	public void whatFailsIsSaidAndNoFileChosenDoesNothing() throws Exception {
 		on(() -> {
