@@ -6,6 +6,18 @@ package unbbayes.io.mebn.owlapi;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.ConditionResources;
+import unbbayes.util.ResourceController;
+import unbbayes.prs.mebn.entity.CategoricalStatesEntityContainer;
+import unbbayes.prs.mebn.RemovedObservations;
+import org.semanticweb.owlapi.util.OWLEntityRenamer;
+import org.semanticweb.owlapi.model.OWLObjectPropertyAssertionAxiom;
+import java.util.stream.Collectors;
+import java.util.WeakHashMap;
+import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.IdentityHashMap;
+import java.text.MessageFormat;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -2522,6 +2534,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		// entities will not be touched, because they must be directly edited in Ontology editor
 		this.saveObjectEntitiesClasses(mebn,ontology); 
 		this.saveMetaEntities(mebn,ontology);
+		this.followIndividuals(mebn, ontology); // before the ones that are new are written
 		this.saveEntityIndividuals(mebn,ontology);
 		this.saveCategoricalStates(mebn,ontology); 
 		try {
@@ -2647,6 +2660,242 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 				|| constant != null && IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, constant) != null;
 	}
 
+
+	/**
+	 * Does in the ontology what the user did with the individuals that it already has: a renamed one gets its new name, with
+	 * everything that the ontology says about it, and a deleted one goes. Without this, the next opening brings back the old
+	 * name or the deleted individual (#5018).
+	 *
+	 * @throws IOMebnException if a new name is taken in the ontology, or an imported ontology states the individual, which
+	 *                         can't be changed from here. Nothing has been written then.
+	 */
+	protected void followIndividuals(MultiEntityBayesianNetwork mebn, OWLOntology ontology) throws IOMebnException {
+		if (!(mebn instanceof IRIAwareMultiEntityBayesianNetwork)) {
+			return;
+		}
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		Map<Object, IRI> iriMap = ((IRIAwareMultiEntityBayesianNetwork) mebn).getIriMap();
+
+		Set<ObjectEntityInstance> present = Collections.newSetFromMap(new IdentityHashMap<ObjectEntityInstance, Boolean>());
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			present.addAll(entity.getInstanceList());
+		}
+		bringBack(mebn, ontology, present);
+
+		Map<ObjectEntityInstance, IRI> renamed = new IdentityHashMap<ObjectEntityInstance, IRI>();
+		Set<IRI> deleted = new HashSet<IRI>();
+		Set<ObjectEntityInstance> removed = RemovedObservations.of(mebn).getIndividuals();
+		for (Map.Entry<Object, IRI> entry : iriMap.entrySet()) {
+			if (!(entry.getKey() instanceof ObjectEntityInstance)
+					|| !ontology.containsIndividualInSignature(entry.getValue(), true)) {
+				continue;
+			}
+			ObjectEntityInstance instance = (ObjectEntityInstance) entry.getKey();
+			String oldName = this.extractName(manager.getOWLDataFactory().getOWLNamedIndividual(entry.getValue()));
+			if (present.contains(instance)) {
+				// names that differ only in case share one instance, which has the other one's IRI
+				if (!instance.getName().equals(oldName) && !(instance.getName().equalsIgnoreCase(oldName)
+						&& ontology.containsIndividualInSignature(sibling(entry.getValue(), instance.getName()), true))) {
+					renamed.put(instance, entry.getValue());
+				}
+			} else if (removed.contains(instance) && !isStillThere(oldName, entry.getValue(), present, iriMap)) {
+				deleted.add(entry.getValue());
+			}
+		}
+
+		Set<IRI> leaving = new HashSet<IRI>(renamed.values());
+		leaving.addAll(deleted);
+		for (IRI iri : leaving) {
+			OWLNamedIndividual individual = manager.getOWLDataFactory().getOWLNamedIndividual(iri);
+			if (manager.getImportsClosure(ontology).stream().anyMatch(other -> !other.getOntologyID().equals(ontology.getOntologyID()) && other.containsIndividualInSignature(iri))) {
+				throw new IOMebnException(message("INDIVIDUAL_IMPORTED", this.extractName(individual)));
+			}
+		}
+		for (Map.Entry<ObjectEntityInstance, IRI> entry : renamed.entrySet()) {
+			IRI wanted = sibling(entry.getValue(), entry.getKey().getName());
+			if (!leaving.contains(wanted) && ontology.containsEntityInSignature(wanted)) {
+				throw new IOMebnException(message("INDIVIDUAL_NAME_TAKEN", entry.getKey().getName()));
+			}
+		}
+
+		if (!deleted.isEmpty()) {
+			OWLEntityRemover remover = new OWLEntityRemover(manager, Collections.singleton(ontology));
+			deleted.forEach(iri -> {
+				manager.getOWLDataFactory().getOWLNamedIndividual(iri).accept(remover);
+				// exactly what goes, annotations too, kept in case the user brings the individual back
+				// added to: one that goes again, such as after one Undo of two, still has what it had the first time
+				DELETED.computeIfAbsent(manager, o -> new HashMap<IRI, Set<OWLAxiom>>())
+						.computeIfAbsent(iri, o -> new HashSet<OWLAxiom>())
+						.addAll(remover.getChanges().stream().map(change -> change.getAxiom()).collect(Collectors.toSet()));
+				manager.applyChanges(remover.getChanges());
+				remover.reset();
+			});
+		}
+		Map<IRI, IRI> moves = new LinkedHashMap<IRI, IRI>();
+		Map<String, String> newNames = new HashMap<String, String>(); // by the old name in upper case
+		for (Map.Entry<ObjectEntityInstance, IRI> entry : renamed.entrySet()) {
+			moves.put(entry.getValue(), sibling(entry.getValue(), entry.getKey().getName()));
+			newNames.put(this.extractName(manager.getOWLDataFactory().getOWLNamedIndividual(entry.getValue())).toUpperCase(),
+					entry.getKey().getName());
+		}
+		moveGroups(ontology, renamed.values(), newNames, moves);
+		followStates(mebn, deleted, moves);
+
+		// by way of names of their own, so that two individuals can trade names
+		OWLEntityRenamer renamer = new OWLEntityRenamer(manager, Collections.singleton(ontology));
+		Map<IRI, IRI> waiting = new LinkedHashMap<IRI, IRI>();
+		for (Map.Entry<IRI, IRI> move : moves.entrySet()) {
+			IRI temporary = IRI.create(move.getKey().toString() + "_renaming_" + waiting.size());
+			manager.applyChanges(renamer.changeIRI(move.getKey(), temporary));
+			waiting.put(temporary, move.getValue());
+		}
+		waiting.forEach((temporary, wanted) -> manager.applyChanges(renamer.changeIRI(temporary, wanted)));
+
+		// the model's individuals that stand for a renamed one, the groups among them, which are in the model as things
+		Set<String> used = mebn.getNamesUsed();
+		for (ObjectEntityInstance instance : present) {
+			IRI wanted = moves.get(iriMap.get(instance));
+			if (wanted == null) {
+				continue;
+			}
+			if (!renamed.containsKey(instance)) {
+				used.remove(instance.getName());
+				instance.setName(this.extractName(manager.getOWLDataFactory().getOWLNamedIndividual(wanted)));
+				used.add(instance.getName());
+			}
+			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, instance, wanted);
+		}
+	}
+
+	/** What the ontology said about each individual that was taken out of it because the user deleted it. */
+	private static final Map<OWLOntologyManager, Map<IRI, Set<OWLAxiom>>> DELETED = Collections
+			.synchronizedMap(new WeakHashMap<OWLOntologyManager, Map<IRI, Set<OWLAxiom>>>());
+
+	/** Puts back what the ontology said about a deleted individual that the model has again, such as after <i>Undo</i>. */
+	private void bringBack(MultiEntityBayesianNetwork mebn, OWLOntology ontology, Set<ObjectEntityInstance> present) {
+		Map<IRI, Set<OWLAxiom>> kept = DELETED.get(ontology.getOWLOntologyManager());
+		if (kept == null) {
+			return;
+		}
+		Map<Object, IRI> iriMap = ((IRIAwareMultiEntityBayesianNetwork) mebn).getIriMap();
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		RemovedObservations changes = RemovedObservations.of(mebn);
+		for (Iterator<Map.Entry<IRI, Set<OWLAxiom>>> it = kept.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<IRI, Set<OWLAxiom>> entry = it.next();
+			String name = this.extractName(manager.getOWLDataFactory().getOWLNamedIndividual(entry.getKey()));
+			for (ObjectEntityInstance instance : present) {
+				IRI address = iriMap.get(instance);
+				// the very one that was deleted, under any name, or else the copy of it that Undo makes
+				boolean back = changes.getIndividuals().contains(instance) ? entry.getKey().equals(address)
+						: !changes.isNew(instance) && instance.getName().equals(name)
+								&& (address == null || address.equals(entry.getKey()));
+				if (back) {
+					manager.addAxioms(ontology, entry.getValue());
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, instance, entry.getKey());
+					it.remove();
+					break;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Does before a question what a save does with renamed and deleted individuals, so that the answer is the one that the saved
+	 * model gives (#5107).
+	 *
+	 * @throws IllegalStateException with the reason, if the ontology can't follow the change
+	 */
+	public static void followIndividualsBeforeQuestion(MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
+		try {
+			((OWLAPICompatiblePROWL2IO) newInstance()).followIndividuals(mebn, ontology);
+		} catch (IOMebnException e) {
+			throw new IllegalStateException(e.getMessage(), e);
+		}
+	}
+
+	/** @return whether an individual of the model has the name and no other address: <i>Undo</i> brings back a copy */
+	private static boolean isStillThere(String name, IRI iri, Set<ObjectEntityInstance> present, Map<Object, IRI> iriMap) {
+		return present.stream().anyMatch(other -> other.getName().equalsIgnoreCase(name)
+				&& (iriMap.get(other) == null || iriMap.get(other).equals(iri)));
+	}
+
+	/**
+	 * The model has a categorical state of each individual that it loaded, which would write a deleted one, or the old name of a
+	 * renamed one, again. A state that a node has as a value stays, because the node still needs it.
+	 */
+	private static void followStates(MultiEntityBayesianNetwork mebn, Set<IRI> deleted, Map<IRI, IRI> moves) {
+		Set<Object> values = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		mebn.getDomainMFragList().forEach(mfrag -> mfrag.getResidentNodeList()
+				.forEach(node -> node.getPossibleValueLinkList().forEach(value -> values.add(value.getState()))));
+		CategoricalStatesEntityContainer states = mebn.getCategoricalStatesEntityContainer();
+		Map<CategoricalStateEntity, IRI> gone = new IdentityHashMap<CategoricalStateEntity, IRI>();
+		for (CategoricalStateEntity state : states.getListEntity()) {
+			IRI iri = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, state);
+			if (iri != null && !values.contains(state) && (deleted.contains(iri) || moves.containsKey(iri))) {
+				gone.put(state, iri);
+			}
+		}
+		gone.keySet().forEach(states::removeEntity); // all first, so that two can trade names
+		gone.forEach((state, iri) -> {
+			IRI wanted = moves.get(iri);
+			if (wanted != null) {
+				CategoricalStateEntity renamed = states
+						.createCategoricalEntity(wanted.toString().substring(sibling(wanted, "").toString().length()));
+				renamed.setDescription(state.getDescription());
+				renamed.setLabel(state.getLabel());
+				IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, renamed, wanted);
+			}
+		});
+	}
+
+	/**
+	 * A group of an observation with more than two parts is an individual whose name is made of theirs, such as
+	 * FINDING_MTI_Rpt1_T0_Slow. Adds to the moves the groups that name a renamed individual and are tied to it.
+	 */
+	private void moveGroups(OWLOntology ontology, Collection<IRI> renamed, Map<String, String> newNames, Map<IRI, IRI> moves) {
+		if (renamed.isEmpty()) {
+			return;
+		}
+		// the longest first, and all at once, so that names that are traded are not replaced twice
+		String any = newNames.keySet().stream().sorted(Comparator.comparing(String::length).reversed()).map(Pattern::quote)
+				.collect(Collectors.joining("|"));
+		Pattern part = Pattern.compile("(?<=_)(" + any + ")(?=_|$)", Pattern.CASE_INSENSITIVE);
+		for (IRI iri : renamed) {
+			OWLNamedIndividual individual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(iri);
+			ontology.getReferencingAxioms(individual).stream().filter(axiom -> axiom instanceof OWLObjectPropertyAssertionAxiom)
+					.flatMap(axiom -> axiom.getIndividualsInSignature().stream()).forEach(group -> {
+						String name = this.extractName(group);
+						if (!name.startsWith(IPROWL2ModelUser.FINDING_PREFIX)) {
+							return;
+						}
+						Matcher matcher = part.matcher(name);
+						StringBuffer changed = new StringBuffer();
+						while (matcher.find()) {
+							String to = newNames.get(matcher.group().toUpperCase());
+							// as the knowledge base writes it: in upper case, if the old name was
+							to = matcher.group().equals(matcher.group().toUpperCase()) ? to.toUpperCase() : to;
+							matcher.appendReplacement(changed, Matcher.quoteReplacement(to));
+						}
+						matcher.appendTail(changed);
+						if (!changed.toString().equals(name)) {
+							moves.put(group.getIRI(), sibling(group.getIRI(), changed.toString()));
+						}
+					});
+		}
+	}
+
+	/** @return the text of the key, about the thing that it names */
+	private static String message(String key, String name) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(ConditionResources.class.getName(),
+				Locale.getDefault(), OWLAPICompatiblePROWL2IO.class.getClassLoader()).getString(key), name);
+	}
+
+	/** @return the IRI with another name, in the same namespace */
+	private static IRI sibling(IRI iri, String name) {
+		String text = iri.toString();
+		int cut = Math.max(text.lastIndexOf('#'), text.lastIndexOf('/'));
+		return IRI.create(text.substring(0, cut + 1) + name);
+	}
 
 	/**
 	 * This method fills the ontology with individuals of entities (e.g. individuals of non-PR-OWL2 classes).
