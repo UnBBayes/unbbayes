@@ -127,6 +127,13 @@ final class AsOpened {
 		return all;
 	}
 
+	/** @return the observations, as {@link #items()} has them, that this has and the other one doesn't */
+	Set<Object> observationItemsNotIn(AsOpened other) {
+		Set<Object> items = new HashSet<Object>(observations);
+		items.removeAll(other.observations);
+		return items;
+	}
+
 	/** @return how many observations this has that the other one doesn't */
 	int observationsNotIn(AsOpened other) {
 		return (int) observations.stream().filter(observation -> !other.observations.contains(observation)).count();

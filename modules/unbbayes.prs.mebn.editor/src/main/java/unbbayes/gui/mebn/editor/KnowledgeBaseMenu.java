@@ -157,6 +157,8 @@ class KnowledgeBaseMenu {
 	 * The files that were loaded since the evidence was cleared or a set replaced it, each with what it brought: a file has
 	 * a tick while some of that is there, whatever took the rest away.
 	 */
+	/** The observations that example sets have taken the place of, which <i>Clear</i> gives back to the model's file. */
+	private final List<RandomVariableFinding> replacedBySets = new ArrayList<RandomVariableFinding>();
 	private final Map<File, Set<Object>> loadedFiles = new HashMap<File, Set<Object>>();
 	/** The set that is loaded, or null. */
 	private File set;
@@ -483,13 +485,34 @@ class KnowledgeBaseMenu {
 	String notInSavedModel() {
 		AsOpened now = AsOpened.of(commands.getModel());
 		int missing = now.observationsNotIn(inModelFile);
+		Set<Object> written = now.observationItemsNotIn(inModelFile);
 		savedWithModel(now);
+		written.removeAll(now.observationItemsNotIn(inModelFile));
 		int left = now.observationsNotIn(inModelFile);
 		if (missing == left) {
 			return left == 0 ? null : words.count("savedWithout", left);
 		}
-		String written = words.count("savedNew", missing - left);
-		return left == 0 ? written : written + " " + words.count("leftOut", left);
+		String said = savedNew(missing - left, written);
+		return left == 0 ? said : said + " " + words.count("leftOut", left);
+	}
+
+	/** Says how many observations were written, and how many of them a file or an example set brought (#5022). */
+	private String savedNew(int count, Set<Object> written) {
+		Set<String> files = new HashSet<String>();
+		Set<Object> fromFiles = new HashSet<Object>();
+		loadedFiles.forEach((file, brought) -> {
+			Set<Object> here = new HashSet<Object>(written);
+			here.retainAll(brought);
+			if (!here.isEmpty()) {
+				files.add(file.getName());
+				fromFiles.addAll(here);
+			}
+		});
+		if (fromFiles.isEmpty()) {
+			return words.count("savedNew", count);
+		}
+		String source = files.size() == 1 ? files.iterator().next() : words.get("savedFromFiles");
+		return count == 1 ? words.get("savedNewFromOne", source) : words.get("savedNewFromMany", count, fromFiles.size(), source);
 	}
 
 	/** @return whether <i>Save evidence</i> works with this knowledge base: a triplestore has no way to */
@@ -553,6 +576,7 @@ class KnowledgeBaseMenu {
 					// what the set replaced, the user removed (#4947)
 					had.removeAll(observations());
 					had.forEach(RemovedObservations.of(commands.getModel())::record);
+					replacedBySets.addAll(had);
 					set = one.file;
 					kept = AsOpened.of(commands.getModel());
 					asSet = kept;
@@ -827,6 +851,9 @@ class KnowledgeBaseMenu {
 		} else if (host.confirm(words.get(loadsAndSaves() ? "clearQuestion" : "clearQuestionTriplestore"), words.get("clear"))) {
 			work("clearFailed", () -> {
 				commands.clearFindings();
+				// what a set replaced goes the way of the rest: the model's file keeps it (#5022)
+				replacedBySets.forEach(RemovedObservations.of(commands.getModel())::clear);
+				replacedBySets.clear();
 				loaded.clear();
 				loadedFiles.clear();
 				set = null;

@@ -126,6 +126,8 @@ With more MFrags the drawing shows how a model is made. This is the StarTrek exa
 ## 8. Try an example with evidence
 
 So far you said what you saw by hand. The examples also come with *evidence*, saved sets of what was seen.
+If your model keeps its facts in its own ontology, as a PR-OWL 2 model can, **File > Save** saves loaded evidence too;
+use **Clear** before saving to leave it out.
 
 1. Choose **File > Open example…**, click **Star Trek** and then **Open**.
 2. Under the drawing the line says *This example comes with evidence.* Click **Show** there, or **Knowledge base: empty**

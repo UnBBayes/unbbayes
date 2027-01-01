@@ -592,6 +592,88 @@ public class ModelFormatsTest {
 		on(() -> assertEquals("the observation was written", had[0], observations(model(again))));
 	}
 
+	/** @return a set of evidence, as a .plm, where Rgn1 has another terrain than in the model's file (#5022) */
+	private File setWithAnotherTerrain(File file, String[] value) throws Exception {
+		File set = new File(file.getParentFile(), "battle.plm");
+		MEBNEditorWindow window = open(file);
+		on(() -> {
+			MultiEntityBayesianNetwork mebn = model(window);
+			ResidentNode node = mebn.getDomainResidentNode("TerrainType");
+			RandomVariableFinding known = node.getRandomVariableFindingList().get(0);
+			Entity other = node.getPossibleValueList().stream().filter(one -> one != known.getState()).findFirst().get();
+			value[0] = known.getArguments()[0].getName() + "=" + other.getName();
+			ModelController commands = editorIn(window).getController().getModelController();
+			commands.setKnowledgeBase(PowerLoomKB.getNewInstanceKB());
+			commands.removeFinding(known);
+			commands.addFinding(node, known.getArguments(), other);
+			commands.resetKnowledgeBase();
+			commands.getKnowledgeBase().saveFindings(mebn, set);
+		});
+		return set;
+	}
+
+	/** A .plm is loaded with PowerLoom chosen; then the model's own knowledge base is chosen again. */
+	private static void loadWithPowerLoom(MEBNEditorWindow window, File set) {
+		ModelController commands = editorIn(window).getController().getModelController();
+		unbbayes.prs.mebn.kb.KnowledgeBase own = commands.getKnowledgeBaseInUse();
+		commands.setKnowledgeBase(PowerLoomKB.getNewInstanceKB());
+		editorIn(window).getKnowledgeBase().loadSet(new KnowledgeBaseMenu.ExampleSet(set, "Battle", ""));
+		commands.setKnowledgeBase(own);
+	}
+
+	private static List<String> terrains(MultiEntityBayesianNetwork mebn) {
+		return mebn.getDomainResidentNode("TerrainType").getRandomVariableFindingList().stream()
+				.map(one -> one.getArguments()[0].getName() + "=" + one.getState().getName()).sorted()
+				.collect(java.util.stream.Collectors.toList());
+	}
+
+	/** A loaded set is saved like what is entered by hand, and the line says where it came from (#5022). */
+	@Test
+	public void fileSaveWritesALoadedValueInPlaceOfTheFilesAndSaysWhereItCameFrom() throws Exception {
+		File file = withFacts("loaded-saved");
+		String[] value = new String[1];
+		File set = setWithAnotherTerrain(file, value);
+		MEBNEditorWindow window = open(file);
+		on(() -> {
+			editorIn(window).setConfirm(question -> true);
+			editorIn(window).knowledgeBaseMenu();
+			loadWithPowerLoom(window, set);
+			window.getIO().save(file, window.getPersistingGraph());
+			String line = editorIn(window).getStatus().getText();
+			assertTrue(line, line.contains("1 new observation, from battle.plm."));
+		});
+		MEBNEditorWindow again = open(file);
+		on(() -> {
+			List<String> now = terrains(model(again));
+			String region = value[0].substring(0, value[0].indexOf('=') + 1);
+			assertEquals(value[0], Collections.singletonList(value[0]),
+					now.stream().filter(one -> one.startsWith(region)).collect(java.util.stream.Collectors.toList()));
+		});
+	}
+
+	/** A set that is cleared before saving leaves the facts of the model's file as they were (#5022). */
+	@Test
+	public void aClearedSetLeavesTheFilesFactsAlone() throws Exception {
+		File file = withFacts("loaded-cleared");
+		File set = setWithAnotherTerrain(file, new String[1]);
+		MEBNEditorWindow window = open(file);
+		List<String> had = new ArrayList<String>();
+		int[] count = new int[1];
+		on(() -> {
+			had.addAll(terrains(model(window)));
+			count[0] = observations(model(window));
+			editorIn(window).setConfirm(question -> true);
+			loadWithPowerLoom(window, set);
+			named(editorIn(window).knowledgeBaseMenu(), "clearEvidence").doClick();
+			window.getIO().save(file, window.getPersistingGraph());
+		});
+		MEBNEditorWindow again = open(file);
+		on(() -> {
+			assertEquals(had, terrains(model(again)));
+			assertEquals(count[0], observations(model(again)));
+		});
+	}
+
 	/** What only an imported ontology states isn't written into the model's (#5022). */
 	@Test
 	public void fileSaveDoesNotCopyAFactOutOfAnImport() throws Exception {
