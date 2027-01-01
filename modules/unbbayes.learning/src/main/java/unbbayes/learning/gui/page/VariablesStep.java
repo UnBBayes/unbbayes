@@ -88,6 +88,8 @@ public class VariablesStep implements LearningStep {
 		List<String> states;
 		/** Found once when the data are read, as this is asked for every cell that is drawn; for a classifier only. */
 		boolean looksLikeScores;
+		/** Whether it can be a clue read as a score; found once, as {@link #looksLikeScores} is. */
+		boolean holdsScores;
 		/** The lowest and highest of a column that looks like scores, as the file writes them. */
 		String range;
 		/** How many cases have each state; a missing value counts for none. */
@@ -183,7 +185,7 @@ public class VariablesStep implements LearningStep {
 		for (Column column : columns) {
 			if (!column.name.equals(predicted()) && isTicked(column)) {
 				any |= column.looksLikeScores;
-				if (!ClueScores.holdsScores(shown, column.name)) {
+				if (!column.holdsScores) {
 					others.add(column.name);
 				}
 			}
@@ -496,7 +498,15 @@ public class VariablesStep implements LearningStep {
 				clues.add(column.name);
 			}
 		}
-		scores = classifier && predicted != null && ClueScores.areScores(shown, predicted, clues);
+		// as ClueScores.areScores says, from what was found when the file was read: this runs at every tick
+		boolean all = !clues.isEmpty(), between = false;
+		for (Column column : columns) {
+			if (clues.contains(column.name)) {
+				all &= column.holdsScores;
+				between |= column.looksLikeScores;
+			}
+		}
+		scores = classifier && all && between;
 		scoresSaid.setVisible(scores);
 		kinds.setVisible(!scores && predicted != null && !onlyScores);
 		notScores.setVisible(onlyScores && !scores && predicted != null && getVariables().size() > 1);
@@ -689,7 +699,8 @@ public class VariablesStep implements LearningStep {
 				column.rarest = column.cases[s] < column.cases[column.rarest] ? s : column.rarest;
 			}
 			judge(column, data.getCaseCount());
-			column.looksLikeScores = classifier && ClueScores.isScoreColumn(data, column.name);
+			column.holdsScores = classifier && ClueScores.holdsScores(data, column.name);
+			column.looksLikeScores = column.holdsScores && ClueScores.isScoreColumn(data, column.name);
 			column.range = column.looksLikeScores ? range(column.states) : null;
 		}
 		return read;
