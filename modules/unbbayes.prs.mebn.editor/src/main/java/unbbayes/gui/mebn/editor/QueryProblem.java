@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.kb.ExplainedProblem;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
@@ -133,6 +134,11 @@ final class QueryProblem {
 	 *         numbers; null if the problem is none of these
 	 */
 	static Throwable helpFor(Throwable problem) {
+		for (Throwable e = problem; e != null; e = e.getCause()) {
+			if (e instanceof ExplainedProblem) {
+				return e;
+			}
+		}
 		for (Throwable e = problem; e != null; e = e.getCause()) {
 			if (e instanceof SSBNTableTooLargeException || e instanceof UncertainFindingWithNumberException
 					|| e instanceof NumberNotAnsweredException && ((NumberNotAnsweredException) e).anotherAlgorithmCan()) {

@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.kb.ExplainedProblem;
 import java.io.File;
 import javax.swing.text.View;
 import javax.swing.plaf.basic.BasicHTML;
@@ -75,6 +77,15 @@ class QueryPanel extends JPanel {
 
 	/** What the panel asks for. */
 	interface Commands {
+		/** Shows the options with the keyboard in this field of the knowledge base's settings. */
+		default void showOptionsAt(String field) {
+			showOptions();
+		}
+
+		/** Shows the context node with a condition, in its MFrag. */
+		default void showCondition(ContextNode condition) {
+		}
+
 
 		/** @param names an entity for each argument, in their order; one needn't be in the knowledge base */
 		void ask(ResidentNode node, List<String> names);
@@ -174,6 +185,14 @@ class QueryPanel extends JPanel {
 	private transient Throwable helped; // the problem that the help is about, from QueryProblem.helpFor
 	private final JPanel help = column();
 	private final JTextArea helpText = Look.wrapped("");
+	/** What follows a failure that its knowledge base explains (#5024). */
+	private final JPanel explained = new JPanel();
+	private final JTextArea conditionTitle = Look.wrapped("");
+	private final JTextArea condition = Look.wrapped("");
+	private JButton showCondition;
+	private final JTextArea helpsTitle = Look.wrapped("");
+	private final JTextArea helps = Look.wrapped("");
+	private JButton connect;
 	private final JButton narrow = Look.button("queryUseSteps", "", null);
 	private final JButton observe = Look.link("queryAddObservation", "");
 	private final JButton showEvidence = Look.link("queryShowEvidence", "");
@@ -242,6 +261,24 @@ class QueryPanel extends JPanel {
 			part.setAlignmentX(LEFT_ALIGNMENT);
 			help.add(part);
 		}
+		explained.setName("queryExplained");
+		explained.setLayout(new BoxLayout(explained, BoxLayout.Y_AXIS));
+		explained.setOpaque(false);
+		conditionTitle.setText(words.get("askCondition"));
+		condition.setName("queryCondition");
+		showCondition = Look.link("queryShowCondition", words.get("askShowCondition"));
+		showCondition.addActionListener(e -> commands.showCondition(((ExplainedProblem) helped).getCondition()));
+		helpsTitle.setText(words.get("askWhatHelps"));
+		helps.setName("queryWhatHelps");
+		connect = Look.link("queryConnect", "");
+		connect.addActionListener(e -> commands.showOptionsAt(((ExplainedProblem) helped).getOptionsField()));
+		for (JComponent part : new JComponent[] { conditionTitle, condition, showCondition, helpsTitle, helps, connect }) {
+			part.setAlignmentX(LEFT_ALIGNMENT);
+			explained.add(part);
+		}
+		for (JTextArea heading : new JTextArea[] { conditionTitle, helpsTitle }) { // set apart from what is above it
+			heading.setBorder(javax.swing.BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(2), 0));
+		}
 		cards.setName("queryExamples");
 		load = new Card("queryLoad");
 		load.setText(words.get("loadEvidence"));
@@ -260,6 +297,7 @@ class QueryPanel extends JPanel {
 		add(4, form);
 		add(6, uses);
 		add(0, message);
+		add(8, explained);
 		add(8, help);
 		add(12, cards);
 		add(10, load); // Ask is off when it shows
@@ -452,6 +490,25 @@ class QueryPanel extends JPanel {
 		}
 	}
 
+	/** The condition and what helps, or a link to the options, under a failure that its knowledge base explains (#5024). */
+	private void showExplained() {
+		ExplainedProblem problem = !running && failure != null && helped instanceof ExplainedProblem ? (ExplainedProblem) helped : null;
+		ContextNode context = problem == null ? null : problem.getCondition();
+		boolean hasCondition = context != null && context.getFormulaTree() != null;
+		conditionTitle.setVisible(hasCondition);
+		condition.setVisible(hasCondition);
+		condition.setText(hasCondition ? Part.label(context, words) : ""); // as the canvas writes it
+		showCondition.setVisible(hasCondition);
+		String help = problem == null ? null : problem.getHelp();
+		helpsTitle.setVisible(help != null);
+		helps.setVisible(help != null);
+		helps.setText(help);
+		String link = problem == null ? null : problem.getOptionsLink();
+		connect.setVisible(link != null);
+		connect.setText(link);
+		explained.setVisible(problem != null);
+	}
+
 	private void forgetFailure() {
 		failure = null;
 		failureText = null;
@@ -586,6 +643,7 @@ class QueryPanel extends JPanel {
 		load.setVisible(offered || !running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
 		details.setVisible(!running && log != null);
 		showHelp();
+		showExplained();
 
 		int known = evidence.count();
 		uses.setText(known == 0 ? words.get("askUsesZero") : words.count("askUses", known));
@@ -877,6 +935,8 @@ class QueryPanel extends JPanel {
 		Look.theme(progress, Font.PLAIN, 0, false);
 		Look.theme(lookAround, Font.PLAIN, -1, true);
 		Look.theme(slow, Font.PLAIN, -1, false);
+		Look.theme(conditionTitle, Font.PLAIN, -1, true);
+		Look.theme(helpsTitle, Font.PLAIN, -1, true);
 		filter.setMargin(new java.awt.Insets(2, 4, 2, 4));
 		filter.setMaximumSize(new Dimension(Integer.MAX_VALUE, filter.getPreferredSize().height));
 		scroll.setBorder(BorderFactory.createEmptyBorder());

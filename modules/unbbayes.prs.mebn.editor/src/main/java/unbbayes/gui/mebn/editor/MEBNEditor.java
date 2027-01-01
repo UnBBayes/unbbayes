@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.kb.ExplainedProblem;
 import unbbayes.controller.mebn.KeptElements;
 import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.mebn.IMultiEntityNode;
@@ -944,11 +945,20 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void showOptions() {
+		showOptions(null);
+	}
+
+	/** @param field the name of a field of the knowledge base's settings to go to, or null */
+	private void showOptions(String field) {
 		if (waits()) {
 			return;
 		}
 		try {
-			classic.options(words, plugins).setVisible(true);
+			OptionsWindow window = classic.options(words, plugins);
+			if (field != null) {
+				window.goTo(field);
+			}
+			window.setVisible(true);
 			readModel(); // another knowledge base may have been chosen
 			context.tell(EditorContextListener::modelChanged); // a plug-in's settings may change what its tabs show
 			controller.getModelController().setPolymorphismEnabled(classic.allowsAliases());
@@ -2423,6 +2433,16 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void showOptionsAt(String field) {
+			MEBNEditor.this.showOptions(field);
+		}
+
+		@Override
+		public void showCondition(ContextNode condition) {
+			leaveTabFor(condition);
+		}
+
+		@Override
 		public void useFewerSteps(ResidentNode node, int steps) {
 			if (useSteps(node, steps)) {
 				askAgain(true); // the question that was refused
@@ -2630,6 +2650,11 @@ public class MEBNEditor extends JPanel {
 			log = QueryProblem.log(result.problem);
 			table = QueryProblem.tableOf(result.problem, getModel(), words);
 			helped = QueryProblem.helpFor(result.problem);
+			if (helped instanceof ExplainedProblem) { // its knowledge base says it in parts (#5024)
+				title = ((ExplainedProblem) helped).getHeadline();
+				text = ((ExplainedProblem) helped).getExplanation();
+				table = null;
+			}
 		} else if (result.outcome != FindingsCheck.Outcome.ANSWERED) {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");

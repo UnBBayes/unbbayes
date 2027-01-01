@@ -157,6 +157,30 @@ class OptionsWindow extends JDialog {
 		return both;
 	}
 
+	/** Shows the knowledge base's page, with the keyboard in this field of its settings (#5024). */
+	void goTo(String field) {
+		tabs.setSelectedIndex(0);
+		javax.swing.SwingUtilities.invokeLater(() -> { // once the window is on the screen
+			Component found = named(this, field);
+			if (found != null) {
+				found.requestFocusInWindow();
+			}
+		});
+	}
+
+	private static Component named(java.awt.Container container, String name) {
+		for (Component part : container.getComponents()) {
+			if (name.equals(part.getName())) {
+				return part;
+			}
+			Component inside = part instanceof java.awt.Container ? named((java.awt.Container) part, name) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
+	}
+
 	/** Shows the options that are in use. Call it each time before the window is shown. */
 	final void showInUse() {
 		KnowledgeBase base = controller.getModelController().getKnowledgeBaseInUse();

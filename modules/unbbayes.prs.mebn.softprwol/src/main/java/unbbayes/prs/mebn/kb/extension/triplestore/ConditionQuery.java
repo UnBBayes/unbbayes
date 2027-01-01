@@ -95,7 +95,7 @@ class ConditionQuery {
 		}
 		ContextCondition condition = ContextCondition.of(context, tree);
 		if (condition == null) {
-			throw new ConditionNotAnsweredException(Reason.NOT_SUPPORTED, context, null, null);
+			throw new UncheckableConditionException(context, tree);
 		}
 		String pattern = condition.isComparison() ? comparison(condition.getLeft(), condition.getRight())
 				: types(condition.getLeft()) + node((ResidentNodePointer) condition.getLeft(), null);

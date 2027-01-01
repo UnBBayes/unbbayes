@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.kb.extension.triplestore;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -314,6 +315,26 @@ public class ConditionsAnsweredRlTest {
 				equal(node("hasProcurementOwner", p), node("hasProcurementOwner", p)))) {
 			stops(Reason.NOT_SUPPORTED, condition);
 		}
+	}
+
+	/** The Ask panel shows a condition that can't be asked in parts: where it is, what can't be asked and what helps (#5024). */
+	@Test
+	public void aConditionThatCannotBeAskedIsExplained() throws Exception {
+		example();
+		NodeFormulaTree finished = node("isProcurementFinished", p);
+		NodeFormulaTree implies = tree(EnumType.SIMPLE_OPERATOR, EnumSubType.IMPLIES, new BuiltInRVImplies(), finished, finished);
+		try {
+			fail(String.valueOf(ask(implies, "p=p1")));
+		} catch (ConditionNotAnsweredException ex) {
+			unbbayes.prs.mebn.kb.ExplainedProblem said = (unbbayes.prs.mebn.kb.ExplainedProblem) ex;
+			assertTrue(said.getHeadline(), said.getHeadline().startsWith("The triplestore can't check a condition of "));
+			assertEquals("It has no way to ask for \u2192 (implies).", said.getExplanation());
+			assertTrue(said.getHelp(), said.getHelp().startsWith("If both sides must be true"));
+			assertSame(implies, said.getCondition().getFormulaTree());
+		}
+		unbbayes.prs.mebn.kb.ExplainedProblem none = new NotConnectedException();
+		assertEquals("DatabaseURL", none.getOptionsField());
+		assertTrue(none.getOptionsLink(), none.getOptionsLink().startsWith("Connect"));
 	}
 
 	/** An error of the store isn't the answer "no". */

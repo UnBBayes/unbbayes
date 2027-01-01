@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.concurrent.TimeUnit;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
@@ -619,6 +620,42 @@ public class OptionsWindowTest {
 			click("ok");
 			assertSame("a window made afterwards has that one as its choice", opened, used().getKnowledgeBaseInUse());
 		});
+	}
+
+	/** <i>Connect…</i> of the <i>Ask</i> panel opens the window with the keyboard in the field that the knowledge base names (#5024). */
+	@Test
+	public void goingToAFieldOfTheSettingsPutsTheKeyboardThere() throws Exception {
+		plugin(ID, extension("KnowledgeBase", "base", BaseBuilder.class, "Test base", BasePanel.class));
+		open(Locale.ENGLISH);
+		JTextField address = new JTextField();
+		on(() -> {
+			click(ID + ".base");
+			JLabel settings = labelled(options.getContentPane(), "settings of a base");
+			address.setName("DatabaseURL"); // inside the panel's one component, where the window looks for it too
+			address.setBounds(0, 0, 100, 20);
+			settings.add(address);
+			options.setModal(false);
+			options.goTo("DatabaseURL");
+			options.setVisible(true);
+		});
+		Component[] owner = new Component[1]; // the keyboard moves only after the window system answers: wait for it
+		for (long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10); owner[0] != address && System.nanoTime() < end;) {
+			Thread.sleep(20);
+			on(() -> owner[0] = options.getMostRecentFocusOwner());
+		}
+		assertSame(address, owner[0]);
+		on(() -> options.setVisible(false));
+	}
+
+	private static JLabel labelled(Container in, String text) {
+		for (Component part : in.getComponents()) {
+			JLabel found = part instanceof JLabel && text.equals(((JLabel) part).getText()) ? (JLabel) part
+					: part instanceof Container ? labelled((Container) part, text) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	/** Runs a step on the interface thread while another thread has the engine. */

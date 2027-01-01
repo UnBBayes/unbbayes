@@ -45,6 +45,19 @@ public class Resources extends unbbayes.gui.mebn.resources.Resources {
 		{"TriplestoreConnected" , "Triplestore: connected"},
 		{"TriplestoreNotConnected" , "Triplestore: not connected"},
 		// #606: a query before Connect
+		{"NotConnectedHeadline" , "UnBBayes isn't connected to a triplestore."},
+		{"NotConnectedFacts" , "The facts of this model are there."},
+		{"ConnectLink" , "Connect\u2026"},
+		{"UncheckableHeadline" , "The triplestore can''t check a condition of {0}."},
+		{"NoWayToAsk" , "It has no way to ask this condition."},
+		{"NoWayToAskFor" , "It has no way to ask for {0}."},
+		{"OperatorImplies" , "\u2192 (implies)"},
+		{"OperatorIff" , "\u2194 (if and only if)"},
+		{"OperatorForAll" , "\u2200 (for all)"},
+		{"OperatorExists" , "\u2203 (there is)"},
+		{"OperatorNot" , "\u00ac in front of more than a node or a comparison"},
+		{"ImpliesHelp" , "If both sides must be true, write them as two conditions, without \u2192."},
+		{"TriplestoreCanCheck" , "A triplestore can check a yes-or-no node, or = between two things, with or without \u00ac in front. \u2227 and \u2228 can join them."},
 		{"NotConnected" , "Connect to a triplestore first: in MEBN Options, Knowledge Base tab, choose Triplestore Reasoner, enter the database URL and the repository name, and click Connect."},
 		
 	};

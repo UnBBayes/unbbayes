@@ -41,6 +41,19 @@ public class Resources_pt extends unbbayes.gui.mebn.resources.Resources {
 		{"TriplestoreConnected" , "Triplestore: conectada"},
 		{"TriplestoreNotConnected" , "Triplestore: não conectada"},
 		// #606: a query before Connect
+		{"NotConnectedHeadline" , "O UnBBayes n\u00e3o est\u00e1 conectado a um triplestore."},
+		{"NotConnectedFacts" , "Os fatos deste modelo est\u00e3o l\u00e1."},
+		{"ConnectLink" , "Conectar\u2026"},
+		{"UncheckableHeadline" , "O triplestore n\u00e3o consegue verificar uma condi\u00e7\u00e3o de {0}."},
+		{"NoWayToAsk" , "Ele n\u00e3o tem como perguntar esta condi\u00e7\u00e3o."},
+		{"NoWayToAskFor" , "Ele n\u00e3o tem como perguntar por {0}."},
+		{"OperatorImplies" , "\u2192 (implica)"},
+		{"OperatorIff" , "\u2194 (se e somente se)"},
+		{"OperatorForAll" , "\u2200 (para todo)"},
+		{"OperatorExists" , "\u2203 (existe)"},
+		{"OperatorNot" , "\u00ac antes de mais que um n\u00f3 ou uma compara\u00e7\u00e3o"},
+		{"ImpliesHelp" , "Se os dois lados devem ser verdadeiros, escreva-os como duas condi\u00e7\u00f5es, sem \u2192."},
+		{"TriplestoreCanCheck" , "Um triplestore consegue verificar um n\u00f3 de sim ou n\u00e3o, ou = entre duas coisas, com ou sem \u00ac na frente. \u2227 e \u2228 podem junt\u00e1-los."},
 		{"NotConnected" , "Conecte-se primeiro a uma triplestore: em Opções para MEBN, aba Base de Conhecimento, escolha Triplestore Reasoner, informe a URL do banco de dados e o nome do repositório e clique em Conectar."},
 		
 	};
