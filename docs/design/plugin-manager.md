@@ -161,7 +161,7 @@ Below the texts, over the whole width, the page has a link to everything that we
 ![MEBN after Show 3 more: five news posts, the third has the keyboard focus, and one link stands under More](../assets/design/plugin-manager/light/26-links-older.png#only-light)
 ![MEBN after Show 3 more: five news posts, the third has the keyboard focus, and one link stands under More](../assets/design/plugin-manager/dark/26-links-older.png#only-dark)
 
-*More* in this picture is an example. No link has an unknown kind today.
+*More* is in this picture only, to show a link of an unknown kind. There is none today, so the table doesn't count it.
 
 ![The page of MEBN Learning: Open the page to try it, three more tutorials and two news posts](../assets/design/plugin-manager/light/27-links-tutorials.png#only-light)
 ![The page of MEBN Learning: Open the page to try it, three more tutorials and two news posts](../assets/design/plugin-manager/dark/27-links-tutorials.png#only-dark)
@@ -236,7 +236,7 @@ a post written next year appears in a program installed today. When the list can
     |---|---|
     | `docs/part/part.md`, also with `#heading` | A part: `A–Z a–z 0–9 - _ .`, it begins with a letter or digit, and two points never stand together. A heading: letters and digits of any language, `-` and `_` |
     | `news/part` | One part: `a–z 0–9 -` |
-    | `releases/tag` | One part, by the same rule |
+    | `releases/tag` | A tag, such as `web-v1.2.2`: `A–Z a–z 0–9 - _ .`, it begins with a letter or digit, and two points never stand together |
 
     So there can't be `..`, `//`, `?`, `%`, `\`, `:` or a space, and no path leaves its place. Letters with an accent in a heading are encoded by UnBBayes, never in the file. Tests try each of these.
 - **`title.pt` and `page.pt` come together,** or both are missing.
