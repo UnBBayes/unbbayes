@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.Collection;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.ArrayList;
@@ -92,6 +93,15 @@ final class AsOpened {
 			}
 		}
 		return state;
+	}
+
+	/** @return this with these observations too, as a file has them now */
+	AsOpened plus(Collection<RandomVariableFinding> findings) {
+		AsOpened all = new AsOpened();
+		all.instances.addAll(instances);
+		all.observations.addAll(observations);
+		findings.stream().map(Observation::new).filter(one -> !all.observations.contains(one)).forEach(all.observations::add);
+		return all;
 	}
 
 	/** @return how many observations this has that the other one doesn't */

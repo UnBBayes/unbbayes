@@ -8,6 +8,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import java.util.Set;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
@@ -270,6 +272,75 @@ public class ModelFormatsTest {
 			editor.modelSaved();
 			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
 		});
+	}
+
+	/** The line after <i>File &rsaquo; Save</i> counts what the saved file really doesn't have (#5022). */
+	@Test
+	public void theLineAfterSaveAgreesWithTheSavedFile() throws Exception {
+		assertLineAgrees("line-changed", false, true);
+		assertLineAgrees("line-new", true, false);
+		assertLineAgrees("line-new-changed", true, true);
+	}
+
+	/** Adds an observation about a new entity, changes one, or both; saves, opens the file again and compares. */
+	private void assertLineAgrees(String name, boolean add, boolean change) throws Exception {
+		File file = withFacts(name);
+		MEBNEditorWindow window = open(file);
+		Set<String> now = new HashSet<String>();
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+			ObjectEntityInstance[] arguments = first.getArguments();
+			Entity state = first.getState();
+			ModelController commands = editorIn(window).getController().getModelController();
+			if (add) {
+				try {
+					ObjectEntityInstance report = arguments[0].getInstanceOf().addInstance("zzRegion");
+					model(window).getObjectEntityContainer().addEntityInstance(report);
+					arguments = new ObjectEntityInstance[] {report};
+				} catch (Exception e) {
+					throw new AssertionError(e);
+				}
+				commands.addFinding(node, arguments, state);
+			}
+			if (change) {
+				Entity old = state;
+				RandomVariableFinding changed = add ? node.getRandomVariableFindingList().get(node.getRandomVariableFindingList().size() - 1)
+						: first;
+				Entity other = node.getPossibleValueList().stream().filter(one -> one != old).findFirst().get();
+				commands.removeFinding(changed);
+				commands.addFinding(node, arguments, other);
+			}
+			now.addAll(described(model(window)));
+		});
+		String[] line = new String[1];
+		on(() -> {
+			window.getIO().save(file, window.getPersistingGraph());
+			line[0] = editorIn(window).getStatus().getText();
+		});
+		MEBNEditorWindow again = open(file);
+		on(() -> {
+			now.removeAll(described(model(again)));
+			if (now.isEmpty()) {
+				assertFalse(name + ": " + line[0], line[0].contains("in the file"));
+			} else {
+				assertTrue(name + ": " + line[0], line[0].contains(" " + now.size() + " observation"));
+			}
+		});
+	}
+
+	private static Set<String> described(MultiEntityBayesianNetwork model) {
+		Set<String> all = new HashSet<String>();
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				StringBuilder one = new StringBuilder(node.getName());
+				for (ObjectEntityInstance argument : finding.getArguments()) {
+					one.append(' ').append(argument.getName());
+				}
+				all.add(one.append('=').append(finding.getState().getName()).toString());
+			}
+		}
+		return all;
 	}
 
 	/** @return a copy of the example whose ontology has facts */
