@@ -93,6 +93,18 @@ public class ReviewDirectionsTest {
 		assertEquals("b>a c>b", text(review.getArcs()));
 	}
 
+	/** An arc that followed can be turned too, and what followed from it goes with it. */
+	@Test
+	public void aTurnedFollowerIsAsChosenFirst() {
+		ReviewModel fresh = review("a-b", "b-c", "c-d");
+		fresh.direct("c", "b");
+		fresh.direct("a", "b");
+		ReviewModel review = review("a-b", "b-c", "c-d");
+		review.direct("a", "b"); // so b -> c -> d
+		review.direct("c", "b");
+		assertEquals(text(fresh.getArcs()), text(review.getArcs()));
+	}
+
 	/** The choices fit, but an arc that followed from an older choice doesn't fit them any more. */
 	@Test
 	public void choicesThatFitAreKept() {

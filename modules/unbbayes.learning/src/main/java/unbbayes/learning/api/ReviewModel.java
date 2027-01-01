@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -274,11 +275,7 @@ public final class ReviewModel {
 		if (now.arcs.contains(old) && !old.isOpen() && old.getFrom().equals(from)) {
 			return Optional.empty(); // nothing to change, so nothing to undo
 		}
-		// a changed choice: what followed the old one goes with it
-		State base = old != null && !old.getFrom().equals(from) && now.chosen.contains(pair(old))
-				? without(now, pair(old))
-				: now;
-		State next = chosen(base, from, to);
+		State next = chosen(now, from, to);
 		List<String> circle = circle(next.arcs, from, to);
 		if (!circle.isEmpty()) {
 			return problem(Kind.CHANGE_CLOSES_CIRCLE, circle);
@@ -287,59 +284,52 @@ public final class ReviewModel {
 		return Optional.empty();
 	}
 
-	/** The state with the other choices of {@code state} made again, in their order, and not that one. */
-	private State without(State state, Set<String> choice) {
-		List<LearnedArc> all = new ArrayList<LearnedArc>();
-		List<LearnedArc> out = new ArrayList<LearnedArc>();
-		for (LearnedArc arc : state.all) {
-			LearnedArc was = LearnedArc.find(first, arc.getFrom(), arc.getTo());
-			LearnedArc next = was == null ? arc : arc(was.getFrom(), was.getTo(), was.isOpen());
-			all.add(next);
-			if (!state.arcs.contains(arc)) {
-				out.add(next);
-			}
-		}
-		Set<Set<String>> removed = new LinkedHashSet<Set<String>>(state.chosen);
-		removed.remove(choice);
-		State again = new State(byVariable(all), out, Collections.<Set<String>>emptySet(), state.level, found);
-		for (Set<String> pair : state.chosen) {
-			for (LearnedArc arc : state.all) {
-				if (!pair.equals(choice) && pair(arc).equals(pair)) {
-					again = chosen(again, arc.getFrom(), arc.getTo());
-					removed.remove(pair);
-				}
-			}
-		}
-		again.chosen.addAll(removed); // chosen, then removed: still the person's
-		return again;
-	}
-
-	/** {@code state} with the arc {@code from -> to} chosen, and what follows from it. */
+	/**
+	 * {@code state} with the arc {@code from -> to} chosen. Between learned variables the other directions are worked out
+	 * anew, from the learned ones and all the choices at once: what followed an earlier choice stays only if the choices
+	 * still leave it one direction, in whatever order they were made.
+	 */
 	private State chosen(State state, String from, String to) {
 		LearnedArc old = find(state.all, from, to);
+		Set<String> pair = new HashSet<String>(Arrays.asList(from, to));
+		boolean again = found.isAdjacent(from, to);
 		Pdag learned = state.learned;
 		Pdag shown = learned;
-		if (learned.isAdjacent(from, to)) {
-			learned = new Pdag(learned);
+		List<LearnedArc> base = state.all;
+		if (again) {
+			learned = new Pdag(found);
+			for (Set<String> choice : state.chosen) {
+				if (!choice.equals(pair)) {
+					keep(learned, state.learned, choice);
+				}
+			}
 			learned.addDirected(from, to);
 			KnownDirections.applyAllRules(learned);
-			shown = directionsNear(learned, state);
+			base = new ArrayList<LearnedArc>();
+			for (LearnedArc arc : state.all) {
+				LearnedArc was = LearnedArc.find(first, arc.getFrom(), arc.getTo());
+				boolean asLearned = was != null && !state.chosen.contains(pair(arc));
+				base.add(asLearned ? arc(was.getFrom(), was.getTo(), was.isOpen()) : arc);
+			}
+			shown = directionsNear(learned, base, state);
 		}
 		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
 		List<LearnedArc> turned = new ArrayList<LearnedArc>();
 		List<LearnedArc> out = new ArrayList<LearnedArc>();
-		for (LearnedArc arc : state.all) {
+		for (int i = 0; i < state.all.size(); i++) {
+			LearnedArc arc = state.all.get(i), was = base.get(i);
 			if (arc == old) {
 				if (arc.getFrom().equals(from)) {
 					arcs.add(arc(from, to, false));
 				}
 				continue;
 			}
-			boolean wasLearned = learned.isAdjacent(arc.getFrom(), arc.getTo());
-			boolean open = arc.isOpen() && learned.isUndirected(arc.getFrom(), arc.getTo());
-			boolean turns = arc.isOpen() && wasLearned && shown.isDirected(arc.getTo(), arc.getFrom());
-			LearnedArc next = turns ? arc(arc.getTo(), arc.getFrom(), open) : arc(arc.getFrom(), arc.getTo(), open);
-			(turns ? turned : arcs).add(next);
+			boolean wasLearned = learned.isAdjacent(was.getFrom(), was.getTo());
+			boolean open = was.isOpen() && (!wasLearned || learned.isUndirected(was.getFrom(), was.getTo()));
+			boolean turns = was.isOpen() && wasLearned && shown.isDirected(was.getTo(), was.getFrom());
+			LearnedArc next = turns ? arc(was.getTo(), was.getFrom(), open) : arc(was.getFrom(), was.getTo(), open);
+			// turned from how it shows now, not from how it was learned
+			(next.getFrom().equals(arc.getFrom()) ? arcs : turned).add(next);
 			if (!state.arcs.contains(arc)) {
 				out.add(next);
 			}
@@ -359,10 +349,30 @@ public final class ReviewModel {
 	 * Gives each open arc a direction, the one it has now where the sure ones allow it, so that they fit together: they
 	 * close no circle, and no two of them meet in a new way.
 	 */
-	private Pdag directionsNear(Pdag learned, State state) {
+	/** Gives {@code graph} the direction that the person chose for those two in {@code chosen}, if they chose one. */
+	private void keep(Pdag graph, Pdag chosen, Set<String> choice) {
+		Iterator<String> two = choice.iterator();
+		String one = two.next(), other = two.next();
+		if (found.isAdjacent(one, other) && chosen.isDirected(one, other)) {
+			graph.addDirected(one, other);
+		} else if (found.isAdjacent(one, other) && chosen.isDirected(other, one)) {
+			graph.addDirected(other, one);
+		}
+	}
+
+	private Pdag directionsNear(Pdag learned, List<LearnedArc> base, State state) {
 		Pdag shown = new Pdag(learned);
-		List<LearnedArc> arcs = new ArrayList<LearnedArc>(state.arcs);
-		arcs.addAll(state.out()); // last, so that they turn none of the others
+		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
+		for (int i = 0; i < base.size(); i++) {
+			if (state.arcs.contains(state.all.get(i))) {
+				arcs.add(base.get(i));
+			}
+		}
+		for (int i = 0; i < base.size(); i++) {
+			if (!state.arcs.contains(state.all.get(i))) {
+				arcs.add(base.get(i));
+			}
+		} // last, so that they turn none of the others
 		for (LearnedArc arc : arcs) {
 			if (shown.isAdjacent(arc.getFrom(), arc.getTo()) && shown.isUndirected(arc.getFrom(), arc.getTo())) {
 				shown.addDirected(arc.getFrom(), arc.getTo());
