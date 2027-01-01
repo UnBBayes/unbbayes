@@ -234,6 +234,8 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "backToChoices", "Voltar \u00e0s escolhas" },
 				{ "openNetwork", "Abrir a rede" },
 				{ "learnedFrom", "Aprendida de" },
+				{ "saveSettings", "Salvar os ajustes\u2026" },
+				{ "replaceSettings", "{0} j\u00e1 existe. Substituir?" },
 				{ "learnedFromRows", "{0,choice,1#1 linha|1<{0,number,integer} linhas}" },
 				{ "learnAgain", "Aprender de novo\u2026" },
 				{ "running.done", "A rede foi aprendida" },

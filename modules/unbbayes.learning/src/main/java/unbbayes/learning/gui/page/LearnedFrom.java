@@ -1,12 +1,17 @@
 package unbbayes.learning.gui.page;
 
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
+import com.formdev.flatlaf.FlatClientProperties;
+
 import javax.swing.AbstractAction;
+import javax.swing.JButton;
+import javax.swing.SwingConstants;
 import javax.swing.Action;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -26,6 +31,7 @@ public class LearnedFrom implements PanelSection {
 	private final String title;
 	private final JPanel content = new JPanel(new GridLayout(0, 1, 0, UIScale.scale(4)));
 	private Action again;
+	private final JButton save = new JButton();
 
 	/**
 	 * @param words      the page's words
@@ -57,6 +63,23 @@ public class LearnedFrom implements PanelSection {
 		line.setText(text);
 		line.setToolTipText(text.startsWith("<") ? null : text); // cut where the panel is narrow
 		content.add(line);
+	}
+
+	/**
+	 * Puts <i>Save the settings…</i> under the choices.
+	 *
+	 * @param label the link's text
+	 * @param write asks where, and writes the file
+	 */
+	public void onSave(String label, Runnable write) {
+		save.setName("saveSettings");
+		save.setText(label);
+		// the border stays: it shows where the keyboard's focus is
+		save.putClientProperty(FlatClientProperties.STYLE, "buttonType:borderless;foreground:$Component.linkColor");
+		save.setHorizontalAlignment(SwingConstants.LEADING);
+		save.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		save.addActionListener(e -> write.run());
+		content.add(save);
 	}
 
 	/** The choices that led to this network are gone, so there is nothing to go back to. */

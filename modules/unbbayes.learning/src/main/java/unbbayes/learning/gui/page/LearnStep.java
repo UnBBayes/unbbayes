@@ -356,7 +356,14 @@ public class LearnStep implements LearningStep {
 	private void open() {
 		ProbabilisticNetwork network = unopened != null ? unopened : learned.createNetwork();
 		unopened = null;
-		opener.accept(network, learned.getRequest());
+		opener.accept(network, asDone(learned));
+	}
+
+	/** After <i>Stop here</i> an averaged method used fewer resamples, and only that many lead to the same network again. */
+	static LearningRequest asDone(LearningResult result) {
+		LearningRequest request = result.getRequest();
+		int done = result.getResamplesUsed() + result.getResamplesFailed();
+		return done > 0 && done < request.getResamples() ? request.toBuilder().resamples(done).build() : request;
 	}
 
 	/** <i>Learn again…</i>: the choices as they are, after a run that ended. */

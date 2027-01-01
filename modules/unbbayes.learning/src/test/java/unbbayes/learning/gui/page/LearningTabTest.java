@@ -206,6 +206,7 @@ public class LearningTabTest {
 			assertEquals("Learned from", from.getTitle());
 			assertEquals(data.getName(), ((JLabel) ((Container) from.getContent(null)).getComponent(0)).getText());
 
+			assertNotNull(find((Container) from.getContent(null), "saveSettings"));
 			from.getHeadingAction(null).actionPerformed(null);
 
 			AbstractButton act = (AbstractButton) find(module[0].getPage(), "act");
@@ -242,13 +243,16 @@ public class LearningTabTest {
 			assertNull(module[0].getCloseQuestion());
 			((AbstractButton) find(module[0].getPage(), "act")).doClick();
 			assertNull(module[0].getCloseQuestion());
-			Arrays.stream(frame.getDesktop().getAllFrames())
+			NetworkWindow third = (NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
 					.filter(window -> window instanceof NetworkWindow && (name + " 3").equals(window.getTitle()))
-					.findFirst().get().dispose(); // closed without being saved
+					.findFirst().get();
+			third.dispose(); // closed without being saved
 			assertNotNull("what was learned is no longer open", module[0].getCloseQuestion());
 			int listeners = other.getInternalFrameListeners().length;
 			module[0].dispose();
 			assertNull("no steps to go back to", second.getHeadingAction(null));
+			assertNotNull("the settings can still be saved from the network's tab",
+					find((Container) second.getContent(null), "saveSettings"));
 			assertEquals("the network no longer holds on to the closed tab", listeners - 1,
 					other.getInternalFrameListeners().length);
 		});

@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
@@ -46,6 +47,15 @@ public final class LearningSettings {
 	 * @param version the version of Learning, because a later one can find other arcs
 	 */
 	public static void write(File file, LearningRequest request, String dataName, String version) throws IOException {
+		write(file, request, dataName, version, null);
+	}
+
+	/**
+	 * @param review the person's changes to what was learned, or null if there are none to keep
+	 * @see #write(File, LearningRequest, String, String)
+	 */
+	public static void write(File file, LearningRequest request, String dataName, String version, ReviewModel review)
+			throws IOException {
 		Properties values = new Properties();
 		LearningData data = request.getData();
 		values.setProperty("format", FORMAT);
@@ -69,6 +79,14 @@ public final class LearningSettings {
 			}
 		}
 		putKnowledge(values, request.getKnowledge(), data.getNames());
+		if (data.getReader().isPresent()) {
+			putReading(values, data, data.getReader().get());
+		}
+		if (review != null) {
+			for (int i = 0; i < review.steps().size(); i++) {
+				put(values, "review." + i, Arrays.asList(review.steps().get(i)));
+			}
+		}
 		store(values, file.toPath().toAbsolutePath());
 	}
 
@@ -120,6 +138,80 @@ public final class LearningSettings {
 			throw new IOException("Not a settings file of Learning");
 		}
 		return new LearningSettings(values);
+	}
+
+	private static void putReading(Properties values, LearningData data, LearningDataReader reader) {
+		if (data.getSeparator().isPresent()) {
+			values.setProperty("read.separator", String.valueOf(data.getSeparator().get()));
+		}
+		values.setProperty("read.names", String.valueOf(reader.hasNamesInFirstRow()));
+		if (reader.getCountColumn().isPresent()) {
+			values.setProperty("read.countColumn", reader.getCountColumn().get());
+		}
+		put(values, "read.missing", new ArrayList<String>(reader.getMissing()));
+	}
+
+	/** @return what reads this data file as the one of the choices was read */
+	public LearningDataReader reader(File data) {
+		LearningDataReader reader = LearningData.from(data)
+				.firstRowHasNames(!"false".equals(values.getProperty("read.names")))
+				.missing(list("read.missing").toArray(new String[0]));
+		String separator = values.getProperty("read.separator", "");
+		if (!separator.isEmpty()) {
+			reader = reader.separator(separator.charAt(0));
+		}
+		String countColumn = values.getProperty("read.countColumn");
+		return countColumn == null ? reader : reader.countColumn(countColumn);
+	}
+
+	/**
+	 * Makes the person's changes again, one by one as they were made.
+	 *
+	 * @param review what was just learned with {@link #on(LearningData)}
+	 * @return the arcs, each as {@code from, to}, that couldn't be drawn or turned and were left as they are
+	 */
+	public List<List<String>> changeAgain(ReviewModel review) {
+		List<List<String>> impossible = new ArrayList<List<String>>();
+		for (int i = 0; !list("review." + i).isEmpty(); i++) {
+			List<String> step = list("review." + i);
+			switch (step.get(0)) {
+			case "add":
+				if (review.add(step.get(1), step.get(2)).isPresent()) {
+					impossible.add(Arrays.asList(step.get(1), step.get(2)));
+				}
+				break;
+			case "remove":
+				for (LearnedArc arc : review.getArcs()) {
+					if (Arrays.asList(arc.getFrom(), arc.getTo()).containsAll(step.subList(1, 3))) {
+						review.remove(step.get(1), step.get(2));
+						break;
+					}
+				}
+				break;
+			case "level":
+				review.leaveOutBelow(Double.parseDouble(step.get(1)));
+				break;
+			case "fit":
+				review.useDirectionsThatFit();
+				break;
+			default:
+				throw new IllegalArgumentException("A change that this version doesn't know: " + step.get(0));
+			}
+		}
+		return impossible;
+	}
+
+	/** @return the version of Learning that is running */
+	public static String currentVersion() {
+		Properties built = new Properties();
+		try (InputStream in = LearningSettings.class.getResourceAsStream("/unbbayes/learning/version.properties")) {
+			if (in != null) {
+				built.load(in);
+			}
+		} catch (IOException e) {
+			return "";
+		}
+		return built.getProperty("version", "").replace("-SNAPSHOT", "");
 	}
 
 	/** @return the name of the data file that the choices were made with */

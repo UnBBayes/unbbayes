@@ -26,6 +26,8 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.PageWindow;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.BaseIO;
+import unbbayes.learning.api.LearningRequest;
+import unbbayes.learning.api.LearningSettings;
 import unbbayes.learning.gui.page.DataStep;
 import unbbayes.learning.gui.page.LearnStep;
 import unbbayes.learning.gui.page.ReviewStep;
@@ -160,6 +162,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				NetworkWindow window = getUnbbayesFrame().openUnsaved(network, name,
 						data.getAbsoluteFile().getParentFile());
 				LearnedFrom from = new LearnedFrom(words, data.getName(), request, () -> learnAgain(learn));
+				// the link lives with the network's tab, so it holds neither this tab nor its page
+				from.onSave(words.getString("saveSettings"), saving(getUnbbayesFrame(), words, request, data));
 				window.setPanelSection(from);
 				page.kept();
 				lastOpened = window;
@@ -223,6 +227,35 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	/** The network that was opened last from this tab. */
 	private NetworkWindow lastOpened;
+
+	/** <i>Save the settings…</i>: asks where, beside the data file, and writes the choices. */
+	private static Runnable saving(UnBBayesFrame frame, ResourceBundle words, LearningRequest request, File data) {
+		return () -> saveSettings(frame, words, request, data);
+	}
+
+	private static void saveSettings(UnBBayesFrame frame, ResourceBundle words, LearningRequest request, File data) {
+		File suggested = new File(data.getAbsoluteFile().getParentFile(),
+				data.getName().replaceFirst("(?<=.)\\.[^.]*$", "") + LearningSettings.EXTENSION);
+		JFileChooser chooser = new JFileChooser(suggested.getParentFile());
+		chooser.setSelectedFile(suggested);
+		if (chooser.showSaveDialog(frame) != JFileChooser.APPROVE_OPTION) {
+			return;
+		}
+		File file = chooser.getSelectedFile();
+		if (!file.getName().endsWith(LearningSettings.EXTENSION)) {
+			file = new File(file.getParentFile(), file.getName() + LearningSettings.EXTENSION);
+		}
+		if (file.exists() && JOptionPane.showConfirmDialog(frame,
+				MessageFormat.format(words.getString("replaceSettings"), file.getName()),
+				words.getString("saveSettings"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+			return;
+		}
+		try {
+			LearningSettings.write(file, request, data.getName(), LearningSettings.currentVersion());
+		} catch (Throwable t) {
+			JOptionPane.showMessageDialog(frame, t.getMessage(), words.getString("saveSettings"), JOptionPane.ERROR_MESSAGE);
+		}
+	}
 
 	/** Shows step 3 of the task in this tab, with its choices. */
 	private void learnAgain(LearnStep learn) {
