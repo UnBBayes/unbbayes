@@ -158,6 +158,11 @@
     </extension>
      -->
     
+    <!-- A model whose ontology has facts opens with the knowledge base that reads them (#4794, #5022). -->
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorKnowledgeBaseSection" id="ProtegeFacts">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeFacts" />
+    </extension>
+    
     <!-- DL reasoner for PR-OWL2 in OWL2 -->
     <extension plugin-id="unbbayes.prs.mebn" point-id="KnowledgeBase" id="Protege41Reasoners4PROWL2">
         <parameter id="class" value="unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBaseBuilder"/>
