@@ -17,6 +17,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.StateOrder;
 
 /** The learned network keeps the counts of its tables (#3137). */
 public class LearnedCountsTest {
@@ -88,6 +89,19 @@ public class LearnedCountsTest {
 		ProbabilisticNode opened = (ProbabilisticNode) saveAsDirichlet(network).getNode("a");
 
 		assertEquals(.9f, opened.getProbabilityFunction().getValue(0), 1e-6);
+	}
+
+	@Test
+	public void countsThatMovedWithAStateAreStillUntouched() throws Exception {
+		ProbabilisticNetwork network = learn("a", "x", "x", "x", "y");
+		ProbabilisticNode node = (ProbabilisticNode) network.getNode("a");
+		node.getProbabilityFunction().setValue(0, .9f);
+		node.getProbabilityFunction().setValue(1, .1f);
+		StateOrder.apply(network, node, StateOrder.moving(2, 0, 1));
+
+		ProbabilisticNode opened = (ProbabilisticNode) saveAsDirichlet(network).getNode("a");
+
+		assertEquals(.1f, opened.getProbabilityFunction().getValue(0), 1e-6);
 	}
 
 	@Test

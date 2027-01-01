@@ -71,6 +71,15 @@ final class CountTables {
 		return then != null && then == checksum(counts);
 	}
 
+	/** Moves the numbers of a kept table: counts that nobody had changed are still unchanged after it. */
+	static void moveKept(SingleEntityNetwork net, PotentialTable counts, Runnable move) {
+		boolean asKept = isAsKept(counts, net);
+		move.run();
+		if (asKept) {
+			remember(net, counts, checksum(counts));
+		}
+	}
+
 	private static int checksum(PotentialTable table) {
 		int sum = table.tableSize();
 		for (int i = 0; i < table.tableSize(); i++) {

@@ -58,6 +58,16 @@ public class CountCompatibleNetIO extends NetIO {
 	}
 
 	/**
+	 * Moves the numbers of a table of counts that the network keeps, as a new order of states does, without making them
+	 * look changed by somebody.
+	 * @param counts one of the network's tables of counts
+	 * @param move rearranges its numbers
+	 */
+	public static void moveCounts(SingleEntityNetwork net, PotentialTable counts, Runnable move) {
+		CountTables.moveKept(net, counts, move);
+	}
+
+	/**
 	 * This class writes the counts of every node that has some, also if its table has other probabilities, as today's learning
 	 * leaves it. Counts that were kept and that nobody changed since are written only while the table is their share: else the
 	 * table is written. Changed counts are written, also if the table was changed too. No counts of another shape than the
