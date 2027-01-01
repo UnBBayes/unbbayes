@@ -94,12 +94,22 @@ final class AsOpened {
 		return state;
 	}
 
-	/** @return each entity, by its name and type, and each observation: what can be looked for later */
 	/** @return how many observations this has that the other one doesn't */
 	int observationsNotIn(AsOpened other) {
 		return (int) observations.stream().filter(observation -> !other.observations.contains(observation)).count();
 	}
 
+	/** @return this with what a file brought: what {@code after} has and {@code before} hadn't, which is in that file */
+	AsOpened with(AsOpened before, AsOpened after) {
+		AsOpened all = new AsOpened();
+		all.instances.addAll(instances);
+		all.observations.addAll(observations);
+		all.observations.removeIf(one -> before.observations.contains(one) && !after.observations.contains(one));
+		after.observations.stream().filter(one -> !before.observations.contains(one)).forEach(all.observations::add);
+		return all;
+	}
+
+	/** @return each entity, by its name and type, and each observation: what can be looked for later */
 	Set<Object> items() {
 		Set<Object> items = new HashSet<Object>(observations);
 		for (Instance instance : instances) {

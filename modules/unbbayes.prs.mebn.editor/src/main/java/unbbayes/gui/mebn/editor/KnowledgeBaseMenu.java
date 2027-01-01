@@ -459,10 +459,6 @@ class KnowledgeBaseMenu {
 	}
 
 	/**
-	 * Loads a set into the example as it was opened, in the place of what is there. What the user added or changed is asked
-	 * about first. If the file can't be read, what was there stays.
-	 */
-	/**
 	 * @return what to say after <i>File &rsaquo; Save</i>, which writes the model and no observation that was added or changed
 	 *         (#5022); null if there is none
 	 */
@@ -471,6 +467,15 @@ class KnowledgeBaseMenu {
 		return left == 0 ? null : words.count("savedWithout", left);
 	}
 
+	/** What the knowledge base brought when the model was opened is in the model's file. @param before what there was before */
+	void cameWithModel(AsOpened before) {
+		kept = kept.with(before, AsOpened.of(commands.getModel()));
+	}
+
+	/**
+	 * Loads a set into the example as it was opened, in the place of what is there. What the user added or changed is asked
+	 * about first. If the file can't be read, what was there stays.
+	 */
 	void loadSet(ExampleSet one) {
 		work("loadFailed", () -> {
 			AsOpened now = AsOpened.of(commands.getModel());
@@ -706,6 +711,9 @@ class KnowledgeBaseMenu {
 				}
 				commands.saveGenerativeMTheory(null); // it keeps the model too, as in the classic editor
 				saveEvidence(null);
+				if (uncertain == 0) {
+					kept = AsOpened.of(commands.getModel()); // all of it is in the ontology
+				}
 				host.say(words.get("savedNow", words.count("observations", evidence.count() - uncertain)));
 				return;
 			}

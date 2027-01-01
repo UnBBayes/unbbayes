@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
+import javax.swing.JMenuItem;
 import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
 
@@ -32,6 +33,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.io.ReaderChoices;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
@@ -230,6 +233,57 @@ public class ModelFormatsTest {
 					.getKnowledgeBaseInUse().getClass().getSimpleName());
 			assertFalse(window.hasUnsavedChanges());
 		});
+	}
+
+	/** What the ontology brought is in the file, so Save has nothing to say about it (#5022). */
+	@Test
+	public void savingSaysNothingAboutTheFactsThatTheModelCameWith() throws Exception {
+		MEBNEditorWindow window = open(withFacts("as-opened"));
+		on(() -> {
+			assertTrue(observations(model(window)) > 0);
+			editorIn(window).modelSaved();
+			assertFalse(editorIn(window).getStatus().getText(), editorIn(window).getStatus().getText().startsWith("Model saved."));
+		});
+	}
+
+	/** <i>Save the model with its evidence</i> writes a new observation, so Save doesn't say it is missing (#5022). */
+	@Test
+	public void savingSaysNothingAfterTheEvidenceWasSavedWithTheModel() throws Exception {
+		MEBNEditorWindow window = open(withFacts("saved-evidence"));
+		on(() -> {
+			MEBNEditor editor = editorIn(window);
+			ModelController commands = editor.getController().getModelController();
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+			Entity other = node.getPossibleValueList().stream()
+					.filter(state -> state != first.getState()).findFirst().get();
+			commands.removeFinding(first);
+			commands.addFinding(node, first.getArguments(), other);
+			editor.setConfirm(question -> true); // the menu asks before it writes the file again
+			editor.setWarn(text -> fail(text));
+			for (Component item : editor.knowledgeBaseMenu().getComponents()) {
+				if (item instanceof JMenuItem && "saveEvidence".equals(item.getName())) {
+					((JMenuItem) item).doClick();
+				}
+			}
+			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Knowledge base saved:"));
+			editor.modelSaved();
+			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
+		});
+	}
+
+	/** @return a copy of the example whose ontology has facts */
+	private File withFacts(String name) throws Exception {
+		File copy = folder.newFolder(name);
+		File example = new File(MODULE, "../unbbayes.gui.mebn.ontology.protege/src/test/resources/VehicleIdentification");
+		for (File file : example.listFiles()) {
+			Files.copy(file.toPath(), new File(copy, file.getName()).toPath());
+		}
+		return new File(copy, "VehicleIdentification.ubf");
+	}
+
+	private static int observations(MultiEntityBayesianNetwork model) {
+		return model.getDomainResidentNodes().stream().mapToInt(node -> node.getRandomVariableFindingList().size()).sum();
 	}
 
 	/**
