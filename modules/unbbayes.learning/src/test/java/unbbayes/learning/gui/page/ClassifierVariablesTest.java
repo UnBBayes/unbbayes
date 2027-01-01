@@ -244,9 +244,13 @@ public class ClassifierVariablesTest {
 		javax.swing.JOptionPane window = step.badCellsWindow();
 		assertTrue(texts(window), texts(window).contains("below the column names"));
 		assertTrue(texts(window), texts(window).contains("Close"));
+		assertEquals(2, step.clueScores().getBadCellCount());
 		// a column that is not a clue any more has no cell to name
 		((JTable) find(step.component(), "variableRows")).getModel().setValueAt(false, 1, 0);
 		assertTrue(step.badCellLines(), !step.badCellLines().contains("Cough"));
+		// and is not trained with
+		assertEquals(1, step.clueScores().getBadCellCount());
+		assertEquals(2, step.clueScores().train().getNetwork().getNodeCount());
 	}
 
 	@Test

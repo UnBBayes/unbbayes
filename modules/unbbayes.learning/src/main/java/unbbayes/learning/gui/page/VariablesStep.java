@@ -519,6 +519,14 @@ public class VariablesStep implements LearningStep {
 				new Object[] { close }, close);
 	}
 
+	/**
+	 * @return the scores of the ticked clues, whose number of cells the page says: what is trained, so that what is left
+	 *         out is what the page said; null if the clues aren't scores
+	 */
+	ClueScores clueScores() {
+		return clueScores;
+	}
+
 	/** @return a line for each cell that will be left out, as far as they are kept */
 	String badCellLines() {
 		StringBuilder lines = new StringBuilder();
