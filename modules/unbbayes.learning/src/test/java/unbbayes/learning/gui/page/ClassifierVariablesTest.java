@@ -49,7 +49,7 @@ public class ClassifierVariablesTest {
 		return file;
 	}
 
-	private static Component find(Component in, String name) {
+	static Component find(Component in, String name) {
 		if (name.equals(in.getName())) {
 			return in;
 		}

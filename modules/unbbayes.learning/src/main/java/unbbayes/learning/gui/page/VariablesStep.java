@@ -161,7 +161,7 @@ public class VariablesStep implements LearningStep {
 		this(words, data, builder, false);
 	}
 
-	VariablesStep(ResourceBundle words, Supplier<LearningData> data, Supplier<LearningRequest.Builder> builder,
+	public VariablesStep(ResourceBundle words, Supplier<LearningData> data, Supplier<LearningRequest.Builder> builder,
 			boolean classifier) {
 		this.classifier = classifier;
 		this.words = words;
