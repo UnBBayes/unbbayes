@@ -180,6 +180,7 @@ public class VariablesStep implements LearningStep {
 	public void onlyScores() {
 		onlyScores = true;
 		readKind();
+		drawShape(); // it was drawn when the step was built
 	}
 
 	/** @return in how many rows what is predicted has no value */
@@ -353,7 +354,7 @@ public class VariablesStep implements LearningStep {
 		predict.setEnabled(!none);
 		all.setEnabled(!none);
 		this.none.setEnabled(!none);
-		table.setEnabled(!none);
+		shapeSaid.setName("shapeSaid");
 		shapeSaid.setText(words.getString(scores ? "shapeScores" : "shapeText"));
 		shapeSaid.setVisible(scores || !onlyScores); // arcs between the clues are not learned here
 		List<String> clues = new ArrayList<String>(predicted == null ? new ArrayList<String>() : getVariables());

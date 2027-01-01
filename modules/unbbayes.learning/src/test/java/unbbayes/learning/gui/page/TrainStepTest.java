@@ -76,6 +76,7 @@ public class TrainStepTest {
 		assertNotNull(ready.poll(30, TimeUnit.SECONDS));
 		String said = ((javax.swing.text.JTextComponent) ClassifierVariablesTest.find(step.component(), "trainSaid"))
 				.getText();
+		assertTrue(said, said.contains("The clues don't depend on each other"));
 		assertTrue(said, said.contains("1 row has no value for D and will be left out."));
 		assertTrue(said, said.contains(WORDS.getString("badCell")));
 	}
@@ -87,6 +88,7 @@ public class TrainStepTest {
 		variables.onlyScores();
 		assertEquals(WORDS.getString("notScoresText"), variables.problem());
 		assertTrue(ClassifierVariablesTest.find(variables.component(), "notScores").isVisible());
+		assertFalse(ClassifierVariablesTest.find(variables.component(), "shapeSaid").isVisible());
 	}
 
 	private static String name(TrainStep step) {

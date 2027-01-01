@@ -295,7 +295,7 @@ public class PageResources extends ListResourceBundle {
 				{ "learnClassifierTitle", "Learn a classifier" },
 				{ "learnClassifierText", "Predict one column from the others. For now, the clues have to be scores: numbers from 0 to 1." },
 				{ "notScoresText", "These clues aren't scores, numbers from 0 to 1. For now, use TAN or BAN in the Tools menu for this file." },
-				{ "trainScoresText", "The network will have an arc from {0} to each clue. The clues don't depend on each other, so there is nothing else to choose." },
+				{ "trainScoresText", "The network will have an arc from {0} to each clue. The clues don''t depend on each other, so there is nothing else to choose." },
 				{ "trainRowLeftOut", "1 row has no value for {0} and will be left out." },
 				{ "trainRowsLeftOut", "{0} rows have no value for {1} and will be left out." },
 				{ "trainReady", "The network is ready." },
