@@ -56,6 +56,7 @@ import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
+import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.UIScale;
 
@@ -1078,7 +1079,10 @@ public class LearnStep implements LearningStep {
 			}
 			about.setText(text);
 			// a method that is off but not chosen stops nothing
-			about.setForeground(off && choices.method == method ? palette.warning() : palette.mutedText());
+			boolean chosen = choices.method == method;
+			// on the fill of the chosen card in dark, the muted colour is hard to read
+			about.setForeground(off && chosen ? palette.warning()
+					: chosen && FlatLaf.isLafDark() ? palette.text() : palette.mutedText());
 			button.getAccessibleContext().setAccessibleDescription(text);
 		}
 

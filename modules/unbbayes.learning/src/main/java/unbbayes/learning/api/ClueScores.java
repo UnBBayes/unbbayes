@@ -85,7 +85,6 @@ public final class ClueScores {
 					if (badCells.size() < MOST_BAD_CELLS) {
 						badCells.add(new Cell(row, name, text));
 					}
-				} else {
 				}
 			}
 		}
