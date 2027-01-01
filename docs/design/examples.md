@@ -11,7 +11,7 @@ the right each example has a page: real pictures of the model, what it is about,
 who made it, and a tutorial. The Start page shows its examples in the same groups.
 
 Rommel saw a first draft on 31 December 2026: *"Right direction for the gallery, but add made by for the mebn models as
-well."* Nothing is built before his yes to this page.
+well."* And then: *"How about the procurement fraud one from me?"* Both are in this page. Nothing is built before his yes to it.
 
 ## Problem
 
@@ -20,7 +20,8 @@ well."* Nothing is built before his yes to this page.
 - **A name and one line say too little.** What is in it? What could I learn from it? Is it 4 nodes or 400?
 - **After opening, nothing says what to do.** The tutorials know, but the example doesn't lead to them.
 - **Plug-ins have the most special models and show them least.** Only MEBN names its examples. For the others, the list
-  shows file names, such as `5part2c.net`.
+  shows file names, such as `5part2c.net`. So *Fraud in public procurement*, with a
+  tutorial of its own, is in no list.
 - **The Start page shows six examples, none with numbers** (#5134), although nodes that are numbers are new in UnBBayes.
 
 ## Goals and non-goals
@@ -46,8 +47,8 @@ class. A researcher who has a new plug-in and wants to see one model that works.
 
 ## The window
 
-*File › Examples…*, the card *Open an example…* on the Start page, and *See its 7 examples* on a plug-in's page all open the
-same window.
+The window has one name everywhere: *File › Examples…*, and the card *Examples…* on the Start page. *See its … examples* on a
+plug-in's page opens it too, with that plug-in chosen.
 
 ![The window Examples: at the left the list in groups, at the right the page of Chest clinic with a picture, what it is about and two things to try](../assets/design/examples/light/02-asia.png#only-light)
 ![The window Examples: at the left the list in groups, at the right the page of Chest clinic with a picture, what it is about and two things to try](../assets/design/examples/dark/02-asia.png#only-dark)
@@ -66,7 +67,10 @@ In Portuguese:
   networks in parts*, *Data to learn from*, *From tables of a database* and *Ontologies*. An empty group isn't shown.
 - An example is in one group only. The number beside the heading says how many the group has.
 - **↓** means that the model is downloaded when it is opened. Its tooltip and its name for a screen reader say so in words.
-- With UnBBayes and MEBN there are 43: 11 of UnBBayes, 7 of MEBN and 27 of the gallery, less the two that were there twice.
+- With UnBBayes and MEBN there are 44: 11 of UnBBayes, 8 of MEBN and 27 of the gallery, less the two that were there twice.
+  35 are installed and 9 are downloaded. See [the gallery's models](#the-gallerys-models).
+- Two models of the same thing have names that say the difference: *HEPAR II, one patient* (the gallery's network) and
+  *Hepar II, many patients* (MEBN's model).
 
 **The page, at the right**
 
@@ -79,6 +83,7 @@ In Portuguese:
 | Something to try | One or two steps, each with what comes out | Left out |
 | Tutorial | Its title and how long it takes. Opens in the browser | Left out |
 | Made by · Source | Full names, and the paper, book or page | Left out. We never guess a name |
+| Changed by us | Only for the gallery: what we changed in one line, and *Everything we changed*, which opens the full list below it | Never, for a converted model |
 
 A plug-in's page in [the plug-in manager](plugin-manager.md) has the same order: head, facts, pictures, texts, links.
 
@@ -92,7 +97,7 @@ each with its window as it is now.
 | Bayesian network, decision network, nodes that are numbers | The network in a new tab, in *Beliefs*, as the Start page does today |
 | MEBN model, ontology | The MEBN editor, with the MFrag of the question and *Ask* beside it |
 | Network in parts (multiply sectioned, object-oriented) | The plug-in's window, with all the parts |
-| Data table | The first step of learning, with the file chosen |
+| Data table | The first step of learning, with the file or the tables chosen |
 | Relational model (PRM) | The plug-in's window, with schema and rows |
 
 The model is a copy, by [the rules of #2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232), and
@@ -115,8 +120,28 @@ the window closes. If the model can't be opened, the window stays and says why.
 ![Star Trek: the answer 85.0%, with the two nodes it depends on, and Made by with all names](../assets/design/examples/light/05-trek.png#only-light)
 ![Star Trek: the answer 85.0%, with the two nodes it depends on, and Made by with all names](../assets/design/examples/dark/05-trek.png#only-dark)
 
+**Fraud in public procurement,** by Rommel Carvalho, is a MEBN model too. It asks which procurement needs a closer look.
+
+![Fraud in public procurement: procurement 1 should be investigated, with 83.0%](../assets/design/examples/light/19-fraud.png#only-light)
+![Fraud in public procurement: procurement 1 should be investigated, with 83.0%](../assets/design/examples/dark/19-fraud.png#only-dark)
+
+This is the version for MEBN alone (`examples/mebn/CGU/FraudInPublicProcurement-v04.ubf`, with the facts of `…-v03-all.plm`).
+It isn't in any download today. Tried for this design on 31 December, in the new MEBN editor and without a window:
+
+| Question | Answer |
+|---|---|
+| doFurtherInvestigation(procurement1) | 83.0%, in a network of 50 nodes |
+| The same, without the fact that firm 1 is suspended | 45.5% |
+| The same, without the fact that the two persons live at the same address | 75.5% |
+| doFurtherInvestigation(procurement2) | 75.6%, in a network of 92 nodes |
+
+So it goes into MEBN's list, and a person without PR-OWL 2 sees it. Before that its implementer gives the two files names
+without a version, writes the offered question, finds the cause of the one warning that the editor shows while it builds the
+network (a context node of one MFrag), and compares the answers with values worked out another way. The other facts file,
+`…-KB.plm`, has older names and doesn't fit this version.
+
 **A model of the gallery.** It has two decisions, but no value for any outcome. So the page says what UnBBayes can't do with
-it, and *Something to try* compares the effects.
+it, and *Something to try* compares the effects. The last line says what we changed in the file.
 
 ![Brown trout: a good habitat goes from 0.8% to 19.7%](../assets/design/examples/light/08-trout.png#only-light)
 ![Brown trout: a good habitat goes from 0.8% to 19.7%](../assets/design/examples/dark/08-trout.png#only-dark)
@@ -126,7 +151,14 @@ it, and *Something to try* compares the effects.
 ![A starship in five parts: an observation in one part changes another](../assets/design/examples/light/09-parts.png#only-light)
 ![A starship in five parts: an observation in one part changes another](../assets/design/examples/dark/09-parts.png#only-dark)
 
-**An ontology with probabilities.**
+**An ontology with probabilities.** The first one is Rommel's model again, as an ontology of PR-OWL 2. Its tutorial is
+[part of the PR-OWL 2 tutorial](../tutorials/prowl2.md), in [Portuguese](../pt/prowl2.md) too. The pictures of the model are
+today's, and the script paints them anew.
+
+![Fraud in procurement, an ontology: isSuspiciousProcurement has 70.1%](../assets/design/examples/light/20-fraudowl.png#only-light)
+![Fraud in procurement, an ontology: isSuspiciousProcurement has 70.1%](../assets/design/examples/dark/20-fraudowl.png#only-dark)
+
+The second has its facts inside the ontology, so PR-OWL 2 alone answers it.
 
 ![Vehicles in an ontology: tracked, with 96.8%](../assets/design/examples/light/10-owl.png#only-light)
 ![Vehicles in an ontology: tracked, with 96.8%](../assets/design/examples/dark/10-owl.png#only-dark)
@@ -178,9 +210,9 @@ are, and *More about it* on a card opens this page.
 average, 68 KB at most. Each picture exists four times, so an example with three needs about 350 KB, and one of MEBN about
 1 MB.
 
-- **UnBBayes' own 11 and MEBN's 7** have their pictures in the download, with at most 100 KB each picture. That adds about 4 MB
-  to UnBBayes and 7 MB to MEBN.
-- **The gallery's** pictures come from the same fixed address as its models, when the page is opened, and are kept on the
+- **Installed examples have their pictures in the download,** with at most 100 KB each picture. That adds about 4 MB for
+  UnBBayes' own 11, 4 MB for the gallery's 16, and 8 MB for MEBN's 8.
+- **A model that is downloaded** gets its pictures from the same fixed address, when its page is opened. They are kept on the
   computer. *Get all for work without internet…* gets them too.
 - The same part, with arrows, dots and captions, shows the screenshots on a plug-in's page
   ([#4062](https://github.com/UnBBayes/unbbayes/issues/4062)).
@@ -198,11 +230,18 @@ average, 68 KB at most. Each picture exists four times, so an example with three
 | No internet | Installed examples work. For the others, *Open* is grey and one line says why. A picture that isn't on the computer yet: *The pictures need the internet.* |
 | Downloaded before | Opens without internet. The arrow ↓ is gone. The file is checked again |
 | Its plug-in isn't installed | *Get the plug-in…* in the place of *Open*. It opens the plug-in's page |
+| UnBBayes' own examples are missing: the folder `examples` was moved or deleted | The list has what is left: plug-ins and downloads. The page says what is missing and how to get it back. On the Start page, *Try an example* isn't shown |
+| A plug-in without examples | It isn't in the list of *All kinds*, and its page has no *See its examples* |
 | No texts or pictures yet | Head and the facts we know, and one line: see the picture below |
 | A list or a picture that can't be read | The example shows without it. No error for the person, one line in the log |
 
 ![HEPAR II has no texts yet: head, three facts and one line](../assets/design/examples/light/16-plain.png#only-light)
 ![HEPAR II has no texts yet: head, three facts and one line](../assets/design/examples/dark/16-plain.png#only-dark)
+
+**No examples of UnBBayes.** Only when somebody moved the folder. The window still opens.
+
+![UnBBayes' own examples are missing: the list has 17 others, and the page says how to get them back](../assets/design/examples/light/21-none.png#only-light)
+![UnBBayes' own examples are missing: the list has 17 others, and the page says how to get them back](../assets/design/examples/dark/21-none.png#only-dark)
 
 **Plug-ins that aren't installed.** The list shows only what can be opened. A search also looks at the others and shows them
 last, under *In plug-ins you don't have*. So a person who searches for *ontology* learns that there is something, and nobody
@@ -225,7 +264,8 @@ This replaces *The six examples* of [the Start page](core-5.md#start-page).
 ![The Start page with nine examples in three groups](../assets/design/examples/dark/01-start.png#only-dark)
 
 - Three groups of three, so nine cards instead of six. A group is shown only when it has three, so no row has holes.
-- *Open an example…* moves to the left, beside the other ways to start, and says how many there are. *All examples…* goes.
+- *Examples…* stands at the left, beside the other ways to start, and says how many there are. It takes the place of today's
+  *Open an example…* and *All examples…*.
 - *Learn* has three tutorials with their time, *All tutorials*, and *What's new in this version*
   ([#5135](https://github.com/UnBBayes/unbbayes/issues/5135)).
 
@@ -247,7 +287,7 @@ This replaces *The six examples* of [the Start page](core-5.md#start-page).
   numbers are made up for teaching, and the page says so.
 
 A new example must survive *Save* and opening again, and its answers are compared with values worked out another way.
-**Monty Hall** is a file of the gallery. It can stand on the Start page only when it is installed: see question 1.
+**Monty Hall** is a file of the gallery. It can stand on the Start page because it is [installed](#the-gallerys-models).
 
 The left column in Portuguese:
 
@@ -258,19 +298,29 @@ The window opens as fast as before: the small pictures come from the list, as to
 
 ## What a plug-in delivers
 
-The list `examples/examples.json` gets new fields. All are optional, and an older UnBBayes ignores them.
+The list `examples/examples.json` exists already, with these fields: `file`, `name`, `description`, `nodes`, `size`, `picture`
+(the small drawing), and for MEBN `question` and `evidence`. They stay as they are. The new fields are optional. An old list
+works in the new window, and an older UnBBayes ignores what it doesn't know. One whole entry:
 
 ```json
 {
   "file": "mebn/StarTrek/StarTrek.ubf",
   "name": {"en": "Star Trek", "pt": "Star Trek"},
   "description": {"en": "Which starships are a danger?", "pt": "Quais naves são um perigo?"},
+  "size": {"en": "8 MFrags", "pt": "8 MFrags"},
+  "picture": {"frames": [[566, 0, 467, 330]], "nodes": [[800, 57, "v"]], "arcs": [[5, 6]]},
+  "question": {"text": {"en": "Can starship ST4 harm us, at T1?", "pt": "A nave ST4 pode nos causar dano, em T1?"},
+    "node": "HarmPotential", "arguments": ["ST4", "T1"], "evidence": "mebn/StarTrek/KnowledgeBase_Situation1.plm"},
+  "evidence": [{"file": "mebn/StarTrek/KnowledgeBase_Situation1.plm",
+    "name": {"en": "Four starships around ours", "pt": "Quatro naves ao redor da nossa"}}],
+
+  "id": "star-trek",
   "group": "many",
   "kind": "mebn",
-  "facts": [{"label": "facts", "value": {"en": "3 situations", "pt": "3 situações"}, "more": {"en": "to choose from", "pt": "para escolher"}}],
+  "shows": {"en": ["Distance and class", "decide the danger"], "pt": ["Distância e classe", "decidem o perigo"]},
   "about": {"en": ["Your starship meets others in space. …"], "pt": ["Sua nave encontra outras no espaço. …"]},
-  "tries": [{"do": {"en": "Press *Ask…* …", "pt": "Clique em *Perguntar…* …"}, "expect": {"en": "*85.0%*", "pt": "*85,0%*"}}],
-  "pictures": [{"file": "pictures/star-trek-5", "caption": {"en": "…", "pt": "…"}, "alt": {"en": "…", "pt": "…"}}],
+  "steps": [{"do": {"en": "Press *Ask…* …", "pt": "Clique em *Perguntar…* …"}, "expect": {"en": "*85.0%*", "pt": "*85,0%*"}}],
+  "pagePictures": [{"file": "pictures/star-trek-5", "caption": {"en": "…", "pt": "…"}, "alt": {"en": "…", "pt": "…"}}],
   "tutorial": {"page": "tutorials/mebn/", "title": {"en": "A first question in MEBN", "pt": "Uma primeira pergunta em MEBN"}, "minutes": 15},
   "madeBy": {"names": "Paulo C. G. Costa and Kathryn B. Laskey", "inUnBBayes": "Shou Matsumoto, Laécio Santos and Rommel Carvalho"},
   "source": {"text": "P. C. G. Costa, K. B. Laskey, “Of Starships and Klingons”, 2005", "url": "https://arxiv.org/abs/1207.1354"},
@@ -278,14 +328,24 @@ The list `examples/examples.json` gets new fields. All are optional, and an olde
 }
 ```
 
-- `group` and `kind` are words from a fixed list. An unknown group goes to *From research and practice*. An unknown kind shows
-  the plug-in's name.
-- `pictures.file` has no ending: UnBBayes adds `-light.png`, `-dark.png`, `-pt-light.png` and `-pt-dark.png`. A missing one falls
-  back to English, then to light.
-- Texts are plain. Only `*…*` is read, for bold. At most: 5 sentences, 3 steps, 5 pictures, 5 facts, 80 characters for a line.
-- `tutorial.page` is a path in our documentation, never another address. Its time shows only if the tutorial itself says how long it takes. `source.url` opens only after a click, in the browser.
-- A calculating plug-in has no `file`. It gives `tryWith`, up to three ids of examples of UnBBayes, and its steps.
-- The gallery's `catalogue.json` gets the same fields. Its authors, licence and source are there already.
+The fields after the empty line are new.
+
+| Field | Rule |
+|---|---|
+| `id` | Small letters, digits and hyphens, once in its list. It never changes after a release. The gallery's models have one already |
+| `group`, `kind` | Words from a fixed list. An unknown group goes to *From research and practice*. An unknown kind shows the plug-in's name |
+| `shows` | The fact *Shows*: two short lines. The other facts aren't written: *Kind*, *Size*, *Facts* (how many files `evidence` has, or the name and line of the only one), *Made by*, *Licence* and *Comes with* come from the other fields |
+| `about`, `steps` | Plain texts. Only `*…*` is read, for bold. At most 5 sentences and 3 steps |
+| `pagePictures` | The pictures of the page, at most 5. `picture` stays the small drawing in the list |
+| `pagePictures.file` | No ending: UnBBayes adds `-light.png`, `-dark.png`, `-pt-light.png` and `-pt-dark.png`. A missing one falls back to English, then to light |
+| `tutorial.page` | A path in our documentation, never another address. Its time shows only if the tutorial itself says it |
+| `source.url` | Opens only after a click, in the browser |
+| `changed` | Only in the gallery's list: one line and the full text. Its authors, licence and source are there already |
+| `tryWith` | For a plug-in that only calculates, in place of `file`: up to three `id`s of UnBBayes' own list, and its steps |
+
+**A list is only data.** `file`, `evidence` and `pagePictures.file` must stay inside the plug-in's own folder. A path that leaves it, an
+address, or a link in the file system to somewhere else is left out. Tests hold this for `file` and `evidence` today, and get
+the same cases for `pagePictures.file`.
 
 ```mermaid
 flowchart LR
@@ -319,10 +379,38 @@ Where *Made by* isn't certain, the line is left out. For MEBN, from the papers a
 | Vehicle identification, with images | Shou Matsumoto, from the model above |
 | Drones for hospitals | Shou Matsumoto |
 | Server room | Rommel Carvalho, for UnBBayes, 2026 |
-| Conference in Lahore, Hepar II | No line until Rommel says who |
+| Fraud in public procurement | Rommel Carvalho |
+| Conference in Lahore | Kathryn B. Laskey, Paulo C. G. Costa and Terry Janssen ([Fusion 2008](http://seor.vse.gmu.edu/~klaskey/papers/Fusion08_Laskey_etal.pdf)). In UnBBayes: Rommel Carvalho. Later changes: Shou Matsumoto and Laécio Santos |
+| Hepar II, many patients | MEBN version added by Laécio Santos. The medical network is HEPAR II, by Agnieszka Oniśko and colleagues |
 
 UnBBayes' own examples get the line from their sources, such as S. L. Lauritzen and D. J. Spiegelhalter for Chest clinic. The
 source of Oil wildcatter is confirmed when its page is built.
+
+For Hepar II the history shows who added the MEBN version, not that the same person made it. So the page says *added by*.
+
+## The gallery's models
+
+The Uber TL [read the licences](https://github.com/UnBBayes/unbbayes/issues/5137#issuecomment-8268001894) on 31 December: 21 of
+the gallery's models may come with UnBBayes, if their notices come with them. Rommel decides with this page.
+
+| Models | In the first version | Why |
+|---|---|---|
+| 16 of the BNMA repository | Installed | CC BY 3.0. Title, authors, page, licence and changes are in the first lines of each file |
+| Sachs (*Protein signalling*), CHILD, Insurance, Hailfinder, Win95pts (*Printer trouble*) | Downloaded (↓), until one question is answered | Does the permission of bnlearn's author, by email, cover converted copies inside a program that others pass on too? With a clear yes they are installed like the 16 |
+| ANDES, HEPAR II, Mildew (MIDAS), Water | Downloaded (↓) | Their licence isn't stated |
+| Asia, ALARM | As Chest clinic and Alarm | They are UnBBayes' own files |
+
+- **The window opens the installed file** and doesn't download it. For the five of bnlearn, the list points to bnlearn's site
+  today, so their entries get our copy as their source.
+- The files are in a folder of their own, `examples/gallery/`, with both `README.md` and both `gallery.yaml`. These say that the models
+  are not under UnBBayes' licence.
+- **Each page shows, without internet too,** the authors, the source, the licence and what we changed. *Everything we changed* also
+  has the lines on no warranty and no endorsement. *Printer trouble* says that bnlearn's copy differs from the original in 269
+  of 574 rows.
+- **A test on the finished ZIP and on the desktop app:** each model has its notice and the right checksum. A model without a
+  notice stops the build.
+- **The sentence for authors** in the BNMA `README.md` changes: a model that an author takes back is gone from the next version on.
+- All files together have 1.1 MB, and 0.1 MB in the ZIP.
 
 ## Every plug-in
 
@@ -332,12 +420,12 @@ Checked in the repository on 31 December 2026: which files each one has under `e
 |---|---|---|---|
 | UnBBayes itself | 11, with a list | 11 pages | Networks, decision, numbers |
 | Gallery | 27 to download | 25 pages, as 2 are UnBBayes' own | Brown trout |
-| MEBN | 7, with a list | 7 pages | Star Trek |
-| PR-OWL 2 | None in its own folder. Its tutorial uses `VehicleIdentification.owl` of the next plug-in | 1 page, *Ontologies*, with a copy of that file | Ontology |
-| PR-OWL 2 in Protégé | 5 ontologies, such as FraudInPublicProcurement | 1 to 3 pages, *Ontologies* | Ontology |
-| PR-OWL 2 RL | None of its own | Try it with an ontology of PR-OWL 2 | Calculating plug-in |
+| MEBN | 7, with a list. *Fraud in public procurement* is in the repository only | 8 pages | Star Trek, Fraud |
+| PR-OWL 2 | None in its own folder. Its tutorial uses `VehicleIdentification.owl` of the next plug-in | 2 pages, *Ontologies*: Fraud in procurement first, then Vehicles. With copies of both files | Ontology |
+| PR-OWL 2 in Protégé | 6 folders with ontologies: MDA, Procurement Fraud Detection, SPL, VehicleIdentification, requirements, scicast | 1 to 3 more pages, *Ontologies*. Without PR-OWL 2 also its two | Ontology |
+| PR-OWL 2 RL | The same procurement ontology, and its tutorial's data | Try it with *Fraud in procurement, an ontology* | Calculating plug-in |
 | UMP-ST | `procurement.ump` and one more project | 1 page, *Ontologies*. *Open* shows the project in the plug-in's window | Ontology |
-| MEBN Learning | None under `examples/` | None until it has one. Its page leads to the tutorial | — |
+| MEBN Learning | None under `examples/`, but six tables of vehicles and their `database.json` in its jar, behind *Try example tables* | 1 page, *Data to learn from*. *Open* does what *Try example tables* does today | Data table |
 | Learning | `Chest_Clinic.txt` (1,000 cases), contact lenses, zoo | 3 pages, *Data to learn from* | Data table |
 | Incremental learning | The same cases, and new ones to add | 1 page | Data table |
 | Data mining | weather, zoo | 2 pages | Data table |
@@ -377,14 +465,16 @@ Each team chooses the files and writes the pages. Files without a page stay in t
 | English | Português |
 |---|---|
 | Examples… (menu) · Examples (window) | Exemplos… · Exemplos |
-| Open an example… · {0} to choose from, with pictures | Abrir um exemplo… · {0} para escolher, com imagens |
+| Examples… · {0} to choose from, with pictures (card) | Exemplos… · {0} para escolher, com imagens |
 | Search {0} examples · All kinds | Buscar em {0} exemplos · Todos os tipos |
 | Start here · Decisions · Nodes that are numbers | Comece aqui · Decisões · Nós que são números |
 | From research and practice · Large networks | Da pesquisa e da prática · Redes grandes |
 | Many ships, rooms or patients · Large networks in parts | Muitas naves, salas ou pacientes · Redes grandes em partes |
 | Data to learn from · From tables of a database · Ontologies | Dados para aprender · De tabelas de um banco de dados · Ontologias |
 | Kind · Size · Shows · Facts · Made by · Licence · Comes with · Source | Tipo · Tamanho · Mostra · Fatos · Feito por · Licença · Vem com · Fonte |
-| In UnBBayes: {0} (after *Made by*) | No UnBBayes: {0} |
+| In UnBBayes: {0} · Later changes: {0} (after *Made by*) | No UnBBayes: {0} · Mudanças posteriores: {0} |
+| MEBN version added by {0} (in the place of *Made by*) | Versão MEBN acrescentada por {0} |
+| Changed by us: {0} · The authors have not checked it. · Everything we changed | Alterado por nós: {0} · Os autores não conferiram. · Tudo o que alteramos |
 | Installed with {0} · From the gallery · Needs the plug-in {0} | Instalado com {0} · Da galeria · Precisa do plug-in {0} |
 | What it is about · Good to know: · Something to try | Do que trata · Bom saber: · Algo para experimentar |
 | Is downloaded when you open it | É baixado quando você abre |
@@ -396,6 +486,7 @@ Each team chooses the files and writes the pages. Files without a page stay in t
 | The pictures need the internet. | As imagens precisam da internet. |
 | Get the plug-in… · Opens the page of the plug-in. After it is installed, this example is in the list. | Obter o plug-in… · Abre a página do plug-in. Depois de instalado, este exemplo está na lista. |
 | In plug-ins you don't have · Needs {0} · Get it… | Em plug-ins que você não tem · Precisa do {0} · Obter… |
+| UnBBayes' own examples are missing · They belong in the folder *examples*, beside the program. Install UnBBayes again to get them back. · The examples in the list work. | Faltam os exemplos do próprio UnBBayes · Eles ficam na pasta *examples*, ao lado do programa. Instale o UnBBayes de novo para tê-los de volta. · Os exemplos da lista funcionam. |
 | This example has no pictures or text yet. | Este exemplo ainda não tem imagens nem texto. |
 | No example has “{0}” in its name, text or author. · Show all examples | Nenhum exemplo tem “{0}” no nome, no texto ou no autor. · Mostrar todos os exemplos |
 | It calculates other models another way, and has no example of its own. Try it with one of these. | Ele calcula outros modelos de outra forma e não tem exemplo próprio. Experimente com um destes. |
@@ -455,6 +546,15 @@ The names of nodes and states stay as they are in the file, in both languages.
     ![A página inicial mais tarde, com Nós que são números](../assets/design/examples/light-pt/18-numbers.png#only-light)
     ![A página inicial mais tarde, com Nós que são números](../assets/design/examples/dark-pt/18-numbers.png#only-dark)
 
+    ![Fraude em licitações públicas](../assets/design/examples/light-pt/19-fraud.png#only-light)
+    ![Fraude em licitações públicas](../assets/design/examples/dark-pt/19-fraud.png#only-dark)
+
+    ![Fraude em licitações, uma ontologia](../assets/design/examples/light-pt/20-fraudowl.png#only-light)
+    ![Fraude em licitações, uma ontologia](../assets/design/examples/dark-pt/20-fraudowl.png#only-dark)
+
+    ![Faltam os exemplos do próprio UnBBayes](../assets/design/examples/light-pt/21-none.png#only-light)
+    ![Faltam os exemplos do próprio UnBBayes](../assets/design/examples/dark-pt/21-none.png#only-dark)
+
 ## Key decisions
 
 - **D1. One window for all examples.** A person looks for a model, not for where it is kept. ↓ says the one difference that matters.
@@ -467,35 +567,40 @@ The names of nodes and states stay as they are in the file, in both languages.
 - **D8. Examples of missing plug-ins only show in a search.** Otherwise a new user meets many that can't be opened.
 - **D9. A row on the Start page needs three examples.** So the first version has no group *Nodes that are numbers*, and Machine temperature stands in *Start here*.
 - **D10. The list format grows, and stays one format.** Plug-ins don't have to change on the same day.
+- **D11. 16 models of the gallery come with UnBBayes.** Most examples then work without internet, and the download grows by 0.1 MB, without their pictures.
 
 | Option | For | Against |
 |---|---|---|
 | **One window, list and page** | One place, and a person sees the model before opening it | More to build |
 | Two windows, each with a page | Smaller change | The same question twice, and the same page built twice |
-| Only longer lines in the list | Cheapest | No pictures, nothing to try, and a list of 43 gets hard to scan |
+| Only longer lines in the list | Cheapest | No pictures, nothing to try, and a list of 44 gets hard to scan |
 | Pages on the website only | No size in the download | Not without internet, and away from *Open* |
 
 ## Risks and open questions
 
-- **Risk: the download grows.** By about 4 MB for UnBBayes. The limit of 100 KB for a picture is checked in each build.
+- **Risk: the download grows.** By about 8 MB for UnBBayes and 8 MB for MEBN, nearly all of it pictures. The limit of 100 KB for a picture is checked in each build.
 - **Risk: pages for 27 plug-ins take long.** An example without a page still opens, so each team can come later.
 - **Risk: an answer changes with a new version.** The test fails, and the page is corrected with the change that caused it.
-- **Question 1, for the Uber TL and Rommel: should the 21 gallery models that may be passed on be installed with UnBBayes?** They
-  would then work without internet and could stand on the Start page. Four (ANDES, HEPAR II, Mildew (MIDAS), Water) state no
-  licence and stay downloads. The first version keeps all as downloads. Their notices and licences are checked before that changes.
-- **Question 2, for Rommel: who made Conference in Lahore and MEBN's Hepar II?**
+- **Question 1, for Rommel: do the 16 models of the BNMA repository come with UnBBayes (D11)?** We recommend yes.
+- **Question 2, for Rommel or the Chief of Staff: does the email of bnlearn's author cover installed copies?** Until then the five
+  stay downloads.
 
 ## Plan
 
-Each row is one issue. Rows 1 to 5 make the first version, for Core 5.0.0, if they are ready. The Uber TL says what holds it.
+Each row is one issue. Rows 1 to 6 make the first version, for Core 5.0.0 if they are ready. By the
+[Uber TL's ruling](https://github.com/UnBBayes/unbbayes/issues/5137#issuecomment-8267178518) they hold nothing: if this is the last thing left, 5.0.0
+goes out with today's two windows.
 
 | Row | Builds | Done when |
 |---|---|---|
-| 1 | One list from UnBBayes, plug-ins and gallery. The window with list, search, filter, head and facts. *Open example…* and *Open from gallery…* become *Examples…* | Every example that opens today opens from the new window. The gallery's checks, *Get all* and *Open from an address* work as before. The guide is changed in both languages |
-| 2 | The picture part: arrows, dots, larger view, keyboard | It works with the keyboard and a screen reader alone, in light and dark. #4062 can use it |
-| 3 | Texts and pictures for UnBBayes' 11, with the script and the tests | Every number is calculated again in the build |
-| 4 | The same for MEBN's 7, with the five pictures, and *More about it* in *New MTheory* | Star Trek answers 85.0% and 59.5% as the page says |
-| 5 | The Start page with groups, and Machine temperature with its curves (part 1 of #5134) | Measured: the window opens as fast as before |
-| 6 | Iris flowers and When to leave (part 3 of #5134) | They survive *Save*, and their answers agree with values worked out another way |
-| 7 | Pages for the gallery's 25 | The same tests, on the files with the known SHA-256 |
-| 8 | One issue for each plug-in team, from the table above | Its row of the table is true |
+| 1 | **The list's format, alone** (`gate:tl`): the new fields, their limits, and the rule that a list stays inside its folder | An old list and a new one are read by both the old and the new reader. Tests try paths that leave the folder, in every field with a file |
+| 2 | One list from UnBBayes, plug-ins and gallery. The window with list, search, filter, head and facts. *Open example…* and *Open from gallery…* become *Examples…* | Every example that opens today opens from the new window. The gallery's checks, *Get all* and *Open from an address* work as before. The guide is changed in both languages |
+| 3 | The picture part: arrows, dots, larger view, keyboard | It works with the keyboard and a screen reader alone, in light and dark. #4062 can use it |
+| 4 | Texts and pictures for UnBBayes' 11, with the script and the tests | Every number is calculated again in the build |
+| 5 | The same for MEBN's 7, with the five pictures, and *More about it* in *New MTheory* | Star Trek answers 85.0% and 59.5% as the page says |
+| 6 | The Start page with groups, and Machine temperature with its curves (part 1 of #5134) | Measured: the window opens as fast as before |
+| 7 | *Fraud in public procurement* for MEBN | It opens with its facts and the offered question, without the warning, and answers 83.0% and 45.5% |
+| 8 | The gallery's 16 come with UnBBayes, after Rommel's yes | The test on the finished ZIP and desktop app finds each notice. They open without internet |
+| 9 | Iris flowers and When to leave (part 3 of #5134) | They survive *Save*, and their answers agree with values worked out another way |
+| 10 | Pages for the gallery's 25 | The same tests, on the files with the known SHA-256 |
+| 11 | One issue for each plug-in team, from the table above. PR-OWL 2's two pages come first | Its row of the table is true |
