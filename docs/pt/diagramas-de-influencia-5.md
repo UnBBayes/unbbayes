@@ -79,7 +79,7 @@ O -10 de não perfurar é o preço do teste, já pago.
 ## 4. Mude o preço do teste
 
 Quanto vale o teste? Clique em **Limpar evidências** e depois em **Modelo**, no alto à esquerda. Clique no
-losango **Cost of the test** (custo do teste), aperte **Editar tabela** à direita e digite `-15` sob **yes**.
+losango **Cost of the test** (custo do teste), aperte **Editar tabela** à direita, digite `-15` sob **yes** e tecle **Enter**.
 
 ![A tabela de Cost of the test, com -15 em yes](../assets/tutorials/decision-5-pt/light/5-cost.png#only-light)
 ![A tabela de Cost of the test, com -15 em yes](../assets/tutorials/decision-5-pt/dark/5-cost.png#only-dark)

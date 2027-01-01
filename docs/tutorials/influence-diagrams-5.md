@@ -78,7 +78,7 @@ The -10 of not drilling is the price of the test, already paid.
 ## 4. Change the price of the test
 
 How much is the test worth? Click **Clear evidence**, then **Model** at the top left. Click the diamond
-**Cost of the test**, press **Edit table** on the right, and type `-15` under **yes**.
+**Cost of the test**, press **Edit table** on the right, type `-15` under **yes** and press **Enter**.
 
 ![The table of Cost of the test, with -15 for yes](../assets/tutorials/decision-5/light/5-cost.png#only-light)
 ![The table of Cost of the test, with -15 for yes](../assets/tutorials/decision-5/dark/5-cost.png#only-dark)
