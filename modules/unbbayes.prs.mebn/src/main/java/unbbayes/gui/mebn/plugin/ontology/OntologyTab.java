@@ -71,7 +71,6 @@ public abstract class OntologyTab implements EditorPanel {
 		return linked;
 	}
 
-	/** Asks before something is removed. @param remove the name of the button that does it, and the window's title */
 	/** Links a node to another property. How an argument fitted the old one is forgotten: it is to be said again. */
 	static void link(ModelOntology ontology, ResidentNode node, String property) {
 		String old = ontology.getProperty(node);
@@ -91,6 +90,7 @@ public abstract class OntologyTab implements EditorPanel {
 		node.getArgumentList().forEach(ontology::clear);
 	}
 
+	/** Asks before something is removed. @param remove the name of the button that does it, and the window's title */
 	static boolean confirms(Component parent, String question, String remove) {
 		Object[] answers = {remove, Texts.get("cancel")};
 		Muted words = Muted.wrapped(question);

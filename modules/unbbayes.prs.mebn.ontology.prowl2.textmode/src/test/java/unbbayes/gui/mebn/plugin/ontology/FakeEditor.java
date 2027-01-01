@@ -24,6 +24,7 @@ class FakeEditor {
 	Node selected;
 	boolean paused;
 	int edits;
+	unbbayes.prs.mebn.MFrag current;
 
 	EditorContext context(MultiEntityBayesianNetwork model) {
 		return (EditorContext) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {EditorContext.class},
@@ -32,7 +33,10 @@ class FakeEditor {
 					case "getModel":
 						return model;
 					case "getCurrentMFrag":
-						return model.getDomainMFragList().get(0);
+						return current == null ? model.getDomainMFragList().get(0) : current;
+					case "showMFrag":
+						current = (unbbayes.prs.mebn.MFrag) args[0];
+						return null;
 					case "addNode":
 						Node node = (Node) args[0];
 						if (node.getName().equals(refused)) {

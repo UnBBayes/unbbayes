@@ -8,6 +8,7 @@ public class Resources_pt extends ListResourceBundle {
 	@Override
 	protected Object[][] getContents() {
 		return new Object[][] {
+			{"noOntology", "Este modelo ainda n\u00e3o est\u00e1 em uma ontologia, ent\u00e3o n\u00e3o h\u00e1 raciocinador para escolher."},
 			{"nullReasoner", "Nenhum"},
 			{"reasoner", "Raciocinador"},
 			{"separateFile", "Guardar os fatos em um arquivo de ontologia separado"},

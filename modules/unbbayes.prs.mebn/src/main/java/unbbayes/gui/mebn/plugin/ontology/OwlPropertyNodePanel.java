@@ -4,11 +4,13 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorContextListener;
@@ -41,7 +43,9 @@ public abstract class OwlPropertyNodePanel implements InspectorPanel {
 		private final transient EditorContext context;
 		private final transient ModelOntology ontology;
 		private final transient ResidentNode node;
-		private final transient Runnable ontologyListener = this::fill;
+		/** Told of each change of the ontology, on any thread. */
+		final transient Runnable ontologyListener = this::fillLater;
+		private final transient AtomicBoolean fillWaiting = new AtomicBoolean();
 		final JLabel value = new JLabel();
 		final JButton change = new JButton(Texts.get("change"));
 		final JButton remove = new JButton(Texts.get("removeLink"));
@@ -93,7 +97,17 @@ public abstract class OwlPropertyNodePanel implements InspectorPanel {
 			super.removeNotify();
 		}
 
-		private void fill() {
+		/** Fills the panel on the interface thread, once for the many changes that come before it does. */
+		private void fillLater() {
+			if (fillWaiting.compareAndSet(false, true)) {
+				SwingUtilities.invokeLater(() -> {
+					fillWaiting.set(false);
+					fill();
+				});
+			}
+		}
+
+		void fill() {
 			String address = ontology.getProperty(node);
 			// the name is looked up only when the link changes: a save changes the ontology hundreds of times
 			if (value.getText().isEmpty() || !Objects.equals(address, shown)) {

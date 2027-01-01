@@ -3,14 +3,18 @@ package unbbayes.learning.gui.page;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
+import java.awt.geom.Line2D;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -133,5 +137,114 @@ public class ClassifierVariablesTest {
 		javax.swing.JComponent drawn = (javax.swing.JComponent) predict.getRenderer()
 				.getListCellRendererComponent(new javax.swing.JList<String>(), "<html><b>x", 0, false, false);
 		assertEquals(Boolean.TRUE, drawn.getClientProperty("html.disable"));
+	}
+
+	@Test
+	public void theShapeHasAnArcToEachClue() throws Exception {
+		VariablesStep step = step(file("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q"));
+		ShapePicture picture = (ShapePicture) find(step.component(), "shapePicture");
+		assertEquals(Arrays.asList("C", "A", "B"), picture.names());
+		((JTable) find(step.component(), "variableRows")).getModel().setValueAt(false, 0, 0);
+		assertEquals(Arrays.asList("C", "B"), picture.names());
+	}
+
+	@Test
+	public void noArcOfTheShapePassesThroughAnotherClue() throws Exception {
+		for (int clues = 1; clues <= 12; clues++) {
+			StringBuilder names = new StringBuilder("target"), one = new StringBuilder("x"), other = new StringBuilder("y");
+			for (int i = 0; i < clues; i++) {
+				names.append(",a_rather_long_name_of_a_clue_").append(i);
+				one.append(",p");
+				other.append(",q");
+			}
+			VariablesStep step = step(file(names.toString(), one.toString(), other.toString()));
+			((javax.swing.JComboBox<?>) find(step.component(), "predict")).setSelectedItem("target");
+			ShapePicture picture = (ShapePicture) find(step.component(), "shapePicture");
+			List<Rectangle> boxes = picture.boxes();
+			assertEquals(Math.min(clues, ShapePicture.MOST_CLUES) + 1, boxes.size());
+			for (int to = 1; to < boxes.size(); to++) {
+				Line2D arc = new Line2D.Double(boxes.get(0).getCenterX(), boxes.get(0).getCenterY(),
+						boxes.get(to).getCenterX(), boxes.get(to).getCenterY());
+				for (int box = 1; box < boxes.size(); box++) {
+					assertTrue(clues + " clues: arc " + to + " and box " + box, box == to || !arc.intersects(boxes.get(box)));
+					assertTrue("boxes apart", box == to || !boxes.get(to).intersects(boxes.get(box)));
+				}
+			}
+			if (clues > ShapePicture.MOST_CLUES) {
+				assertEquals("and " + (clues - 3) + " more", picture.names().get(4));
+			}
+		}
+	}
+
+	@Test
+	public void paintingTheCardsOfTheCluesChangesNoFont() throws Exception {
+		VariablesStep step = step(file("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q"));
+		javax.swing.JRadioButton tree = (javax.swing.JRadioButton) find(step.component(), "tree");
+		java.awt.Font font = tree.getFont();
+		javax.swing.JComponent card = (javax.swing.JComponent) tree.getParent();
+		card.setSize(card.getPreferredSize());
+		card.paint(new java.awt.image.BufferedImage(card.getWidth(), card.getHeight(),
+				java.awt.image.BufferedImage.TYPE_INT_ARGB).getGraphics());
+		// a new font asks for another painting, which would never end
+		assertSame(font, tree.getFont());
+	}
+
+	@Test
+	public void theSentenceUnderTheTableFollowsWhatIsPredicted() throws Exception {
+		String[] lines = new String[31];
+		lines[0] = "Disease,Cough,Fever";
+		for (int i = 1; i < lines.length; i++) {
+			lines[i] = (i % 2 == 0 ? "flu" : "cold") + "," + (i % 10) / 10.0 + "," + i / 100.0;
+		}
+		VariablesStep step = step(file(lines));
+		javax.swing.JComboBox<?> predict = (javax.swing.JComboBox<?>) find(step.component(), "predict");
+		predict.setSelectedItem("Disease");
+		((JTable) find(step.component(), "variableRows")).setRowSelectionInterval(2, 2);
+		String asScores = texts(step.component());
+		predict.setSelectedItem("Cough");
+		String asStates = texts(step.component());
+		assertTrue(asStates, asStates.contains("30"));
+		predict.setSelectedItem("Disease");
+		assertEquals(asScores, texts(step.component()));
+	}
+
+	/** @return the texts of the page that are shown */
+	private static String texts(Component component) {
+		if (!component.isVisible()) {
+			return "";
+		}
+		StringBuilder all = new StringBuilder();
+		if (component instanceof javax.swing.text.JTextComponent) {
+			all.append(((javax.swing.text.JTextComponent) component).getText()).append('\n');
+		}
+		if (component instanceof Container) {
+			for (Component child : ((Container) component).getComponents()) {
+				all.append(texts(child));
+			}
+		}
+		return all.toString();
+	}
+
+	@Test
+	public void aScoreColumnShowsItsRange() throws Exception {
+		VariablesStep step = step(file("Disease,Cough", "flu,0.4", "cold,0.15", "flu,0.9", "cold,?"));
+		JTable table = (JTable) find(step.component(), "variableRows");
+		Component cell = table.prepareRenderer(table.getCellRenderer(1, 2), 1, 2);
+		char decimal = java.text.DecimalFormatSymbols.getInstance().getDecimalSeparator();
+		assertEquals("from 0.15 to 0.9".replace('.', decimal), ((javax.swing.JLabel) cell).getText());
+	}
+
+	@Test
+	public void aChoiceIsForgottenWithAFileThatHasNoSuchColumn() throws Exception {
+		LearningData[] data = { LearningData.read(file("A,B", "x,p", "y,q")) };
+		VariablesStep step = new VariablesStep(WORDS, () -> data[0], () -> LearningRequest.of(data[0]), true);
+		step.component();
+		@SuppressWarnings("unchecked")
+		JComboBox<String> predict = (JComboBox<String>) find(step.component(), "predict");
+		predict.setSelectedItem("A");
+		assertTrue(step.hasChanges());
+		data[0] = LearningData.read(file("C,D", "x,p", "y,q"));
+		assertEquals("D", step.predicted());
+		assertFalse(step.hasChanges());
 	}
 }

@@ -61,6 +61,8 @@ public abstract class OwlPropertiesTab extends OntologyTab {
 		private final DefaultListModel<OwlProperty> shown = new DefaultListModel<OwlProperty>();
 		final JList<OwlProperty> list = new JList<OwlProperty>(shown);
 		final JTextField filter = new JTextField();
+		/** What to do with the list, under it. */
+		final Muted dragHint = Muted.wrapped(Texts.get("dragProperty"));
 		final JCheckBox prowlItself = new JCheckBox();
 		/** The properties that have a node. */
 		private transient Set<String> linked = Collections.emptySet();
@@ -131,7 +133,7 @@ public abstract class OwlPropertiesTab extends OntologyTab {
 			JPanel below = new JPanel(new BorderLayout(0, 8));
 			below.setOpaque(false);
 			below.add(prowlItself, BorderLayout.NORTH);
-			below.add(Muted.wrapped(Texts.get("dragProperty")), BorderLayout.CENTER);
+			below.add(dragHint, BorderLayout.CENTER);
 			add(below, BorderLayout.SOUTH);
 			JScrollPane scroll = new JScrollPane(list);
 			scroll.setBorder(BorderFactory.createEmptyBorder());

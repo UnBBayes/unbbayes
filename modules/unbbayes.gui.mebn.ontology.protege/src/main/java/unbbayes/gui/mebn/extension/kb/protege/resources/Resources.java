@@ -8,6 +8,7 @@ public class Resources extends ListResourceBundle {
 	@Override
 	protected Object[][] getContents() {
 		return new Object[][] {
+			{"noOntology", "This model isn't in an ontology yet, so there is no reasoner to choose."},
 			{"nullReasoner", "None"},
 			{"reasoner", "Reasoner"},
 			{"separateFile", "Keep the facts in a separate ontology file"},
