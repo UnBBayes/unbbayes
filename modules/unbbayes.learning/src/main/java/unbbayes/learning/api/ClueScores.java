@@ -23,6 +23,9 @@ public final class ClueScores {
 	/** The states of each clue's node; the first is the one a score is the chance of. */
 	public static final String TRUE = "true", FALSE = "false";
 
+	/** How many bad cells are kept to be shown; a file of states has one in every cell. */
+	public static final int MOST_BAD_CELLS = 500;
+
 	/** A cell of a clue that isn't a number from 0 to 1, and is left out of the learning. */
 	public static final class Cell {
 		private final int row;
@@ -61,6 +64,7 @@ public final class ClueScores {
 	private final List<String> clues = new ArrayList<String>();
 	private final List<Cell> badCells = new ArrayList<Cell>();
 	private final boolean scores;
+	private long badCellCount;
 
 	private ClueScores(LearningData data, String predicted) {
 		this.data = data;
@@ -69,25 +73,31 @@ public final class ClueScores {
 		boolean mostly = true;
 		boolean between = false; // columns of only 0 and 1 are states, not scores
 		for (String name : data.getNames()) {
-			if (name.equals(predicted)) {
-				continue;
+			if (!name.equals(predicted)) {
+				clues.add(name);
 			}
-			clues.add(name);
-			int good = 0;
-			for (int row = 0; row < data.getRowCount(); row++) {
+		}
+		int[] good = new int[clues.size()];
+		// by row, as a person reads the file, so the ones kept are the first
+		for (int row = 0; row < data.getRowCount(); row++) {
+			for (int c = 0; c < good.length; c++) {
+				String name = clues.get(c);
 				String text = data.getValue(row, name).orElse("");
 				double score = score(text);
 				if (Double.isNaN(score)) {
-					badCells.add(new Cell(row, name, text));
+					badCellCount++;
+					if (badCells.size() < MOST_BAD_CELLS) {
+						badCells.add(new Cell(row, name, text));
+					}
 				} else {
-					good++;
+					good[c]++;
 					between |= score > 0 && score < 1;
 				}
 			}
-			mostly &= 2 * good > data.getRowCount();
 		}
-		// by row, as a person reads the file
-		badCells.sort((a, b) -> Integer.compare(a.row, b.row));
+		for (int count : good) {
+			mostly &= 2 * count > data.getRowCount();
+		}
 		scores = !clues.isEmpty() && mostly && between;
 	}
 
@@ -124,7 +134,12 @@ public final class ClueScores {
 		return Collections.unmodifiableList(clues);
 	}
 
-	/** @return the cells that aren't numbers from 0 to 1, by row */
+	/** @return how many cells of the clues aren't numbers from 0 to 1 */
+	public long getBadCellCount() {
+		return badCellCount;
+	}
+
+	/** @return the first {@link #MOST_BAD_CELLS} of those cells, by row */
 	public List<Cell> getBadCells() {
 		return Collections.unmodifiableList(badCells);
 	}

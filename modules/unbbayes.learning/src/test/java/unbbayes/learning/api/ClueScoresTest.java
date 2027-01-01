@@ -57,6 +57,19 @@ public class ClueScoresTest {
 	}
 
 	@Test
+	public void aFileOfWordsKeepsOnlyTheFirstBadCells() throws Exception {
+		String[] lines = new String[1001];
+		lines[0] = "C,A";
+		for (int i = 1; i < lines.length; i++) {
+			lines[i] = "x,word";
+		}
+		ClueScores scores = ClueScores.of(LearningData.read(file(lines)), "C");
+		assertEquals(1000, scores.getBadCellCount());
+		assertEquals(ClueScores.MOST_BAD_CELLS, scores.getBadCells().size());
+		assertEquals(0, scores.getBadCells().get(0).getRow());
+	}
+
+	@Test
 	public void statesAreNotScores() throws Exception {
 		LearningData chest = LearningData.read(new File("examples/Chest_Clinic.txt"));
 		assertFalse(ClueScores.of(chest, chest.getNames().get(0)).areScores());
