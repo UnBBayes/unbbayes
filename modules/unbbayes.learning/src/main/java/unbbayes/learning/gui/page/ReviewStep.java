@@ -8,6 +8,8 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
@@ -30,6 +32,7 @@ import javax.swing.SwingUtilities;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.UShapeLine;
 import unbbayes.gui.ZoomBox;
 import unbbayes.learning.api.LearnedArc;
 import unbbayes.learning.api.LearningResult;
@@ -50,7 +53,20 @@ public class ReviewStep implements LearningStep {
 	private final LearnStep.Text arcTitle = new LearnStep.Text();
 	private final LearnStep.Text arcSaid = new LearnStep.Text();
 	private final JPanel root = new JPanel(new BorderLayout(UIScale.scale(16), UIScale.scale(16)));
-	private final LearnStep.Card panel = new LearnStep.Card();
+	/** The arc's panel. Over the canvas it needs the line of the zoom box, or its edge hardly shows. */
+	private final LearnStep.Card panel = new LearnStep.Card() {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			if (isNarrow()) {
+				CanvasPalette p = CanvasPalette.current();
+				LearnStep.paintBox(this, g, p.nodeFill(), p.outline());
+			} else {
+				super.paintComponent(g);
+			}
+		}
+	};
 	private final JButton close = new JButton("\u00d7");
 	private LearningResult shown;
 
@@ -134,11 +150,20 @@ public class ReviewStep implements LearningStep {
 				int canvas = narrow ? getWidth() : Math.max(0, getWidth() - width - UIScale.scale(16));
 				scroll.setBounds(0, 0, canvas, getHeight());
 				int edge = narrow ? UIScale.scale(8) : 0;
+				int right = narrow ? UIScale.scale(18) : 0; // clear of the scroll bar
+				scroll.validate(); // so the arcs are where they show
 				// twice: the text wraps to the width it has, and then says its height
 				for (int i = 0; i < 2; i++) {
-					panel.setBounds(getWidth() - width - edge, edge, width,
+					panel.setBounds(getWidth() - width - right, edge, width,
 							Math.min(getHeight() - edge, panel.getPreferredSize().height));
 					panel.validate();
+				}
+				// the selected arc has the focus, which the panel may not hide: then the other corner
+				if (narrow && covers(this, panel.getBounds())) {
+					Rectangle left = new Rectangle(edge, edge, panel.getWidth(), panel.getHeight());
+					if (!covers(this, left)) {
+						panel.setBounds(left);
+					}
 				}
 				Dimension size = zoom.getPreferredSize();
 				int room = UIScale.scale(18); // clear of the scroll bars
@@ -151,10 +176,31 @@ public class ReviewStep implements LearningStep {
 				return false; // the panel and the box lie over the canvas
 			}
 		};
+		over.setOpaque(false); // the page's background
 		over.add(panel);
 		over.add(zoom);
 		over.add(scroll);
 		return over;
+	}
+
+	/** Whether that part of {@code over} would hide some of the selected arc or of what is written on it. */
+	private boolean covers(Component over, Rectangle part) {
+		UShapeLine arc = picture.selectedArc();
+		if (arc == null) {
+			return false;
+		}
+		Rectangle near = new Rectangle(part);
+		near.grow(UIScale.scale(20), UIScale.scale(10)); // what is written stands out from the line
+		Rectangle both = near.intersection(SwingUtilities.convertRectangle(arc.getParent(), arc.getBounds(), over));
+		for (int y = both.y; y < both.y + both.height; y += 3) {
+			for (int x = both.x; x < both.x + both.width; x += 3) {
+				Point at = SwingUtilities.convertPoint(over, x, y, arc);
+				if (arc.contains(at.x, at.y)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Whether the page, or the step where it stands alone, is too narrow for the panel beside the canvas. */
@@ -207,6 +253,9 @@ public class ReviewStep implements LearningStep {
 		legend.setForeground(palette.mutedText());
 		dashedLegend.setForeground(palette.mutedText());
 		arcTitle.setFont(LearnStep.font(Font.BOLD, 0f));
+		// no taller than a line, so the title and the button stand on one
+		close.setPreferredSize(new Dimension(UIScale.scale(24),
+				arcTitle.getFontMetrics(arcTitle.getFont()).getHeight()));
 		LearningResult result = learn.result();
 		if (result == shown) {
 			return;

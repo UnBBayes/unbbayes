@@ -177,6 +177,16 @@ class ReviewPicture extends UCanvas {
 		repaint();
 	}
 
+	/** @return the selected arc as it is drawn, or null */
+	UShapeLine selectedArc() {
+		for (Component each : getComponents()) {
+			if (selected >= 0 && each instanceof UShapeLine && ((UShapeLine) each).getEdge() == edges.get(selected)) {
+				return (UShapeLine) each;
+			}
+		}
+		return null;
+	}
+
 	List<Edge> edges() {
 		return edges;
 	}

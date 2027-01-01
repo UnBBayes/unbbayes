@@ -225,6 +225,25 @@ public class ReviewStepTest {
 		javax.swing.SwingUtilities.invokeAndWait(() -> {
 		});
 		assertTrue(picture.selected >= 0);
+
+		// an arc that would lie under the panel sends it to the other corner
+		UShapeLine under = null;
+		for (Component each : picture.getComponents()) {
+			if (each instanceof UShapeLine
+					&& "Tuberculose".equals(((UShapeLine) each).getEdge().getOriginNode().getName())) {
+				under = (UShapeLine) each;
+			}
+		}
+		assertNotNull(under);
+		UShapeLine arc = under;
+		javax.swing.SwingUtilities.invokeAndWait(() -> focus(arc));
+		javax.swing.SwingUtilities.invokeAndWait(() -> resize(review, 900));
+		assertTrue("at the upper left", panel.isVisible() && panel.getX() < 100);
+		assertTrue(!panel.getBounds().intersects(javax.swing.SwingUtilities.convertRectangle(picture, arc.getBounds(),
+				panel.getParent())));
+
+		resize(review, 1200);
+		assertTrue("beside the canvas", panel.getX() >= scroll.getWidth());
 	}
 
 	private static void resize(ReviewStep review, int width) {
