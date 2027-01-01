@@ -90,6 +90,8 @@ public class VariablesStep implements LearningStep {
 		boolean looksLikeScores;
 		/** Whether it can be a clue read as a score; found once, as {@link #looksLikeScores} is. */
 		boolean holdsScores;
+		/** Whether every row that has a value has one of its own, as with an id or a name; found once too. */
+		boolean isId;
 		/** The lowest and highest of a column that looks like scores, as the file writes them. */
 		String range;
 		/** How many cases have each state; a missing value counts for none. */
@@ -159,7 +161,8 @@ public class VariablesStep implements LearningStep {
 	private boolean answered;
 	private boolean scores, filling;
 	/** Whether only clues that are scores can be learned; until TAN and BAN are on the page. */
-	private boolean onlyScores;
+	/** Whether the file is one of scores, by itself: what the person ticks doesn't change it. */
+	private boolean fileScores;
 	private final LearnStep.Text notScores = new LearnStep.Text();
 
 	public VariablesStep(ResourceBundle words, Supplier<LearningData> data, Supplier<LearningRequest.Builder> builder) {
@@ -201,11 +204,14 @@ public class VariablesStep implements LearningStep {
 		return MessageFormat.format(words.getString("untickNotScores"), String.join(", ", others));
 	}
 
-	/** Stops the task here when the clues aren't scores, as nothing else can be learned yet. */
-	public void onlyScores() {
-		onlyScores = true;
-		readKind();
-		drawShape(); // it was drawn when the step was built
+	/** @return whether the clues are scores, which can't depend on each other */
+	boolean areScores() {
+		return scores;
+	}
+
+	/** @return whether <i>Each on at most one other</i> is what will be learned */
+	boolean isTree() {
+		return !scores && !fileScores && tree.isSelected();
 	}
 
 	/** @return in how many rows what is predicted has no value */
@@ -382,7 +388,7 @@ public class VariablesStep implements LearningStep {
 		this.none.setEnabled(!none);
 		shapeSaid.setName("shapeSaid");
 		shapeSaid.setText(words.getString(scores ? "shapeScores" : "shapeText"));
-		shapeSaid.setVisible(scores || !onlyScores); // arcs between the clues are not learned here
+		shapeSaid.setVisible(scores || !fileScores); // a file of scores has no arcs between the clues
 		List<String> clues = new ArrayList<String>(predicted == null ? new ArrayList<String>() : getVariables());
 		clues.remove(predicted);
 		if (clues.size() > ShapePicture.MOST_CLUES) {
@@ -422,6 +428,7 @@ public class VariablesStep implements LearningStep {
 			kinds.add(new KindRow(kind, words.getString(key + "Text")), row);
 		}
 		tree.setSelected(true);
+		asData.setEnabled(false); // not learned on this page yet
 		scoresSaid.setName("scoresSaid");
 		scoresSaid.setText(words.getString("scoresText"));
 		JPanel both = new JPanel(new BorderLayout());
@@ -490,6 +497,7 @@ public class VariablesStep implements LearningStep {
 	/** Whether the clues are scores, which is asked of the file and not of the person. */
 	private void readKind() {
 		String predicted = predicted();
+		fileScores = classifier && predicted != null && isFileOfScores(predicted);
 		// only the clues that are, or as scores would be, ticked are judged; not an id or an empty column
 		List<String> clues = new ArrayList<String>();
 		for (Column column : columns) {
@@ -508,8 +516,8 @@ public class VariablesStep implements LearningStep {
 		}
 		scores = classifier && all && between;
 		scoresSaid.setVisible(scores);
-		kinds.setVisible(!scores && predicted != null && !onlyScores);
-		notScores.setVisible(onlyScores && !scores && predicted != null && getVariables().size() > 1);
+		kinds.setVisible(!scores && predicted != null && !fileScores);
+		notScores.setVisible(fileScores && !scores && predicted != null && getVariables().size() > 1);
 		notScores.setText(notScores.isVisible() ? notScoresSentence() : "");
 	}
 
@@ -700,6 +708,7 @@ public class VariablesStep implements LearningStep {
 			}
 			judge(column, data.getCaseCount());
 			column.holdsScores = classifier && ClueScores.holdsScores(data, column.name);
+			column.isId = data.getStates(column.name).size() == data.getRowCount() - data.getMissingCount(column.name);
 			column.looksLikeScores = column.holdsScores && ClueScores.isScoreColumn(data, column.name);
 			column.range = column.looksLikeScores ? range(column.states) : null;
 		}
@@ -774,16 +783,36 @@ public class VariablesStep implements LearningStep {
 
 	/** Scores are all different numbers, which in a network would leave a column out. */
 	private boolean tickedAtFirst(Column column) {
-		// where only scores can be learned it depends on the file alone: a tick never unticks another box
-		return scores || onlyScores ? column.canBeTicked && tickedAsScore(column) : column.tickedAtFirst;
+		// in a file of scores it depends on the file alone: a tick never unticks another box
+		return fileScores ? column.canBeTicked && tickedAsScore(column) : column.tickedAtFirst;
 	}
 
 	/**
-	 * Whether a column is shown with its range rather than its states. Where only scores can be learned it is the
+	 * Whether a column is shown with its range rather than its states. In a file of scores it is the
 	 * column's own, so that a tick doesn't change what is said of the others.
 	 */
 	private boolean readAsScores(Column column) {
-		return onlyScores ? column.looksLikeScores : scores;
+		return fileScores ? column.looksLikeScores : scores;
+	}
+
+	/**
+	 * Most of its clues are scores, leaving ids out of the count: a column of states among them doesn't make it a
+	 * file of states.
+	 */
+	private boolean isFileOfScores(String predicted) {
+		int numbers = 0, others = 0;
+		boolean between = false;
+		for (Column column : columns) {
+			if (!column.name.equals(predicted) && column.canBeTicked) {
+				between |= column.looksLikeScores;
+				if (column.holdsScores) {
+					numbers++;
+				} else if (!column.isId) {
+					others++;
+				}
+			}
+		}
+		return between && numbers > others;
 	}
 
 	private static boolean tickedAsScore(Column column) {
@@ -860,7 +889,7 @@ public class VariablesStep implements LearningStep {
 		if (classifier && !columns.isEmpty() && predicted() == null) {
 			return words.getString("nonePredictable");
 		}
-		if (onlyScores && predicted() != null && !scores && getVariables().size() > 1) {
+		if (fileScores && predicted() != null && !scores && getVariables().size() > 1) {
 			return notScoresSentence();
 		}
 		if (getVariables().size() > (classifier && predicted() != null ? 1 : 0)) {

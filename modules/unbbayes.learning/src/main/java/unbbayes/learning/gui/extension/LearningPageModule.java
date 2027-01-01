@@ -327,8 +327,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		DataStep.waiting(getUnbbayesFrame(),
 				() -> made[0] = new DataStep(words, data, () -> chooseData(this::openClassifier)));
 		DataStep read = made[0];
+		read.forClassifier();
 		VariablesStep variables = new VariablesStep(words, read::data, read::request, true);
-		variables.onlyScores();
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
 		Runnable ready = () -> putClientProperty(PageWindow.READY,
 				MessageFormat.format(words.getString("readyElsewhere"), name));

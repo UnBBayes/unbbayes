@@ -11,6 +11,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import java.util.HashSet;
+import java.util.Set;
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -77,6 +83,41 @@ public class ClassifierShapeTest {
 		File file = folder.newFile();
 		Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
 		ClassifierShape.tree(LearningData.read(file), "D", Arrays.asList("A", "B"));
+	}
+
+	@Test
+	public void eachOnAtMostOneOtherLearnsTheArcsOfTheTreeAndNoOther() throws Exception {
+		List<String> lines = new ArrayList<String>();
+		lines.add("D,A,B,C");
+		for (int i = 0; i < 48; i++) {
+			String a = (i & 1) == 0 ? "x" : "y";
+			String b = i % 16 == 15 ? "x" : a;
+			lines.add((i % 3 == 0 ? "p" : "q") + "," + a + "," + b + "," + ((i & 2) == 0 ? "u" : "v"));
+		}
+		File file = folder.newFile();
+		Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
+		LearningData data = LearningData.read(file);
+		List<String> clues = Arrays.asList("A", "B", "C");
+		Map<String, String> tree = ClassifierShape.tree(data, "D", clues);
+		Set<String> expected = new HashSet<String>();
+		for (String clue : clues) {
+			expected.add("D>" + clue);
+		}
+		for (Map.Entry<String, String> arc : tree.entrySet()) {
+			expected.add(arc.getValue() + ">" + arc.getKey());
+		}
+		// B is before A in the file's order here: what a clue depends on needn't come before it
+		ProbabilisticNetwork network = new LearningRun(ClassifierShape
+				.onAtMostOneOther(LearningRequest.of(data).variables(Arrays.asList("A", "D", "B", "C")), "D").build())
+						.learn().createNetwork();
+		Set<String> arcs = new HashSet<String>();
+		for (Edge edge : network.getEdges()) {
+			arcs.add(edge.getOriginNode().getName() + ">" + edge.getDestinationNode().getName());
+		}
+		assertEquals(expected, arcs);
+		// one more case than was seen of each value, as Tools > TAN fills its tables: 16 rows of p and 32 of q
+		PotentialTable table = ((ProbabilisticNode) network.getNode("D")).getProbabilityFunction();
+		assertEquals(17 / 50f, table.getValue(0), 1e-6);
 	}
 
 	@Test

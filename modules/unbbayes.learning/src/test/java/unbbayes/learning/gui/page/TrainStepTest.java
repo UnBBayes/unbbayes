@@ -82,13 +82,46 @@ public class TrainStepTest {
 	}
 
 	@Test
-	public void cluesThatAreNotScoresStopAtStepTwo() throws Exception {
-		VariablesStep variables = variables("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q");
+	public void cluesThatAreStatesAreJoinedByATree() throws Exception {
+		VariablesStep variables = variables("D,A,B,C", "x,a0,b0,c0", "y,a1,b1,c0", "x,a0,b0,c1", "y,a1,b1,c1",
+				"x,a1,b1,c0", "y,a0,b0,c1");
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
 		assertNull(variables.problem());
-		variables.onlyScores();
-		assertEquals(WORDS.getString("notScoresText"), variables.problem());
-		assertTrue(ClassifierVariablesTest.find(variables.component(), "notScores").isVisible());
-		assertFalse(ClassifierVariablesTest.find(variables.component(), "shapeSaid").isVisible());
+		assertFalse(ClassifierVariablesTest.find(variables.component(), "data").isEnabled());
+		BlockingQueue<Boolean> ready = new ArrayBlockingQueue<Boolean>(1);
+		TrainStep step = new TrainStep(WORDS, variables, () -> ready.add(true), opened::add);
+		step.shown();
+		assertEquals(WORDS.getString("learn"), name(step));
+		press(step);
+		assertNotNull(ready.poll(30, TimeUnit.SECONDS));
+		press(step);
+		ProbabilisticNetwork network = opened.poll();
+		assertEquals(4, network.getNodeCount());
+		// an arc from D to each clue, and two between the three clues, one of them joining A and B
+		assertEquals(5, network.getEdges().size());
+		assertTrue(network.hasEdge(network.getNode("A"), network.getNode("B")) >= 0
+				|| network.hasEdge(network.getNode("B"), network.getNode("A")) >= 0);
+	}
+
+	@Test
+	public void aTreeSaysWhatRowsWithGapsAreUsedFor() throws Exception {
+		VariablesStep variables = variables("D,A,B", "x,a0,b0", "y,?,b1", "x,a1,?", "?,a0,b1", "y,a1,b1", "x,a0,b0");
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
+		TrainStep step = new TrainStep(WORDS, variables, () -> {
+		}, opened::add);
+		step.shown();
+		String said = ((javax.swing.text.JTextComponent) ClassifierVariablesTest.find(step.component(), "trainSaid"))
+				.getText();
+		assertFalse(said, said.contains("left out"));
+		assertTrue(said, said.contains("3 rows have missing values. They aren't used to choose the tree"));
+	}
+
+	@Test
+	public void anIdAndANameBesideAFewScoresLeaveTheFileOneOfScores() throws Exception {
+		VariablesStep variables = variables("id,name,D,A", "r1,ann,x,0.9", "r2,bob,y,0.2", "r3,cat,x,0.7",
+				"r4,dan,y,0.4");
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
+		assertTrue(variables.getVariables().contains("A"));
 	}
 
 	@Test
@@ -96,7 +129,6 @@ public class TrainStepTest {
 		// an id beside the scores, and an empty column, as a comma at the end of each line makes
 		VariablesStep variables = variables("id,D,A,B,E", "r1,x,0.9,0.1,", "r2,y,0.2,0.8,", "r3,x,0.7,0.3,",
 				"r4,y,0.4,0.6,");
-		variables.onlyScores();
 		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
 		JTable table = (JTable) ClassifierVariablesTest.find(variables.component(), "variableRows");
 		table.getModel().setValueAt(true, 0, 0);
@@ -114,7 +146,6 @@ public class TrainStepTest {
 			lines[i] = "r" + i + (i % 2 == 0 ? ",x" : ",y") + ",0." + (100 + i) + ",0." + (200 + i);
 		}
 		VariablesStep variables = variables(lines);
-		variables.onlyScores();
 		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
 		assertNull(variables.problem());
 		assertEquals(java.util.Arrays.asList("D", "A", "B"), variables.getVariables());
