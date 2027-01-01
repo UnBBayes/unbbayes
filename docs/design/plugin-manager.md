@@ -1,7 +1,12 @@
 # The plug-in manager
 
 **Status:** Approved by Rommel, 2026-12-25 ([decision](https://github.com/UnBBayes/unbbayes/issues/1788#issuecomment-8084801547)) · **Issue:** [#1788](https://github.com/UnBBayes/unbbayes/issues/1788) ·
-**Ships with:** Core 5.0 · **Updated:** 2026-12-28
+**Ships with:** Core 5.0 · **Updated:** 2026-12-31
+
+!!! note "31 December 2026, in review: links to everything there is"
+    Rommel asked for every link of a plug-in on its page: tutorials, news and other documentation
+    ([#5118](https://github.com/UnBBayes/unbbayes/issues/5118)). The new parts are [Tutorials and more](#tutorials-and-more),
+    [the links of every plug-in](#the-links-of-every-plug-in), D15 to D18 and part 8 of the plan. Nothing of it is built before his yes.
 
 ## Problem
 
@@ -92,6 +97,7 @@ It opens in the same window, in the place of the list. *‹ Installed* or *‹ M
 | What it is good for | Two to four sentences, and **Open the tutorial** or **Open the page to try it** |
 | Good to know | Only if there is something that one has to know before using it. Up to three sentences |
 | New in … | Up to three sentences, and **All changes**, which opens the release in the browser |
+| Tutorials and more | Every page about it, by kind: [Tutorials and more](#tutorials-and-more) |
 
 - ***Version*** also says what came with UnBBayes when a newer one is in use: *2.0.0 came with UnBBayes*.
 - ***Size*** is what will be downloaded, or what is on this computer.
@@ -119,6 +125,180 @@ While they load, their places have the final size and say *Loading the picture�
 
 **MEBN Learning has an *Install* of its own.** *Install* in this window adds the plug-in. The one inside MEBN Learning comes later and installs the separate program that does the learning. Its *Needs* names MEBN,
 and *Good to know* says that **uv** has to be there first.
+
+### Tutorials and more
+
+Below the texts, over the whole width, the page has a link to everything that we have written about the plug-in.
+
+![The page of MEBN as it opens: head, facts, three screenshots, what it is good for with Open the tutorial and See its 8 examples, and at the bottom the heading Tutorials and more](../assets/design/plugin-manager/light/21-links-page.png#only-light)
+![The page of MEBN as it opens: head, facts, three screenshots, what it is good for with Open the tutorial and See its 8 examples, and at the bottom the heading Tutorials and more](../assets/design/plugin-manager/dark/21-links-page.png#only-dark)
+
+![The same page scrolled down: More tutorials, For Java programs, Guide, How it works, and News with two posts and Show 3 more](../assets/design/plugin-manager/light/22-links-many.png#only-light)
+![The same page scrolled down: More tutorials, For Java programs, Guide, How it works, and News with two posts and Show 3 more](../assets/design/plugin-manager/dark/22-links-many.png#only-dark)
+
+| Kind, in this order | What is in it | In `page.json` |
+|---|---|---|
+| More tutorials | Step by step, in the window. The first one isn't here: it is *Open the tutorial* | `tutorial` |
+| For Java programs | The same work from a program | `java` |
+| Guide | What a function does, and its rules: the user guide and the reference | `guide` |
+| How it works | The algorithm, from the theory to the code | `how` |
+| News | Posts on unbbayes.org, the newest first, each with its date | `news` |
+| More | Links of a kind that this UnBBayes doesn't know | any other |
+
+- **A kind without a link isn't there.** A plug-in without any link has no *Tutorials and more*, and neither has one added by hand.
+- **Three kinds stand side by side, then the next three.** A kind never continues in another column. A long title goes on in the next line and is never cut.
+- **The title is the page's own title.** When the link goes to one part of a page, it is the page's title in short, a colon and the part: *Approximate inference: Gibbs sampling*.
+- **News shows the newest two.** **Show 3 more** opens the others in place, and the button goes away. They stay open until the user leaves the page. All other kinds show every link.
+- **Open the tutorial stays where it is,** in the text, or **Open the page to try it** for an experimental plug-in. On a page with screenshots the list is below the window's edge,
+  and most people want the first tutorial. **Each page is there once:** the list leaves out what the text links to, and its first kind is called *More tutorials*. A plug-in
+  that has only its tutorial has no list. If a plug-in has no link in the text, the kind is called *Tutorials*.
+- ***How to set it up* stays under *Install*,** where it is needed.
+- **The release isn't in the list.** It is *All changes*, beside *New in 2.0.0*.
+- **See its 8 examples** is the link of the [Examples window](https://github.com/UnBBayes/unbbayes/issues/5137), a design of its own. If that isn't built, the link isn't there.
+- **In Portuguese** each link opens the Portuguese page and has its title. If there is none, it opens the English page, and *(em inglês)* stands behind the English title.
+- **Not installed yet?** The list is there too. It helps to decide.
+
+![MEBN after Show 3 more: five news posts, the third has the keyboard focus, and one link stands under More](../assets/design/plugin-manager/light/26-links-older.png#only-light)
+![MEBN after Show 3 more: five news posts, the third has the keyboard focus, and one link stands under More](../assets/design/plugin-manager/dark/26-links-older.png#only-dark)
+
+*More* is in this picture only, to show a link of an unknown kind. There is none today, so the table doesn't count it.
+
+![The page of MEBN Learning: Open the page to try it, three more tutorials and two news posts](../assets/design/plugin-manager/light/27-links-tutorials.png#only-light)
+![The page of MEBN Learning: Open the page to try it, three more tutorials and two news posts](../assets/design/plugin-manager/dark/27-links-tutorials.png#only-dark)
+
+![The page of Gibbs sampling: Open the tutorial in the text, and below it one page for Java programs and one page of the guide](../assets/design/plugin-manager/light/23-links-few.png#only-light)
+![The page of Gibbs sampling: Open the tutorial in the text, and below it one page for Java programs and one page of the guide](../assets/design/plugin-manager/dark/23-links-few.png#only-dark)
+
+**Without the internet** all these links are grey, and *Needs the internet* stands in the place of *open in the browser*. *Show 3 more* and *See its 8 examples* work, because they open nothing in the browser.
+
+![MEBN without the internet: the links are grey, Needs the internet stands beside the heading](../assets/design/plugin-manager/light/24-links-offline.png#only-light)
+![MEBN without the internet: the links are grey, Needs the internet stands beside the heading](../assets/design/plugin-manager/dark/24-links-offline.png#only-dark)
+
+**At 200% text** the kinds stand below each other.
+
+![The section at 200% text in one column, the link under More tutorials has the keyboard focus](../assets/design/plugin-manager/light/25-links-large.png#only-light)
+![The section at 200% text in one column, the link under More tutorials has the keyboard focus](../assets/design/plugin-manager/dark/25-links-large.png#only-dark)
+
+??? note "The same pictures in Portuguese"
+
+    ![A página do MEBN ao abrir](../assets/design/plugin-manager/light/21-links-page-pt.png#only-light)
+    ![A página do MEBN ao abrir](../assets/design/plugin-manager/dark/21-links-page-pt.png#only-dark)
+
+    ![Tutoriais e mais, no MEBN](../assets/design/plugin-manager/light/22-links-many-pt.png#only-light)
+    ![Tutoriais e mais, no MEBN](../assets/design/plugin-manager/dark/22-links-many-pt.png#only-dark)
+
+    ![Depois de Mostrar mais 3](../assets/design/plugin-manager/light/26-links-older-pt.png#only-light)
+    ![Depois de Mostrar mais 3](../assets/design/plugin-manager/dark/26-links-older-pt.png#only-dark)
+
+    ![A página do Aprendizado MEBN](../assets/design/plugin-manager/light/27-links-tutorials-pt.png#only-light)
+    ![A página do Aprendizado MEBN](../assets/design/plugin-manager/dark/27-links-tutorials-pt.png#only-dark)
+
+    ![A página da Amostragem de Gibbs](../assets/design/plugin-manager/light/23-links-few-pt.png#only-light)
+    ![A página da Amostragem de Gibbs](../assets/design/plugin-manager/dark/23-links-few-pt.png#only-dark)
+
+    ![Sem internet](../assets/design/plugin-manager/light/24-links-offline-pt.png#only-light)
+    ![Sem internet](../assets/design/plugin-manager/dark/24-links-offline-pt.png#only-dark)
+
+    ![Com texto a 200%](../assets/design/plugin-manager/light/25-links-large-pt.png#only-light)
+    ![Com texto a 200%](../assets/design/plugin-manager/dark/25-links-large-pt.png#only-dark)
+
+#### Where the links come from
+
+They are in the plug-in's `page.json`, in a new optional field, and so in the [published list](https://github.com/UnBBayes/unbbayes/blob/main/plugin-pages/README.md#the-published-list) too. **A new link needs no new UnBBayes:**
+a post written next year appears in a program installed today. When the list can't be read, the page has the links that UnBBayes came with.
+
+```json
+"links": [
+  {
+    "kind": "tutorial",
+    "title": {"en": "Your first model in the new MEBN editor", "pt": "Seu primeiro modelo no novo editor MEBN"},
+    "page": {"en": "docs/tutorials/mebn-editor.md", "pt": "docs/pt/mebn-editor.md"}
+  },
+  {
+    "kind": "how",
+    "title": {"en": "Building the situation-specific Bayesian network from an MTheory"},
+    "page": {"en": "docs/research/algorithms/ssbn-construction.md"}
+  },
+  {
+    "kind": "news",
+    "title": {"en": "MEBN 1.26.0: numbers in a model", "pt": "MEBN 1.26.0: números em um modelo"},
+    "page": {"en": "news/2026-12-mebn-1-26-0", "pt": "news/2026-12-mebn-1-26-0"},
+    "date": "2026-12-27"
+  }
+]
+```
+
+- **`format` stays 1.** `tutorial` and `howTo` keep their meaning. A page without `links` looks as it does today. A page that is in `tutorial` or `howTo` and in `links` too is
+  shown once, where it is today.
+- **`page` is a path, never an address.** UnBBayes makes the address from it. The whole path must have one of these three forms. Every other link is left out.
+
+    | Form | Allowed in each part |
+    |---|---|
+    | `docs/part/part.md`, also with `#heading` | A part: `A–Z a–z 0–9 - _ .`, it begins with a letter or digit, and two points never stand together. A heading: letters and digits of any language, `-` and `_` |
+    | `news/part` | One part: `a–z 0–9 -` |
+    | `releases/tag` | A tag, such as `web-v1.2.2`: `A–Z a–z 0–9 - _ .`, it begins with a letter or digit, and two points never stand together |
+
+    So there can't be `..`, `//`, `?`, `%`, `\`, `:` or a space, and no path leaves its place. Letters with an accent in a heading are encoded by UnBBayes, never in the file. Tests try each of these.
+- **`title.pt` and `page.pt` come together,** or both are missing.
+- **Limits:** a title has at most 110 characters, and a plug-in at most 40 links. UnBBayes cuts no title: it leaves out a link with a longer one, and every link after the 40th. So the limits never get larger, as for the screenshots, because an older UnBBayes would leave out the rest. When a 41st comes, the oldest news leaves the file.
+- **The order in the file is the order on the page,** except for news, which go by date. A page that is named twice is shown once, at its first place.
+- **`date`** is needed for `news` only. It is shown in the way of the language: *27 December 2026* · *27 de dezembro de 2026*.
+
+**Three checks:**
+
+1. **On a pull request:** every documentation page and heading is in the repository, and the form is right. The page in `tutorial` isn't in `links` again.
+2. **On a pull request, so that nothing is forgotten:** every page in `docs/tutorials`, `docs/user-guide` and `docs/research/algorithms` is the `tutorial` or a link of at least one plug-in, or it stands in `plugin-pages/not-linked.txt` with the reason,
+   such as *about UnBBayes itself*. So who writes a new tutorial gets a red check until its link is there.
+3. **Before a list is published:** every address in it answers on the live site. A page can be on `main` before it is online.
+
+News are in the website's repository, so the second check can't see them. **Who publishes a post about a plug-in adds its link** in the same step, once the post is online, by [this rule](#which-news-count). That goes on the release checklist.
+
+### The links of every plug-in
+
+What there is on 31 December 2026: 95 links for 27 plug-ins. The columns are the kinds, with the English pages. Titles are the pages' own.
+The first tutorial of each row is *Open the tutorial* in the text, or *Open the page to try it*. The other 68 links are in the list.
+
+| Plug-in | Tutorials | For Java programs | Guide | How it works | News | Links |
+|---|---|---|---|---|---|---|
+| Learning | [learning](../tutorials/learning.md) | [learning-api](../tutorials/learning-api.md) | [algorithms](../reference/algorithms.md#which-one-to-use) | – | 5 | 8 |
+| Incremental learning | [incremental-learning](../tutorials/incremental-learning.md) | [incremental-learning-api](../tutorials/incremental-learning-api.md) | – | – | – | 2 |
+| PR-OWL 2 in Protégé | [prowl2](../tutorials/prowl2.md#the-protégé-editor) | [prowl2-api](../tutorials/prowl2-api.md#with-the-protégé-plug-in) | – | – | 2 | 4 |
+| PR-OWL 2 RL | [prowl2](../tutorials/prowl2.md#pr-owl-2-rl) | [prowl2-api](../tutorials/prowl2-api.md#with-the-pr-owl-2-rl-plug-in) | – | – | – | 2 |
+| MEBN Learning | [mebn-learning-own-data-window](../tutorials/mebn-learning-own-data-window.md)<br>[mebn-learning-gui](../tutorials/mebn-learning-gui.md)<br>[mebn-learning-own-data](../tutorials/mebn-learning-own-data.md)<br>[mebn-learning-headless](../tutorials/mebn-learning-headless.md) | – | – | – | 3 | 7 |
+| Data mining | [data-mining](../tutorials/data-mining.md) | [data-mining-api](../tutorials/data-mining-api.md) | – | – | – | 2 |
+| MEBN | [mebn](../tutorials/mebn.md)<br>[mebn-editor](../tutorials/mebn-editor.md) | [mebn-api](../tutorials/mebn-api.md) | [mebn-numbers](../user-guide/mebn-numbers.md)<br>[lpd2](../user-guide/lpd2.md)<br>[mebn-unknown-links](../user-guide/mebn-unknown-links.md)<br>[file formats](../reference/file-formats.md#formats-of-plug-ins) | [ssbn-construction](../research/algorithms/ssbn-construction.md) | 5 | 13 |
+| PR-OWL 2 | [prowl2](../tutorials/prowl2.md) | [prowl2-api](../tutorials/prowl2-api.md) | – | – | 1 | 3 |
+| MEDG | [medg](../tutorials/medg.md) | [medg-api](../tutorials/medg-api.md) | – | – | 1 | 3 |
+| Markov logic networks | [mln](../tutorials/mln.md) | [mln-api](../tutorials/mln-api.md) | – | – | 1 | 3 |
+| Multiply sectioned networks | [msbn](../tutorials/msbn.md) | [msbn-api](../tutorials/msbn-api.md) | [file formats](../reference/file-formats.md#formats-of-plug-ins) | – | – | 3 |
+| Object-oriented networks | [oobn](../tutorials/oobn.md) | [oobn-api](../tutorials/oobn-api.md) | [file formats](../reference/file-formats.md#formats-of-plug-ins) | – | – | 3 |
+| Japanese for object-oriented networks | [oobn](../tutorials/oobn.md#in-japanese) | – | – | – | – | 1 |
+| PRM | [prm](../tutorials/prm.md) | [prm-api](../tutorials/prm-api.md) | – | – | 1 | 3 |
+| PRM - RU | [prm](../tutorials/prm.md#the-other-prm-plug-in-prm---ru) | [prm-api](../tutorials/prm-api.md#the-other-prm-plug-in-prm---ru) | – | – | 2 | 4 |
+| Subjective networks | [sbn](../tutorials/sbn.md) | [sbn-api](../tutorials/sbn-api.md) | – | – | 1 | 3 |
+| Metaphor | [metaphor](../tutorials/metaphor.md) | [metaphor-api](../tutorials/metaphor-api.md) | – | – | 1 | 3 |
+| Metaphor AFIN | [metaphor](../tutorials/metaphor.md#6-the-afin-metaphor) | [metaphor-api](../tutorials/metaphor-api.md#the-afin-metaphor) | – | – | – | 2 |
+| UMP-ST | [umpst](../tutorials/umpst.md) | [umpst-api](../tutorials/umpst-api.md) | – | – | – | 2 |
+| Incremental junction tree | [incremental-junction-tree](../tutorials/incremental-junction-tree.md) | [incremental-junction-tree-api](../tutorials/incremental-junction-tree-api.md) | [algorithms](../reference/algorithms.md#which-one-to-use) | [junction-tree](../research/algorithms/junction-tree.md) | – | 4 |
+| Most likely combination | [most-probable-explanation](../tutorials/most-probable-explanation.md) | [most-probable-explanation-api](../tutorials/most-probable-explanation-api.md) | [algorithms](../reference/algorithms.md#which-one-to-use) | [junction-tree](../research/algorithms/junction-tree.md) | – | 4 |
+| Noisy-MAX tables | [noisy-max](../tutorials/noisy-max.md) | [noisy-max-api](../tutorials/noisy-max-api.md) | [algorithms](../reference/algorithms.md#which-one-to-use) | – | – | 3 |
+| Gibbs sampling for MEBN | [mebn](../tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling) | [mebn-api](../tutorials/mebn-api.md#another-ssbn-algorithm-gibbs-sampling) | – | – | – | 2 |
+| Noisy-MAX for MEBN | [mebn](../tutorials/mebn.md#5-another-ssbn-algorithm-noisy-max) | [mebn-api](../tutorials/mebn-api.md#another-ssbn-algorithm-noisy-max) | – | – | – | 2 |
+| Likelihood weighting | [approximate-inference](../tutorials/approximate-inference.md#2-likelihood-weighting) | [approximate-inference-api](../tutorials/approximate-inference-api.md) | [algorithms](../reference/algorithms.md#which-one-to-use) | – | – | 3 |
+| Logic sampling | [approximate-inference](../tutorials/approximate-inference.md#1-simulate-cases-with-logic-sampling) | [approximate-inference-api](../tutorials/approximate-inference-api.md) | [algorithms](../reference/algorithms.md#which-one-to-use) | – | – | 3 |
+| Gibbs sampling | [approximate-inference](../tutorials/approximate-inference.md#3-gibbs-sampling) | [approximate-inference-api](../tutorials/approximate-inference-api.md) | [algorithms](../reference/algorithms.md#which-one-to-use) | – | – | 3 |
+
+- **Portuguese:** every tutorial, page for Java programs and guide page here has one. *How it works* has none, and neither have six posts: MEBN 1.22 and 1.23, Learning 1.14.12 and 1.15.0, and the two about many plug-ins.
+- **Only the Japanese words have a single link.** They are words for the window and have nothing for a Java program. MEBN Learning has no page for Java programs yet.
+- **Not linked:** the pages about UnBBayes itself, the web version, the Assistant, the server for AI assistants and Python, and the note on dynamic Bayesian networks, which is a plan. The study notes on MEBN's future aren't help for a user either.
+
+#### Which news count
+
+- **A post about plug-ins counts** for each plug-in that has a paragraph or a point of its own in it. These are the posts of MEBN 1.22 to 1.26, Learning 1.14.12 to 1.18.0 and MEBN Learning 0.2, 0.3 and 0.5,
+  and two posts about many plug-ins ([p1](https://unbbayes.org/news/2026-12-plugins-p1), [p2](https://unbbayes.org/news/2026-12-plugins-p2)).
+- **A post about UnBBayes itself doesn't count,** even with a point about a plug-in, as in those of 4.48.85 and 4.49.0. It is in UnBBayes' own news, and most of it would be about something else.
+- **A name or a sentence in passing doesn't count.** So p2 isn't there for Gibbs sampling, Likelihood weighting and Data mining.
+- **MEBN 2.0.0 gets its post with its release.** Then the newest news and *New in 2.0.0* on its page tell of the same version.
 
 ## What each action does
 
@@ -315,7 +495,7 @@ The names, the texts, the small pictures and the first screenshot of each plug-i
 - **On top of both lists,** the box says *UnBBayes can't reach the internet. The plug-ins you have keep working.* with **Try again**.
 - **On a page,** one line stands where the screenshots would be: *The pictures need the internet.*, or *The other pictures need the internet.* A plug-in without screenshots says nothing about them.
 - **Try again checks the whole connection, wherever it stands.** Its tooltip is *Check the connection again*, also beside *The pictures need the internet.* When the internet is back, the versions, the sizes, *Install*, *Update* and the screenshots come back together.
-- **Off, with *Needs the internet* below or as a tooltip:** *Install*, *Update*, and the links that open the browser, such as **Open the tutorial**, **Open the page to try it** and **All changes**. The links are grey then.
+- **Off, with *Needs the internet* below or as a tooltip:** *Install*, *Update*, and the links that open the browser, such as **Open the tutorial**, **Open the page to try it**, **All changes** and everything in *Tutorials and more*. The links are grey then.
 - The version, the size and what a plug-in needs come from the published list. For one that isn't installed they are left out until the list can be read.
 
 ![The page of Learning without the internet: its first screenshot is there, the others need the internet](../assets/design/plugin-manager/light/16-offline-one.png#only-light)
@@ -521,6 +701,12 @@ The window. What the Portuguese pictures show isn't repeated here.
 | Page | Nothing else · No other plug-in · and {0} not installed · {0} not installed | Nada mais · Nenhum outro plug-in · e {0} não instalados · {0} não instalados |
 | Page | What it is good for · Good to know · New in {0} · All changes | Para que serve · Bom saber · Novo na {0} · Todas as mudanças |
 | Page | Open the tutorial · Open the page to try it · How to set it up · Show the folder | Abrir o tutorial · Abrir a página para experimentar · Como configurar · Mostrar a pasta |
+| Page | Tutorials and more · open in the browser | Tutoriais e mais · abrem no navegador |
+| Page, kinds of links | More tutorials · Tutorials (without a link in the text) · For Java programs · Guide · How it works · News · More | Mais tutoriais · Tutoriais (sem link no texto) · Para programas em Java · Guia · Como funciona · Notícias · Mais |
+| Page, news | Show {0} more | Mostrar mais {0} |
+| Page, a link without a Portuguese page | | (em inglês) |
+| Page, for the screen reader, after *Show 3 more* | {0} more shown | Mais {0} na lista |
+| Page, for the screen reader, after a link's title | opens in the browser | abre no navegador |
 | Page | Up to date · Go back to {0} | Atualizado · Voltar para a {0} |
 | Page | {0} is for UnBBayes 4. This UnBBayes doesn't use it. If you remove it, UnBBayes 4 can't use it any more. · Remove {0} | A {0} é para o UnBBayes 4. Este UnBBayes não a usa. Se você a remover, o UnBBayes 4 não poderá mais usá-la. · Remover a {0} |
 | Page | An older copy, {0}, is in your folder. It isn't used. | Há uma cópia mais antiga, a {0}, na sua pasta. Ela não é usada. |
@@ -615,6 +801,9 @@ What holds Core 5.0 is in [the Uber TL's ruling](https://github.com/UnBBayes/unb
 - Changes of a row are announced once each: downloading, ready, not updated. The percentages aren't read out. A new box on top is announced with its title.
 - After a click, the focus stays on the row, on the button that replaced the old one.
 - No state is told by colour alone: each has its sentence, and the icon only helps. Text has a contrast of at least 4.5:1, in light and dark.
+- **Tutorials and more:** Tab goes through the links as they are read: kind by kind, from top to bottom, and never row by row across the columns. A link that gets the focus scrolls into view. Enter opens it.
+  *Show 3 more* is a button; after it the focus is on the first post that it showed, and the screen reader says *3 more shown*. The heading of the section and the names of the kinds are headings for the screen reader, and each kind is a list with its number of links.
+- **A grey link** keeps the focus and says *Needs the internet*, so nobody loses the place when the connection goes.
 
 ## Key decisions
 
@@ -634,12 +823,19 @@ What holds Core 5.0 is in [the Uber TL's ruling](https://github.com/UnBBayes/unb
 - **D12. A plug-in stays in its theme, whatever happens to it.** Groups such as *Updates* or *After the restart* would move a row away from under the pointer. The box on top has the summary instead.
 - **D13. The page opens in the place of the list,** not beside it. So it has room for screenshots, and it works at 200% text.
 - **D14. An update that stops another plug-in is the user's choice,** never part of *Update all*.
+- **D15. Every link that exists, by kind,** as Rommel asked. The kinds have fixed names and a fixed order, so the same thing stands at the same place on all pages.
+- **D16. *Open the tutorial* stays in the text, and the list doesn't repeat it.** The list is below the edge on a page with screenshots, so the first tutorial would be missed there. *More tutorials* says that one stands elsewhere. This keeps the Uber TL's rule that a page is shown once.
+- **D17. Only news is shortened.** It grows with every release, and an old post is seldom what somebody looks for. Tutorials and guides stay few.
+- **D18. A link names a path of ours, and never an address** ([ruling of the Uber TL](https://github.com/UnBBayes/unbbayes/issues/5118)). Whoever can change the list can't send people to another site.
 
 ## Risks
 
 - **Risk:** the fingerprint and the file come from the same place, so somebody who takes over the releases can change both. The check catches broken and mixed-up
   files, and a file changed on its way. Signatures are a non-goal here.
 - **Risk:** an update breaks something. **Go back** and **Remove** work also when the plug-in doesn't start, because the manager doesn't need it.
+
+- **Risk:** a page moves, and an old list still names it. Check 1 turns red with the move, so the link is corrected in the same pull request. UnBBayes reads the list when the window opens, so the corrected link reaches everybody who is online, and without the internet no link opens.
+- **Risk:** a page tells of a newer version than the installed one. This happens today with *Open the tutorial* too. The links don't depend on the version, so the list stays simple. *Update* is on the same page.
 
 ## Plan
 
@@ -656,5 +852,16 @@ Seven parts, each an issue of its own ([the split](https://github.com/UnBBayes/u
 | 5 · [#4071](https://github.com/UnBBayes/unbbayes/issues/4071) | The page of a plug-in |
 | 6 · [#4072](https://github.com/UnBBayes/unbbayes/issues/4072) | UnBBayes 5's own folder, and the message at the first start |
 | 7 · [#4073](https://github.com/UnBBayes/unbbayes/issues/4073) | Guide pages and tutorials |
+
+Part 8, the links ([#5118](https://github.com/UnBBayes/unbbayes/issues/5118)), comes after the first seven. The PM makes an issue for each piece after Rommel's yes:
+
+| Piece | Builds | Done when |
+|---|---|---|
+| 8a | The field `links`, its three checks, and how UnBBayes reads it | Each form that isn't allowed is left out, with a test for each character. A page that is in `tutorial` and `links` is shown once. A page without `links` and one with an unknown field are shown as today |
+| 8b | *Tutorials and more* in the window | It looks like the pictures here in light and dark, in both languages, at 200% and without the internet, and every link can be reached with the keyboard |
+| 8c | The links of MEBN | MEBN's 12 links of the list are there, so that 8b is tried with a long list |
+| 8d | The links of the other 26, with their screenshots | The table below is in the `page.json` files. It holds no release |
+
+8a comes first, because installed programs have to be able to read the field. 8a, 8b and 8c are in the final 5.0.0; 8d comes through the list.
 
 The texts are [#4060](https://github.com/UnBBayes/unbbayes/issues/4060) and the screenshots [#4062](https://github.com/UnBBayes/unbbayes/issues/4062). The product designer looks at real pictures of 4a, 4b and 5: light and dark, in both languages, also at 200% text.
