@@ -112,13 +112,26 @@ public final class DocsLinks {
 	}
 
 	/**
-	 * What each release brought, the latest first (#2992).
+	 * <i>What's new in this version</i> (#5135). A final release whose number ends in <code>.0</code>, such as
+	 * 5.0.0, has a page of its own. Anything else (a release candidate, a version being built, a repair such as
+	 * 5.0.1) opens the list of pages: the program can't ask the site which pages it has.
 	 *
 	 * @param locale the UI's locale; {@code null} means English
 	 * @return the Portuguese page for Portuguese, the English one otherwise
 	 */
 	public static URI whatsNew(Locale locale) {
-		return URI.create(base() + (isPortuguese(locale) ? "pt/novidades/" : "project/whats-new/"));
+		return whatsNew(locale, ApplicationPropertyHolder.getProperty().getProperty("version"));
+	}
+
+	/** As {@link #whatsNew(Locale)}, for the version given, which may be {@code null}. */
+	static URI whatsNew(Locale locale, String version) {
+		String list = base() + (isPortuguese(locale) ? "pt/novidades/" : "project/whats-new/");
+		return URI.create(hasOwnWhatsNew(version) ? list + version.trim() + "/" : list);
+	}
+
+	/** Whether a release of this version must have its own <i>What's new</i> page. */
+	static boolean hasOwnWhatsNew(String version) {
+		return version != null && version.trim().matches("[0-9]+\\.[0-9]+\\.0");
 	}
 
 	/**
