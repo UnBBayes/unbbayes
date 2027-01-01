@@ -36,7 +36,10 @@ public final class ClassifierShape {
 	 * predicted is known. A row with no value in one of these columns is left out of the choice.
 	 *
 	 * @return for each clue that depends on another one, that other one; the arcs from what is predicted are not listed
-	 * @throws IllegalStateException if no row has a value in every one of the columns
+	 * @throws IllegalStateException if no row has a value in every one of the columns, two clues have so many values that
+	 *                               a table of the two and what is predicted would pass
+	 *                               {@link LearningRequest#MOST_CELLS} cells, or there are more cases than an
+	 *                               {@code int} holds
 	 */
 	public static Map<String, String> tree(LearningData data, String predicted, List<String> clues) {
 		Map<String, String> parents = new LinkedHashMap<String, String>();
@@ -58,6 +61,22 @@ public final class ClassifierShape {
 			}
 			nodes.add(node);
 		}
+		// the old code fills a table for each pair of clues, and counts in int
+		int most = 1, second = 1;
+		for (String clue : clues) {
+			int states = data.getStates(clue).size();
+			if (states > most) {
+				second = most;
+				most = states;
+			} else {
+				second = Math.max(second, states);
+			}
+		}
+		long cells = (long) data.getStates(predicted).size() * most * second;
+		if (cells > LearningRequest.MOST_CELLS) {
+			throw new IllegalStateException("The clues have too many values to be compared: a table of two of them has "
+					+ cells + " cells, and the most is " + LearningRequest.MOST_CELLS);
+		}
 		List<int[]> rows = new ArrayList<int[]>();
 		List<Integer> counts = new ArrayList<Integer>();
 		for (int r = 0; r < data.getRowCount(); r++) {
@@ -74,6 +93,14 @@ public final class ClassifierShape {
 		}
 		if (rows.isEmpty()) {
 			throw new IllegalStateException("No row has a value in every column of " + names);
+		}
+		long cases = 0;
+		for (int count : counts) {
+			cases += count;
+		}
+		// a smoothed count adds up to the cells of a table to the cases
+		if (cases > Integer.MAX_VALUE - cells) {
+			throw new IllegalStateException("Too many cases to compare the clues with: " + cases);
 		}
 		int[] repeats = new int[counts.size()];
 		for (int r = 0; r < repeats.length; r++) {

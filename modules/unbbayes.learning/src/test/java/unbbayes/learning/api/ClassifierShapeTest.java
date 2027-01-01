@@ -42,6 +42,30 @@ public class ClassifierShapeTest {
 		assertTrue(ClassifierShape.tree(LearningData.read(file), "D", Arrays.asList("A")).isEmpty());
 	}
 
+	@Test(expected = IllegalStateException.class)
+	public void moreCasesThanAnIntHoldsAreRefused() throws Exception {
+		List<String> lines = new ArrayList<String>();
+		lines.add("D,A,B,count");
+		for (int i = 0; i < 16; i++) {
+			lines.add(((i & 8) == 0 ? "p," : "q,") + "x" + (i & 1) + ",y" + (i & 2) + ",200000000");
+		}
+		File file = folder.newFile();
+		Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
+		ClassifierShape.tree(LearningData.from(file).countColumn("count").read(), "D", Arrays.asList("A", "B"));
+	}
+
+	@Test(expected = IllegalStateException.class)
+	public void cluesOfVeryManyValuesAreRefused() throws Exception {
+		List<String> lines = new ArrayList<String>();
+		lines.add("D,A,B");
+		for (int i = 0; i < 2000; i++) {
+			lines.add((i % 2 == 0 ? "p" : "q") + ",a" + i + ",b" + i);
+		}
+		File file = folder.newFile();
+		Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
+		ClassifierShape.tree(LearningData.read(file), "D", Arrays.asList("A", "B"));
+	}
+
 	@Test
 	public void asTheDataSayRequiresAnArcToEachClue() {
 		StructureConstraints knowledge = ClassifierShape.asTheDataSay("D", Arrays.asList("A", "B"));
