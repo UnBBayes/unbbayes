@@ -1,5 +1,6 @@
 package unbbayes.learning.api;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -114,6 +115,27 @@ public class LearnedCountsTest {
 					assertEquals(node, counts(network, node).getValue(cell), counts(opened, node).getValue(cell), 0);
 				}
 			}
+		}
+	}
+
+	@Test
+	public void aTableThatWasChangedInTheFileGetsNoCounts() throws Exception {
+		File file = folder.newFile("edited" + System.nanoTime() + ".net");
+		ProbabilisticNetwork learned = learn("a b", "x x", "x x", "x y", "y y");
+		new NetIO().save(file, learned);
+		String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+		String changed = text.replaceFirst("data = \\( [^()]*\\)", "data = ( 0.9 0.1 )"); // the table without parents
+		assertFalse(text.equals(changed));
+		Files.write(file.toPath(), changed.getBytes(StandardCharsets.ISO_8859_1));
+		String root = learned.getNodeAt(0).getParents().isEmpty() ? learned.getNodeAt(0).getName()
+				: learned.getNodeAt(1).getName();
+
+		for (NetIO format : new NetIO[] { new NetIO(), new CountCompatibleNetIO() }) {
+			PotentialTable kept = (PotentialTable) ((ProbabilisticNetwork) format.load(file))
+					.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + root);
+
+			// the Dirichlet reader keeps a copy of the probabilities where a file names no counts
+			assertTrue("the learned counts are gone", kept == null || kept.getValue(0) < 1);
 		}
 	}
 

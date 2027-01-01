@@ -207,23 +207,31 @@ final class CountTables {
 		if (counts == null) {
 			return null;
 		}
-		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+		return isLearnedFrom((ProbabilisticNode) node, counts) ? counts : null;
+	}
+
+	/** @return whether the node's table is the share of these counts with one more in each cell, and they are whole numbers */
+	private static boolean isLearnedFrom(ProbabilisticNode node, PotentialTable counts) {
+		PotentialTable table = node.getProbabilityFunction();
 		int states = node.getStatesSize();
 		if (states == 0 || counts.tableSize() != table.tableSize() || !haveSameVariables(counts, table)) {
-			return null;
+			return false;
 		}
 		PotentialTable more = (PotentialTable) counts.clone();
 		for (int cell = 0; cell < more.tableSize(); cell++) {
 			float count = counts.getValue(cell);
 			if (count < 0 || count != Math.rint(count)) {
-				return null;
+				return false;
 			}
 			more.setValue(cell, count + 1);
 		}
-		return hasTheShares(table, more, states) ? counts : null;
+		return hasTheShares(table, more, states);
 	}
 
-	/** Keeps the counts of {@link #LEARNED_ATTRIBUTE}, once the tables are read. An entry that doesn't fit its node is left. */
+	/**
+	 * Keeps the counts of {@link #LEARNED_ATTRIBUTE}, once the tables are read. An entry that doesn't fit its node is left, also
+	 * one whose table was changed in the file since: an update from those counts would undo the change.
+	 */
 	static void keepLearned(SingleEntityNetwork net) {
 		String text = (String) net.getProperty(LEARNED_ATTRIBUTE);
 		if (text == null) {
@@ -247,7 +255,9 @@ final class CountTables {
 			} catch (NumberFormatException e) {
 				continue;
 			}
-			keep(net, (ProbabilisticNode) node, counts, true);
+			if (isLearnedFrom((ProbabilisticNode) node, counts)) {
+				keep(net, (ProbabilisticNode) node, counts, true);
+			}
 		}
 	}
 
