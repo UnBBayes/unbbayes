@@ -2,17 +2,16 @@ package unbbayes.learning.gui.page;
 
 import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.event.ActionListener;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
+import com.formdev.flatlaf.FlatClientProperties;
+
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.SwingConstants;
-import javax.swing.UIManager;
 import javax.swing.Action;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -75,24 +74,12 @@ public class LearnedFrom implements PanelSection {
 	public void onSave(String label, Runnable write) {
 		save.setName("saveSettings");
 		save.setText(label);
-		save.putClientProperty("JButton.buttonType", "borderless");
-		save.setBorder(BorderFactory.createEmptyBorder());
-		save.setContentAreaFilled(false);
+		// the border stays: it shows where the keyboard's focus is
+		save.putClientProperty(FlatClientProperties.STYLE, "buttonType:borderless;foreground:$Component.linkColor");
 		save.setHorizontalAlignment(SwingConstants.LEADING);
-		save.setForeground(UIManager.getColor("Component.linkColor"));
 		save.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		save.addActionListener(e -> write.run());
 		content.add(save);
-	}
-
-	/** The tab that knows the choices is closed, so they can't be saved any more. */
-	public void settingsGone() {
-		for (ActionListener listener : save.getActionListeners()) {
-			save.removeActionListener(listener); // it holds the data
-		}
-		content.remove(save);
-		content.revalidate();
-		content.repaint();
 	}
 
 	/** The choices that led to this network are gone, so there is nothing to go back to. */

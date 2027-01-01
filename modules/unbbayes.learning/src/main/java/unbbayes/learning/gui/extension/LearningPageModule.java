@@ -55,7 +55,6 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 	/** Takes away the <i>Learn again…</i> of each open network that still has one. */
 	private final List<Runnable> links = new ArrayList<Runnable>();
 	private final List<Runnable> watches = new ArrayList<Runnable>();
-	private final List<Runnable> settingsLinks = new ArrayList<Runnable>();
 
 	LearningPageModule(String name) {
 		setName(name);
@@ -152,23 +151,17 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				NetworkWindow window = getUnbbayesFrame().openUnsaved(network, name,
 						data.getAbsoluteFile().getParentFile());
 				LearnedFrom from = new LearnedFrom(words, data.getName(), request, () -> learnAgain(learn));
-				from.onSave(words.getString("saveSettings"), () -> saveSettings(request, data));
+				// the link lives with the network's tab, so it holds neither this tab nor its page
+				from.onSave(words.getString("saveSettings"), saving(getUnbbayesFrame(), words, request, data));
 				window.setPanelSection(from);
 				page.kept();
 				lastOpened = window;
-				Runnable forget = () -> {
-					from.settingsGone(); // the link holds the data
-					window.setPanelSection(from);
-				};
 				List<Runnable> gone = new ArrayList<Runnable>(2);
 				InternalFrameListener closed = new InternalFrameAdapter() {
 					@Override
 					public void internalFrameClosed(InternalFrameEvent e) {
 						links.remove(gone.get(0)); // or the closed network would be kept
 						watches.remove(gone.get(1));
-						if (settingsLinks.remove(forget)) {
-							forget.run();
-						}
 						if (lastOpened == window) {
 							lastOpened = null;
 							if (window.getFile() == null) {
@@ -183,7 +176,6 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				});
 				// it outlives the link: also after another run, closing the network unsaved loses what it held
 				gone.add(() -> window.removeInternalFrameListener(closed)); // or the network would keep this tab
-				settingsLinks.add(forget);
 				links.add(gone.get(0));
 				watches.add(gone.get(1));
 				window.addInternalFrameListener(closed);
@@ -199,19 +191,23 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 	private NetworkWindow lastOpened;
 
 	/** <i>Save the settings…</i>: asks where, beside the data file, and writes the choices. */
-	private void saveSettings(LearningRequest request, File data) {
+	private static Runnable saving(UnBBayesFrame frame, ResourceBundle words, LearningRequest request, File data) {
+		return () -> saveSettings(frame, words, request, data);
+	}
+
+	private static void saveSettings(UnBBayesFrame frame, ResourceBundle words, LearningRequest request, File data) {
 		File suggested = new File(data.getAbsoluteFile().getParentFile(),
 				data.getName().replaceFirst("(?<=.)\\.[^.]*$", "") + LearningSettings.EXTENSION);
 		JFileChooser chooser = new JFileChooser(suggested.getParentFile());
 		chooser.setSelectedFile(suggested);
-		if (chooser.showSaveDialog(getUnbbayesFrame()) != JFileChooser.APPROVE_OPTION) {
+		if (chooser.showSaveDialog(frame) != JFileChooser.APPROVE_OPTION) {
 			return;
 		}
 		File file = chooser.getSelectedFile();
 		if (!file.getName().endsWith(LearningSettings.EXTENSION)) {
 			file = new File(file.getParentFile(), file.getName() + LearningSettings.EXTENSION);
 		}
-		if (file.exists() && JOptionPane.showConfirmDialog(getUnbbayesFrame(),
+		if (file.exists() && JOptionPane.showConfirmDialog(frame,
 				MessageFormat.format(words.getString("replaceSettings"), file.getName()),
 				words.getString("saveSettings"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
 			return;
@@ -219,7 +215,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		try {
 			LearningSettings.write(file, request, data.getName(), LearningSettings.currentVersion());
 		} catch (Throwable t) {
-			showError(t);
+			JOptionPane.showMessageDialog(frame, t.getMessage(), words.getString("saveSettings"), JOptionPane.ERROR_MESSAGE);
 		}
 	}
 
@@ -256,8 +252,6 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 			page.close();
 		}
 		endLinks();
-		settingsLinks.forEach(Runnable::run); // the link stays while its tab is open, also after other runs
-		settingsLinks.clear();
 		watches.forEach(Runnable::run);
 		watches.clear();
 		super.dispose();
