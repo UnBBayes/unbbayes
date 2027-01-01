@@ -273,6 +273,17 @@ public class ModelFormatsTest {
 		});
 	}
 
+	/** The classic editor doesn't ask about observations, so switching to it does (#5022). */
+	@Test
+	public void switchingToTheClassicEditorAsksAboutEvidence() throws Exception {
+		MEBNEditorWindow window = open(withFacts("classic-switch"));
+		on(() -> {
+			RandomVariableFinding first = model(window).getDomainResidentNode("TerrainType").getRandomVariableFindingList().get(0);
+			editorIn(window).getController().getModelController().removeFinding(first);
+			assertFalse("staying keeps the window", window.mayLeaveEvidence(module -> !module.hasUnsavedEvidence()));
+		});
+	}
+
 	/** @return a copy of the example whose ontology has facts */
 	private File withFacts(String name) throws Exception {
 		File copy = folder.newFolder(name);
