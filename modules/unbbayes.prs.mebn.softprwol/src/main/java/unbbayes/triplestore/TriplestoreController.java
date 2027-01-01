@@ -88,10 +88,7 @@ public class TriplestoreController implements DatabaseStatusObservable {
 	 */
 	public void checkConnected() {
 		if (!isConnected()) {
-			ResourceBundle resource = ResourceController.newInstance().getBundle(
-					unbbayes.gui.mebn.extension.kb.triplestore.resources.Resources.class.getName(),
-					Locale.getDefault(), getClass().getClassLoader());
-			throw new IllegalStateException(resource.getString("NotConnected"));
+			throw new unbbayes.prs.mebn.kb.extension.triplestore.NotConnectedException();
 		}
 	}
 

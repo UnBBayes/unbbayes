@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.kb.ExplainedProblem;
+import unbbayes.prs.mebn.ContextNode;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -219,6 +221,42 @@ public class AskTest {
 
 	private ModelController commands() {
 		return editor.getController().getModelController();
+	}
+
+	/** A problem that its knowledge base explains has its condition, or a link to the options, under the message (#5024). */
+	@Test
+	public void anExplainedProblemShowsItsConditionAndItsLinks() throws Exception {
+		openAbout("HarmPotential", "ST0", "T0");
+		ContextNode condition = editor.getModel().getDomainMFragList().stream()
+				.flatMap(mfrag -> mfrag.getContextNodeList().stream()).findFirst().get();
+		class Explained extends RuntimeException implements ExplainedProblem {
+			private static final long serialVersionUID = 1L;
+
+			public String getHeadline() {
+				return "headline";
+			}
+
+			public String getExplanation() {
+				return "explanation";
+			}
+
+			public ContextNode getCondition() {
+				return condition;
+			}
+
+			public String getHelp() {
+				return "help";
+			}
+		}
+		on(() -> {
+			editor.getQueryPanel().showFailure("headline", "explanation", null, null, new Explained());
+			assertEquals(condition.getFormulaTree().getFormulaViewText(), shown("queryCondition"));
+			assertEquals("help", shown("queryWhatHelps"));
+			assertFalse(isShown(all(editor.getQueryPanel(), "queryConnect").get(0)));
+			((javax.swing.JButton) all(editor.getQueryPanel(), "queryShowCondition").get(0)).doClick();
+			assertSame(condition.getMFrag(), editor.getController().getCurrentMFrag());
+			return null;
+		});
 	}
 
 	private ResidentNode node(String name) {
