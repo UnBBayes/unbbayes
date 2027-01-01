@@ -142,7 +142,15 @@ public class OWL2KnowledgeBaseOptionPanelBuilderTest {
 			window.add(options);
 			window.pack();
 			window.setVisible(true);
-			assertTrue(Collections.list(options.getReasonerButtonGroup().getElements()).get(1).isSelected());
+			List<AbstractButton> buttons = Collections.list(options.getReasonerButtonGroup().getElements());
+			assertTrue(buttons.get(1).isSelected());
+
+			buttons.get(0).doClick(); // chosen, not yet confirmed
+			options.setVisible(false); // another tab of the window
+			options.setVisible(true);
+			assertTrue("the user's choice stays", buttons.get(0).isSelected());
+			options.discardChanges();
+			assertTrue(buttons.get(1).isSelected());
 		} finally {
 			window.dispose();
 		}

@@ -82,6 +82,9 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		return this;
 	}
 
+	/** Whether the user clicked a reasoner that <i>OK</i> or <i>Cancel</i> hasn't dealt with yet. */
+	private boolean userHasChosen;
+
 	class JRadioButtonWithReasonerInfo extends JRadioButton {
 		private static final long serialVersionUID = -2542776227138651025L;
 		private OWLReasonerInfo reasonerInfo;
@@ -144,7 +147,8 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		
 		// the window of the classic editor is kept, so the choice is read again each time it is shown
 		this.getProtege41ReasonerOptionPanel().addHierarchyListener(e -> {
-			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && e.getComponent().isShowing()) {
+			// also shown again after another tab of the open window: a choice not yet confirmed stays
+			if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && e.getComponent().isShowing() && !userHasChosen) {
 				selectCurrentReasoner();
 			}
 		});
@@ -173,6 +177,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 				
 				// add item to group
 				this.getReasonerButtonGroup().add(radioItem);
+				radioItem.addActionListener(e -> userHasChosen = true);
 				
 				// add item to the last created protege4.1 option panel (which is the return of this method)
 				this.getProtege41ReasonerOptionPanel().add(radioItem);
@@ -243,6 +248,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	 * @see unbbayes.gui.mebn.extension.kb.IKBOptionPanelBuilder#commitChanges()
 	 */
 	public void commitChanges() {
+		userHasChosen = false; // what is chosen is about to be in use
 		// force KB to reset (undo) its "clear" commands
 		if (this.getKB() instanceof OWL2KnowledgeBase) {
 			OWL2KnowledgeBase owl2KnowledgeBase = (OWL2KnowledgeBase) this.getKB();
@@ -357,6 +363,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 
 	/** Marks the reasoner that is in use, which may have been changed in Prot&eacute;g&eacute;'s own menu. */
 	private void selectCurrentReasoner() {
+		userHasChosen = false;
 		if (!(this.getKB() instanceof OWL2KnowledgeBase)) {
 			return;
 		}
@@ -442,6 +449,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	 * chosen. It has no title, because the options that show it name the knowledge base above it (#2217).
 	 */
 	private void showSettings() {
+		userHasChosen = false;
 		this.setReasonerButtonGroup(new ButtonGroup()); // without the buttons of the knowledge base before
 		
 		JPanel newView = new JPanel();
