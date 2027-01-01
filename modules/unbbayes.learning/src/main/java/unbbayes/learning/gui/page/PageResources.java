@@ -285,6 +285,7 @@ public class PageResources extends ListResourceBundle {
 				{ "shapeTitle", "The shape it will have" },
 				{ "shapeText", "The arcs between the clues are learned." },
 				{ "range", "from {0} to {1}" },
+				{ "shapeScores", "The clues don't depend on each other." },
 				{ "tickClue", "Tick at least one clue." },
 				{ "reviewPicture", "The learned arcs" },
 				{ "reviewClose", "Close" },

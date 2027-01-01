@@ -140,8 +140,9 @@ public class VariablesStep implements LearningStep {
 	private final JComboBox<String> predict = new JComboBox<String>();
 	private final JRadioButton tree = new JRadioButton(), asData = new JRadioButton();
 	private final LearnStep.Text scoresSaid = new LearnStep.Text();
-	private ReviewPicture picture;
-	private List<String> drawnShape;
+	private final ShapePicture picture = new ShapePicture();
+	private final LearnStep.Text shapeSaid = new LearnStep.Text();
+	private JPanel shape;
 	private final JPanel kinds = new JPanel(new GridBagLayout());
 	/** What the person chose to predict, or null for the last column that can be. */
 	private String chosen;
@@ -263,7 +264,8 @@ public class VariablesStep implements LearningStep {
 		panel.addComponentListener(new ComponentAdapter() {
 			@Override
 			public void componentResized(ComponentEvent e) {
-				boolean wide = panel.getWidth() >= UIScale.scale(NARROWEST_WITH_PANEL);
+				boolean wide = panel.getWidth() >= UIScale.scale(NARROWEST_WITH_PANEL)
+						&& !(classifier && predicted() == null && !columns.isEmpty());
 				if (wide != right.isVisible()) {
 					right.setVisible(wide);
 					showSelected();
@@ -304,79 +306,52 @@ public class VariablesStep implements LearningStep {
 		return row;
 	}
 
-	/** <i>The shape it will have</i>: an arc from what is predicted to each clue, on the canvas that Review uses. */
+	/** <i>The shape it will have</i>: an arc from what is predicted to each clue. */
 	private JPanel shapePanel() {
-		JPanel shape = new JPanel(new BorderLayout(0, UIScale.scale(4)));
+		shape = new JPanel(new BorderLayout(0, UIScale.scale(4)));
 		shape.setName("shape");
 		shape.setOpaque(false);
 		shape.setPreferredSize(new Dimension(UIScale.scale(PANEL_WIDTH), 0));
 		JLabel heading = new JLabel(words.getString("shapeTitle"));
-		LearnStep.Text caption = new LearnStep.Text();
-		caption.setText(words.getString("shapeText"));
-		picture = new ReviewPicture(() -> {
-		});
+		heading.putClientProperty("FlatLaf.styleClass", "h4");
 		picture.setName("shapePicture");
 		picture.getAccessibleContext().setAccessibleName(words.getString("shapeTitle"));
 		shape.add(heading, BorderLayout.NORTH);
-		JScrollPane scroll = new JScrollPane(picture);
-		scroll.addComponentListener(new ComponentAdapter() {
-			@Override
-			public void componentResized(ComponentEvent e) {
-				picture.zoomToFit(1); // the whole shape, in the room there is
-			}
-		});
-		shape.add(scroll, BorderLayout.CENTER);
-		shape.add(caption, BorderLayout.SOUTH);
+		shape.add(picture, BorderLayout.CENTER);
+		shape.add(shapeSaid, BorderLayout.SOUTH);
 		rows.addTableModelListener(e -> drawShape());
 		return shape;
 	}
 
 	private void drawShape() {
 		String predicted = predicted();
-		List<String> variables = predicted == null ? new ArrayList<String>() : getVariables();
-		List<String> drawn = new ArrayList<String>(variables);
-		drawn.add(0, predicted);
-		if (drawn.equals(drawnShape)) {
-			return;
+		// with nothing to predict there is no shape, and nothing to choose in
+		boolean none = predicted == null && !columns.isEmpty();
+		shape.setVisible(!none && roomForShape());
+		predict.setEnabled(!none);
+		all.setEnabled(!none);
+		this.none.setEnabled(!none);
+		table.setEnabled(!none);
+		shapeSaid.setText(words.getString(scores ? "shapeScores" : "shapeText"));
+		List<String> clues = new ArrayList<String>(predicted == null ? new ArrayList<String>() : getVariables());
+		clues.remove(predicted);
+		if (clues.size() > ShapePicture.MOST_CLUES) {
+			int named = ShapePicture.MOST_CLUES - 1;
+			String more = MessageFormat.format(words.getString("andMore"), clues.size() - named);
+			clues = new ArrayList<String>(clues.subList(0, named));
+			clues.add(more);
 		}
-		drawnShape = drawn;
-		List<String[]> arcs = new ArrayList<String[]>();
-		List<String> said = new ArrayList<String>();
-		for (String clue : variables) {
-			if (!clue.equals(predicted)) {
-				arcs.add(new String[] { predicted, clue });
-				said.add(MessageFormat.format(words.getString("arcFromTo"), predicted, clue));
-			}
-		}
-		picture.places = starPlaces(variables.indexOf(predicted), variables.size());
-		picture.show(variables, arcs, Collections.<String>nCopies(arcs.size(), null),
-				Collections.nCopies(arcs.size(), false), said);
-		SwingUtilities.invokeLater(() -> picture.zoomToFit(1)); // once the shapes are laid
+		picture.show(predicted == null ? "" : predicted, clues);
 	}
 
-	/**
-	 * What is predicted on top, and the clues under it, so that it reads in a narrow panel: two at the sides, then one a
-	 * row, nearer the middle, left and right in turn.
-	 */
-	private static List<Point> starPlaces(int predicted, int variables) {
-		List<Point> places = new ArrayList<Point>();
-		int clue = 0;
-		for (int i = 0; i < variables; i++) {
-			if (i == predicted) {
-				places.add(new Point(UIScale.scale(150), UIScale.scale(40)));
-				continue;
-			}
-			int x = clue < 2 ? (clue == 0 ? 60 : 240) : clue % 2 == 0 ? 105 : 195;
-			int y = clue < 2 ? 140 : 140 + 70 * (clue - 1);
-			places.add(new Point(UIScale.scale(x), UIScale.scale(y)));
-			clue++;
-		}
-		return places;
+	private boolean roomForShape() {
+		return panel.getWidth() == 0 || panel.getWidth() >= UIScale.scale(NARROWEST_WITH_PANEL);
 	}
 
 	private JPanel kindsPanel() {
 		kinds.setOpaque(false);
 		JLabel question = new JLabel(words.getString("cluesQuestion"));
+		question.putClientProperty("FlatLaf.styleClass", "h4");
 		GridBagConstraints row = new GridBagConstraints(); // each as high as it is
 		row.gridwidth = GridBagConstraints.REMAINDER;
 		row.fill = GridBagConstraints.HORIZONTAL;
@@ -833,9 +808,11 @@ public class VariablesStep implements LearningStep {
 			}
 		}
 		Column selected = row >= 0 && row < columns.size() ? columns.get(row) : null;
-		under.setText(selected == null || selected.note == null || scores ? ""
-				: selected.note + (selected.next == null ? "" : " " + selected.next));
-		under.setVisible(!wide && !under.getText().isEmpty());
+		String said = selected == null || scores ? null
+				: selected.note != null ? selected.note + (selected.next == null ? "" : " " + selected.next)
+						: classifier ? selected.worth : null;
+		under.setText(said == null ? "" : said);
+		under.setVisible((classifier || !wide) && said != null);
 		under.getParent().setVisible(classifier || under.isVisible()); // or its gap stays above it
 		side.revalidate();
 		side.repaint();

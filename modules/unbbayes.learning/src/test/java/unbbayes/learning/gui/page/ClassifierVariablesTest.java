@@ -7,10 +7,13 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
+import java.awt.geom.Line2D;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -138,10 +141,38 @@ public class ClassifierVariablesTest {
 	@Test
 	public void theShapeHasAnArcToEachClue() throws Exception {
 		VariablesStep step = step(file("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q"));
-		ReviewPicture picture = (ReviewPicture) find(step.component(), "shapePicture");
-		assertEquals(2, arcs(picture));
+		ShapePicture picture = (ShapePicture) find(step.component(), "shapePicture");
+		assertEquals(Arrays.asList("C", "A", "B"), picture.names());
 		((JTable) find(step.component(), "variableRows")).getModel().setValueAt(false, 0, 0);
-		assertEquals(1, arcs(picture));
+		assertEquals(Arrays.asList("C", "B"), picture.names());
+	}
+
+	@Test
+	public void noArcOfTheShapePassesThroughAnotherClue() throws Exception {
+		for (int clues = 1; clues <= 12; clues++) {
+			StringBuilder names = new StringBuilder("target"), one = new StringBuilder("x"), other = new StringBuilder("y");
+			for (int i = 0; i < clues; i++) {
+				names.append(",a_rather_long_name_of_a_clue_").append(i);
+				one.append(",p");
+				other.append(",q");
+			}
+			VariablesStep step = step(file(names.toString(), one.toString(), other.toString()));
+			((javax.swing.JComboBox<?>) find(step.component(), "predict")).setSelectedItem("target");
+			ShapePicture picture = (ShapePicture) find(step.component(), "shapePicture");
+			List<Rectangle> boxes = picture.boxes();
+			assertEquals(Math.min(clues, ShapePicture.MOST_CLUES) + 1, boxes.size());
+			for (int to = 1; to < boxes.size(); to++) {
+				Line2D arc = new Line2D.Double(boxes.get(0).getCenterX(), boxes.get(0).getCenterY(),
+						boxes.get(to).getCenterX(), boxes.get(to).getCenterY());
+				for (int box = 1; box < boxes.size(); box++) {
+					assertTrue(clues + " clues: arc " + to + " and box " + box, box == to || !arc.intersects(boxes.get(box)));
+					assertTrue("boxes apart", box == to || !boxes.get(to).intersects(boxes.get(box)));
+				}
+			}
+			if (clues > ShapePicture.MOST_CLUES) {
+				assertEquals("and " + (clues - 3) + " more", picture.names().get(4));
+			}
+		}
 	}
 
 	@Test
@@ -151,14 +182,6 @@ public class ClassifierVariablesTest {
 		Component cell = table.prepareRenderer(table.getCellRenderer(1, 2), 1, 2);
 		char decimal = java.text.DecimalFormatSymbols.getInstance().getDecimalSeparator();
 		assertEquals("from 0.15 to 0.9".replace('.', decimal), ((javax.swing.JLabel) cell).getText());
-	}
-
-	private static int arcs(ReviewPicture picture) {
-		int arcs = 0;
-		for (Component each : picture.getComponents()) {
-			arcs += each instanceof unbbayes.draw.UShapeLine ? 1 : 0;
-		}
-		return arcs;
 	}
 
 	@Test

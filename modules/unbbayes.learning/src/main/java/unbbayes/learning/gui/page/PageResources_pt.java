@@ -285,6 +285,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "shapeTitle", "A forma que ela vai ter" },
 				{ "shapeText", "Os arcos entre as pistas s\u00E3o aprendidos." },
 				{ "range", "de {0} a {1}" },
+				{ "shapeScores", "As pistas n\u00E3o dependem umas das outras." },
 				{ "tickClue", "Marque pelo menos uma pista." },
 				{ "reviewPicture", "Os arcos aprendidos" },
 				{ "reviewClose", "Fechar" },
