@@ -313,6 +313,12 @@ public class LearnStep implements LearningStep {
 		return action;
 	}
 
+	/** Before anything is learned there is nothing to review: the design has only Back and Learn there. */
+	@Override
+	public boolean offersNext() {
+		return result() != null;
+	}
+
 	@Override
 	public boolean busy() {
 		return view != null && view.isRunning();
