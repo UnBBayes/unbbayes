@@ -71,7 +71,7 @@ public class ProtegeFacts implements KnowledgeBaseSection {
 	@Override
 	public Collection<RandomVariableFinding> inModelFile(MultiEntityBayesianNetwork model,
 			Collection<RandomVariableFinding> observations) {
-		return PROWL2KnowledgeBase.statedInModel(model, observations);
+		return ontology(model) == null ? null : PROWL2KnowledgeBase.statedInModel(model, observations);
 	}
 
 	@Override

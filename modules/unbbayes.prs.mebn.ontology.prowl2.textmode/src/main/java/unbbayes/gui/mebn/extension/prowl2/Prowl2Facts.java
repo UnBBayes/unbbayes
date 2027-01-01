@@ -57,7 +57,7 @@ public class Prowl2Facts implements KnowledgeBaseSection {
 	@Override
 	public Collection<RandomVariableFinding> inModelFile(MultiEntityBayesianNetwork model,
 			Collection<RandomVariableFinding> observations) {
-		return PROWL2KnowledgeBase.statedInModel(model, observations);
+		return Prowl2Ontology.of(model) == null ? null : PROWL2KnowledgeBase.statedInModel(model, observations);
 	}
 
 	@Override
