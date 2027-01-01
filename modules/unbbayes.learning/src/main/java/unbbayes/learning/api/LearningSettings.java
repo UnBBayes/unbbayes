@@ -16,6 +16,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import java.util.Optional;
 import java.util.UUID;
 
 import unbbayes.learning.StructureConstraints;
@@ -121,7 +124,48 @@ public final class LearningSettings {
 		if (!FORMAT.equals(values.getProperty("format")) || !"yes".equals(values.getProperty(END))) {
 			throw new IOException("Not a settings file of Learning");
 		}
+		if (values.getProperty("learning", "").isEmpty() || values.getProperty("data", "").isEmpty() || !isComplete(values)) {
+			throw new IOException("A settings file of Learning with lines missing");
+		}
 		return new LearningSettings(values);
+	}
+
+	/** @return whether no list has a line missing: they are numbered from 0, and newer files say how long each is */
+	private static boolean isComplete(Properties values) {
+		Pattern entry = Pattern.compile("(.*?)\\.(\\d{1,9})(\\..*)?");
+		for (String key : values.stringPropertyNames()) {
+			Matcher found = entry.matcher(key);
+			if (found.matches() && !"0".equals(found.group(2))) {
+				String before = found.group(1) + "." + (Integer.parseInt(found.group(2)) - 1);
+				if (values.stringPropertyNames().stream().noneMatch(other -> other.equals(before)
+						|| other.startsWith(before + "."))) {
+					return false;
+				}
+			}
+			// a pair of lines: both or none
+			for (String[] pair : new String[][] { { ".from", ".to" }, { ".name", ".most" } }) {
+				for (int i = 0; i < 2; i++) {
+					if (key.endsWith(pair[i])
+							&& values.getProperty(key.substring(0, key.length() - pair[i].length()) + pair[1 - i]) == null) {
+						return false;
+					}
+				}
+			}
+			if (key.endsWith(".count")) {
+				String list = key.substring(0, key.length() - ".count".length());
+				String count = values.getProperty(key);
+				if (!count.matches("\\d{1,9}") || Integer.parseInt(count) > 0
+						&& values.getProperty(list + "." + (Integer.parseInt(count) - 1)) == null) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/** @return the column that says how often each row occurs, if the data were read with one */
+	public Optional<String> getCountColumn() {
+		return Optional.ofNullable(values.getProperty("read.countColumn"));
 	}
 
 	/** @return whether the two ask for the same learning, whatever their data */
@@ -134,6 +178,7 @@ public final class LearningSettings {
 		Properties values = new Properties();
 		values.setProperty("method", request.getMethod().name());
 		put(values, "variable", request.getVariables());
+		values.setProperty("variable.count", String.valueOf(request.getVariables().size()));
 		for (LearningSetting setting : LearningSetting.values()) {
 			if (request.isSet(setting)) {
 				putSetting(values, request, setting);
@@ -264,6 +309,12 @@ public final class LearningSettings {
 		for (int i = 0; values.containsKey("parentsOf." + i + ".name"); i++) {
 			builder.mostParents(values.getProperty("parentsOf." + i + ".name"),
 					Integer.parseInt(values.getProperty("parentsOf." + i + ".most", "")));
+		}
+		for (String key : new String[] { "require", "forbid", "before" }) {
+			for (String[] arc : arcs(key)) {
+				data.indexOf(arc[0]); // throws for a column that isn't there
+				data.indexOf(arc[1]);
+			}
 		}
 		return builder.knowledge(knowledge()).build();
 	}

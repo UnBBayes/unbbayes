@@ -156,7 +156,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		}
 		File data = new File(file.getAbsoluteFile().getParentFile(), new File(settings.getDataName()).getName());
 		if (!data.isFile()) {
-			data = askForData(file.getAbsoluteFile().getParentFile());
+			data = askForData(file.getAbsoluteFile().getParentFile(), settings.getDataName());
 		}
 		while (data != null) {
 			String missing;
@@ -178,9 +178,25 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 					JOptionPane.YES_NO_OPTION, JOptionPane.ERROR_MESSAGE, null, answers, answers[0]) != 0) {
 				return;
 			}
-			data = askForData(data.getParentFile());
+			data = askForData(data.getParentFile(), settings.getDataName());
 		}
-		if (data != null && mayLeaveTask(data)) {
+		if (data == null) {
+			return;
+		}
+		// all of the file is checked against the data before the task is touched
+		try {
+			settings.on(settings.reader(data).read());
+		} catch (java.io.IOException e) {
+			JOptionPane.showMessageDialog(getUnbbayesFrame(),
+					MessageFormat.format(words.getString("cannotRead"), data.getName()), file.getName(),
+					JOptionPane.ERROR_MESSAGE);
+			return;
+		} catch (RuntimeException e) {
+			JOptionPane.showMessageDialog(getUnbbayesFrame(), words.getString("notSettings"), file.getName(),
+					JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		if (mayLeaveTask(data)) {
 			try {
 				apply(settings, file, data);
 			} catch (java.io.IOException | RuntimeException e) {
@@ -189,9 +205,11 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		}
 	}
 
-	private static String missingColumn(LearningSettings settings, File data) throws java.io.IOException {
-		List<String> names = settings.reader(data).read().getNames();
-		for (String name : settings.getVariables()) {
+	static String missingColumn(LearningSettings settings, File data) throws java.io.IOException {
+		List<String> names = settings.reader(data).countColumn(null).read().getNames();
+		List<String> needed = new ArrayList<String>(settings.getVariables());
+		settings.getCountColumn().ifPresent(needed::add);
+		for (String name : needed) {
 			if (!names.contains(name)) {
 				return name;
 			}
@@ -199,8 +217,9 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		return null;
 	}
 
-	private File askForData(File folder) {
+	private File askForData(File folder, String wanted) {
 		JFileChooser chooser = new JFileChooser(folder);
+		chooser.setDialogTitle(wanted);
 		chooser.addChoosableFileFilter(new FileNameExtensionFilter(words.getString("chooseFilter"), "txt", "csv"));
 		return chooser.showOpenDialog(getUnbbayesFrame()) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
 	}
