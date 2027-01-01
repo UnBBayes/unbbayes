@@ -1,6 +1,7 @@
 package unbbayes.learning.gui.page;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -20,6 +21,7 @@ import javax.swing.UIManager;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NodeStyle;
 
 /**
  * The shape a classifier will have: what is predicted on top and an arc to each clue. It shows a shape and isn't a list:
@@ -117,7 +119,10 @@ class ShapePicture extends JComponent {
 			Rectangle box = boxes.get(i);
 			g2.setColor(palette.nodeFill());
 			g2.fillRoundRect(box.x, box.y, box.width, box.height, round, round);
-			g2.setColor(i == 0 ? palette.accent() : palette.outline());
+			Color chance = palette.badge(NodeStyle.Kind.CHANCE); // as a node of the canvas
+			g2.setColor(NodeStyle.withAlpha(chance, 28));
+			g2.fillRoundRect(box.x, box.y, box.width, box.height, round, round);
+			g2.setColor(i == 0 ? palette.accent() : chance);
 			g2.drawRoundRect(box.x, box.y, box.width, box.height, round, round);
 			String name = shortened(names.get(i), metrics, box.width - UIScale.scale(12));
 			g2.setColor(palette.text());

@@ -8,10 +8,10 @@ import java.net.URI;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
@@ -34,6 +34,7 @@ import unbbayes.learning.gui.page.LearningPage;
 import unbbayes.learning.gui.page.PageResources;
 import unbbayes.learning.gui.page.VariablesStep;
 import unbbayes.learning.gui.page.StartTask;
+import unbbayes.learning.gui.page.TrainStep;
 import unbbayes.prs.Graph;
 import unbbayes.util.extension.UnBBayesModule;
 
@@ -50,6 +51,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	private LearningPage page;
 	private String fileName;
+	/** The title of the task in the tab, for the question before it is closed. */
+	private String taskTitle;
 	/** Takes away the <i>Learn again…</i> of each open network that still has one. */
 	private final List<Runnable> links = new ArrayList<Runnable>();
 	private final List<Runnable> watches = new ArrayList<Runnable>();
@@ -64,12 +67,20 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		StartTask network = new StartTask("network", words.getString("learnNetworkTitle"),
 				words.getString("learnNetworkText"), words.getString("chooseData"), LearningPage.networkPicture(), () -> {
 					try {
-						chooseData();
+						chooseData(this::open);
 					} catch (Throwable t) {
 						showError(t);
 					}
 				});
-		page = new LearningPage(words, Collections.singletonList(network), () -> browse(words.getString("helpAddress")));
+		StartTask classifier = new StartTask("classifier", words.getString("learnClassifierTitle"),
+				words.getString("learnClassifierText"), words.getString("chooseData"), LearningPage.classifierPicture(), () -> {
+					try {
+						chooseData(this::openClassifier);
+					} catch (Throwable t) {
+						showError(t);
+					}
+				});
+		page = new LearningPage(words, Arrays.asList(network, classifier), () -> browse(words.getString("helpAddress")));
 		page.addPropertyChangeListener(LearningPage.TITLE, e -> setTitle(page.getTitle()));
 		setTitle(page.getTitle());
 		setContentPane(page);
@@ -88,8 +99,8 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		SwingUtilities.invokeLater(page::focusStart);
 	}
 
-	/** Asks for a data file and starts <i>Learn a network</i> with it. */
-	private void chooseData() {
+	/** Asks for a data file and starts a task with it. */
+	private void chooseData(Consumer<File> start) {
 		if (!mayLeaveTask(null)) {
 			return;
 		}
@@ -98,7 +109,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		chooser.addChoosableFileFilter(new FileNameExtensionFilter(words.getString("chooseFilter"), "txt", "csv"));
 		if (chooser.showOpenDialog(getUnbbayesFrame()) == JFileChooser.APPROVE_OPTION) {
 			history.setCurrentDirectory(chooser.getCurrentDirectory());
-			open(chooser.getSelectedFile());
+			start.accept(chooser.getSelectedFile());
 		}
 	}
 
@@ -133,7 +144,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 	public void open(File data) {
 		fileName = data.getName();
 		DataStep[] made = new DataStep[1];
-		DataStep.waiting(getUnbbayesFrame(), () -> made[0] = new DataStep(words, data, this::chooseData));
+		DataStep.waiting(getUnbbayesFrame(), () -> made[0] = new DataStep(words, data, () -> chooseData(this::open)));
 		DataStep read = made[0];
 		VariablesStep variables = new VariablesStep(words, read::data, read::request);
 		LearnStep learn = new LearnStep(words, variables::request);
@@ -179,8 +190,35 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 				showError(t);
 			}
 		});
-		page.start(words.getString("learnNetworkTitle"), Arrays.asList(read, variables, learn, new ReviewStep(words, learn)),
+		taskTitle = words.getString("learnNetworkTitle");
+		page.start(taskTitle, Arrays.asList(read, variables, learn, new ReviewStep(words, learn)),
 				data.getName());
+	}
+
+	/** Starts <i>Learn a classifier</i> with a data file. */
+	public void openClassifier(File data) {
+		fileName = data.getName();
+		DataStep[] made = new DataStep[1];
+		DataStep.waiting(getUnbbayesFrame(),
+				() -> made[0] = new DataStep(words, data, () -> chooseData(this::openClassifier)));
+		DataStep read = made[0];
+		VariablesStep variables = new VariablesStep(words, read::data, read::request, true);
+		variables.onlyScores();
+		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
+		Runnable ready = () -> putClientProperty(PageWindow.READY,
+				MessageFormat.format(words.getString("readyElsewhere"), name));
+		TrainStep train = new TrainStep(words, variables, ready, network -> {
+			try {
+				getUnbbayesFrame().openUnsaved(network, name, data.getAbsoluteFile().getParentFile());
+				page.kept(); // the new network has its own question before it is lost
+			} catch (Throwable t) {
+				showError(t);
+			}
+		});
+		endLinks();
+		lastOpened = null;
+		taskTitle = words.getString("learnClassifierTitle");
+		page.start(taskTitle, Arrays.asList(read, variables, train), data.getName());
 	}
 
 	/** The network that was opened last from this tab. */
@@ -208,7 +246,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 	public CloseQuestion getCloseQuestion() {
 		return page != null && page.hasChanges()
 				? new CloseQuestion(
-						MessageFormat.format(words.getString("leaveTitle"), words.getString("learnNetworkTitle")),
+						MessageFormat.format(words.getString("leaveTitle"), taskTitle),
 						words.getString("leaveText"), words.getString("leave"))
 				: null;
 	}
