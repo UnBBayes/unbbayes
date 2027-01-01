@@ -120,7 +120,8 @@ number in steps.
 ## 7. Save it and open it again
 
 1. Press **Save**, name the file `machine.net` and press **Save**.
-2. Press **Open…** and choose `machine.net`. The numbers, their units and the limits come back.
+2. Close its tab with the **×** beside the name. An open file is not read again.
+3. Press **Open…** and choose `machine.net`. The numbers, their units and the limits come back.
 
 ![The saved file opened again: Load from 0 to 100 kW and Temperature from 0 to 200 °C](../assets/tutorials/numbers-5/light/8-reopened.png#only-light)
 ![The saved file opened again: Load from 0 to 100 kW and Temperature from 0 to 200 °C](../assets/tutorials/numbers-5/dark/8-reopened.png#only-dark)

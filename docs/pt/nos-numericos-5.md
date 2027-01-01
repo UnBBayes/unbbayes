@@ -121,7 +121,8 @@ calcula um número em passos.
 ## 7. Salve e abra de novo
 
 1. Aperte **Salvar**, dê ao arquivo o nome `maquina.net` e aperte **Salvar**.
-2. Aperte **Abrir…** e escolha `maquina.net`. Os números, as unidades e os limites voltam.
+2. Feche a aba no **×** ao lado do nome. Um arquivo que está aberto não é lido de novo.
+3. Aperte **Abrir…** e escolha `maquina.net`. Os números, as unidades e os limites voltam.
 
 ![O arquivo salvo, aberto de novo: Carga de 0 a 100 kW e Temperatura de 0 a 200 °C](../assets/tutorials/numbers-5-pt/light/8-reopened.png#only-light)
 ![O arquivo salvo, aberto de novo: Carga de 0 a 100 kW e Temperatura de 0 a 200 °C](../assets/tutorials/numbers-5-pt/dark/8-reopened.png#only-dark)
