@@ -2,8 +2,10 @@ package unbbayes.learning.api;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import unbbayes.learning.AlgorithmController;
 import unbbayes.learning.StructureConstraints;
@@ -29,6 +31,43 @@ public final class ClassifierShape {
 			knowledge.require(predicted, clue).forbid(clue, predicted);
 		}
 		return knowledge;
+	}
+
+	/**
+	 * Makes a request learn exactly the shape of <i>Each on at most one other</i> (TAN): an arc from what is predicted
+	 * to each clue, the arcs of {@link #tree(LearningData, String, List)} and no other.
+	 *
+	 * @param request : a request for what is predicted and the clues
+	 * @return the same request
+	 * @throws IllegalStateException as {@link #tree(LearningData, String, List)} does
+	 */
+	public static LearningRequest.Builder onAtMostOneOther(LearningRequest.Builder request, String predicted) {
+		LearningRequest asked = request.build();
+		List<String> clues = new ArrayList<String>(asked.getVariables());
+		clues.remove(predicted);
+		Map<String, String> parents = tree(asked.getData(), predicted, clues);
+		StructureConstraints knowledge = asTheDataSay(predicted, clues);
+		for (String from : clues) {
+			for (String to : clues) {
+				if (from.equals(parents.get(to))) {
+					knowledge.require(from, to);
+				} else if (!from.equals(to)) {
+					knowledge.forbid(from, to);
+				}
+			}
+		}
+		// K2 goes through the variables in an order, which has to put each one after what it depends on
+		Set<String> order = new LinkedHashSet<String>();
+		order.add(predicted);
+		while (order.size() <= clues.size()) {
+			for (String clue : clues) {
+				if (!parents.containsKey(clue) || order.contains(parents.get(clue))) {
+					order.add(clue);
+				}
+			}
+		}
+		return request.method(LearningMethod.K2).knowledge(knowledge).order(new ArrayList<String>(order))
+				.resamples(0);
 	}
 
 	/**

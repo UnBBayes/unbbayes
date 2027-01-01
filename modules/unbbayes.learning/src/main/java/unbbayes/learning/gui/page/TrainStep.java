@@ -2,6 +2,9 @@ package unbbayes.learning.gui.page;
 
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
 import java.util.concurrent.ExecutionException;
@@ -16,7 +19,10 @@ import javax.swing.SwingWorker;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.learning.api.ClassifierShape;
 import unbbayes.learning.api.ClueScores;
+import unbbayes.learning.api.LearningRequest;
+import unbbayes.learning.api.LearningRun;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
@@ -32,10 +38,10 @@ public class TrainStep implements LearningStep {
 	private final JPanel panel = new JPanel(new BorderLayout(0, UIScale.scale(8)));
 	private final LearnStep.Text said = new LearnStep.Text();
 	private final LearnStep.Warning warning = new LearnStep.Warning();
-	private SwingWorker<ClueScores.Trained, Void> work;
+	private SwingWorker<ProbabilisticNetwork, Void> work;
 	/** The network that was learned and not opened yet, and the ticked clues it was learned from. */
 	private ProbabilisticNetwork learned;
-	private ClueScores learnedFrom;
+	private Object learnedFrom;
 	private Runnable changed = () -> {
 	};
 
@@ -82,7 +88,7 @@ public class TrainStep implements LearningStep {
 	@Override
 	public void shown() {
 		warning.setVisible(false);
-		if (variables.clueScores() != learnedFrom) {
+		if (!Objects.equals(choices(), learnedFrom)) {
 			learned = null; // the ticks or what is predicted may be others now
 		}
 		said.setText(text());
@@ -91,6 +97,9 @@ public class TrainStep implements LearningStep {
 	/** @return what will be learned, and how many rows and cells can't be used; it stays while the network is ready */
 	private String text() {
 		String predicted = variables.predicted();
+		if (variables.isTree()) {
+			return words.getString("trainTreeText");
+		}
 		String text = MessageFormat.format(words.getString("trainScoresText"), predicted);
 		int leftOut = variables.rowsWithoutPredicted();
 		if (leftOut == 1) {
@@ -118,9 +127,31 @@ public class TrainStep implements LearningStep {
 		return work != null;
 	}
 
+	/** @return what a network would be learned from, or null while there is nothing this step can learn */
+	private Object choices() {
+		if (!variables.isTree()) {
+			return variables.areScores() ? variables.clueScores() : null;
+		}
+		LearningRequest.Builder request = variables.request();
+		return request == null ? null
+				: Arrays.asList(request.build().getData(), variables.predicted(), variables.getVariables());
+	}
+
+	/** @return what learns the network, from the choices as they are now */
+	private Callable<ProbabilisticNetwork> learning() {
+		if (!variables.isTree()) {
+			ClueScores scores = variables.clueScores();
+			return () -> scores.train().getNetwork();
+		}
+		LearningRequest.Builder request = variables.request();
+		String predicted = variables.predicted();
+		return () -> new LearningRun(ClassifierShape.onAtMostOneOther(request, predicted).build()).learn()
+				.createNetwork();
+	}
+
 	@Override
 	public Action mainAction() {
-		if (variables.clueScores() == null) {
+		if (choices() == null) {
 			return null;
 		}
 		final boolean busy = busy(), done = learned != null;
@@ -146,12 +177,14 @@ public class TrainStep implements LearningStep {
 
 	/** Learns from the ticked clues off the event thread. */
 	private void train() {
-		final ClueScores scores = variables.clueScores();
+		final Object from = choices();
+		final boolean tree = variables.isTree();
+		final Callable<ProbabilisticNetwork> learning = learning();
 		warning.setVisible(false);
-		work = new SwingWorker<ClueScores.Trained, Void>() {
+		work = new SwingWorker<ProbabilisticNetwork, Void>() {
 			@Override
-			protected ClueScores.Trained doInBackground() {
-				return scores.train();
+			protected ProbabilisticNetwork doInBackground() throws Exception {
+				return learning.call();
 			}
 
 			@Override
@@ -161,14 +194,15 @@ public class TrainStep implements LearningStep {
 				}
 				work = null;
 				try {
-					learned = get().getNetwork();
-					learnedFrom = scores;
+					learned = get();
+					learnedFrom = from;
 					ready.run();
 				} catch (ExecutionException e) {
 					e.getCause().printStackTrace();
 					warning.title.setText(words.getString("trainFailed"));
 					warning.text.setText(words.getString(
-							e.getCause() instanceof OutOfMemoryError ? "trainNoMemory" : "trainError"));
+							e.getCause() instanceof OutOfMemoryError ? "trainNoMemory"
+									: tree ? "treeError" : "trainError"));
 					warning.setVisible(true);
 				} catch (InterruptedException e) {
 					Thread.currentThread().interrupt();
