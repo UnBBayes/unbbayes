@@ -56,6 +56,14 @@ class KnowledgeBaseMenu {
 		/** @return the plug-in's section for the knowledge base in use, or null */
 		KnowledgeBaseSection section();
 
+		/**
+		 * @return those that a plug-in finds in the model's own file, whatever knowledge base is chosen, as a save writes
+		 *         the file with any; null if Save writes no observations into it, or no plug-in can say
+		 */
+		default Collection<RandomVariableFinding> inModelFile(List<RandomVariableFinding> observations) {
+			return null;
+		}
+
 		/** A plug-in's section failed. */
 		void failed(Throwable error);
 
@@ -550,7 +558,7 @@ class KnowledgeBaseMenu {
 		List<RandomVariableFinding> before = inModelFile.findingsNotIn(now);
 		List<RandomVariableFinding> all = new ArrayList<RandomVariableFinding>(current);
 		all.addAll(before);
-		Collection<RandomVariableFinding> stated = inModelFile(all);
+		Collection<RandomVariableFinding> stated = host.inModelFile(all);
 		if (stated == null) {
 			return; // Save doesn't write this knowledge base
 		}
@@ -558,19 +566,6 @@ class KnowledgeBaseMenu {
 		current.retainAll(stated);
 		inModelFile = inModelFile.without(before).plus(current);
 		kept = kept.without(before).plus(current);
-	}
-
-	/** @return those that the plug-in finds in the model's own file; null if Save doesn't write them, or it can't say */
-	private Collection<RandomVariableFinding> inModelFile(List<RandomVariableFinding> findings) {
-		KnowledgeBaseSection section = host.section();
-		if (section != null) {
-			try {
-				return section.inModelFile(commands.getModel(), findings);
-			} catch (RuntimeException | LinkageError e) {
-				Debug.println(getClass(), "The plug-in couldn't say what was saved", e);
-			}
-		}
-		return null;
 	}
 
 	boolean loadsAndSaves() {

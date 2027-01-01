@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -341,6 +342,25 @@ public class ModelFormatsTest {
 			}
 		}
 		return all;
+	}
+
+	/** <i>Save</i> writes the model's ontology with any knowledge base, so the line asks the ontology with any (#5022). */
+	@Test
+	public void theLineAfterSaveAsksTheModelsFileWhateverKnowledgeBaseIsChosen() throws Exception {
+		File file = withFacts("line-powerloom");
+		MEBNEditorWindow window = open(file);
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+			Entity other = node.getPossibleValueList().stream().filter(one -> one != first.getState()).findFirst().get();
+			ModelController commands = editorIn(window).getController().getModelController();
+			commands.removeFinding(first);
+			commands.addFinding(node, first.getArguments(), other);
+			commands.setKnowledgeBase(PowerLoomKB.getNewInstanceKB());
+			window.getIO().save(file, window.getPersistingGraph());
+			String line = editorIn(window).getStatus().getText();
+			assertFalse(line, line.contains("in the file"));
+		});
 	}
 
 	/** @return a copy of the example whose ontology has facts */
