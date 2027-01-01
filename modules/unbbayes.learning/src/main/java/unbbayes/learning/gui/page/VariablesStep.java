@@ -8,6 +8,7 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GridLayout;
+import java.awt.Point;
 import java.awt.Graphics2D;
 import java.awt.Graphics;
 import java.awt.RenderingHints;
@@ -22,6 +23,7 @@ import java.text.NumberFormat;
 import java.util.stream.Collectors;
 import java.util.Set;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +81,8 @@ public class VariablesStep implements LearningStep {
 		List<String> states;
 		/** Found once when the data are read, as this is asked for every cell that is drawn; for a classifier only. */
 		boolean looksLikeScores;
+		/** The lowest and highest of a column that looks like scores, as the file writes them. */
+		String range;
 		/** How many cases have each state; a missing value counts for none. */
 		long[] cases;
 		long total;
@@ -131,6 +135,8 @@ public class VariablesStep implements LearningStep {
 	private final JComboBox<String> predict = new JComboBox<String>();
 	private final JRadioButton tree = new JRadioButton(), asData = new JRadioButton();
 	private final LearnStep.Text scoresSaid = new LearnStep.Text();
+	private ReviewPicture picture;
+	private List<String> drawnShape;
 	private final JPanel kinds = new JPanel(new GridLayout(0, 1, 0, UIScale.scale(2)));
 	/** What the person chose to predict, or null for the last column that can be. */
 	private String chosen;
@@ -243,14 +249,15 @@ public class VariablesStep implements LearningStep {
 		}
 		middle.add(below, BorderLayout.SOUTH);
 		panel.add(middle, BorderLayout.CENTER);
-		panel.add(sideScroll, BorderLayout.EAST);
+		JComponent right = classifier ? shapePanel() : sideScroll;
+		panel.add(right, BorderLayout.EAST);
 		// in a narrow window the table needs the room; the tooltips still have the shares
 		panel.addComponentListener(new ComponentAdapter() {
 			@Override
 			public void componentResized(ComponentEvent e) {
 				boolean wide = panel.getWidth() >= UIScale.scale(NARROWEST_WITH_PANEL);
-				if (wide != sideScroll.isVisible()) {
-					sideScroll.setVisible(wide);
+				if (wide != right.isVisible()) {
+					right.setVisible(wide);
 					showSelected();
 					panel.revalidate();
 				}
@@ -286,6 +293,76 @@ public class VariablesStep implements LearningStep {
 		row.add(question);
 		row.add(predict);
 		return row;
+	}
+
+	/** <i>The shape it will have</i>: an arc from what is predicted to each clue, on the canvas that Review uses. */
+	private JPanel shapePanel() {
+		JPanel shape = new JPanel(new BorderLayout(0, UIScale.scale(4)));
+		shape.setName("shape");
+		shape.setOpaque(false);
+		shape.setPreferredSize(new Dimension(UIScale.scale(PANEL_WIDTH), 0));
+		JLabel heading = new JLabel(words.getString("shapeTitle"));
+		LearnStep.Text caption = new LearnStep.Text();
+		caption.setText(words.getString("shapeText"));
+		picture = new ReviewPicture(() -> {
+		});
+		picture.setName("shapePicture");
+		picture.getAccessibleContext().setAccessibleName(words.getString("shapeTitle"));
+		shape.add(heading, BorderLayout.NORTH);
+		JScrollPane scroll = new JScrollPane(picture);
+		scroll.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized(ComponentEvent e) {
+				picture.zoomToFit(1); // the whole shape, in the room there is
+			}
+		});
+		shape.add(scroll, BorderLayout.CENTER);
+		shape.add(caption, BorderLayout.SOUTH);
+		rows.addTableModelListener(e -> drawShape());
+		return shape;
+	}
+
+	private void drawShape() {
+		String predicted = predicted();
+		List<String> variables = predicted == null ? new ArrayList<String>() : getVariables();
+		List<String> drawn = new ArrayList<String>(variables);
+		drawn.add(0, predicted);
+		if (drawn.equals(drawnShape)) {
+			return;
+		}
+		drawnShape = drawn;
+		List<String[]> arcs = new ArrayList<String[]>();
+		List<String> said = new ArrayList<String>();
+		for (String clue : variables) {
+			if (!clue.equals(predicted)) {
+				arcs.add(new String[] { predicted, clue });
+				said.add(MessageFormat.format(words.getString("arcFromTo"), predicted, clue));
+			}
+		}
+		picture.places = starPlaces(variables.indexOf(predicted), variables.size());
+		picture.show(variables, arcs, Collections.<String>nCopies(arcs.size(), null),
+				Collections.nCopies(arcs.size(), false), said);
+		SwingUtilities.invokeLater(() -> picture.zoomToFit(1)); // once the shapes are laid
+	}
+
+	/**
+	 * What is predicted on top, and the clues under it, so that it reads in a narrow panel: two at the sides, then one a
+	 * row, nearer the middle, left and right in turn.
+	 */
+	private static List<Point> starPlaces(int predicted, int variables) {
+		List<Point> places = new ArrayList<Point>();
+		int clue = 0;
+		for (int i = 0; i < variables; i++) {
+			if (i == predicted) {
+				places.add(new Point(UIScale.scale(150), UIScale.scale(40)));
+				continue;
+			}
+			int x = clue < 2 ? (clue == 0 ? 60 : 240) : clue % 2 == 0 ? 105 : 195;
+			int y = clue < 2 ? 140 : 140 + 70 * (clue - 1);
+			places.add(new Point(UIScale.scale(x), UIScale.scale(y)));
+			clue++;
+		}
+		return places;
 	}
 
 	private JPanel kindsPanel() {
@@ -476,8 +553,30 @@ public class VariablesStep implements LearningStep {
 			}
 			judge(column, data.getCaseCount());
 			column.looksLikeScores = classifier && ClueScores.isScoreColumn(data, column.name);
+			column.range = column.looksLikeScores ? range(column.states) : null;
 		}
 		return read;
+	}
+
+	/** @return the lowest and the highest number from 0 to 1 among the states */
+	private String range(List<String> states) {
+		String lowest = null, highest = null;
+		double low = 2, high = -1;
+		for (String state : states) {
+			double number;
+			try {
+				number = Float.parseFloat(state);
+			} catch (NumberFormatException e) {
+				continue; // a bad cell, which isn't a score
+			}
+			if (number >= 0 && number <= 1) {
+				lowest = number < low ? state : lowest;
+				low = Math.min(low, number);
+				highest = number > high ? state : highest;
+				high = Math.max(high, number);
+			}
+		}
+		return MessageFormat.format(words.getString("range"), lowest, highest);
 	}
 
 	/** The one thing worth knowing about a column, the first that applies. */
@@ -1022,11 +1121,17 @@ public class VariablesStep implements LearningStep {
 			putClientProperty("html.disable", Boolean.TRUE);
 			boolean strong = at == 1 || classifier && at == 4 && isPredicted(column); // its name, and "To predict"
 			setFont(strong ? in.getFont().deriveFont(Font.BOLD) : in.getFont());
-			setIcon(at == 4 && column.worth != null && !scores && !(classifier && isTicked(column)) ? new Sign() : null);
+			boolean warned = at == 4 && column.worth != null && !scores;
+			boolean ranged = at == 2 && scores && !isPredicted(column) && column.range != null;
+			setIcon(warned ? new Sign() : null);
 			setIconTextGap(UIScale.scale(8));
-			setToolTipText(value.toString().isEmpty() ? null : at == 2 || at == 3 ? sharesText(column) : value.toString());
-			getAccessibleContext().setAccessibleName(value.toString());
-			if (at == 2 || at == 3) {
+			// beside "Clue" the sign stands for what is worth knowing, which the tooltip then says
+			String said = warned && classifier && isTicked(column) ? value + ". " + column.worth : value.toString();
+			setToolTipText(said.isEmpty() ? null : ranged ? column.range : at == 2 || at == 3 ? sharesText(column) : said);
+			getAccessibleContext().setAccessibleName(ranged ? column.range : said);
+			if (ranged) {
+				setText(column.range);
+			} else if (at == 2 || at == 3) {
 				setText(""); // painted
 			}
 			return this;
@@ -1037,7 +1142,7 @@ public class VariablesStep implements LearningStep {
 			super.paintComponent(g);
 			CanvasPalette p = CanvasPalette.current();
 			int x = UIScale.scale(4), box = UIScale.scale(9), middle = getHeight() / 2;
-			if (at == 2) {
+			if (at == 2 && getText().isEmpty()) {
 				FontMetrics metrics = g.getFontMetrics(getFont());
 				int baseline = middle + (metrics.getAscent() - metrics.getDescent()) / 2;
 				int room = getWidth() - UIScale.scale(8);

@@ -3,6 +3,7 @@ package unbbayes.learning.gui.page;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Point;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -50,6 +51,9 @@ class ReviewPicture extends UCanvas {
 	private final List<Edge> edges = new ArrayList<Edge>();
 	/** The index of the selected arc, -1 for none */
 	int selected = -1;
+
+	/** Where the nodes go, in the order of the variables; null to have Core's <i>Arrange</i> place them. */
+	List<Point> places;
 
 	/** @param selection to run when another arc is selected */
 	ReviewPicture(Runnable selection) {
@@ -118,8 +122,14 @@ class ReviewPicture extends UCanvas {
 			edges.add(edge);
 		}
 		// Core's Arrange, which keeps arcs away from other nodes where it can
-		ActionRegistry.standard().run(new NetworkSession(network, new UndoManager(), () -> {
-		}), "layout_network", new JSONObject());
+		if (places == null) {
+			ActionRegistry.standard().run(new NetworkSession(network, new UndoManager(), () -> {
+			}), "layout_network", new JSONObject());
+		} else {
+			for (int i = 0; i < variables.size(); i++) {
+				nodes.get(variables.get(i)).setPosition(places.get(i).x, places.get(i).y);
+			}
+		}
 		Map<Node, UShape> shapes = new IdentityHashMap<Node, UShape>();
 		for (ProbabilisticNode node : nodes.values()) {
 			UShape shape = new UShapeProbabilisticNode(this, node, (int) node.getPosition().getX(),

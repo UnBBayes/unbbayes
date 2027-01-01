@@ -134,4 +134,29 @@ public class ClassifierVariablesTest {
 				.getListCellRendererComponent(new javax.swing.JList<String>(), "<html><b>x", 0, false, false);
 		assertEquals(Boolean.TRUE, drawn.getClientProperty("html.disable"));
 	}
+
+	@Test
+	public void theShapeHasAnArcToEachClue() throws Exception {
+		VariablesStep step = step(file("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q"));
+		ReviewPicture picture = (ReviewPicture) find(step.component(), "shapePicture");
+		assertEquals(2, arcs(picture));
+		((JTable) find(step.component(), "variableRows")).getModel().setValueAt(false, 0, 0);
+		assertEquals(1, arcs(picture));
+	}
+
+	@Test
+	public void aScoreColumnShowsItsRange() throws Exception {
+		VariablesStep step = step(file("Disease,Cough", "flu,0.4", "cold,0.15", "flu,0.9", "cold,?"));
+		JTable table = (JTable) find(step.component(), "variableRows");
+		Component cell = table.prepareRenderer(table.getCellRenderer(1, 2), 1, 2);
+		assertEquals("0.15 to 0.9", ((javax.swing.JLabel) cell).getText());
+	}
+
+	private static int arcs(ReviewPicture picture) {
+		int arcs = 0;
+		for (Component each : picture.getComponents()) {
+			arcs += each instanceof unbbayes.draw.UShapeLine ? 1 : 0;
+		}
+		return arcs;
+	}
 }
