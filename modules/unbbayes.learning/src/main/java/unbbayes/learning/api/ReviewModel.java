@@ -125,6 +125,11 @@ public final class ReviewModel {
 	 * @return the pairs that at least one resample connected but that have no arc now, the most frequent first. That
 	 *         includes learned arcs that were removed or left out. {@link #add} brings one back. Empty without shares
 	 */
+	/** @return whether the person chose the direction of this arc */
+	public boolean isChosen(LearnedArc arc) {
+		return now.chosen.contains(pair(arc));
+	}
+
 	public List<LeftOutPair> getLeftOut() {
 		return LearnedArc.without(pairs, now.arcs);
 	}

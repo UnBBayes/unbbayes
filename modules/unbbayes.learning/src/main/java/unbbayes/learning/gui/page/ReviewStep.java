@@ -11,10 +11,12 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.ResourceBundle;
 
 import javax.swing.AbstractAction;
@@ -34,8 +36,11 @@ import com.formdev.flatlaf.util.UIScale;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShapeLine;
 import unbbayes.gui.ZoomBox;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.learning.api.LearnedArc;
+import unbbayes.learning.api.LearningProblem;
 import unbbayes.learning.api.LearningResult;
+import unbbayes.learning.api.ReviewModel;
 
 /** Step <i>Review</i>: what was learned, each arc with how often the resamples connected its two ends. */
 public class ReviewStep implements LearningStep {
@@ -69,6 +74,15 @@ public class ReviewStep implements LearningStep {
 	};
 	private final JButton close = new JButton("\u00d7");
 	private LearningResult shown;
+	/** The shown result with the person's changes; null without one */
+	private ReviewModel model;
+	private final ReviewChoices choices;
+	private Runnable changed = () -> {
+	};
+	/** How many other arcs the last choice left with one direction */
+	private int followed;
+	/** What the status line says in place of the counts, after a choice that wasn't made */
+	private String refused;
 
 	/** @param learn the step before this one, which has the result and opens the network */
 	public ReviewStep(ResourceBundle words, LearnStep learn) {
@@ -105,6 +119,15 @@ public class ReviewStep implements LearningStep {
 		panel.setName("reviewPanel");
 		panel.add(heading);
 		panel.add(arcSaid);
+		choices = new ReviewChoices(words, this::direct);
+		for (Component each : choices.parts()) {
+			panel.add(each);
+		}
+		learn.onReviewed(() -> model != null && model.canUndo() && learn.result() == shown ? model.createNetwork()
+				: null);
+		bind(Shortcuts.menuKey(KeyEvent.VK_Z), "reviewUndo", () -> step(false));
+		bind(Shortcuts.menuKey(KeyEvent.VK_Z, InputEvent.SHIFT_DOWN_MASK), "reviewRedo", () -> step(true));
+		bind(Shortcuts.menuKey(KeyEvent.VK_Y), "reviewRedo", () -> step(true));
 		root.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
 				.put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "reviewClose");
 		root.getActionMap().put("reviewClose", new AbstractAction() {
@@ -184,6 +207,128 @@ public class ReviewStep implements LearningStep {
 		return over;
 	}
 
+	private void bind(KeyStroke key, String name, Runnable run) {
+		root.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(key, name);
+		root.getActionMap().put(name, new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				run.run();
+			}
+		});
+	}
+
+	/** @return the arcs as they are now: what was learned, with the person's choices */
+	private List<LearnedArc> arcs() {
+		return model == null ? new ArrayList<LearnedArc>() : model.getArcs();
+	}
+
+	/** The person chose a direction in the panel, for the selected arc. */
+	private void direct(String from, String to) {
+		List<LearnedArc> before = arcs();
+		Optional<LearningProblem> problem = model.direct(from, to);
+		if (problem.isPresent()) {
+			List<String> names = new ArrayList<String>(problem.get().getVariables());
+			names.add(names.get(0));
+			refused = MessageFormat.format(words.getString("reviewCircle"), String.join(" \u2192 ", names));
+			describe();
+			changed.run();
+			return;
+		}
+		followed = 0;
+		for (LearnedArc arc : arcs()) {
+			LearnedArc was = between(before, arc.getFrom(), arc.getTo());
+			if (was != null && was.isOpen() && !arc.isOpen() && !model.isChosen(arc)) {
+				followed++;
+			}
+		}
+		redraw(new String[] { from, to });
+	}
+
+	private void step(boolean again) {
+		if (model != null && (again ? model.canRedo() : model.canUndo())) {
+			String[] selected = selectedPair();
+			if (again) {
+				model.redo();
+			} else {
+				model.undo();
+			}
+			followed = 0;
+			redraw(selected);
+		}
+	}
+
+	private String[] selectedPair() {
+		if (picture.selected < 0) {
+			return null;
+		}
+		LearnedArc arc = drawn.get(picture.selected);
+		return new String[] { arc.getFrom(), arc.getTo() };
+	}
+
+	/** The arcs as the picture has them, which its selection counts in */
+	private List<LearnedArc> drawn = new ArrayList<LearnedArc>();
+
+	private void redraw(String[] selected) {
+		refused = null;
+		drawn = arcs();
+		int index = -1;
+		for (int i = 0; selected != null && i < drawn.size(); i++) {
+			LearnedArc arc = drawn.get(i);
+			if (arc.getFrom().equals(selected[0]) && arc.getTo().equals(selected[1])
+					|| arc.getFrom().equals(selected[1]) && arc.getTo().equals(selected[0])) {
+				index = i;
+			}
+		}
+		picture.redraw(pairs(), labels(), dashes(), said(), index);
+		learn.lost(); // a network that was opened has not got this
+		describe();
+		changed.run();
+	}
+
+	private List<String[]> pairs() {
+		List<String[]> pairs = new ArrayList<String[]>();
+		for (LearnedArc arc : drawn) {
+			pairs.add(new String[] { arc.getFrom(), arc.getTo() });
+		}
+		return pairs;
+	}
+
+	private List<String> labels() {
+		List<String> labels = new ArrayList<String>();
+		for (LearnedArc arc : drawn) {
+			String label = label(arc);
+			if (model.isChosen(arc)) {
+				label = label.isEmpty() ? words.getString("reviewYou") : label + " \u00b7 " + words.getString("reviewYou");
+			}
+			labels.add(label);
+		}
+		return labels;
+	}
+
+	private List<Boolean> dashes() {
+		List<Boolean> dashes = new ArrayList<Boolean>();
+		for (LearnedArc arc : drawn) {
+			dashes.add(arc.isOpen());
+		}
+		return dashes;
+	}
+
+	private List<String> said() {
+		List<String> said = new ArrayList<String>();
+		for (LearnedArc arc : drawn) {
+			String text = said(arc, shown.getResamplesUsed());
+			said.add(model.isChosen(arc) ? text + "; " + words.getString("reviewYou") : text);
+		}
+		return said;
+	}
+
+	@Override
+	public void onChange(Runnable changed) {
+		this.changed = changed;
+	}
+
 	/** Whether that part of {@code over} would hide some of the selected arc or of what is written on it. */
 	private boolean covers(Component over, Rectangle part) {
 		UShapeLine arc = picture.selectedArc();
@@ -253,9 +398,28 @@ public class ReviewStep implements LearningStep {
 	@Override
 	public String status() {
 		LearningResult result = learn.result();
-		return result == null ? null
-				: new MessageFormat(words.getString("reviewArcs"), words.getLocale())
-						.format(new Object[] { result.getArcs().size() });
+		if (result == null) {
+			return null;
+		}
+		if (refused != null) {
+			return refused;
+		}
+		int open = 0, chosen = 0;
+		for (LearnedArc arc : result == shown ? drawn : result.getArcs()) {
+			open += arc.isOpen() ? 1 : 0;
+			chosen += result == shown && model.isChosen(arc) ? 1 : 0;
+		}
+		if (followed > 0) {
+			return count("reviewFollowed", followed);
+		}
+		if (chosen > 0) {
+			return count("reviewChanged", chosen);
+		}
+		return open > 0 ? count("reviewOpen", open) : count("reviewArcs", result.getArcs().size());
+	}
+
+	private String count(String key, int count) {
+		return new MessageFormat(words.getString(key), words.getLocale()).format(new Object[] { count });
 	}
 
 	@Override
@@ -281,22 +445,27 @@ public class ReviewStep implements LearningStep {
 			return;
 		}
 		shown = result;
-		List<String[]> pairs = new ArrayList<String[]>();
-		List<String> labels = new ArrayList<String>();
-		List<String> said = new ArrayList<String>();
-		List<Boolean> open = new ArrayList<Boolean>();
-		if (result != null) {
-			for (LearnedArc arc : result.getArcs()) {
-				pairs.add(new String[] { arc.getFrom(), arc.getTo() });
-				labels.add(label(arc));
-				said.add(said(arc, result.getResamplesUsed()));
-				open.add(arc.isOpen());
-			}
-		}
-		picture.show(result == null ? new ArrayList<String>() : result.getRequest().getVariables(), pairs, labels, open, said);
+		model = result == null ? null : new ReviewModel(result);
+		drawn = arcs();
+		followed = 0;
+		refused = null;
+		choices.show(model, result);
+		picture.show(result == null ? new ArrayList<String>() : result.getRequest().getVariables(), pairs(), labels(),
+				dashes(), said());
 		picture.getAccessibleContext().setAccessibleName(words.getString("reviewPicture"));
 		describe();
 		SwingUtilities.invokeLater(() -> picture.zoomToOpen(() -> null)); // once the page has its size
+	}
+
+	/** @return the arc of {@code arcs} between the same two variables, or null */
+	static LearnedArc between(List<LearnedArc> arcs, String one, String other) {
+		for (LearnedArc each : arcs) {
+			if (each.getFrom().equals(one) && each.getTo().equals(other)
+					|| each.getFrom().equals(other) && each.getTo().equals(one)) {
+				return each;
+			}
+		}
+		return null;
 	}
 
 	/** What is written on an arc: its share, <i>required</i>, or nothing. */
@@ -332,7 +501,7 @@ public class ReviewStep implements LearningStep {
 		if (result == null || result.getArcs().isEmpty()) {
 			return "";
 		}
-		LearnedArc arc = quoted(result.getArcs(), picture.selected);
+		LearnedArc arc = quoted(drawn, picture.selected);
 		return arc == null ? "" : legend(words, arc.getStrength().getAsDouble(), result.getResamplesUsed(),
 				result.getResamplesFailed());
 	}
@@ -397,7 +566,7 @@ public class ReviewStep implements LearningStep {
 			text = why;
 		}
 		if (result != null && picture.selected >= 0) {
-			LearnedArc arc = result.getArcs().get(picture.selected);
+			LearnedArc arc = drawn.get(picture.selected);
 			// no arrow where the direction is open
 			heading = arc.isOpen() ? MessageFormat.format(words.getString("reviewTwo"), arc.getFrom(), arc.getTo())
 					: arc.getFrom() + " \u2192 " + arc.getTo();
@@ -405,18 +574,17 @@ public class ReviewStep implements LearningStep {
 					: arc.getStrength().isPresent()
 							? connected(arc.getStrength().getAsDouble(), result.getResamplesUsed())
 							: why == null ? "" : why;
-			if (arc.isOpen()) {
-				text = (text + " " + words.getString("reviewDashed")).trim();
-			}
 		}
 		arcTitle.setText(heading);
 		arcTitle.setVisible(!heading.isEmpty());
 		arcSaid.setText(text);
 		sayBelow();
 		boolean dashed = false;
-		for (LearnedArc each : result == null ? new ArrayList<LearnedArc>() : result.getArcs()) {
+		for (LearnedArc each : drawn) {
 			dashed |= each.isOpen();
 		}
+		LearnedArc selected = result != null && picture.selected >= 0 ? drawn.get(picture.selected) : null;
+		choices.describe(selected);
 		dashedLegend.setVisible(dashed);
 		picture.getAccessibleContext().setAccessibleDescription(heading.isEmpty() ? text : heading + ". " + text);
 		panel.getParent().revalidate(); // in a narrow window the panel comes and goes with the selection
