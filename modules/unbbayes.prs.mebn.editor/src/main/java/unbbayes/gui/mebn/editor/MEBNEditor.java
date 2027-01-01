@@ -1326,6 +1326,11 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public Boolean saveModel() {
+			return modelSaver == null ? null : modelSaver.get();
+		}
+
+		@Override
 		public Collection<RandomVariableFinding> inModelFile(List<RandomVariableFinding> observations) {
 			for (EditorPlugins.Added<KnowledgeBaseSection> section : plugins.knowledgeBaseSections) {
 				try {
@@ -3008,6 +3013,13 @@ public class MEBNEditor extends JPanel {
 	 * A model may become of another kind when it is saved: PR-OWL 2's format puts a new model in an ontology. The plug-ins' tabs are
 	 * then other ones too, and only then are they made again.
 	 */
+	private Supplier<Boolean> modelSaver;
+
+	/** @param saver saves the model as <i>File &rsaquo; Save</i> does; it returns null where it can't */
+	void setModelSaver(Supplier<Boolean> saver) {
+		modelSaver = saver;
+	}
+
 	void modelSaved() {
 		if (!tabsForThisModel().equals(shownTabs)) {
 			showPlugins();

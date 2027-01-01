@@ -64,6 +64,11 @@ class KnowledgeBaseMenu {
 			return null;
 		}
 
+		/** Saves the model as <i>File &rsaquo; Save</i> does. @return whether it was saved; null if it can't be from here */
+		default Boolean saveModel() {
+			return null;
+		}
+
 		/** A plug-in's section failed. */
 		void failed(Throwable error);
 
@@ -152,6 +157,8 @@ class KnowledgeBaseMenu {
 	 * The files that were loaded since the evidence was cleared or a set replaced it, each with what it brought: a file has
 	 * a tick while some of that is there, whatever took the rest away.
 	 */
+	/** The observations that example sets have taken the place of, which <i>Clear</i> gives back to the model's file. */
+	private final List<RandomVariableFinding> replacedBySets = new ArrayList<RandomVariableFinding>();
 	private final Map<File, Set<Object>> loadedFiles = new HashMap<File, Set<Object>>();
 	/** The set that is loaded, or null. */
 	private File set;
@@ -477,9 +484,35 @@ class KnowledgeBaseMenu {
 	 */
 	String notInSavedModel() {
 		AsOpened now = AsOpened.of(commands.getModel());
+		int missing = now.observationsNotIn(inModelFile);
+		Set<Object> written = now.observationItemsNotIn(inModelFile);
 		savedWithModel(now);
+		written.removeAll(now.observationItemsNotIn(inModelFile));
 		int left = now.observationsNotIn(inModelFile);
-		return left == 0 ? null : words.count("savedWithout", left);
+		if (missing == left) {
+			return left == 0 ? null : words.count("savedWithout", left);
+		}
+		String said = savedNew(missing - left, written);
+		return left == 0 ? said : said + " " + words.count("leftOut", left);
+	}
+
+	/** Says how many observations were written, and how many of them a file or an example set brought (#5022). */
+	private String savedNew(int count, Set<Object> written) {
+		Set<String> files = new HashSet<String>();
+		Set<Object> fromFiles = new HashSet<Object>();
+		loadedFiles.forEach((file, brought) -> {
+			Set<Object> here = new HashSet<Object>(written);
+			here.retainAll(brought);
+			if (!here.isEmpty()) {
+				files.add(file.getName());
+				fromFiles.addAll(here);
+			}
+		});
+		if (fromFiles.isEmpty()) {
+			return words.count("savedNew", count);
+		}
+		String source = files.size() == 1 ? files.iterator().next() : words.get("savedFromFiles");
+		return count == 1 ? words.get("savedNewFromOne", source) : words.get("savedNewFromMany", count, fromFiles.size(), source);
 	}
 
 	/** @return whether <i>Save evidence</i> works with this knowledge base: a triplestore has no way to */
@@ -543,6 +576,7 @@ class KnowledgeBaseMenu {
 					// what the set replaced, the user removed (#4947)
 					had.removeAll(observations());
 					had.forEach(RemovedObservations.of(commands.getModel())::record);
+					replacedBySets.addAll(had);
 					set = one.file;
 					kept = AsOpened.of(commands.getModel());
 					asSet = kept;
@@ -558,7 +592,6 @@ class KnowledgeBaseMenu {
 		});
 	}
 
-	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
 	/**
 	 * Makes the records follow what the model's file states after a save: a changed value replaces the old one, and what was
 	 * taken out is no longer there, so putting it back is a change again.
@@ -578,6 +611,7 @@ class KnowledgeBaseMenu {
 		kept = kept.without(before).plus(current);
 	}
 
+	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
 	boolean loadsAndSaves() {
 		return host.paused() != null && before != null ? before.loadsAndSaves
 				: asksToLoadAndSave(host.section(), commands.getKnowledgeBaseInUse());
@@ -752,6 +786,15 @@ class KnowledgeBaseMenu {
 			if (uncertain > 0 && !host.confirm(words.count("saveUncertain", uncertain), words.get("saveRest"))) {
 				return;
 			}
+			if (base.keepsFactsInModel() && host.inModelFile(Collections.emptyList()) != null) {
+				// the observations are part of the model: File > Save writes them, in one safe save (#5022)
+				Boolean saved = host.saveModel();
+				if (saved != null) {
+					// Save as, offered after a failure, may have chosen a format that keeps no facts
+					written[0] = saved && host.inModelFile(Collections.emptyList()) != null;
+					return;
+				}
+			}
 			if (!base.supportsLocalFile(false)) {
 				KnowledgeBaseSection section = host.section();
 				String question = section == null ? null : section.getSaveQuestion(base);
@@ -808,6 +851,9 @@ class KnowledgeBaseMenu {
 		} else if (host.confirm(words.get(loadsAndSaves() ? "clearQuestion" : "clearQuestionTriplestore"), words.get("clear"))) {
 			work("clearFailed", () -> {
 				commands.clearFindings();
+				// what a set replaced goes the way of the rest: the model's file keeps it (#5022)
+				replacedBySets.forEach(RemovedObservations.of(commands.getModel())::clear);
+				replacedBySets.clear();
 				loaded.clear();
 				loadedFiles.clear();
 				set = null;

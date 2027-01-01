@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn;
 
+import unbbayes.prs.mebn.kb.KnowledgeBase;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -43,6 +44,17 @@ public final class RemovedObservations {
 	}
 
 	private final MultiEntityBayesianNetwork model;
+	/** The knowledge base in use, asked at each save because its options can change. */
+	private transient KnowledgeBase inUse;
+
+	public void setKnowledgeBaseInUse(KnowledgeBase knowledgeBase) {
+		this.inUse = knowledgeBase;
+	}
+
+	/** @return whether saving the model writes its observations into its ontology; false while no knowledge base does (#5022) */
+	public boolean isFactsInModel() {
+		return inUse != null && inUse.keepsFactsInModel();
+	}
 	/** By node, then by the names of the entities and the value. Nodes by identity, because a node is equal to one of its name. */
 	/** Not followed by <i>Undo</i>'s copies of the model, which would forget what was removed since (#4820). */
 	private final transient Map<ResidentNode, Map<List<String>, Removed>> removed = new IdentityHashMap<ResidentNode, Map<List<String>, Removed>>();

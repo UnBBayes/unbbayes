@@ -301,6 +301,14 @@ public interface KnowledgeBase {
 	 * file. False otherwise.
 	 */
 	public boolean supportsLocalFile(boolean isLoad);
+
+	/**
+	 * @return true if the facts of a model are kept in the model's own ontology, so that saving the model writes the
+	 * observations there (#5022); false for a knowledge base with a file or a store of its own
+	 */
+	default boolean keepsFactsInModel() {
+		return false;
+	}
 	
 	/**
 	 * If {@link #supportsLocalFile()}, then returns an array

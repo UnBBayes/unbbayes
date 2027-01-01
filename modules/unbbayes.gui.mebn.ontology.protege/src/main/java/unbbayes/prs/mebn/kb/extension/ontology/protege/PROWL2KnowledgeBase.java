@@ -215,8 +215,13 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		Set<RandomVariableFinding> settled = RemovedObservations.of(mebn).settledIn(ontology);
 		List<RandomVariableFinding> removed = gone.stream().filter(one -> !done.contains(one) && !settled.contains(one))
 				.collect(Collectors.toList());
-		List<RandomVariableFinding> inPlace = RemovedObservations.of(mebn).inPlace();
-		if (removed.isEmpty() && inPlace.isEmpty()) {
+		// every observation: the ones that were added since the ontology was read are written too (#5022)
+		// not into the file of a model whose facts are in a file or a store of another knowledge base
+		List<RandomVariableFinding> present = !RemovedObservations.of(mebn).isFactsInModel() ? new ArrayList<>()
+				: mebn.getDomainResidentNodes().stream()
+						.flatMap(node -> node.getRandomVariableFindingList().stream()).collect(Collectors.toList());
+		present.addAll(RemovedObservations.of(mebn).inPlace());
+		if (removed.isEmpty() && present.isEmpty()) {
 			return;
 		}
 		PROWL2KnowledgeBase knowledgeBase = writerFor(mebn);
@@ -226,15 +231,58 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 				.collect(Collectors.toList());
 		knowledgeBase.observations.remove(ontology, removed, axioms, knowledgeBase::axiomsOf);
 		done.addAll(removed);
-		for (RandomVariableFinding now : inPlace) {
+		knowledgeBase.setIsToResetCache(true);
+		knowledgeBase.resetCache(); // what was removed isn't there any more
+		knowledgeBase.catchUp(); // or what an earlier save took out would still seem to follow
+		for (RandomVariableFinding now : present) {
 			// uncertain evidence is written as "true", which the file may not have said
 			if (!(now.getState() instanceof SoftEvidenceEntity)) {
 				Set<OWLAxiom> written = knowledgeBase.axiomsOf(now);
-				if (ontology.getImportsClosure().stream()
-						.allMatch(one -> knowledgeBase.observations.statements.of(one, written).isEmpty())) {
+				if (saysWhole(now, written) && ontology.getImportsClosure().stream()
+						.allMatch(one -> knowledgeBase.observations.statements.of(one, written).isEmpty())
+						&& !knowledgeBase.follows(written)) {
 					ontology.getOWLOntologyManager().addAxioms(ontology, written);
 				}
 			}
+		}
+	}
+
+	@Override
+	public boolean keepsFactsInModel() {
+		// not with "Keep the facts in a separate ontology file", nor in a subclass, as a triplestore's is
+		return getClass() == PROWL2KnowledgeBase.class && isToUseSameOntology();
+	}
+
+	/**
+	 * @return false if an argument is missing from what would be written, as with a variable of two arguments that the
+	 *         ontology has no properties for: such a fact would be lost, so it counts as not in the file (#5022)
+	 */
+	private static boolean saysWhole(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
+		if (finding.getArguments().length < 2) {
+			return true;
+		}
+		List<String> named = axioms.stream().flatMap(axiom -> axiom.getIndividualsInSignature().stream())
+				.map(individual -> individual.getIRI().toString()).collect(Collectors.toList());
+		return Arrays.stream(finding.getArguments()).allMatch(argument -> named.stream()
+				.anyMatch(iri -> iri.endsWith("#" + argument.getName()) || iri.endsWith("/" + argument.getName())));
+	}
+
+	/** Lets the reasoner see what has changed in the ontology since it was last asked. */
+	private void catchUp() {
+		try {
+			getDefaultOWLReasoner().flush();
+		} catch (RuntimeException e) { // the reasoner can't tell
+			Debug.println(getClass(), "The reasoner can't be brought up to date", e);
+		}
+	}
+
+	/** @return whether the ontology already says this without stating it, as with an inferred fact, which isn't written */
+	private boolean follows(Set<OWLAxiom> axioms) {
+		try {
+			return !axioms.isEmpty() && getDefaultOWLReasoner().isEntailed(axioms);
+		} catch (RuntimeException e) { // the reasoner can't tell
+			Debug.println(getClass(), "Written without asking the reasoner: " + axioms, e);
+			return false;
 		}
 	}
 
@@ -244,11 +292,16 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		PROWL2KnowledgeBase knowledgeBase = writerFor(mebn);
 		knowledgeBase.setIsToResetCache(true); // entities may have been renamed since
 		knowledgeBase.resetCache();
+		knowledgeBase.catchUp();
 		OWLOntology ontology = knowledgeBase.getDefaultOWLReasoner().getRootOntology();
 		return findings.stream().filter(one -> !(one.getState() instanceof SoftEvidenceEntity)).filter(one -> {
 			Set<OWLAxiom> written = knowledgeBase.axiomsOf(one);
+			if (!saysWhole(one, written)) {
+				return false;
+			}
 			return !written.isEmpty() && ontology.getImportsClosure().stream()
-					.anyMatch(imported -> !knowledgeBase.observations.statements.of(imported, written).isEmpty());
+					.anyMatch(imported -> !knowledgeBase.observations.statements.of(imported, written).isEmpty())
+					|| !written.isEmpty() && knowledgeBase.follows(written);
 		}).collect(Collectors.toList());
 	}
 

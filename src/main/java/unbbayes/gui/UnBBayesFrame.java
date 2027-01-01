@@ -1830,6 +1830,16 @@ public class UnBBayesFrame extends JFrame {
 	 * 
 	 * @param file file to save the module.
 	 */
+	/**
+	 * Saves a window as <i>File &rsaquo; Save</i> does, and says what went wrong. A save that works shows no message box,
+	 * as this may be one step of closing; the window says in its own words what was saved.
+	 * @return whether it was saved
+	 */
+	public boolean save(UnBBayesModule module) {
+		String problem = saveModule(module, false, false);
+		return showSaveResult(module, problem, true) && !"".equals(problem);
+	}
+
 	protected void saveNetwork(UnBBayesModule currentWindow, File file) {
 		showSaveResult(currentWindow, writeModule(currentWindow, file, ownFiles(currentWindow)), false);
 	}
