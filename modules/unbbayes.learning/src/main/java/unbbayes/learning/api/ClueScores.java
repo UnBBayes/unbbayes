@@ -84,15 +84,25 @@ public final class ClueScores {
 				clues.add(name);
 			}
 		}
+		// each state is read as a number once, not once in every row: a large file is read again at each tick on a page
+		int[] columns = new int[clues.size()];
+		boolean[][] bad = new boolean[columns.length][];
+		for (int c = 0; c < columns.length; c++) {
+			columns[c] = data.indexOf(clues.get(c));
+			List<String> states = data.getStates(clues.get(c));
+			bad[c] = new boolean[states.size()];
+			for (int s = 0; s < bad[c].length; s++) {
+				bad[c][s] = Double.isNaN(score(states.get(s)));
+			}
+		}
 		// by row, as a person reads the file, so the ones kept are the first
 		for (int row = 0; row < data.getRowCount(); row++) {
-			for (String name : clues) {
-				String text = data.getValue(row, name).orElse("");
-				double score = score(text);
-				if (Double.isNaN(score)) {
+			for (int c = 0; c < columns.length; c++) {
+				int state = data.state(row, columns[c]);
+				if (state < 0 || bad[c][state]) {
 					badCellCount++;
 					if (badCells.size() < MOST_BAD_CELLS) {
-						badCells.add(new Cell(row, name, text));
+						badCells.add(new Cell(row, clues.get(c), state < 0 ? "" : data.getStates(clues.get(c)).get(state)));
 					}
 				}
 			}
