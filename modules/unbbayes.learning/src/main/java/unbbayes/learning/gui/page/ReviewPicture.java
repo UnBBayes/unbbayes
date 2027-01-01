@@ -1,5 +1,6 @@
 package unbbayes.learning.gui.page;
 
+import java.awt.KeyboardFocusManager;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -141,6 +142,7 @@ class ReviewPicture extends UCanvas {
 	 * @param selection the index of the arc to show as selected, -1 for none
 	 */
 	void redraw(List<String[]> arcs, List<String> labels, List<Boolean> dashed, List<String> said, int selection) {
+		Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 		setArcKeys(null);
 		boolean focused = false;
 		for (UShapeLine line : lines) {
@@ -159,6 +161,8 @@ class ReviewPicture extends UCanvas {
 		}
 		if (focused) { // or it goes elsewhere, and the keys of the step with it
 			(selection >= 0 ? lines.get(selection) : this).requestFocusInWindow();
+		} else if (owner != null) { // selecting the arc takes the focus: give it back, to the panel's button say
+			owner.requestFocusInWindow();
 		}
 		repaint();
 	}

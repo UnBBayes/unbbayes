@@ -189,11 +189,13 @@ public class ReviewKeysGuiTest {
 	}
 
 	private void key(int code, int modifiers) throws Exception {
+		// straight to the component: the focus manager holds keys back while an earlier focus request is still open, which
+		// a screen with no window manager can leave so
 		SwingUtilities.invokeAndWait(() -> {
 			Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 			long now = System.currentTimeMillis();
-			owner.dispatchEvent(new KeyEvent(owner, KeyEvent.KEY_PRESSED, now, modifiers, code, KeyEvent.CHAR_UNDEFINED));
-			owner.dispatchEvent(new KeyEvent(owner, KeyEvent.KEY_RELEASED, now, modifiers, code, KeyEvent.CHAR_UNDEFINED));
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(owner, new KeyEvent(owner, KeyEvent.KEY_PRESSED, now, modifiers, code, KeyEvent.CHAR_UNDEFINED));
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(owner, new KeyEvent(owner, KeyEvent.KEY_RELEASED, now, modifiers, code, KeyEvent.CHAR_UNDEFINED));
 		});
 		settle();
 	}
