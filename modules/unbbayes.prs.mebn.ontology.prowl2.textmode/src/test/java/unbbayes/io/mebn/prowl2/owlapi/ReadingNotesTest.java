@@ -1,6 +1,7 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -51,6 +52,7 @@ public class ReadingNotesTest {
 		List<ModelNote> notes = new ReadingNotes().notes(editor());
 		assertEquals("the warning and the link to all of them", 2, notes.size());
 		assertTrue(notes.get(0).isWarning());
+		assertTrue("saving over the file would lose it", notes.get(0).isMissing());
 		assertNull(notes.get(0).getButton());
 		assertEquals("Details", notes.get(1).getButton());
 		assertEquals("", notes.get(1).getSentence());
@@ -82,6 +84,8 @@ public class ReadingNotesTest {
 		assertEquals(3, notes.size());
 		assertEquals("Missing in the file", notes.get(0).getHeading());
 		assertEquals("To look at", notes.get(1).getHeading());
+		assertTrue(notes.get(0).isMissing());
+		assertFalse("nothing is lost, so saving asks nothing for it", notes.get(1).isMissing());
 		assertEquals("The ontology says Nord = North, but each name was read as an entity of its own. An observation may count for only one of them.",
 				notes.get(1).getSentence());
 		assertEquals("To look at", notes.get(2).getHeading());
@@ -107,7 +111,7 @@ public class ReadingNotesTest {
 		assertEquals("T3, T4 have no place in the order.", notes.get(0).getSentence());
 		notes.get(0).getAction().run();
 		assertEquals("[showEntities]", called.toString());
-		assertEquals("The state Fast of Speed couldn't be read, so its table may not fit. Don't save the model over the original file.", notes.get(1).getSentence());
+		assertEquals("The state Fast of Speed couldn't be read, so its table may not fit.", notes.get(1).getSentence());
 		assertSame(node, notes.get(1).getNode());
 		model.removeDomainMFrag(mfrag);
 		assertNull("no link to a node that is gone", new ReadingNotes().notes(editor()).get(1).getNode());

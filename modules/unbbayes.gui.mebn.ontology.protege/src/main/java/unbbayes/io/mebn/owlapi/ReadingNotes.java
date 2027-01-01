@@ -46,7 +46,7 @@ public class ReadingNotes implements ModelNotes {
 				one = !String.valueOf(names[0]).contains(", ");
 			}
 			ModelNote note = new ModelNote(ReadingWarnings.text("noteHeading"),
-					names == null ? warning.getMessage() : ReadingWarnings.text(one ? key + ".one" : key, names)).asWarning();
+					names == null ? warning.getMessage() : ReadingWarnings.text(one ? key + ".one" : key, names)).asMissing();
 			if (order) {
 				note = note.with(ReadingWarnings.text(one ? "noteOrder.one" : "noteOrder"), context::showEntities);
 			}

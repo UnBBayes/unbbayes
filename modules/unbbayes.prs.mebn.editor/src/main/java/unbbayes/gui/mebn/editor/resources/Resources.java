@@ -725,6 +725,7 @@ public class Resources extends ListResourceBundle {
 			{"list", "List"},
 			{"listHint", "Show or hide the model's parts"},
 			{"openedInPart", "Opened in part: {0}. Details says what is missing."},
+			{"saveOverMissing", "{0} was read with parts missing. Save over it?"},
 			{"details", "Details"},
 			{"detailsHint", "Show or hide the details of the selected element"},
 			{"tableOf", "Table of {0}"},

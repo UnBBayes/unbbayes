@@ -47,6 +47,8 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	private final transient UnBBayesPluginContextHolder holder;
 	private final transient ModelFormats io;
 	private final MEBNEditor editor;
+	/** The name of the file that the model was read from, until a save has worked; null for a new model. */
+	private String readFrom;
 
 	/** A window with a new model, which has no MFrag. */
 	public MEBNEditorWindow() {
@@ -104,6 +106,13 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 			}
 		}
 		editor.modelSaved();
+		readFrom = null;
+	}
+
+	/** Saving over a file that was read with parts missing would lose them, so UnBBayes asks first (#2223, #5022). */
+	@Override
+	public String getSaveOverQuestion(BaseIO format) {
+		return readFrom != null && editor.hasMissingParts() ? words.get("saveOverMissing", readFrom) : null;
 	}
 
 	/**
@@ -254,6 +263,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		window.io.openedBy(io);
 		window.setTitle(model.getName() + " \u2014 " + file.getName());
 		window.setFile(file);
+		window.readFrom = file.getName();
 		window.editor.sayOpened(file.getName());
 		window.editor.useKnowledgeBaseOfModel();
 		window.editor.showModelNotes(file.getName());

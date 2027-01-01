@@ -21,6 +21,7 @@ import java.io.File;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -1047,6 +1048,36 @@ public class EditorPluginsTest {
 		});
 		on(() -> assertEquals("Opened in part: Model.ubf. Details says what is missing.",
 				((unbbayes.gui.StatusLine) find("statusLine")).getText()));
+	}
+
+	/** Saving over a file that was read with parts missing asks first, until a save has worked (#5022). */
+	@Test
+	public void aFileWithPartsMissingAsksBeforeItIsSavedOver() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		plugin(ID, extension("EditorModelNotes", "notes", code(Missing.class)));
+		holder = new UnBBayesPluginContextHolder() { };
+		holder.setPluginsDirectoryName(new File("plugins").getAbsolutePath());
+		holder.setUserPluginsDirectory(new File(folder.getRoot(), "plugins"));
+		File file = folder.newFile("StarTrek.ubf");
+		for (File one : new File("examples/mebn/StarTrek").listFiles()) {
+			Files.copy(one.toPath(), new File(folder.getRoot(), one.getName()).toPath(), StandardCopyOption.REPLACE_EXISTING);
+		}
+		on(() -> {
+			MEBNEditorWindow empty = new MEBNEditorWindow(new MultiEntityBayesianNetwork("new"), holder);
+			assertNull("a new model", empty.getSaveOverQuestion(null));
+			MEBNEditorWindow window = (MEBNEditorWindow) empty.openFile(file);
+			assertEquals("StarTrek.ubf was read with parts missing. Save over it?", window.getSaveOverQuestion(null));
+			window.getIO().save(new File(folder.getRoot(), "Other.ubf"), window.getPersistingGraph());
+			assertNull("after a save that worked", window.getSaveOverQuestion(null));
+			window.dispose();
+		});
+	}
+
+	public static class Missing implements ModelNotes {
+		@Override
+		public List<ModelNote> notes(EditorContext context) {
+			return Collections.singletonList(new ModelNote("Missing in the file", "A state.").asMissing());
+		}
 	}
 
 	private static void layOut(Container parent) {
