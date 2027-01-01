@@ -655,6 +655,7 @@ class KnowledgeBaseMenu {
 			AsOpened before = AsOpened.of(commands.getModel());
 			try {
 				commands.loadFindings(load, choice);
+				kept = kept.with(before, AsOpened.of(commands.getModel())); // what the file brought is in a file
 				if (source != null) {
 					loaded.add(source);
 					brought(file, before);
