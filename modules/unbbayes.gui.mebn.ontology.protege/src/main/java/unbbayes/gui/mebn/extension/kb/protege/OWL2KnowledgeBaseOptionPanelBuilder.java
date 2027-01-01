@@ -5,8 +5,9 @@ package unbbayes.gui.mebn.extension.kb.protege;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
-import java.awt.event.HierarchyEvent;
-import java.awt.event.HierarchyListener;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Enumeration;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -17,13 +18,11 @@ import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.border.TitledBorder;
 
@@ -52,9 +51,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	
 	private KnowledgeBase kb;
 	private ButtonGroup reasonerButtonGroup;
-	private JPanel owlAPIReasonerOptionPanel;
 	private JPanel protege41ReasonerOptionPanel;
-	private JLabel owlAPIReasonerLabel;
 	
 
 //	private boolean isToHideEntityButtons = true;
@@ -78,74 +75,10 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		}
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.gui.mebn.extension.IPanelBuilder#getPanel()
-	 */
 	public JComponent getPanel() {
 		return this;
 	}
-	
-	/**
-	 * Creates a panel containing informations and configuration forms to edit 
-	 * a OWLAPI-based knowledge base.
-	 * @param kb2
-	 * @return
-	 */
-	protected JComponent createOWLAPIReasonerOptionPanel(KnowledgeBase kb2) {
-		try {
-			// initial assertion
-			if (this.getKB() == null
-					|| !(this.getKB() instanceof OWL2KnowledgeBase)
-					|| ((OWL2KnowledgeBase)this.getKB()).getDefaultOWLReasoner() == null) {
-				return new JLabel(word("noReasoner"), SwingConstants.CENTER);
-			}
-			
-			// extract currently selected reasoner
-			OWLReasoner reasoner = ((OWL2KnowledgeBase)this.getKB()).getDefaultOWLReasoner();
-			
-			// this is the return of this method
-			this.setOWLAPIReasonerOptionPanel(new JPanel(new BorderLayout()));
-			this.getOWLAPIReasonerOptionPanel().setBorder(new TitledBorder(word("currentReasoner")));
-			this.getOWLAPIReasonerOptionPanel().setOpaque(false);
-			
-			// just create a label telling what is the currently selected reasoner
-			this.setOWLAPIReasonerLabel(new JLabel(shown(reasoner.getReasonerName()),IconController.getInstance().getCompileIcon(), SwingConstants.CENTER));
-			this.getOWLAPIReasonerLabel().setToolTipText(word("currentReasonerTip"));
-			this.getOWLAPIReasonerOptionPanel().add( this.getOWLAPIReasonerLabel() , BorderLayout.CENTER);
-			
-			
-			// force label update when visibility changes...
-			this.getOWLAPIReasonerLabel().addHierarchyListener(new HierarchyListener() {
-				public void hierarchyChanged(HierarchyEvent e) {
-					if (e.getChangeFlags() == HierarchyEvent.SHOWING_CHANGED) {
-						Debug.println(this.getClass(), "Showing changed on OWLAPI Reasoner label");
-						try {
-							getOWLAPIReasonerLabel().setText(shown(((OWL2KnowledgeBase)getKB()).getDefaultOWLReasoner().getReasonerName()));
-							getOWLAPIReasonerLabel().updateUI();
-							getOWLAPIReasonerLabel().repaint();
-						} catch (Exception e2) {
-							Debug.println(getClass(), "Error updating OWLAPI Reasoner label", e2);
-						}
-					}
-				}
-			});
-			
-			return this.getOWLAPIReasonerOptionPanel();
-			
-		} catch (Throwable t) {
-			Debug.println(getClass(), "Error creating OWLAPI Reasoner Option Panel", t);
-		}
-		
-		// if code reaches here, we could not specify what reasoner was being used
-		return this.createDefaultErrorPanel();
-//		return null;
-	}
-	
-	/**
-	 * This is just an extension of {@link JRadioButton} which also holds an instance of {@link OWLReasonerInfo}.s
-	 * @author Shou Matsumoto
-	 */
+
 	class JRadioButtonWithReasonerInfo extends JRadioButton {
 		private static final long serialVersionUID = -2542776227138651025L;
 		private OWLReasonerInfo reasonerInfo;
@@ -202,13 +135,15 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		// this is the return of this method
 		this.setProtege41ReasonerOptionPanel(new JPanel(new GridLayout(0, 1)));
 		this.getProtege41ReasonerOptionPanel().setOpaque(false);
-		this.getProtege41ReasonerOptionPanel().setBorder(new TitledBorder(word("otherReasoner")));
+		this.getProtege41ReasonerOptionPanel().setBorder(new TitledBorder(word("reasoner")));
 		
 		// create radio boxes to select a reasoner.
 		try {
 			// reset previously selected reasoner option
 //			for (ProtegeOWLReasonerInfo installedReasoner : protegeStorageImplementor.getOWLEditorKit().getOWLModelManager().getOWLReasonerManager().getInstalledReasonerFactories()) {
-			for (OWLReasonerInfo reasonerInfo : owl2KB.getAvailableOWLReasonersInfo()) {
+			List<OWLReasonerInfo> installed = new ArrayList<OWLReasonerInfo>(owl2KB.getAvailableOWLReasonersInfo());
+			installed.sort(Comparator.comparing(one -> !isNone(one.getReasonerName()))); // none first, the others as they come
+			for (OWLReasonerInfo reasonerInfo : installed) {
 				JRadioButton radioItem = null;
 				try {
 					// create radio item representing a reasoner installed in protege
@@ -487,17 +422,6 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		newView.setLayout(new BoxLayout(newView, BoxLayout.Y_AXIS));
 		newView.setOpaque(false);
 		
-		// add reasoners from OWL API
-		try {
-			JComponent owlAPIOptionPanel = this.createOWLAPIReasonerOptionPanel(this.getKB());
-			if (owlAPIOptionPanel != null) {
-				owlAPIOptionPanel.setAlignmentX(LEFT_ALIGNMENT);
-				newView.add(owlAPIOptionPanel);
-			}
-		} catch (Exception e) {
-			Debug.println(getClass(), "Error creating OWLAPI Reasoner option panel", e);
-		}
-		
 		// add reasoners from protege 4.1 plugins
 		try {
 			JComponent protege41component = this.createProtege41ReasonerOptionPanel(this.getKB());
@@ -530,7 +454,11 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 
 	/** @return a reasoner's name; for Prot&eacute;g&eacute;'s reasoner that does nothing, under both its names, a word that says so */
 	private static String shown(String reasonerName) {
-		return "None".equals(reasonerName) || "Prot\u00e9g\u00e9 Null Reasoner".equals(reasonerName) ? word("nullReasoner") : reasonerName;
+		return isNone(reasonerName) ? word("nullReasoner") : reasonerName;
+	}
+
+	private static boolean isNone(String reasonerName) {
+		return "None".equals(reasonerName) || "Prot\u00e9g\u00e9 Null Reasoner".equals(reasonerName);
 	}
 
 	/** @return the text in the language that UnBBayes shows */
@@ -555,22 +483,6 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	}
 
 	/**
-	 * It holds the last panel generated by {@link #createOWLAPIReasonerOptionPanel(KnowledgeBase)}
-	 * @return the oWLAPIReasonerOptionPanel
-	 */
-	public JPanel getOWLAPIReasonerOptionPanel() {
-		return owlAPIReasonerOptionPanel;
-	}
-
-	/**
-	 * It holds the last panel generated by {@link #createOWLAPIReasonerOptionPanel(KnowledgeBase)}
-	 * @param oWLAPIReasonerOptionPanel the oWLAPIReasonerOptionPanel to set
-	 */
-	public void setOWLAPIReasonerOptionPanel(JPanel oWLAPIReasonerOptionPanel) {
-		owlAPIReasonerOptionPanel = oWLAPIReasonerOptionPanel;
-	}
-
-	/**
 	 * It holds the last panel generated by {@link #createProtege41ReasonerOptionPanel(KnowledgeBase)}
 	 * @return the protege41ReasonerOptionPanel
 	 */
@@ -585,20 +497,6 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	protected void setProtege41ReasonerOptionPanel(
 			JPanel protege41ReasonerOptionPanel) {
 		this.protege41ReasonerOptionPanel = protege41ReasonerOptionPanel;
-	}
-
-	/**
-	 * @return the oWLAPIReasonerLabel
-	 */
-	public JLabel getOWLAPIReasonerLabel() {
-		return owlAPIReasonerLabel;
-	}
-
-	/**
-	 * @param oWLAPIReasonerLabel the oWLAPIReasonerLabel to set
-	 */
-	public void setOWLAPIReasonerLabel(JLabel oWLAPIReasonerLabel) {
-		owlAPIReasonerLabel = oWLAPIReasonerLabel;
 	}
 
 	/**
