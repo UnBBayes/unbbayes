@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn.kb.extension.ontology.protege;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -33,6 +35,7 @@ import org.semanticweb.owlapi.model.OWLObject;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
 import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.OWLOntologyChange;
 import org.semanticweb.owlapi.model.OWLOntologyChangeListener;
 import org.semanticweb.owlapi.model.OWLOntologyStorageException;
@@ -42,6 +45,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.io.exception.UBIOException;
+import unbbayes.io.mebn.SafeSave;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.io.mebn.owlapi.DefaultNonPROWLClassExtractor;
 import unbbayes.io.mebn.owlapi.DefaultPROWL2ModelUser;
@@ -974,8 +978,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 		if (file == null) {
 			try {
-				this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().saveOntology(this.getDefaultOWLReasoner().getRootOntology());
-			} catch (OWLOntologyStorageException e) {
+				saveOverItsFile(this.getDefaultOWLReasoner().getRootOntology());
+			} catch (OWLOntologyStorageException | IOException e) {
 				throw new RuntimeException("Could not save current ontology.", e);
 			}
 		} else {
@@ -988,6 +992,19 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				throw new RuntimeException(e);
 			}
 		}
+	}
+
+	/** Saves an ontology where it came from. The old file stays if writing fails, as with File &gt; Save. */
+	private static void saveOverItsFile(OWLOntology ontology) throws OWLOntologyStorageException, IOException {
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		IRI document = manager.getOntologyDocumentIRI(ontology);
+		if (!"file".equals(document.getScheme())) {
+			manager.saveOntology(ontology);
+			return;
+		}
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		manager.saveOntology(ontology, content);
+		SafeSave.write(new File(document.toURI()), content.toByteArray());
 	}
 
 	/**
