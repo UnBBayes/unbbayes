@@ -1070,6 +1070,16 @@ public class EditorPluginsTest {
 			window.getIO().save(new File(folder.getRoot(), "Other.ubf"), window.getPersistingGraph());
 			assertNull("after a save that worked", window.getSaveOverQuestion(null));
 			window.dispose();
+
+			// the classic editor writes over the same file, so it asks too
+			MEBNEditorWindow again = (MEBNEditorWindow) new MEBNEditorWindow(new MultiEntityBayesianNetwork("new"), holder)
+					.openFile(file);
+			MEBNNetworkWindow classic = again.classicWindow();
+			assertEquals("StarTrek.ubf was read with parts missing. Save over it?", classic.getSaveOverQuestion(null));
+			classic.getIO().save(new File(folder.getRoot(), "Third.ubf"), classic.getPersistingGraph());
+			assertNull("after a save that worked", classic.getSaveOverQuestion(null));
+			classic.dispose();
+			again.dispose();
 		});
 	}
 
