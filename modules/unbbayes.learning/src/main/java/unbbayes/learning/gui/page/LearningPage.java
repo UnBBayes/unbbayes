@@ -266,6 +266,11 @@ public class LearningPage extends JPanel {
 		return steps.stream().anyMatch(LearningStep::hasChanges);
 	}
 
+	/** The choices as they are now made a network that the person has: leaving them loses nothing until one changes. */
+	public void kept() {
+		steps.forEach(LearningStep::kept);
+	}
+
 	/** Puts the focus on the start page's main button. */
 	public void focusStart() {
 		start.focusFirst();

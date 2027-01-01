@@ -103,6 +103,24 @@ public class LearnOnThePageTest {
 		assertEquals(2, opened.get(1).getNodeCount());
 	}
 
+	/** What an opened network holds asks nothing, until it learns anew or the network is closed unsaved (#3137). */
+	@Test
+	public void whatWasOpenedAsksAgainAfterANewRun() {
+		button("act").doClick();
+		work.remove(0).run();
+		step.kept();
+		assertFalse(step.hasChanges());
+		step.lost();
+		assertTrue("closed without saving", step.hasChanges());
+
+		step.kept();
+		step.learnAgain();
+		assertFalse(step.hasChanges());
+		button("act").doClick();
+		work.remove(0).run();
+		assertTrue("the new result is in no network", step.hasChanges());
+	}
+
 	/** Going back to the step keeps what was learned (the design: nothing is lost); the choices are one button away. */
 	@Test
 	public void shownAgainAfterARunItCanLearnAgain() {

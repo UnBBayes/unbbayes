@@ -18,6 +18,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
+import java.util.stream.Collectors;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -323,6 +325,9 @@ public class VariablesStep implements LearningStep {
 		}
 	}
 
+	/** The columns that were ticked when a network was opened; null until then. */
+	private Set<String> keptTicks;
+
 	private boolean isTicked(Column column) {
 		Boolean choice = choices.get(column.name);
 		return column.canBeTicked && (choice == null ? column.tickedAtFirst : choice);
@@ -389,10 +394,16 @@ public class VariablesStep implements LearningStep {
 	}
 
 	@Override
+	public void kept() {
+		follow();
+		keptTicks = columns.stream().filter(this::isTicked).map(column -> column.name).collect(Collectors.toSet());
+	}
+
+	@Override
 	public boolean hasChanges() {
 		follow();
 		for (Column column : columns) {
-			if (isTicked(column) != column.tickedAtFirst) {
+			if (isTicked(column) != (keptTicks == null ? column.tickedAtFirst : keptTicks.contains(column.name))) {
 				return true;
 			}
 		}

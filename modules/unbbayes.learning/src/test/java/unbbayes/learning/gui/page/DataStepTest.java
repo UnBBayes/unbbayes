@@ -102,6 +102,8 @@ public class DataStepTest {
 		assertNull("no error: the names are a row now, and the box goes off", step.problem());
 		assertEquals(false, find(step.component(), "countsRows", JCheckBox.class).isSelected());
 		assertEquals(true, step.hasChanges());
+		step.kept();
+		assertEquals("the opened network has it", false, step.hasChanges());
 	}
 
 	@Test

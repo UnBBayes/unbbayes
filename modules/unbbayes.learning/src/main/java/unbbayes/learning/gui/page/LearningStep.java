@@ -58,6 +58,10 @@ public interface LearningStep {
 		return false;
 	}
 
+	/** What the step holds now is in a network that was opened: it is no longer something to lose (#3137). */
+	default void kept() {
+	}
+
 	/** @param changed to run when {@link #line()} or {@link #problem()} changed */
 	default void onChange(Runnable changed) {
 	}
