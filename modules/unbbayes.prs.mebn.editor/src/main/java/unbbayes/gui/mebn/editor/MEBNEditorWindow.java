@@ -120,6 +120,16 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	 * window counts too, so that there is one question about everything.
 	 */
 	@Override
+	public boolean hasUnsavedEvidence() {
+		return editor.hasUnsavedEvidence();
+	}
+
+	@Override
+	public boolean saveEvidence() {
+		return editor.saveEvidence();
+	}
+
+	@Override
 	public boolean hasUnsavedChanges() {
 		return editor.hasTypedInTables() || editor.getModel().hasUnsavedChanges();
 	}

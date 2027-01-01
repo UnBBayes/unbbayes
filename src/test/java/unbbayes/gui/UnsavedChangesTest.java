@@ -250,6 +250,37 @@ public class UnsavedChangesTest {
 	}
 
 	@Test(timeout = 120000)
+	public void observationsThatNoFileHasAreAskedAboutAndReallySaved() throws Exception {
+		boolean[] saved = new boolean[1];
+		NetworkWindow window = onEdt(() -> {
+			NetworkWindow made = new NetworkWindow(new ProbabilisticNetwork("evidence")) {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public boolean hasUnsavedEvidence() {
+					return !saved[0];
+				}
+
+				@Override
+				public boolean saveEvidence() {
+					return saved[0] = true;
+				}
+			};
+			frame.addWindow(made);
+			made.setVisible(true);
+			return made;
+		});
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeCancel");
+		assertFalse(result(closing));
+		assertFalse(saved[0]);
+		closing = close(window);
+		press(question("closeQuestionTitle"), "closeSaveEvidence");
+		assertTrue(result(closing));
+		assertTrue(saved[0]);
+	}
+
+	@Test(timeout = 120000)
 	public void saveWritesTheChangesAndCloses() throws Exception {
 		NetworkWindow window = open("a.net");
 		change(window);

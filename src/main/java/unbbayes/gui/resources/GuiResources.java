@@ -443,6 +443,8 @@ public class GuiResources extends ListResourceBundle {
         {"closeQuestionTitle","Save changes?"},
         {"closeQuestion","Save changes to {0}?"},
         {"closeSave","Save"},
+        {"closeEvidence", "The observations of {0} aren\u0027\u0027t saved. Save them before closing?"},
+        {"closeSaveEvidence", "Save evidence\u2026"},
         {"closeDontSave","Don't save"},
         {"closeCancel","Cancel"},
         {"closeNotKept","{0} doesn''t have all your changes.\n{1}"},

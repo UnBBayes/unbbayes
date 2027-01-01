@@ -485,6 +485,19 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	}
 
 	/** @return what still needs correcting, which no file gets; first {@link #applyTypedText()} */
+	/**
+	 * @return whether observations were added, changed or removed and no file has that, as saving the model doesn't
+	 *         write them (#5022)
+	 */
+	public boolean hasUnsavedEvidence() {
+		return false;
+	}
+
+	/** Saves the observations, asking what it needs to. @return whether they were written */
+	public boolean saveEvidence() {
+		return false;
+	}
+
 	List<MarkedLines> getMarkedLines() {
 		return pnEditionPane == null ? Collections.<MarkedLines>emptyList() : pnEditionPane.getNumbers().getMarkedLines();
 	}

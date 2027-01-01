@@ -2177,6 +2177,24 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
+	 * Asks about observations that saving the model doesn't keep (#5022).
+	 * @return whether the window can close: it has none, they were saved, or the user does not want them
+	 */
+	private boolean confirmEvidence(UnBBayesModule module) {
+		if (!(module instanceof NetworkWindow) || !((NetworkWindow) module).hasUnsavedEvidence()) {
+			return true;
+		}
+		bringToFront(module);
+		Object[] answers = { resource.getString("closeSaveEvidence"), resource.getString("closeDontSave"),
+				resource.getString("closeCancel") };
+		int answer = JOptionPane.showOptionDialog(this,
+				java.text.MessageFormat.format(resource.getString("closeEvidence"), nameOf(module)),
+				resource.getString("closeQuestionTitle"), JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+				answers, answers[0]);
+		return answer == 1 || answer == 0 && ((NetworkWindow) module).saveEvidence();
+	}
+
+	/**
 	 * Asks what to do with the unsaved changes of a window that is closing (#2908), and saves them if the user wants that.
 	 * @return whether the window can close: it has no changes, they were saved, or the user does not want them
 	 */
@@ -2185,6 +2203,9 @@ public class UnBBayesFrame extends JFrame {
 			return confirmLeave(module);
 		}
 		applyTypedText(module);
+		if (!confirmEvidence(module)) {
+			return false;
+		}
 		while (hasUnsavedChanges(module)) {
 			bringToFront(module);
 			String notKept = notKept(module);
@@ -2322,6 +2343,11 @@ public class UnBBayesFrame extends JFrame {
 		}
 		for (JInternalFrame window : desktop.getAllFrames()) {
 			if (window instanceof UnBBayesModule && window instanceof PageWindow && !confirmLeave((UnBBayesModule) window)) {
+				return false;
+			}
+		}
+		for (JInternalFrame window : desktop.getAllFrames()) {
+			if (window instanceof UnBBayesModule && !confirmEvidence((UnBBayesModule) window)) {
 				return false;
 			}
 		}

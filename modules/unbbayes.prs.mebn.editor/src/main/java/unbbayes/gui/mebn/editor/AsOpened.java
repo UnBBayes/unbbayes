@@ -100,6 +100,21 @@ final class AsOpened {
 		return (int) observations.stream().filter(observation -> !other.observations.contains(observation)).count();
 	}
 
+	/** @return whether the other one has the same observations */
+	boolean hasObservationsOf(AsOpened other) {
+		return observationsNotIn(other) == 0 && other.observationsNotIn(this) == 0;
+	}
+
+	/** @return this with what a file brought: what {@code after} has and {@code before} hadn't, which is in that file */
+	AsOpened with(AsOpened before, AsOpened after) {
+		AsOpened all = new AsOpened();
+		all.instances.addAll(instances);
+		all.observations.addAll(observations);
+		all.observations.removeIf(one -> before.observations.contains(one) && !after.observations.contains(one));
+		after.observations.stream().filter(one -> !before.observations.contains(one)).forEach(all.observations::add);
+		return all;
+	}
+
 	Set<Object> items() {
 		Set<Object> items = new HashSet<Object>(observations);
 		for (Instance instance : instances) {

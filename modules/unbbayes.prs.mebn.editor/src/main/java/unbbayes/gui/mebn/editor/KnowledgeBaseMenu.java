@@ -471,6 +471,11 @@ class KnowledgeBaseMenu {
 		return left == 0 ? null : words.count("savedWithout", left);
 	}
 
+	/** @return whether observations were added, changed or removed since they were last loaded or saved */
+	boolean hasUnsavedEvidence() {
+		return !AsOpened.of(commands.getModel()).hasObservationsOf(kept);
+	}
+
 	void loadSet(ExampleSet one) {
 		work("loadFailed", () -> {
 			AsOpened now = AsOpened.of(commands.getModel());
@@ -650,6 +655,7 @@ class KnowledgeBaseMenu {
 			AsOpened before = AsOpened.of(commands.getModel());
 			try {
 				commands.loadFindings(load, choice);
+				kept = kept.with(before, AsOpened.of(commands.getModel()));
 				if (source != null) {
 					loaded.add(source);
 					brought(file, before);
@@ -690,7 +696,9 @@ class KnowledgeBaseMenu {
 		}
 	}
 
-	void save() {
+	/** @return whether the observations were written */
+	boolean save() {
+		boolean[] written = new boolean[1];
 		work("saveFailed", () -> {
 			KnowledgeBase base = commands.getKnowledgeBase();
 			// no knowledge base gets uncertain evidence (MEBNQueryService), so this is said before it is lost (#3319)
@@ -706,6 +714,10 @@ class KnowledgeBaseMenu {
 				}
 				commands.saveGenerativeMTheory(null); // it keeps the model too, as in the classic editor
 				saveEvidence(null);
+				written[0] = true;
+				if (uncertain == 0) {
+					kept = AsOpened.of(commands.getModel());
+				}
 				host.say(words.get("savedNow", words.count("observations", evidence.count() - uncertain)));
 				return;
 			}
@@ -727,8 +739,10 @@ class KnowledgeBaseMenu {
 			if (uncertain == 0) {
 				kept = AsOpened.of(commands.getModel()); // all of it is in the file
 			}
+			written[0] = true;
 			host.say(words.get("savedTo", file.getName()));
 		});
+		return written[0];
 	}
 
 	/** A knowledge base that can't take a removal out puts the observation back in the model, so the lists are read again (#4947). */
