@@ -1,5 +1,8 @@
 package unbbayes.learning.api;
 
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.Node;
+import unbbayes.io.CountCompatibleNetIO;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -53,7 +56,8 @@ final class LearnedNetwork {
 			rows.add(row);
 			counts[r] = data.getCount(r);
 		}
-		new ParameterFitter(network).fit(names.toArray(new String[0]), rows, data.hasCounts() ? counts : null);
+		keepCounts(network, new ParameterFitter(network).fit(names.toArray(new String[0]), rows,
+				data.hasCounts() ? counts : null));
 		new GraphLayoutUtil(network).doLayout();
 		if (data.isFromFile()) {
 			List<String> columns = new ArrayList<String>();
@@ -63,5 +67,21 @@ final class LearnedNetwork {
 			LearnedFromFileNote.write(network, columns); // last: a change of the arcs can clear it
 		}
 		return network;
+	}
+
+	/**
+	 * Keeps beside each table the counts that its probabilities are the shares of, the added case included: its Dirichlet
+	 * parameters. So a plain .net saves them too, which it does only when the two agree.
+	 */
+	private static void keepCounts(ProbabilisticNetwork network, ParameterFitter.Report report) {
+		for (Node node : network.getNodes()) {
+			PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+			double[] found = report.getCounts(node.getName());
+			PotentialTable counts = (PotentialTable) table.clone();
+			for (int cell = 0; cell < counts.tableSize(); cell++) {
+				counts.setValue(cell, (float) (found[cell] + 1));
+			}
+			network.addProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName(), counts);
+		}
 	}
 }
