@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.concurrent.TimeUnit;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
@@ -637,7 +638,12 @@ public class OptionsWindowTest {
 			options.goTo("DatabaseURL");
 			options.setVisible(true);
 		});
-		on(() -> assertSame(address, options.getMostRecentFocusOwner()));
+		Component[] owner = new Component[1]; // the keyboard moves only after the window system answers: wait for it
+		for (long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10); owner[0] != address && System.nanoTime() < end;) {
+			Thread.sleep(20);
+			on(() -> owner[0] = options.getMostRecentFocusOwner());
+		}
+		assertSame(address, owner[0]);
 		on(() -> options.setVisible(false));
 	}
 
