@@ -234,6 +234,8 @@ public class PageResources extends ListResourceBundle {
 				{ "backToChoices", "Back to the choices" },
 				{ "openNetwork", "Open the network" },
 				{ "learnedFrom", "Learned from" },
+				{ "saveSettings", "Save the settings\u2026" },
+				{ "replaceSettings", "{0} already exists. Replace it?" },
 				{ "learnedFromRows", "{0,choice,1#1 row|1<{0,number,integer} rows}" },
 				{ "learnAgain", "Learn again\u2026" },
 				{ "running.done", "The network is learned" },

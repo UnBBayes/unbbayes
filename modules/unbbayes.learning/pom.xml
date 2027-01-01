@@ -180,6 +180,17 @@
 		<resources>
 			<resource>
 				<directory>src/main/resources</directory>
+				<excludes>
+					<exclude>unbbayes/learning/version.properties</exclude>
+				</excludes>
+			</resource>
+			<!-- The version of Learning that a settings file names (#1304) -->
+			<resource>
+				<directory>src/main/resources</directory>
+				<filtering>true</filtering>
+				<includes>
+					<include>unbbayes/learning/version.properties</include>
+				</includes>
 			</resource>
 			<!-- The benchmark's bundled bnlearn networks (#1895): the gallery's copies (#1894), with their README -->
 			<resource>

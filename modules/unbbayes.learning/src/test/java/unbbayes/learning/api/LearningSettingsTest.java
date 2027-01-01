@@ -1,5 +1,6 @@
 package unbbayes.learning.api;
 
+import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -130,6 +131,46 @@ public class LearningSettingsTest {
 		File file = folder.newFile("c" + System.nanoTime() + LearningSettings.EXTENSION);
 		LearningSettings.write(file, request, "rows.txt", "2.0.0");
 		return LearningSettings.read(file);
+	}
+
+	@Test
+	public void theReadingOptionsComeBack() throws Exception {
+		File rows = folder.newFile("r.txt");
+		Files.write(rows.toPath(), Arrays.asList("x;x;2", "y;NA;1", "x;y;3"), StandardCharsets.UTF_8);
+		LearningData data = LearningData.from(rows).separator(';').firstRowHasNames(false).missing("NA")
+				.countColumn("V3").read();
+		File file = folder.newFile("s" + System.nanoTime() + LearningSettings.EXTENSION);
+		LearningSettings.write(file, LearningRequest.of(data).build(), "r.txt", "2.0.0");
+
+		LearningSettings read = LearningSettings.read(file);
+		LearningData again = read.reader(rows).read();
+
+		assertTrue(read.hasRowsOf(again));
+		assertEquals(data.getNames(), again.getNames());
+		assertEquals(data.getCaseCount(), again.getCaseCount());
+	}
+
+	@Test
+	public void theChangesOfReviewAreMadeAgain() throws Exception {
+		LearningData data = data("a b c", "x x x", "x x x", "y y y", "y y y", "x x y", "y y x");
+		LearningRequest made = LearningRequest.of(data).resamples(0).build();
+		ReviewModel review = new ReviewModel(new LearningRun(made).learn());
+		List<LearnedArc> learned = review.getArcs();
+		assertFalse("something to change", learned.isEmpty());
+		LearnedArc first = learned.get(0);
+		assertFalse(review.remove(first.getFrom(), first.getTo()).isPresent());
+		assertFalse(review.add(first.getTo(), first.getFrom()).isPresent());
+		File file = folder.newFile("s" + System.nanoTime() + LearningSettings.EXTENSION);
+		LearningSettings.write(file, made, "rows.txt", "2.0.0", review);
+
+		LearningSettings read = LearningSettings.read(file);
+		ReviewModel again = new ReviewModel(new LearningRun(read.on(data)).learn());
+
+		assertTrue(read.changeAgain(again).isEmpty());
+		assertEquals(review.getArcs().toString(), again.getArcs().toString());
+		assertEquals(review.chosenArcs().size(), again.chosenArcs().size());
+		assertFalse("the version is set by the build", LearningSettings.currentVersion().startsWith("$"));
+		assertFalse(LearningSettings.currentVersion().isEmpty());
 	}
 
 	private LearningData data(String... lines) throws IOException {
