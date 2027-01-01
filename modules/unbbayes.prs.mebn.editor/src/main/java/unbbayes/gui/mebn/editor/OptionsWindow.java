@@ -157,7 +157,6 @@ class OptionsWindow extends JDialog {
 		return both;
 	}
 
-	/** Shows the options that are in use. Call it each time before the window is shown. */
 	/** Shows the knowledge base's page, with the keyboard in this field of its settings (#5024). */
 	void goTo(String field) {
 		tabs.setSelectedIndex(0);
@@ -182,6 +181,7 @@ class OptionsWindow extends JDialog {
 		return null;
 	}
 
+	/** Shows the options that are in use. Call it each time before the window is shown. */
 	final void showInUse() {
 		KnowledgeBase base = controller.getModelController().getKnowledgeBaseInUse();
 		if (base != null) { // null: none was needed yet

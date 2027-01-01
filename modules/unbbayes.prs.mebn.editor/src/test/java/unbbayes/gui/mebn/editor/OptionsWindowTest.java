@@ -621,6 +621,37 @@ public class OptionsWindowTest {
 		});
 	}
 
+	/** <i>Connect…</i> of the <i>Ask</i> panel opens the window with the keyboard in the field that the knowledge base names (#5024). */
+	@Test
+	public void goingToAFieldOfTheSettingsPutsTheKeyboardThere() throws Exception {
+		plugin(ID, extension("KnowledgeBase", "base", BaseBuilder.class, "Test base", BasePanel.class));
+		open(Locale.ENGLISH);
+		JTextField address = new JTextField();
+		on(() -> {
+			click(ID + ".base");
+			JLabel settings = labelled(options.getContentPane(), "settings of a base");
+			address.setName("DatabaseURL"); // inside the panel's one component, where the window looks for it too
+			address.setBounds(0, 0, 100, 20);
+			settings.add(address);
+			options.setModal(false);
+			options.goTo("DatabaseURL");
+			options.setVisible(true);
+		});
+		on(() -> assertSame(address, options.getMostRecentFocusOwner()));
+		on(() -> options.setVisible(false));
+	}
+
+	private static JLabel labelled(Container in, String text) {
+		for (Component part : in.getComponents()) {
+			JLabel found = part instanceof JLabel && text.equals(((JLabel) part).getText()) ? (JLabel) part
+					: part instanceof Container ? labelled((Container) part, text) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	/** Runs a step on the interface thread while another thread has the engine. */
 	private void whileTheEngineIsBusy(Step step) throws Exception {
 		CountDownLatch taken = new CountDownLatch(1), done = new CountDownLatch(1);

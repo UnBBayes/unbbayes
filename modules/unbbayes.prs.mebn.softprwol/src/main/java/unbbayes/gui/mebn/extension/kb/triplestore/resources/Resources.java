@@ -57,7 +57,7 @@ public class Resources extends unbbayes.gui.mebn.resources.Resources {
 		{"OperatorExists" , "\u2203 (there is)"},
 		{"OperatorNot" , "\u00ac in front of more than a node or a comparison"},
 		{"ImpliesHelp" , "If both sides must be true, write them as two conditions, without \u2192."},
-		{"TriplestoreCanCheck" , "A triplestore can check a node, \u00ac and a node, and = between two things, also joined by \u2227 or \u2228."},
+		{"TriplestoreCanCheck" , "A triplestore can check a yes-or-no node, or = between two things, with or without \u00ac in front. \u2227 and \u2228 can join them."},
 		{"NotConnected" , "Connect to a triplestore first: in MEBN Options, Knowledge Base tab, choose Triplestore Reasoner, enter the database URL and the repository name, and click Connect."},
 		
 	};

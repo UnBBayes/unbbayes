@@ -250,7 +250,7 @@ public class AskTest {
 		}
 		on(() -> {
 			editor.getQueryPanel().showFailure("headline", "explanation", null, null, new Explained());
-			assertEquals(condition.getFormulaTree().getFormulaViewText(), shown("queryCondition"));
+			assertEquals(Part.label(condition, new Words(java.util.Locale.ENGLISH)), shown("queryCondition"));
 			assertEquals("help", shown("queryWhatHelps"));
 			assertFalse(isShown(all(editor.getQueryPanel(), "queryConnect").get(0)));
 			((javax.swing.JButton) all(editor.getQueryPanel(), "queryShowCondition").get(0)).doClick();

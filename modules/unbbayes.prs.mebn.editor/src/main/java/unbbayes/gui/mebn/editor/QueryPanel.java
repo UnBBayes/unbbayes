@@ -266,11 +266,11 @@ class QueryPanel extends JPanel {
 		explained.setOpaque(false);
 		conditionTitle.setText(words.get("askCondition"));
 		condition.setName("queryCondition");
-		showCondition = Look.button("queryShowCondition", words.get("askShowCondition"), null);
+		showCondition = Look.link("queryShowCondition", words.get("askShowCondition"));
 		showCondition.addActionListener(e -> commands.showCondition(((ExplainedProblem) helped).getCondition()));
 		helpsTitle.setText(words.get("askWhatHelps"));
 		helps.setName("queryWhatHelps");
-		connect = Look.button("queryConnect", "", null);
+		connect = Look.link("queryConnect", "");
 		connect.addActionListener(e -> commands.showOptionsAt(((ExplainedProblem) helped).getOptionsField()));
 		for (JComponent part : new JComponent[] { conditionTitle, condition, showCondition, helpsTitle, helps, connect }) {
 			part.setAlignmentX(LEFT_ALIGNMENT);
@@ -497,7 +497,7 @@ class QueryPanel extends JPanel {
 		boolean hasCondition = context != null && context.getFormulaTree() != null;
 		conditionTitle.setVisible(hasCondition);
 		condition.setVisible(hasCondition);
-		condition.setText(hasCondition ? context.getFormulaTree().getFormulaViewText() : "");
+		condition.setText(hasCondition ? Part.label(context, words) : ""); // as the canvas writes it
 		showCondition.setVisible(hasCondition);
 		String help = problem == null ? null : problem.getHelp();
 		helpsTitle.setVisible(help != null);
@@ -935,6 +935,8 @@ class QueryPanel extends JPanel {
 		Look.theme(progress, Font.PLAIN, 0, false);
 		Look.theme(lookAround, Font.PLAIN, -1, true);
 		Look.theme(slow, Font.PLAIN, -1, false);
+		Look.theme(conditionTitle, Font.PLAIN, -1, true);
+		Look.theme(helpsTitle, Font.PLAIN, -1, true);
 		filter.setMargin(new java.awt.Insets(2, 4, 2, 4));
 		filter.setMaximumSize(new Dimension(Integer.MAX_VALUE, filter.getPreferredSize().height));
 		scroll.setBorder(BorderFactory.createEmptyBorder());

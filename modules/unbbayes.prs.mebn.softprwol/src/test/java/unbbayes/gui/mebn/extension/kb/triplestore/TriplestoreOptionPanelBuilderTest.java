@@ -3,6 +3,7 @@ package unbbayes.gui.mebn.extension.kb.triplestore;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -50,6 +51,13 @@ public class TriplestoreOptionPanelBuilderTest {
 		options.updateUI();
 		assertSame(address, find(options, "DatabaseURL"));
 		assertEquals("http://localhost:7200/", address.getText());
+	}
+
+	/** <i>Connect…</i> of the <i>Ask</i> panel goes to the field that the failure names (#5024). */
+	@Test
+	public void theFieldThatConnectGoesToIsThere() {
+		String field = new unbbayes.prs.mebn.kb.extension.triplestore.NotConnectedException().getOptionsField();
+		assertTrue(find(options(), field) instanceof JTextField);
 	}
 
 	@Test
