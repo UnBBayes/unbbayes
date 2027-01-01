@@ -139,6 +139,30 @@ public class LearnedCountsTest {
 		}
 	}
 
+	/** Even counts have the shares of the table, and gaps in the data give counts that are not whole numbers (#3137). */
+	@Test
+	public void evenCountsAndCountsFromGapsStandBesideTheProbabilities() throws Exception {
+		for (ProbabilisticNetwork network : Arrays.asList(learn("a", "x", "x", "y", "y"),
+				learn("a b", "x x", "x x", "x x", "y y", "y y", "x ?", "? y", "x y"))) {
+			File file = folder.newFile("saved" + System.nanoTime() + ".net");
+			new NetIO().save(file, network);
+			String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+			assertFalse(text, text.contains("UnBBayes_Count_Tables ="));
+			File dirichlet = folder.newFile("dirichlet" + System.nanoTime() + ".net");
+			new CountCompatibleNetIO().save(dirichlet, network);
+
+			for (ProbabilisticNetwork opened : Arrays.asList((ProbabilisticNetwork) new NetIO().load(file),
+					(ProbabilisticNetwork) new CountCompatibleNetIO().load(dirichlet))) {
+				for (int i = 0; i < network.getNodeCount(); i++) {
+					String node = network.getNodeAt(i).getName();
+					for (int cell = 0; cell < counts(network, node).tableSize(); cell++) {
+						assertEquals(node, counts(network, node).getValue(cell), counts(opened, node).getValue(cell), 0);
+					}
+				}
+			}
+		}
+	}
+
 	@Test
 	public void countsThatMovedWithAStateAreStillUntouched() throws Exception {
 		ProbabilisticNetwork network = learn("a", "x", "x", "x", "y");

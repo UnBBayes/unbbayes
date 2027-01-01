@@ -1151,7 +1151,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			if (counts != null) {
 				learned.append(learned.length() == 0 ? "" : ";").append(node.getName());
 				for (int cell = 0; cell < counts.tableSize(); cell++) {
-					learned.append(' ').append((long) counts.getValue(cell));
+					float count = counts.getValue(cell);
+					learned.append(' ').append(count == (long) count ? Long.toString((long) count) : Float.toString(count));
 				}
 			}
 		}
@@ -1168,7 +1169,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * table still agrees with them. Null to write the table
 	 */
 	protected PotentialTable getCountsToSave(Node node, SingleEntityNetwork net) {
-		return CountTables.ofUnchangedTable(node, net);
+		// a learned table is written as it is, also where even counts have the same shares: older readers take the numbers as they are
+		return CountTables.ofLearnedTable(node, net) != null ? null : CountTables.ofUnchangedTable(node, net);
 	}
 
 	/**

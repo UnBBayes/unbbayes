@@ -210,7 +210,10 @@ final class CountTables {
 		return isLearnedFrom((ProbabilisticNode) node, counts) ? counts : null;
 	}
 
-	/** @return whether the node's table is the share of these counts with one more in each cell, and they are whole numbers */
+	/**
+	 * @return whether the node's table is the share of these counts with one more in each cell. Data with gaps give counts that
+	 * are not whole numbers. Fractions in columns that each sum to 1 are no counts, but a copy of probabilities
+	 */
 	private static boolean isLearnedFrom(ProbabilisticNode node, PotentialTable counts) {
 		PotentialTable table = node.getProbabilityFunction();
 		int states = node.getStatesSize();
@@ -218,14 +221,23 @@ final class CountTables {
 			return false;
 		}
 		PotentialTable more = (PotentialTable) counts.clone();
+		boolean isWhole = true;
+		boolean isOfCases = false;
+		double sum = 0;
 		for (int cell = 0; cell < more.tableSize(); cell++) {
 			float count = counts.getValue(cell);
-			if (count < 0 || count != Math.rint(count)) {
+			if (!(count >= 0)) {
 				return false;
+			}
+			isWhole &= count == Math.rint(count);
+			sum += count;
+			if (cell % states == states - 1) {
+				isOfCases |= Math.abs(sum - 1) > NOT_ROUNDING;
+				sum = 0;
 			}
 			more.setValue(cell, count + 1);
 		}
-		return hasTheShares(table, more, states);
+		return (isWhole || isOfCases) && hasTheShares(table, more, states);
 	}
 
 	/**
