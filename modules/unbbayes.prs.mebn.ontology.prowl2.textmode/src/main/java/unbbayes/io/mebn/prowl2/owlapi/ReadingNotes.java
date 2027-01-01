@@ -50,7 +50,8 @@ public class ReadingNotes implements ModelNotes {
 			boolean look = ReadingWarnings.SEVERAL_NAMES.equals(warning.getCode())
 					|| ReadingWarnings.FACTS_NOT_USED.equals(warning.getCode());
 			ModelNote note = new ModelNote(ReadingWarnings.text(look ? "noteHeading.look" : "noteHeading"),
-					names == null ? warning.getMessage() : ReadingWarnings.text(one ? key + ".one" : key, names)).asWarning();
+					names == null ? warning.getMessage() : ReadingWarnings.text(one ? key + ".one" : key, names));
+			note = look ? note.asWarning() : note.asMissing();
 			if (order) {
 				note = note.with(ReadingWarnings.text(one ? "noteOrder.one" : "noteOrder"), context::showEntities);
 			}

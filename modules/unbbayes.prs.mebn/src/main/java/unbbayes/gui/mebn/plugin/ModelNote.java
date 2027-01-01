@@ -12,6 +12,7 @@ import unbbayes.prs.Node;
 public final class ModelNote {
 
 	private final boolean warning;
+	private final boolean missing;
 	private final String heading;
 	private final String sentence;
 	private final Node node;
@@ -19,31 +20,47 @@ public final class ModelNote {
 	private final Runnable action;
 
 	public ModelNote(String heading, String sentence) {
-		this(Objects.requireNonNull(heading), Objects.requireNonNull(sentence), null, null, null, false);
+		this(Objects.requireNonNull(heading), Objects.requireNonNull(sentence), null, null, null, false, false);
 	}
 
-	private ModelNote(String heading, String sentence, Node node, String button, Runnable action, boolean warning) {
+	private ModelNote(String heading, String sentence, Node node, String button, Runnable action, boolean warning,
+			boolean missing) {
 		this.heading = heading;
 		this.sentence = sentence;
 		this.node = node;
 		this.button = button;
 		this.action = action;
 		this.warning = warning;
+		this.missing = missing;
 	}
 
 	/** @return this note with a link that shows the node */
 	public ModelNote about(Node node) {
-		return new ModelNote(heading, sentence, node, button, action, warning);
+		return new ModelNote(heading, sentence, node, button, action, warning, missing);
 	}
 
 	/** @return this note with a button, such as <i>Details</i>; the action runs on the interface thread */
 	public ModelNote with(String button, Runnable action) {
-		return new ModelNote(heading, sentence, node, Objects.requireNonNull(button), Objects.requireNonNull(action), warning);
+		return new ModelNote(heading, sentence, node, Objects.requireNonNull(button), Objects.requireNonNull(action), warning,
+				missing);
 	}
 
 	/** @return this note as a warning, which the editor shows in a box of its own: something was lost or may be wrong */
 	public ModelNote asWarning() {
-		return new ModelNote(heading, sentence, node, button, action, true);
+		return new ModelNote(heading, sentence, node, button, action, true, missing);
+	}
+
+	/**
+	 * @return this note as a warning about something that is <i>missing in the file</i> that was read: saving over that file
+	 *         would lose it for good, so the editor asks before the first save over it
+	 */
+	public ModelNote asMissing() {
+		return new ModelNote(heading, sentence, node, button, action, true, true);
+	}
+
+	/** @return whether the note is about something missing in the file */
+	public boolean isMissing() {
+		return missing;
 	}
 
 	/** @return whether the note is a warning */

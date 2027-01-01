@@ -725,6 +725,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"list", "Lista"},
 			{"listHint", "Mostrar ou esconder as partes do modelo"},
 			{"openedInPart", "Aberto em parte: {0}. Detalhes diz o que falta."},
+			{"saveOverMissing", "{0} foi lido com partes faltando. Salvar por cima dele?"},
 			{"details", "Detalhes"},
 			{"detailsHint", "Mostrar ou esconder os detalhes do elemento selecionado"},
 			{"tableOf", "Tabela de {0}"},

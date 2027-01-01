@@ -47,6 +47,8 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	private final transient UnBBayesPluginContextHolder holder;
 	private final transient ModelFormats io;
 	private final MEBNEditor editor;
+	/** The name of the file that the model was read from, until a save has worked; null for a new model. */
+	private String readFrom;
 
 	/** A window with a new model, which has no MFrag. */
 	public MEBNEditorWindow() {
@@ -104,6 +106,13 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 			}
 		}
 		editor.modelSaved();
+		readFrom = null;
+	}
+
+	/** Saving over a file that was read with parts missing would lose them, so UnBBayes asks first (#2223, #5022). */
+	@Override
+	public String getSaveOverQuestion(BaseIO format) {
+		return readFrom != null && editor.hasMissingParts() ? words.get("saveOverMissing", readFrom) : null;
 	}
 
 	/**
@@ -184,7 +193,8 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	 *         unsaved changes, so closing that window asks about them
 	 */
 	MEBNNetworkWindow classicWindow() {
-		MEBNNetworkWindow classic = newClassicWindow(editor.getModel());
+		// asked before the model is left: the classic window asks it too, as it writes over the same file
+		MEBNNetworkWindow classic = newClassicWindow(editor.getModel(), getSaveOverQuestion(null));
 		ClassicViews views = editor.getClassicViews();
 		OptionsWindow.handOver(editor.getController().getModelController(), views.isMade() ? views.controller() : null,
 				(MEBNController) classic.getController());
@@ -199,8 +209,12 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	 * @return a new window of the classic editor that saves in the format this window has for the model. The classic editor
 	 *         alone would ask for one, and a plain one writes a plug-in's nodes, such as decisions, as ordinary nodes
 	 */
-	private MEBNNetworkWindow newClassicWindow(MultiEntityBayesianNetwork model) {
-		ModelFormats formats = new ModelFormats(write -> write.run(), holder);
+	private MEBNNetworkWindow newClassicWindow(MultiEntityBayesianNetwork model, String saveOverQuestion) {
+		String[] question = {saveOverQuestion}; // until a save has worked
+		ModelFormats formats = new ModelFormats(write -> {
+			write.run();
+			question[0] = null;
+		}, holder);
 		formats.openedBy(io);
 		return new MEBNNetworkWindow(model) {
 			private static final long serialVersionUID = 1L;
@@ -208,6 +222,11 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 			@Override
 			public BaseIO getIO() {
 				return formats;
+			}
+
+			@Override
+			public String getSaveOverQuestion(BaseIO format) {
+				return question[0];
 			}
 		};
 	}
@@ -243,7 +262,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		// for a start page's, a drop's and a menu's opening, which don't add it themselves
 		ConfigurationsController.getInstance().addFileToListRecentFiles(file);
 		if (needsClassicEditor(model)) {
-			MEBNNetworkWindow classic = newClassicWindow(model);
+			MEBNNetworkWindow classic = newClassicWindow(model, null); // it shows its own warnings
 			classic.setFile(file);
 			dispose();
 			sayWhyClassic(classic);
@@ -254,6 +273,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		window.io.openedBy(io);
 		window.setTitle(model.getName() + " \u2014 " + file.getName());
 		window.setFile(file);
+		window.readFrom = file.getName();
 		window.editor.sayOpened(file.getName());
 		window.editor.useKnowledgeBaseOfModel();
 		window.editor.showModelNotes(file.getName());

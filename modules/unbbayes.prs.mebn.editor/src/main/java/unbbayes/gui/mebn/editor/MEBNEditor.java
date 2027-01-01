@@ -513,6 +513,11 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** @return whether a note says that something of the file that was read is missing (#2223) */
+	boolean hasMissingParts() {
+		return modelNotes().stream().anyMatch(ModelNote::isMissing);
+	}
+
 	/** Shows the model's page when there are notes about the model: a model that was just read may have some (#4794). */
 	void showModelNotes(String fileName) {
 		if (!modelNotes().isEmpty()) {
