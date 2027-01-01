@@ -9,7 +9,7 @@ import org.junit.Test;
 import unbbayes.util.extension.PluginTexts;
 
 /** The MEBN 2.0 editor names this plug-in's knowledge base by where the facts are (#5022). */
-public class KnowledgeBaseNameTest {
+public class TriplestoreKnowledgeBaseNameTest {
 
 	private String name(Locale locale) {
 		return PluginTexts.text(getClass().getClassLoader(), "unbbayes.gui.mebn.prowl2rl", "TriplestorePROWL2RL",
