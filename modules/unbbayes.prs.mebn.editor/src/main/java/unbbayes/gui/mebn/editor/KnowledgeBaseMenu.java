@@ -469,11 +469,7 @@ class KnowledgeBaseMenu {
 	 */
 	String notInSavedModel() {
 		AsOpened now = AsOpened.of(commands.getModel());
-		if (now.observationsNotIn(inModelFile) > 0) {
-			Collection<RandomVariableFinding> written = writtenWithModel(); // a changed one, say
-			inModelFile = inModelFile.plus(written);
-			kept = kept.plus(written);
-		}
+		savedWithModel(now);
 		int left = now.observationsNotIn(inModelFile);
 		return left == 0 ? null : words.count("savedWithout", left);
 	}
@@ -545,17 +541,36 @@ class KnowledgeBaseMenu {
 	}
 
 	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
-	/** @return the observations that the plug-in finds in the model's own file; none if it can't say */
-	private Collection<RandomVariableFinding> writtenWithModel() {
+	/**
+	 * Makes the records follow what the model's file states after a save: a changed value replaces the old one, and what was
+	 * taken out is no longer there, so putting it back is a change again.
+	 */
+	private void savedWithModel(AsOpened now) {
+		List<RandomVariableFinding> current = observations();
+		List<RandomVariableFinding> before = inModelFile.findingsNotIn(now);
+		List<RandomVariableFinding> all = new ArrayList<RandomVariableFinding>(current);
+		all.addAll(before);
+		Collection<RandomVariableFinding> stated = inModelFile(all);
+		if (stated == null) {
+			return; // Save doesn't write this knowledge base
+		}
+		before.removeAll(stated);
+		current.retainAll(stated);
+		inModelFile = inModelFile.without(before).plus(current);
+		kept = kept.without(before).plus(current);
+	}
+
+	/** @return those that the plug-in finds in the model's own file; null if Save doesn't write them, or it can't say */
+	private Collection<RandomVariableFinding> inModelFile(List<RandomVariableFinding> findings) {
 		KnowledgeBaseSection section = host.section();
 		if (section != null) {
 			try {
-				return section.inModelFile(commands.getModel(), observations());
+				return section.inModelFile(commands.getModel(), findings);
 			} catch (RuntimeException | LinkageError e) {
 				Debug.println(getClass(), "The plug-in couldn't say what was saved", e);
 			}
 		}
-		return Collections.emptyList();
+		return null;
 	}
 
 	boolean loadsAndSaves() {
