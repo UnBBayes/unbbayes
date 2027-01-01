@@ -1,5 +1,6 @@
 package unbbayes.learning.gui.page;
 
+import javax.swing.JTable;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -94,6 +95,77 @@ public class LearningTabTest {
 	}
 
 	/** The module is what gives the button something to do (#3137). */
+	/** The link to the choices ends with the next run; the watch on the opened network doesn't (#3137). */
+	@Test
+	public void closedUnsavedAfterLearningAgainItStillAsksAboutTheColumns() throws Exception {
+		File data = File.createTempFile("three", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b c", "x x x", "y y y", "x x y", "y x x"));
+		LearningPageModule[] module = new LearningPageModule[1];
+		SwingUtilities.invokeAndWait(() -> {
+			frame.addWindow((UnBBayesModule) new LearningModule());
+			module[0] = (LearningPageModule) frame.getSelectedWindow();
+			module[0].open(data);
+		});
+
+		click(module[0], "next", "Continue");
+		SwingUtilities.invokeAndWait(() -> table(module[0].getPage()).setValueAt(false, 2, 0));
+		click(module[0], "next", "Continue");
+		click(module[0], "act", "Learn the network");
+		click(module[0], "act", "Open the network");
+
+		SwingUtilities.invokeAndWait(() -> {
+			assertNull(module[0].getCloseQuestion());
+			NetworkWindow network = (NetworkWindow) Arrays.stream(frame.getDesktop().getAllFrames())
+					.filter(window -> window instanceof NetworkWindow
+							&& window.getTitle().startsWith(data.getName().replace(".txt", "")))
+					.findFirst().get();
+			network.getPanelSection().getHeadingAction(null).actionPerformed(null); // Learn again…
+			((AbstractButton) find(module[0].getPage(), "act")).doClick(); // a new run ends the link
+		});
+		click(module[0], "act", "Open the network", false);
+		SwingUtilities.invokeAndWait(() -> {
+			((AbstractButton) find(module[0].getPage(), "toChoices")).doClick();
+			assertNull("the opened network has the columns", module[0].getCloseQuestion());
+			Arrays.stream(frame.getDesktop().getAllFrames()).filter(window -> window instanceof NetworkWindow
+					&& window.getTitle().startsWith(data.getName().replace(".txt", ""))).forEach(JInternalFrame::dispose);
+			assertNotNull("the unticked column is in no network now", module[0].getCloseQuestion());
+			module[0].dispose();
+		});
+	}
+
+	/** Waits until the button has the text and is on, then presses it. */
+	private static void click(LearningPageModule module, String name, String text) throws Exception {
+		click(module, name, text, true);
+	}
+
+	private static void click(LearningPageModule module, String name, String text, boolean press) throws Exception {
+		boolean[] done = new boolean[1];
+		for (long end = System.currentTimeMillis() + 20000; !done[0] && System.currentTimeMillis() < end; Thread.sleep(50)) {
+			SwingUtilities.invokeAndWait(() -> {
+				AbstractButton found = (AbstractButton) find(module.getPage(), name);
+				if (found.isEnabled() && found.getText().startsWith(text)) {
+					if (press) {
+						found.doClick();
+					}
+					done[0] = true;
+				}
+			});
+		}
+		assertTrue(text, done[0]);
+	}
+
+	private static JTable table(Container container) {
+		for (Component part : container.getComponents()) {
+			JTable found = part instanceof JTable ? (JTable) part
+					: part instanceof Container ? table((Container) part) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	@Test
 	public void openTheNetworkOpensATabNamedAfterTheDataFile() throws Exception {
 		File data = File.createTempFile("clinic", ".txt");
