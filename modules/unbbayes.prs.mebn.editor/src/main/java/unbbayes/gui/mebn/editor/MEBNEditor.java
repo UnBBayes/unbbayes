@@ -495,7 +495,9 @@ public class MEBNEditor extends JPanel {
 				if (own != null) {
 					try (EngineLock.Hold hold = model.holdForKnowledgeBase()) {
 						model.setKnowledgeBase(own);
+						AsOpened had = AsOpened.of(getModel());
 						model.resetKnowledgeBase(); // fills it
+						knowledgeBase.cameWithModel(had);
 					}
 					readModel();
 					context.tell(EditorContextListener::modelChanged);

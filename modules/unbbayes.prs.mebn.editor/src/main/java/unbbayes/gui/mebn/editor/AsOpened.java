@@ -94,7 +94,6 @@ final class AsOpened {
 		return state;
 	}
 
-	/** @return each entity, by its name and type, and each observation: what can be looked for later */
 	/** @return how many observations this has that the other one doesn't */
 	int observationsNotIn(AsOpened other) {
 		return (int) observations.stream().filter(observation -> !other.observations.contains(observation)).count();
@@ -115,6 +114,7 @@ final class AsOpened {
 		return all;
 	}
 
+	/** @return each entity, by its name and type, and each observation: what can be looked for later */
 	Set<Object> items() {
 		Set<Object> items = new HashSet<Object>(observations);
 		for (Instance instance : instances) {
