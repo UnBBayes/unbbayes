@@ -168,6 +168,15 @@ class ReviewPicture extends UCanvas {
 		// the selected arc stays
 	}
 
+	/** Closes the arc's panel: no arc is selected, and the focus is on the canvas. */
+	void unselect() {
+		setShapeStateAll(UShape.STATE_NONE, null);
+		requestFocusInWindow(); // or the arc that had it keeps it
+		selected = -1;
+		selection.run();
+		repaint();
+	}
+
 	List<Edge> edges() {
 		return edges;
 	}

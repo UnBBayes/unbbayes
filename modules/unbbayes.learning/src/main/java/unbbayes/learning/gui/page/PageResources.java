@@ -269,6 +269,7 @@ public class PageResources extends ListResourceBundle {
 				{ "reviewDashed", "Dashed: the data can't tell the direction." },
 				{ "reviewArcs", "{0,choice,0#No arcs found|1#1 arc learned|1<{0} arcs learned}." },
 				{ "reviewPicture", "The learned arcs" },
+				{ "reviewClose", "Close" },
 				{ "reviewNoShares.NOT_ASKED_FOR", "No percentages: Check how often each arc comes back was off." },
 				{ "reviewNoShares.GAPS", "No percentages: some rows have missing values, and the check needs complete rows." },
 				{ "reviewNoShares.STOPPED", "No percentages: it was stopped before the first resample was done." },

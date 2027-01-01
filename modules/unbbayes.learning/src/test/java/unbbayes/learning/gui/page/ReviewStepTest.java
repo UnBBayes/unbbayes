@@ -94,20 +94,20 @@ public class ReviewStepTest {
 		javax.swing.SwingUtilities.invokeAndWait(() -> {
 		});
 		assertTrue(said.getText(), said.getText().startsWith("Connected in "));
-		paint(review.component());
+		paint(review.component(), "review-first");
 	}
 
-	private static void paint(Component component) throws Exception {
+	private static void paint(Component component, String name) throws Exception {
 		String folder = System.getProperty("learning.pictures");
 		if (folder == null) {
 			return;
 		}
 		layout(component);
-		BufferedImage image = new BufferedImage(900, 600, BufferedImage.TYPE_INT_RGB);
+		BufferedImage image = new BufferedImage(component.getWidth(), component.getHeight(), BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = image.createGraphics();
 		component.printAll(g);
 		g.dispose();
-		ImageIO.write(image, "png", new File(folder, "review-first.png"));
+		ImageIO.write(image, "png", new File(folder, name + ".png"));
 	}
 
 	@Test
@@ -180,5 +180,71 @@ public class ReviewStepTest {
 		assertEquals(">99%", ReviewStep.share(0.996));
 		assertEquals("<1%", ReviewStep.share(0.004));
 		assertEquals("100%", ReviewStep.share(1));
+	}
+
+	@Test
+	public void inANarrowWindowThePanelOpensOverTheCanvasForASelectedArc() throws Exception {
+		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
+		LearnStep learn = new LearnStep(WORDS, () -> LearningRequest.of(data));
+		learn.choices.checkShares = false;
+		ReviewStep review = new ReviewStep(WORDS, learn);
+		learn.mainAction().actionPerformed(null);
+		for (int i = 0; i < 600 && learn.result() == null; i++) {
+			Thread.sleep(100);
+			javax.swing.SwingUtilities.invokeAndWait(() -> {
+			});
+		}
+		review.shown();
+		ReviewPicture picture = (ReviewPicture) find(review.component(), "reviewPicture");
+		Component panel = find(review.component(), "reviewPanel");
+		Component close = find(review.component(), "reviewClose");
+		Component scroll = picture.getParent().getParent();
+
+		resize(review, 1200);
+		assertTrue(panel.isVisible() && !close.isVisible());
+		assertTrue("beside the canvas", panel.getX() >= scroll.getWidth());
+
+		resize(review, 900);
+		assertTrue(!panel.isVisible());
+		assertEquals("the canvas has the whole width", scroll.getParent().getWidth(), scroll.getWidth());
+		assertEquals("No percentages: Check how often each arc comes back was off.",
+				((JTextArea) find(review.component(), "reviewLegend")).getText());
+
+		javax.swing.SwingUtilities.invokeAndWait(() -> focus(arc(picture)));
+		javax.swing.SwingUtilities.invokeAndWait(() -> layout(review.component()));
+		assertTrue(panel.isVisible() && close.isVisible());
+		assertTrue("over the canvas", panel.getX() < scroll.getWidth() && panel.getHeight() > 0);
+		paint(review.component(), "review-narrow");
+
+		javax.swing.SwingUtilities.invokeAndWait(() -> ((javax.swing.AbstractButton) close).doClick(0));
+		javax.swing.SwingUtilities.invokeAndWait(() -> layout(review.component()));
+		assertTrue(!panel.isVisible());
+		assertEquals(-1, picture.selected);
+
+		javax.swing.SwingUtilities.invokeAndWait(() -> focus(arc(picture))); // the same arc opens it again
+		javax.swing.SwingUtilities.invokeAndWait(() -> {
+		});
+		assertTrue(picture.selected >= 0);
+	}
+
+	private static void resize(ReviewStep review, int width) {
+		review.component().setSize(width, 600);
+		layout(review.component());
+		layout(review.component());
+	}
+
+	private static Component arc(ReviewPicture picture) {
+		for (Component each : picture.getComponents()) {
+			if (each instanceof UShapeLine) {
+				return each;
+			}
+		}
+		throw new AssertionError("no arc");
+	}
+
+	private static void focus(Component arc) {
+		for (FocusListener listener : arc.getFocusListeners()) {
+			listener.focusGained(new FocusEvent(arc, FocusEvent.FOCUS_GAINED));
+		}
 	}
 }
