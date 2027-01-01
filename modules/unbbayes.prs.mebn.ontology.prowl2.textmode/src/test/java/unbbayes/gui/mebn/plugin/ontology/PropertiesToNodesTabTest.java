@@ -316,6 +316,44 @@ public class PropertiesToNodesTabTest {
 		});
 	}
 	@Test
+	public void theNodesPanelShowsItsPropertyAndChangesIt() {
+		ResidentNode node = model.getDomainMFragList().get(0).getResidentNodeList().get(0);
+		ModelOntology ontology = ontology();
+		OwlPropertyNodePanel.View panel = new OwlPropertyNodePanel.View(editor.context(model), ontology, node) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			String askProperty() {
+				return OTHER.toString();
+			}
+
+			@Override
+			boolean confirms(String words) {
+				return yes;
+			}
+		};
+		panel.addNotify();
+		panel.change.doClick();
+		assertEquals(OTHER.toString(), ontology.getProperty(node));
+		editor.paused = true;
+		editor.listeners.forEach(listener -> listener.editingPausedChanged());
+		assertFalse("editing is paused", panel.change.isEnabled());
+		assertFalse("editing is paused", panel.remove.isEnabled());
+		editor.paused = false;
+		editor.listeners.forEach(listener -> listener.editingPausedChanged());
+		assertTrue(panel.remove.isEnabled());
+		yes = false;
+		panel.remove.doClick();
+		assertEquals("Cancel keeps the link", OTHER.toString(), ontology.getProperty(node));
+		yes = true;
+		panel.remove.doClick();
+		assertEquals(null, ontology.getProperty(node));
+		assertEquals("None", panel.value.getText());
+		assertFalse(panel.remove.isEnabled());
+		assertEquals("one edit each, so the model counts as changed", 2, editor.edits);
+	}
+
+	@Test
 	public void aNodeIsMadeFromAPropertyWithoutAMouse() {
 		MFrag mfrag = model.getDomainMFragList().get(1); // not the one the editor shows
 		ModelOntology ontology = ontology();
@@ -342,4 +380,31 @@ public class PropertiesToNodesTabTest {
 				&& property.getAddress().equals(ontology.getProperty(node))));
 	}
 
+	@Test
+	public void theNodesPanelIsFilledOnTheInterfaceThreadOnceForManyChanges() throws Exception {
+		ResidentNode node = model.getDomainMFragList().get(0).getResidentNodeList().get(0);
+		List<Boolean> onInterfaceThread = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+		OwlPropertyNodePanel.View panel = new OwlPropertyNodePanel.View(editor.context(model), ontology(), node) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			void fill() {
+				super.fill();
+				onInterfaceThread.add(javax.swing.SwingUtilities.isEventDispatchThread());
+			}
+		};
+		onInterfaceThread.clear();
+		// the interface thread is held until every change is told
+		javax.swing.SwingUtilities.invokeAndWait(() -> {
+			Thread question = new Thread(() -> java.util.stream.IntStream.range(0, 100).forEach(i -> panel.ontologyListener.run()));
+			question.start();
+			try {
+				question.join();
+			} catch (InterruptedException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		javax.swing.SwingUtilities.invokeAndWait(() -> { });
+		assertEquals(java.util.Collections.singletonList(true), onInterfaceThread);
+	}
 }

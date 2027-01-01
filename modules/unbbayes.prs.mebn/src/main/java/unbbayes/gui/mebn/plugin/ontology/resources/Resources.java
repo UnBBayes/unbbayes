@@ -45,6 +45,8 @@ public class Resources extends ListResourceBundle {
 				{"none", "None"},
 				{"chooseProperty", "Choose a property\u2026"},
 				{"matchArguments", "Match the arguments\u2026"},
+				{"change", "Change\u2026"},
+				{"noProperty", "None"},
 				{"selectProperty", "Select one or more to make a node for each."},
 				{"makeNode", "Make a node from a property\u2026"},
 				{"inWhichMFrag", "In which MFrag?"},

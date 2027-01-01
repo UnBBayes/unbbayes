@@ -343,20 +343,8 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 			Row row = selected();
 			String chosen = askProperty();
 			if (chosen != null && !chosen.equals(row.property)) {
-				context.edit(() -> {
-					for (Argument argument : row.node.getArgumentList()) {
-						if (row.property != null && (contains(ontology.getSubjectOf(argument), row.property)
-								|| contains(ontology.getObjectOf(argument), row.property))) {
-							ontology.clear(argument); // it said how the argument fits the old property; now that is to be said again
-						}
-					}
-					ontology.setProperty(row.node, chosen);
-				});
+				context.edit(() -> OntologyTab.link(ontology, row.node, chosen));
 			}
-		}
-
-		private static boolean contains(Collection<String> some, String property) {
-			return some != null && some.contains(property);
 		}
 
 		private void match() {
@@ -373,10 +361,7 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 			if (!confirms(Texts.get("removeLinkQuestion", row.node.getName(), row.propertyWords()))) {
 				return;
 			}
-			context.edit(() -> {
-				ontology.setProperty(row.node, null);
-				row.node.getArgumentList().forEach(ontology::clear);
-			});
+			context.edit(() -> OntologyTab.unlink(ontology, row.node));
 		}
 
 		/** What dragging the selected properties to an MFrag does, without a mouse: the MFrag is chosen in a list. */
