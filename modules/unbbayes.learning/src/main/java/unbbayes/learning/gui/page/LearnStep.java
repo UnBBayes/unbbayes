@@ -65,6 +65,7 @@ import unbbayes.learning.api.LearningMethod;
 import unbbayes.learning.api.LearningProblem;
 import unbbayes.learning.api.LearningRequest;
 import unbbayes.learning.api.LearningResult;
+import unbbayes.learning.api.LearningSettings;
 import unbbayes.learning.api.LearningScore;
 import unbbayes.learning.api.LearningSetting;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -373,6 +374,35 @@ public class LearnStep implements LearningStep {
 		}
 	}
 
+	/** The request of a settings file that was opened, as the steps make it; null without one. */
+	private LearningRequest fromFile;
+	private final Text settingsSaid = new Text(), settingsNotes = new Text();
+
+	/**
+	 * Shows the choices of a settings file that was opened.
+	 *
+	 * @param request what the file asks for
+	 * @param said    where the choices come from
+	 * @param notes   what differs from when they were saved, each on its own line
+	 */
+	public void openSettings(LearningRequest request, String said, List<String> notes) {
+		choices.fill(request);
+		showChoices();
+		fromFile = request();
+		settingsSaid.setText(said);
+		settingsNotes.setText(String.join(" ", notes));
+		settingsNotes.setVisible(!notes.isEmpty());
+		changed.run();
+		refresh();
+	}
+
+	/** The line goes when the person changes one of the choices. */
+	private void followSettings() {
+		LearningRequest now = fromFile == null ? null : request();
+		settingsSaid.setVisible(now != null && LearningSettings.hasSameChoices(fromFile, now));
+		settingsNotes.setVisible(fromFile != null && !settingsNotes.getText().isEmpty());
+	}
+
 	/** Learns from the choices as they are now. */
 	private void learn() {
 		view = views.apply(request(), new RunningView.Outcome() {
@@ -643,6 +673,12 @@ public class LearnStep implements LearningStep {
 
 		page.addRow(title);
 		page.addRow(subtitle);
+		settingsSaid.setName("settingsSaid");
+		settingsSaid.setVisible(false);
+		settingsNotes.setName("settingsNotes");
+		settingsNotes.setVisible(false);
+		page.addRow(settingsSaid);
+		page.addRow(settingsNotes);
 		buildKnown();
 		// in a narrow window the card goes below the methods
 		JPanel beside = new JPanel(new GridBagLayout()) {
@@ -901,6 +937,7 @@ public class LearnStep implements LearningStep {
 		String line = stops != null ? stops
 				: words.getString(choices.method == LearningMethod.K2 && !choices.isOrderSet(variables) ? "needsOrder"
 						: choices.isRecommended() ? "learnReady" : "choicesSet");
+		followSettings();
 		subtitle.setText(line);
 		subtitle.setForeground(stops != null ? palette.warning() : palette.mutedText());
 	}

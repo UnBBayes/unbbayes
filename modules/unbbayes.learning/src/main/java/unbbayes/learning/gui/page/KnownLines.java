@@ -79,6 +79,24 @@ class KnownLines {
 		return known;
 	}
 
+	/** Takes what a settings file knows, one line a pair. */
+	void fill(StructureConstraints known, List<String> variables) {
+		lines.clear();
+		for (String[] arc : known.getRequiredArcs()) {
+			lines.add(new Line(arc[0], Kind.MUST, arc[1]));
+		}
+		for (String[] arc : known.getForbiddenArcs()) {
+			lines.add(new Line(arc[0], Kind.CANT, arc[1]));
+		}
+		for (String first : variables) {
+			for (String later : variables) {
+				if (!first.equals(later) && known.isBefore(first, later)) {
+					lines.add(new Line(first, Kind.BEFORE, later));
+				}
+			}
+		}
+	}
+
 	/** @return how many different pairs the lines of this kind are about */
 	int count(Kind kind, List<String> variables) {
 		Set<List<String>> pairs = new LinkedHashSet<List<String>>();

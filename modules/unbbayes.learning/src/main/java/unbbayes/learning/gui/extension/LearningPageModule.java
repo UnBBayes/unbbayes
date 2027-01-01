@@ -117,7 +117,9 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 
 	/** Starts with a data file that was opened or dropped, after the question of <i>Choose a data file…</i>. */
 	void openData(File data) {
-		if (mayLeaveTask(data)) {
+		if (data.getName().toLowerCase(java.util.Locale.ROOT).endsWith(LearningSettings.EXTENSION)) {
+			openSettings(data);
+		} else if (mayLeaveTask(data)) {
 			open(data);
 		}
 	}
@@ -142,6 +144,91 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		return true;
 	}
 
+	/** Opens a settings file: reads the data beside it, or asks for them, and shows step 3 with every choice made. */
+	private void openSettings(File file) {
+		LearningSettings settings;
+		try {
+			settings = LearningSettings.read(file);
+		} catch (java.io.IOException e) {
+			JOptionPane.showMessageDialog(getUnbbayesFrame(), words.getString("notSettings"), file.getName(),
+					JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		File data = new File(file.getAbsoluteFile().getParentFile(), new File(settings.getDataName()).getName());
+		if (!data.isFile()) {
+			data = askForData(file.getAbsoluteFile().getParentFile());
+		}
+		while (data != null) {
+			String missing;
+			try {
+				missing = missingColumn(settings, data);
+			} catch (java.io.IOException | RuntimeException e) {
+				JOptionPane.showMessageDialog(getUnbbayesFrame(),
+						MessageFormat.format(words.getString("cannotRead"), data.getName()), file.getName(),
+						JOptionPane.ERROR_MESSAGE);
+				return;
+			}
+			if (missing == null) {
+				break;
+			}
+			Object[] answers = { words.getString("chooseTheData"), unbbayes.util.ResourceController.newInstance()
+					.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("closeCancel") };
+			if (JOptionPane.showOptionDialog(getUnbbayesFrame(),
+					MessageFormat.format(words.getString("noColumnForSettings"), missing), file.getName(),
+					JOptionPane.YES_NO_OPTION, JOptionPane.ERROR_MESSAGE, null, answers, answers[0]) != 0) {
+				return;
+			}
+			data = askForData(data.getParentFile());
+		}
+		if (data != null && mayLeaveTask(data)) {
+			try {
+				apply(settings, file, data);
+			} catch (java.io.IOException | RuntimeException e) {
+				showError(e);
+			}
+		}
+	}
+
+	private static String missingColumn(LearningSettings settings, File data) throws java.io.IOException {
+		List<String> names = settings.reader(data).read().getNames();
+		for (String name : settings.getVariables()) {
+			if (!names.contains(name)) {
+				return name;
+			}
+		}
+		return null;
+	}
+
+	private File askForData(File folder) {
+		JFileChooser chooser = new JFileChooser(folder);
+		chooser.addChoosableFileFilter(new FileNameExtensionFilter(words.getString("chooseFilter"), "txt", "csv"));
+		return chooser.showOpenDialog(getUnbbayesFrame()) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
+	}
+
+	/** Fills the steps from the settings and shows step 3. The data must have the settings' columns. */
+	void apply(LearningSettings settings, File file, File data) throws java.io.IOException {
+		open(data);
+		dataStep.use(settings.reader(data));
+		variablesStep.choose(settings.getVariables());
+		unbbayes.learning.api.LearningData read = dataStep.data();
+		List<String> notes = new ArrayList<String>(2);
+		if (!settings.hasRowsOf(read)) {
+			notes.add(words.getString("otherRows"));
+		}
+		if (!settings.getVersion().equals(LearningSettings.currentVersion())) {
+			notes.add(MessageFormat.format(words.getString("otherVersion"), settings.getVersion(),
+					LearningSettings.currentVersion()));
+		}
+		learnStep.openSettings(settings.on(read),
+				MessageFormat.format(words.getString("choicesFrom"), file.getName()), notes);
+		page.open(1);
+		page.open(2);
+	}
+
+	private DataStep dataStep;
+	private VariablesStep variablesStep;
+	private LearnStep learnStep;
+
 	/** Starts <i>Learn a network</i> with a data file. */
 	public void open(File data) {
 		fileName = data.getName();
@@ -150,6 +237,9 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		DataStep read = made[0];
 		VariablesStep variables = new VariablesStep(words, read::data, read::request);
 		LearnStep learn = new LearnStep(words, variables::request);
+		dataStep = read;
+		variablesStep = variables;
+		learnStep = learn;
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
 		learn.whenLearned(() -> {
 			endLinks(); // an earlier network's link would now lead to the choices of this one

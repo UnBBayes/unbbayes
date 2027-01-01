@@ -790,6 +790,17 @@ public class VariablesStep implements LearningStep {
 		return column.looksLikeScores || column.tickedAtFirst;
 	}
 
+	/** Ticks these columns and no others, as a settings file that was opened says. */
+	public void choose(List<String> variables) {
+		follow();
+		for (Column column : columns) {
+			choices.put(column.name, variables.contains(column.name));
+		}
+		rows.fireTableDataChanged();
+		showSelected();
+		changed.run();
+	}
+
 	/** @return the names of the columns whose box is ticked */
 	List<String> getVariables() {
 		follow();

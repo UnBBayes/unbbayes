@@ -56,29 +56,13 @@ public final class LearningSettings {
 	 */
 	public static void write(File file, LearningRequest request, String dataName, String version, ReviewModel review)
 			throws IOException {
-		Properties values = new Properties();
+		Properties values = choices(request);
 		LearningData data = request.getData();
 		values.setProperty("format", FORMAT);
 		values.setProperty("learning", version);
 		values.setProperty("data", dataName);
 		values.setProperty("rows", String.valueOf(data.getRowCount()));
 		values.setProperty("fingerprint", data.getFingerprint());
-		values.setProperty("method", request.getMethod().name());
-		put(values, "variable", request.getVariables());
-		for (LearningSetting setting : LearningSetting.values()) {
-			if (request.isSet(setting)) {
-				putSetting(values, request, setting);
-			}
-		}
-		int limit = 0;
-		for (String name : request.getVariables()) {
-			int own = request.getMostParents(name);
-			if (own != request.getMostParents()) {
-				values.setProperty("parentsOf." + limit + ".name", name);
-				values.setProperty("parentsOf." + limit++ + ".most", String.valueOf(own));
-			}
-		}
-		putKnowledge(values, request.getKnowledge(), data.getNames());
 		if (data.getReader().isPresent()) {
 			putReading(values, data, data.getReader().get());
 		}
@@ -138,6 +122,33 @@ public final class LearningSettings {
 			throw new IOException("Not a settings file of Learning");
 		}
 		return new LearningSettings(values);
+	}
+
+	/** @return whether the two ask for the same learning, whatever their data */
+	public static boolean hasSameChoices(LearningRequest one, LearningRequest other) {
+		return choices(one).equals(choices(other));
+	}
+
+	/** The method, the columns, the settings and what the person knew, as the file writes them. */
+	private static Properties choices(LearningRequest request) {
+		Properties values = new Properties();
+		values.setProperty("method", request.getMethod().name());
+		put(values, "variable", request.getVariables());
+		for (LearningSetting setting : LearningSetting.values()) {
+			if (request.isSet(setting)) {
+				putSetting(values, request, setting);
+			}
+		}
+		int limit = 0;
+		for (String name : request.getVariables()) {
+			int own = request.getMostParents(name);
+			if (own != request.getMostParents()) {
+				values.setProperty("parentsOf." + limit + ".name", name);
+				values.setProperty("parentsOf." + limit++ + ".most", String.valueOf(own));
+			}
+		}
+		putKnowledge(values, request.getKnowledge(), request.getData().getNames());
+		return values;
 	}
 
 	private static void putReading(Properties values, LearningData data, LearningDataReader reader) {

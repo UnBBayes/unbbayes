@@ -3,6 +3,7 @@
  */
 package unbbayes.learning.io;
 
+import unbbayes.learning.api.LearningSettings;
 import unbbayes.learning.PublicApi;
 import java.io.File;
 import java.io.IOException;
@@ -55,7 +56,8 @@ public class LearningDataSetIO implements BaseIO {
 	 */
 	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
 		// CSV with a header row too (#1084): the readers convert it (CsvDataSet)
-		String[] ret = {SUPPORTED_EXTENSION, CsvDataSet.EXTENSION};
+		// and the settings of a learned network, which lead back to it (#1304)
+		String[] ret = {SUPPORTED_EXTENSION, CsvDataSet.EXTENSION, LearningSettings.EXTENSION.substring(1)};
 		return ret;
 	}
 
@@ -106,7 +108,8 @@ public class LearningDataSetIO implements BaseIO {
 		}
 		
 		//compare file extension with the supported one
-		return SUPPORTED_EXTENSION.equalsIgnoreCase(fileExtension);
+		return SUPPORTED_EXTENSION.equalsIgnoreCase(fileExtension)
+				|| LearningSettings.EXTENSION.substring(1).equalsIgnoreCase(fileExtension);
 	}
 
 }

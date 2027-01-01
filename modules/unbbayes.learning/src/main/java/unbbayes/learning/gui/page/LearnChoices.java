@@ -1,6 +1,8 @@
 package unbbayes.learning.gui.page;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -428,6 +430,53 @@ class LearnChoices {
 			default:
 				throw new IllegalArgumentException(setting + " is not typed");
 		}
+	}
+
+	/** Takes the choices of a request, as of a settings file that was opened. */
+	void fill(LearningRequest request) {
+		method = request.getMethod();
+		if (method.getSettings().contains(LearningSetting.SCORE)) {
+			score = request.getScore();
+		}
+		typed.clear();
+		averagedResamples = null;
+		order = null;
+		turning = !uses(LearningSetting.TURNING) || request.isTurning();
+		noLimit = method.getSettings().contains(LearningSetting.LIMIT_SPARSE_TESTS) && !request.isLimitSparseTests();
+		checkShares = !method.getSettings().contains(LearningSetting.RESAMPLES) || method.isAveraged()
+				|| request.getResamples() > 0;
+		for (LearningSetting setting : LearningSetting.values()) {
+			if (!request.isSet(setting)) {
+				continue;
+			}
+			Object value = null;
+			switch (setting) {
+				case MOST_PARENTS: value = request.getMostParents(); break;
+				case MOST_STEPS: value = request.getMostSteps().getAsInt(); break;
+				case MOST_CONDITIONS: value = request.getMostConditions().getAsInt(); break;
+				case RESAMPLES: value = request.getResamples() > 0 ? request.getResamples() : null; break;
+				case SEED: value = request.getSeed(); break;
+				case TABU_LENGTH: value = request.getTabuLength(); break;
+				case STEPS_WITHOUT_GAIN: value = request.getStepsWithoutGain(); break;
+				case RESTARTS: value = request.getRestarts(); break;
+				case CHANGES_AT_RESTART: value = request.getChangesAtRestart(); break;
+				case EQUIVALENT_ROWS: value = plain(request.getEquivalentRows()); break;
+				case LEAST_GAIN: value = plain(request.getLeastGain()); break;
+				case SIGNIFICANCE: value = plain(request.getSignificance()); break;
+				case SHARE_TO_KEEP: value = plain(request.getShareToKeep() * 100) + "%"; break;
+				case ORDER: setOrder(request.getOrder()); break;
+				default: break;
+			}
+			if (value != null) {
+				type(setting, value.toString());
+			}
+		}
+		known.fill(request.getKnowledge(), request.getVariables());
+	}
+
+	private static String plain(double number) {
+		// fifteen digits, so that 0.55 doesn't come back as 55.000000000000007 percent
+		return new BigDecimal(number).round(new MathContext(15)).stripTrailingZeros().toPlainString();
 	}
 
 	/** @return the first problem that stops the run, or null */
