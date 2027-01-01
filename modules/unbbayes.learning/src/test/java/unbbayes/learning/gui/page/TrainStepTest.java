@@ -117,6 +117,14 @@ public class TrainStepTest {
 	}
 
 	@Test
+	public void anIdAndANameBesideAFewScoresLeaveTheFileOneOfScores() throws Exception {
+		VariablesStep variables = variables("id,name,D,A", "r1,ann,x,0.9", "r2,bob,y,0.2", "r3,cat,x,0.7",
+				"r4,dan,y,0.4");
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
+		assertTrue(variables.getVariables().contains("A"));
+	}
+
+	@Test
 	public void onlyTheTickedCluesHaveToBeScores() throws Exception {
 		// an id beside the scores, and an empty column, as a comma at the end of each line makes
 		VariablesStep variables = variables("id,D,A,B,E", "r1,x,0.9,0.1,", "r2,y,0.2,0.8,", "r3,x,0.7,0.3,",

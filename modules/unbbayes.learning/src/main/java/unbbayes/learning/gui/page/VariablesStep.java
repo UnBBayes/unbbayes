@@ -90,6 +90,8 @@ public class VariablesStep implements LearningStep {
 		boolean looksLikeScores;
 		/** Whether it can be a clue read as a score; found once, as {@link #looksLikeScores} is. */
 		boolean holdsScores;
+		/** Whether every row that has a value has one of its own, as with an id or a name; found once too. */
+		boolean isId;
 		/** The lowest and highest of a column that looks like scores, as the file writes them. */
 		String range;
 		/** How many cases have each state; a missing value counts for none. */
@@ -706,6 +708,7 @@ public class VariablesStep implements LearningStep {
 			}
 			judge(column, data.getCaseCount());
 			column.holdsScores = classifier && ClueScores.holdsScores(data, column.name);
+			column.isId = data.getStates(column.name).size() == data.getRowCount() - data.getMissingCount(column.name);
 			column.looksLikeScores = column.holdsScores && ClueScores.isScoreColumn(data, column.name);
 			column.range = column.looksLikeScores ? range(column.states) : null;
 		}
@@ -792,7 +795,10 @@ public class VariablesStep implements LearningStep {
 		return fileScores ? column.looksLikeScores : scores;
 	}
 
-	/** Most of its clues are scores: an id or a column of states among them doesn't make it a file of states. */
+	/**
+	 * Most of its clues are scores, leaving ids out of the count: a column of states among them doesn't make it a
+	 * file of states.
+	 */
 	private boolean isFileOfScores(String predicted) {
 		int numbers = 0, others = 0;
 		boolean between = false;
@@ -801,7 +807,7 @@ public class VariablesStep implements LearningStep {
 				between |= column.looksLikeScores;
 				if (column.holdsScores) {
 					numbers++;
-				} else {
+				} else if (!column.isId) {
 					others++;
 				}
 			}
