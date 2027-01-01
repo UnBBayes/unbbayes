@@ -1,5 +1,9 @@
 package unbbayes.learning.api;
 
+import java.security.NoSuchAlgorithmException;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
+import java.math.BigInteger;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -212,6 +216,43 @@ public final class LearningData {
 			}
 		}
 		return Optional.of(names.get(last));
+	}
+
+	/**
+	 * The SHA-256 of the rows as they were read: the column names, then the values and the count of each row. The separator
+	 * of the file doesn't change it; another order of the rows does, because the resamples depend on the order.
+	 *
+	 * @return 64 hexadecimal digits
+	 */
+	public String getFingerprint() {
+		MessageDigest digest;
+		try {
+			digest = MessageDigest.getInstance("SHA-256");
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e); // every Java has SHA-256
+		}
+		digest.update((names.size() + ";" + rows.length + ";").getBytes(StandardCharsets.UTF_8));
+		for (String name : names) {
+			add(digest, name);
+		}
+		for (int row = 0; row < rows.length; row++) {
+			for (String name : names) {
+				add(digest, getValue(row, name).orElse(null));
+			}
+			add(digest, String.valueOf(getCount(row)));
+		}
+		return String.format("%064x", new BigInteger(1, digest.digest()));
+	}
+
+	/** Adds a text with its length before it, so that no two lists of texts give the same bytes; null is a missing value. */
+	private static void add(MessageDigest digest, String text) {
+		if (text == null) {
+			digest.update((byte) '?');
+			return;
+		}
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		digest.update((bytes.length + ":").getBytes(StandardCharsets.UTF_8));
+		digest.update(bytes);
 	}
 
 	int indexOf(String name) {
