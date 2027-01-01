@@ -136,6 +136,8 @@ class KnowledgeBaseMenu {
 	private final AsOpened opened;
 	/** What was there when nothing would be lost by replacing it: as opened, as a set left it, or as saved. */
 	private AsOpened kept;
+	/** What the model's own file has; <i>File &rsaquo; Save</i> says what it hasn't. A file of evidence doesn't count here. */
+	private AsOpened inModelFile;
 	/**
 	 * The files that were loaded since the evidence was cleared or a set replaced it, each with what it brought: a file has
 	 * a tick while some of that is there, whatever took the rest away.
@@ -155,6 +157,7 @@ class KnowledgeBaseMenu {
 		this.host = host;
 		opened = AsOpened.of(commands.getModel());
 		kept = opened;
+		inModelFile = opened;
 	}
 
 	/** A list of evidence with its heading and the line that says what a click does. */
@@ -463,13 +466,15 @@ class KnowledgeBaseMenu {
 	 *         (#5022); null if there is none
 	 */
 	String notInSavedModel() {
-		int left = AsOpened.of(commands.getModel()).observationsNotIn(kept);
+		int left = AsOpened.of(commands.getModel()).observationsNotIn(inModelFile);
 		return left == 0 ? null : words.count("savedWithout", left);
 	}
 
 	/** What the knowledge base brought when the model was opened is in the model's file. @param before what there was before */
 	void cameWithModel(AsOpened before) {
-		kept = kept.with(before, AsOpened.of(commands.getModel()));
+		AsOpened now = AsOpened.of(commands.getModel());
+		kept = kept.with(before, now);
+		inModelFile = inModelFile.with(before, now);
 	}
 
 	/**
@@ -655,7 +660,6 @@ class KnowledgeBaseMenu {
 			AsOpened before = AsOpened.of(commands.getModel());
 			try {
 				commands.loadFindings(load, choice);
-				kept = kept.with(before, AsOpened.of(commands.getModel())); // what the file brought is in a file
 				if (source != null) {
 					loaded.add(source);
 					brought(file, before);
@@ -714,6 +718,7 @@ class KnowledgeBaseMenu {
 				saveEvidence(null);
 				if (uncertain == 0) {
 					kept = AsOpened.of(commands.getModel()); // all of it is in the ontology
+					inModelFile = kept; // and the ontology is part of the model
 				}
 				host.say(words.get("savedNow", words.count("observations", evidence.count() - uncertain)));
 				return;

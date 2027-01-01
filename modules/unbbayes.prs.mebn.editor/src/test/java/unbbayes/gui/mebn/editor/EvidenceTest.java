@@ -488,35 +488,24 @@ public class EvidenceTest {
 		on(() -> assertEquals("Knowledge base: 36 observations", button().getText()));
 	}
 
-	/** Evidence that a file has isn't missing: after it was loaded from one, and after it was saved in one (#5022). */
+	/** A file of evidence isn't the model's file: loading from one, or saving in one, leaves the model without them (#5022). */
 	@Test
-	public void savingTheModelSaysNothingAboutEvidenceThatAFileHas() throws Exception {
+	public void savingTheModelSaysThatEvidenceOfAnotherFileIsNotInIt() throws Exception {
 		ResidentNode node = node("StarshipClass");
 		File saved = new File(folder.getRoot(), "added.plm");
 		on(() -> select(node));
 		on(() -> {
 			press(part("addObservation"));
-			editor.modelSaved();
-			assertEquals("Model saved. 1 observation isn't in the file.", editor.getStatus().getText());
 			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> saved);
 			choose("saveEvidence");
 			editor.modelSaved();
-			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
+			assertEquals("Model saved. 1 observation isn't in the file.", editor.getStatus().getText());
 			choose("clearEvidence");
-			load(saved);
-		});
-		on(() -> {
-			assertEquals("Knowledge base: 1 observation", button().getText());
-			editor.modelSaved();
-			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
-		});
-		on(() -> {
-			choose("clearEvidence");
-			load(SITUATION); // a file that this model never wrote
+			load(SITUATION);
 		});
 		on(() -> {
 			editor.modelSaved();
-			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
+			assertEquals("Model saved. 36 observations aren't in the file.", editor.getStatus().getText());
 		});
 	}
 
