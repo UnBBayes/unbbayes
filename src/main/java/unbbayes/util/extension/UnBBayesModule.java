@@ -195,6 +195,19 @@ public abstract class UnBBayesModule extends JInternalFrame implements
 	}
 
 	/**
+	 * @return whether observations were added, changed or removed and no file has that, as saving the model doesn't
+	 *         write them (#5022)
+	 */
+	public boolean hasUnsavedEvidence() {
+		return false;
+	}
+
+	/** Saves the observations, asking what it needs to. @return whether they were written */
+	public boolean saveEvidence() {
+		return false;
+	}
+
+	/**
 	 * Tells whether closing this window would lose something the user changed (#2908). The main window asks before it
 	 * closes such a window or quits, and saves it as File &gt; Save does. A module that can be edited should override it.
 	 * Evidence and results that are never saved are not changes.

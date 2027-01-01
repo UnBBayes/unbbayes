@@ -2181,7 +2181,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @return whether the window can close: it has none, they were saved, or the user does not want them
 	 */
 	private boolean confirmEvidence(UnBBayesModule module) {
-		if (!(module instanceof NetworkWindow) || !((NetworkWindow) module).hasUnsavedEvidence()) {
+		if (!module.hasUnsavedEvidence()) {
 			return true;
 		}
 		bringToFront(module);
@@ -2191,7 +2191,7 @@ public class UnBBayesFrame extends JFrame {
 				java.text.MessageFormat.format(resource.getString("closeEvidence"), nameOf(module)),
 				resource.getString("closeQuestionTitle"), JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE, null,
 				answers, answers[0]);
-		return answer == 1 || answer == 0 && ((NetworkWindow) module).saveEvidence();
+		return answer == 1 || answer == 0 && module.saveEvidence();
 	}
 
 	/**
