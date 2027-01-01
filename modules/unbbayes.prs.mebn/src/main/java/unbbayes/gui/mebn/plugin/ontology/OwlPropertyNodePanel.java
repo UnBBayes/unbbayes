@@ -92,10 +92,7 @@ public abstract class OwlPropertyNodePanel implements InspectorPanel {
 			link.add(argumentButtons, BorderLayout.SOUTH);
 			add(link, BorderLayout.CENTER);
 			use.addActionListener(e -> useSuggestion());
-			match.addActionListener(e -> {
-				askArguments();
-				fill();
-			});
+			match.addActionListener(e -> match());
 			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
 			buttons.setOpaque(false);
 			buttons.add(change);
@@ -201,6 +198,23 @@ public abstract class OwlPropertyNodePanel implements InspectorPanel {
 				fill();
 			}
 		}
+		private void match() {
+			String before = matching();
+			askArguments();
+			// the window writes to the model itself; a cancel changes nothing, and then the model must not count as changed
+			if (!matching().equals(before)) {
+				context.edit(() -> { });
+			}
+			fill();
+		}
+
+		/** What is said of each argument, to tell whether it changed. */
+		private String matching() {
+			return node.getArgumentList().stream()
+					.map(argument -> ontology.getSubjectOf(argument) + " " + ontology.getObjectOf(argument))
+					.collect(Collectors.joining(";"));
+		}
+
 		void askArguments() {
 			ontology.askArguments(this, node);
 		}
