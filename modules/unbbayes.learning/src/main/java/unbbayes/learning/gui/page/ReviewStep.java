@@ -3,33 +3,45 @@ package unbbayes.learning.gui.page;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 
+import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.UShapeLine;
 import unbbayes.gui.ZoomBox;
 import unbbayes.learning.api.LearnedArc;
 import unbbayes.learning.api.LearningResult;
 
 /** Step <i>Review</i>: what was learned, each arc with how often the resamples connected its two ends. */
 public class ReviewStep implements LearningStep {
+
+	/** The narrowest page with the panel beside the canvas (docs/design/learning-2.md). */
+	private static final int NARROWEST_BESIDE = 1000;
 
 	private final ResourceBundle words;
 	private final LearnStep learn;
@@ -41,6 +53,21 @@ public class ReviewStep implements LearningStep {
 	private final LearnStep.Text arcTitle = new LearnStep.Text();
 	private final LearnStep.Text arcSaid = new LearnStep.Text();
 	private final JPanel root = new JPanel(new BorderLayout(UIScale.scale(16), UIScale.scale(16)));
+	/** The arc's panel. Over the canvas it needs the line of the zoom box, or its edge hardly shows. */
+	private final LearnStep.Card panel = new LearnStep.Card() {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			if (isNarrow()) {
+				CanvasPalette p = CanvasPalette.current();
+				LearnStep.paintBox(this, g, p.nodeFill(), p.outline());
+			} else {
+				super.paintComponent(g);
+			}
+		}
+	};
+	private final JButton close = new JButton("\u00d7");
 	private LearningResult shown;
 
 	/** @param learn the step before this one, which has the result and opens the network */
@@ -63,17 +90,39 @@ public class ReviewStep implements LearningStep {
 		top.setOpaque(false);
 		top.add(title, BorderLayout.NORTH);
 		top.add(sentence, BorderLayout.SOUTH);
-		LearnStep.Card panel = new LearnStep.Card();
-		panel.add(arcTitle);
+		close.setName("reviewClose");
+		close.putClientProperty("JButton.buttonType", "toolBarButton");
+		close.setToolTipText(words.getString("reviewClose"));
+		close.getAccessibleContext().setAccessibleName(words.getString("reviewClose"));
+		close.addActionListener(e -> picture.unselect());
+		JPanel heading = new JPanel(new BorderLayout()); // the arc's name, with the button that closes the panel
+		heading.setOpaque(false);
+		JPanel corner = new JPanel(new BorderLayout()); // keeps the button at the top when a name takes two lines
+		corner.setOpaque(false);
+		corner.add(close, BorderLayout.NORTH);
+		heading.add(arcTitle, BorderLayout.CENTER);
+		heading.add(corner, BorderLayout.EAST);
+		panel.setName("reviewPanel");
+		panel.add(heading);
 		panel.add(arcSaid);
-		JPanel side = new JPanel(new BorderLayout());
-		side.setOpaque(false);
-		side.add(panel, BorderLayout.NORTH);
-		side.setPreferredSize(new Dimension(UIScale.scale(260), 0));
+		root.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+				.put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "reviewClose");
+		root.getActionMap().put("reviewClose", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isEnabled() {
+				return panel.isVisible() && close.isVisible(); // else Esc is someone else's
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				picture.unselect();
+			}
+		});
 		JScrollPane scroll = new JScrollPane(picture);
 		root.add(top, BorderLayout.NORTH);
 		root.add(zoomed(scroll), BorderLayout.CENTER);
-		root.add(side, BorderLayout.EAST);
 		JPanel below = new JPanel(new BorderLayout(0, UIScale.scale(4)));
 		below.setOpaque(false);
 		below.add(legend, BorderLayout.NORTH);
@@ -82,7 +131,10 @@ public class ReviewStep implements LearningStep {
 		describe();
 	}
 
-	/** The canvas with Core's zoom box (−, +, Fit) over its lower right corner. */
+	/**
+	 * The canvas with its arc's panel and Core's zoom box (−, +, Fit). The panel stands beside the canvas; in a window
+	 * under {@link #NARROWEST_BESIDE} it opens over the canvas's right side while an arc is selected.
+	 */
 	private JComponent zoomed(JScrollPane scroll) {
 		ZoomBox zoom = new ZoomBox(picture);
 		JPanel over = new JPanel(null) {
@@ -90,21 +142,77 @@ public class ReviewStep implements LearningStep {
 
 			@Override
 			public void doLayout() {
-				scroll.setBounds(0, 0, getWidth(), getHeight());
+				boolean narrow = isNarrow();
+				boolean panelOpen = !narrow || picture.selected >= 0 || isEmpty(shown);
+				panel.setVisible(panelOpen);
+				close.setVisible(narrow && picture.selected >= 0);
+				int width = Math.min(getWidth(), UIScale.scale(260));
+				int canvas = narrow ? getWidth() : Math.max(0, getWidth() - width - UIScale.scale(16));
+				scroll.setBounds(0, 0, canvas, getHeight());
+				int edge = narrow ? UIScale.scale(8) : 0;
+				int right = narrow ? UIScale.scale(18) : 0; // clear of the scroll bar
+				scroll.validate(); // so the arcs are where they show
+				// twice: the text wraps to the width it has, and then says its height
+				for (int i = 0; i < 2; i++) {
+					panel.setBounds(getWidth() - width - right, edge, width,
+							Math.min(getHeight() - edge, panel.getPreferredSize().height));
+					panel.validate();
+				}
+				// the selected arc has the focus, which the panel may not hide: then the other corner
+				if (narrow && covers(this, panel.getBounds())) {
+					Rectangle left = new Rectangle(edge, edge, panel.getWidth(), panel.getHeight());
+					if (!covers(this, left)) {
+						panel.setBounds(left);
+					}
+				}
 				Dimension size = zoom.getPreferredSize();
 				int room = UIScale.scale(18); // clear of the scroll bars
-				zoom.setBounds(getWidth() - size.width - room, getHeight() - size.height - room, size.width,
+				zoom.setBounds(canvas - size.width - room, getHeight() - size.height - room, size.width,
 						size.height);
 			}
 
 			@Override
 			public boolean isOptimizedDrawingEnabled() {
-				return false; // the box lies over the canvas
+				return false; // the panel and the box lie over the canvas
 			}
 		};
+		over.setOpaque(false); // the page's background
+		over.add(panel);
 		over.add(zoom);
 		over.add(scroll);
 		return over;
+	}
+
+	/** Whether that part of {@code over} would hide some of the selected arc or of what is written on it. */
+	private boolean covers(Component over, Rectangle part) {
+		UShapeLine arc = picture.selectedArc();
+		if (arc == null) {
+			return false;
+		}
+		Rectangle near = new Rectangle(part);
+		near.grow(UIScale.scale(20), UIScale.scale(10)); // what is written stands out from the line
+		Rectangle both = near.intersection(SwingUtilities.convertRectangle(arc.getParent(), arc.getBounds(), over));
+		for (int y = both.y; y < both.y + both.height; y += 3) {
+			for (int x = both.x; x < both.x + both.width; x += 3) {
+				Point at = SwingUtilities.convertPoint(over, x, y, arc);
+				if (arc.contains(at.x, at.y)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Whether the page, or the step where it stands alone, is too narrow for the panel beside the canvas. */
+	private boolean isNarrow() {
+		Container page = SwingUtilities.getAncestorOfClass(LearningPage.class, root);
+		int width = (page == null ? root : page).getWidth();
+		return width < UIScale.scale(NARROWEST_BESIDE);
+	}
+
+	/** Whether there is no arc to press, so the panel has to say why. */
+	private static boolean isEmpty(LearningResult result) {
+		return result == null || result.getArcs().isEmpty();
 	}
 
 	@Override
@@ -145,6 +253,9 @@ public class ReviewStep implements LearningStep {
 		legend.setForeground(palette.mutedText());
 		dashedLegend.setForeground(palette.mutedText());
 		arcTitle.setFont(LearnStep.font(Font.BOLD, 0f));
+		// no taller than a line, so the title and the button stand on one
+		close.setPreferredSize(new Dimension(UIScale.scale(24),
+				arcTitle.getFontMetrics(arcTitle.getFont()).getHeight()));
 		LearningResult result = learn.result();
 		if (result == shown) {
 			return;
@@ -282,7 +393,9 @@ public class ReviewStep implements LearningStep {
 		arcTitle.setText(heading);
 		arcTitle.setVisible(!heading.isEmpty());
 		arcSaid.setText(text);
-		legend.setText(legendOf(result));
+		String said = legendOf(result);
+		// a narrow window shows no panel until an arc is pressed, so the reason for no percentages stands below
+		legend.setText(said.isEmpty() && why != null && picture.selected < 0 && isNarrow() ? why : said);
 		legend.setVisible(!legend.getText().isEmpty()); // or its place stays empty
 		boolean dashed = false;
 		for (LearnedArc each : result == null ? new ArrayList<LearnedArc>() : result.getArcs()) {
@@ -290,5 +403,7 @@ public class ReviewStep implements LearningStep {
 		}
 		dashedLegend.setVisible(dashed);
 		picture.getAccessibleContext().setAccessibleDescription(heading.isEmpty() ? text : heading + ". " + text);
+		panel.getParent().revalidate(); // in a narrow window the panel comes and goes with the selection
+		panel.getParent().repaint();
 	}
 }
