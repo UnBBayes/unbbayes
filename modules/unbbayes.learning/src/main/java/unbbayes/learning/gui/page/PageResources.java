@@ -281,6 +281,7 @@ public class PageResources extends ListResourceBundle {
 				{ "dataText", "Finds the arcs between the clues with the method you choose next. (BAN)" },
 				{ "scoresText", "These columns are scores. Each one is read as the chance that its clue is true." },
 				{ "cluesStatus", "{0,choice,1#1 clue|1<{0} clues}, 1 variable to predict." },
+				{ "nonePredictable", "No column has two different values, so there is nothing to predict." },
 				{ "tickClue", "Tick at least one clue." },
 				{ "reviewPicture", "The learned arcs" },
 				{ "reviewClose", "Close" },

@@ -107,4 +107,31 @@ public class ClassifierVariablesTest {
 		assertEquals("numbers that are all different are left in", 3, step.getVariables().size());
 		assertFalse(find(step.component(), "tree").getParent().getParent().isVisible());
 	}
+
+	@Test
+	public void aScoreColumnOfFewValuesIsNotPredictedAtFirst() throws Exception {
+		VariablesStep step = step(file("Disease,Cough,Fever", "flu,0.1,0.2", "cold,0.3,0.4", "flu,0.3,0.2", "cold,0.1,0.4"));
+		assertEquals("Disease", step.predicted());
+		assertEquals(VariablesStep.Clues.SCORES, step.clues());
+	}
+
+	@Test
+	public void aFileWithNothingToPredictSaysSo() throws Exception {
+		VariablesStep step = step(file("A,B", "x,p", "x,p"));
+		((javax.swing.JButton) find(step.component(), "selectAll")).doClick(0);
+		assertNull(step.predicted());
+		assertEquals(WORDS.getString("nonePredictable"), step.problem());
+		assertEquals(step.problem(), step.status());
+		assertNull(step.request());
+	}
+
+	@Test
+	public void aColumnNameIsNeverDrawnAsHtml() throws Exception {
+		VariablesStep step = step(file("A,B", "x,p", "y,q"));
+		@SuppressWarnings("unchecked")
+		JComboBox<String> predict = (JComboBox<String>) find(step.component(), "predict");
+		javax.swing.JComponent drawn = (javax.swing.JComponent) predict.getRenderer()
+				.getListCellRendererComponent(new javax.swing.JList<String>(), "<html><b>x", 0, false, false);
+		assertEquals(Boolean.TRUE, drawn.getClientProperty("html.disable"));
+	}
 }

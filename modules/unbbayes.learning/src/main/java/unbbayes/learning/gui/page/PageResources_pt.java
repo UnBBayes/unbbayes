@@ -281,6 +281,7 @@ public class PageResources_pt extends ListResourceBundle {
 				{ "dataText", "Encontra os arcos entre as pistas com o m\u00E9todo que voc\u00EA escolher a seguir. (BAN)" },
 				{ "scoresText", "Estas colunas s\u00E3o pontua\u00E7\u00F5es. Cada uma \u00E9 lida como a chance de que sua pista seja verdadeira." },
 				{ "cluesStatus", "{0,choice,1#1 pista|1<{0} pistas}, 1 vari\u00E1vel a prever." },
+				{ "nonePredictable", "Nenhuma coluna tem dois valores diferentes, ent\u00E3o n\u00E3o h\u00E1 o que prever." },
 				{ "tickClue", "Marque pelo menos uma pista." },
 				{ "reviewPicture", "Os arcos aprendidos" },
 				{ "reviewClose", "Fechar" },

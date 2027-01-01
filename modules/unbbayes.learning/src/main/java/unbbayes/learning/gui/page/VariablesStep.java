@@ -32,6 +32,7 @@ import java.util.function.Supplier;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
 import javax.swing.JRadioButton;
 import javax.swing.Icon;
@@ -76,6 +77,8 @@ public class VariablesStep implements LearningStep {
 	private static final class Column {
 		String name;
 		List<String> states;
+		/** Found once when the data are read, as this is asked for every cell that is drawn; for a classifier only. */
+		boolean looksLikeScores;
 		/** How many cases have each state; a missing value counts for none. */
 		long[] cases;
 		long total;
@@ -266,6 +269,9 @@ public class VariablesStep implements LearningStep {
 		JLabel question = new JLabel(words.getString("predictTitle"));
 		question.setLabelFor(predict);
 		predict.setName("predict");
+		DefaultListCellRenderer names = new DefaultListCellRenderer();
+		names.putClientProperty("html.disable", Boolean.TRUE); // a column's name comes from a file
+		predict.setRenderer(names);
 		predict.addActionListener(e -> {
 			if (!filling && predict.getSelectedItem() != null) {
 				chosen = (String) predict.getSelectedItem();
@@ -357,7 +363,7 @@ public class VariablesStep implements LearningStep {
 	/** Whether the clues are scores, which is asked of the file and not of the person. */
 	private void readKind() {
 		String predicted = predicted();
-		scores = classifier && predicted != null && ClueScores.of(shown, predicted).areScores();
+		scores = classifier && predicted != null && ClueScores.areScores(shown, predicted);
 		scoresSaid.setVisible(scores);
 		kinds.setVisible(!scores && predicted != null);
 	}
@@ -367,17 +373,17 @@ public class VariablesStep implements LearningStep {
 	 *         as scores are not what is predicted; null if none can be, or for <i>Learn a network</i> */
 	String predicted() {
 		follow();
-		String last = null, ticked = null;
+		String last = null, likely = null;
 		for (Column column : columns) {
 			if (classifier && column.states.size() > 1) {
 				if (column.name.equals(chosen)) {
 					return chosen;
 				}
 				last = column.name;
-				ticked = column.tickedAtFirst ? column.name : ticked;
+				likely = column.tickedAtFirst && !column.looksLikeScores ? column.name : likely;
 			}
 		}
-		return ticked != null ? ticked : last;
+		return likely != null ? likely : last;
 	}
 
 	/** @return how the clues may depend on each other */
@@ -469,6 +475,7 @@ public class VariablesStep implements LearningStep {
 				column.rarest = column.cases[s] < column.cases[column.rarest] ? s : column.rarest;
 			}
 			judge(column, data.getCaseCount());
+			column.looksLikeScores = classifier && ClueScores.isScoreColumn(data, column.name);
 		}
 		return read;
 	}
@@ -577,6 +584,9 @@ public class VariablesStep implements LearningStep {
 
 	@Override
 	public String problem() {
+		if (classifier && !columns.isEmpty() && predicted() == null) {
+			return words.getString("nonePredictable");
+		}
 		if (getVariables().size() > (classifier && predicted() != null ? 1 : 0)) {
 			return null;
 		}
