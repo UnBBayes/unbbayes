@@ -254,6 +254,21 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		}
 	}
 
+	/** @return those of these observations that the model's ontology states, as it was last written (#5022) */
+	public static List<RandomVariableFinding> statedInModel(MultiEntityBayesianNetwork mebn,
+			Collection<RandomVariableFinding> findings) {
+		PROWL2KnowledgeBase knowledgeBase = writerFor(mebn);
+		knowledgeBase.setIsToResetCache(true); // entities may have been renamed since
+		knowledgeBase.resetCache();
+		OWLOntology ontology = knowledgeBase.getDefaultOWLReasoner().getRootOntology();
+		return findings.stream().filter(one -> !(one.getState() instanceof SoftEvidenceEntity)).filter(one -> {
+			Set<OWLAxiom> written = knowledgeBase.axiomsOf(one);
+			return !written.isEmpty() && ontology.getImportsClosure().stream()
+					.anyMatch(imported -> !knowledgeBase.observations.statements.of(imported, written).isEmpty())
+					|| !written.isEmpty() && knowledgeBase.follows(written);
+		}).collect(Collectors.toList());
+	}
+
 	private static final Map<MultiEntityBayesianNetwork, WeakReference<PROWL2KnowledgeBase>> writers = new WeakHashMap<>();
 
 	/**
