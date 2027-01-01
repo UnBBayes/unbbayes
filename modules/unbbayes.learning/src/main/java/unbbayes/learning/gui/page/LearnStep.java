@@ -373,9 +373,17 @@ public class LearnStep implements LearningStep {
 		this.opener = opener;
 	}
 
+	/** What the person changed in <i>Review</i> makes another network; this gives it, or null without a change. */
+	private Supplier<ProbabilisticNetwork> reviewed = () -> null;
+
+	void onReviewed(Supplier<ProbabilisticNetwork> supplier) {
+		reviewed = supplier;
+	}
+
 	/** Each time a network of its own: a window that has one changes it. */
 	private void open() {
-		ProbabilisticNetwork network = unopened != null ? unopened : learned.createNetwork();
+		ProbabilisticNetwork network = reviewed.get();
+		network = network != null ? network : unopened != null ? unopened : learned.createNetwork();
 		unopened = null;
 		opener.accept(network, asDone(learned));
 	}

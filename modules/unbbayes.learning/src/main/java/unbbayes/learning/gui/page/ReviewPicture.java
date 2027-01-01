@@ -1,5 +1,6 @@
 package unbbayes.learning.gui.page;
 
+import java.awt.KeyboardFocusManager;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -48,6 +49,9 @@ class ReviewPicture extends UCanvas {
 
 	private final Runnable selection;
 	private final List<Edge> edges = new ArrayList<Edge>();
+	private final List<UShapeLine> lines = new ArrayList<UShapeLine>();
+	private final Map<String, UShape> shapes = new HashMap<String, UShape>();
+	private final Map<String, ProbabilisticNode> nodes = new HashMap<String, ProbabilisticNode>();
 	/** The index of the selected arc, -1 for none */
 	int selected = -1;
 
@@ -87,11 +91,13 @@ class ReviewPicture extends UCanvas {
 		setArcKeys(null);
 		removeAll();
 		edges.clear();
+		lines.clear();
+		shapes.clear();
+		nodes.clear();
 		selected = -1;
 		Font font = UIManager.getFont("Label.font");
 		FontMetrics metrics = getFontMetrics(font == null ? getFont() : font.deriveFont(Font.BOLD));
 		ProbabilisticNetwork network = new ProbabilisticNetwork("review");
-		Map<String, ProbabilisticNode> nodes = new HashMap<String, ProbabilisticNode>();
 		for (String variable : variables) {
 			ProbabilisticNode node = new ProbabilisticNode();
 			// names that are cut can end up alike, and a network refuses two of one name
@@ -106,7 +112,6 @@ class ReviewPicture extends UCanvas {
 			nodes.put(variable, node);
 			network.addNode(node);
 		}
-		Map<Edge, Integer> index = new IdentityHashMap<Edge, Integer>();
 		for (String[] arc : arcs) {
 			Edge edge = new Edge(nodes.get(arc[0]), nodes.get(arc[1]));
 			try {
@@ -114,23 +119,62 @@ class ReviewPicture extends UCanvas {
 			} catch (InvalidParentException e) {
 				throw new IllegalStateException(e); // what was learned has no such arc
 			}
-			index.put(edge, edges.size());
 			edges.add(edge);
 		}
 		// Core's Arrange, which keeps arcs away from other nodes where it can
 		ActionRegistry.standard().run(new NetworkSession(network, new UndoManager(), () -> {
 		}), "layout_network", new JSONObject());
-		Map<Node, UShape> shapes = new IdentityHashMap<Node, UShape>();
-		for (ProbabilisticNode node : nodes.values()) {
+		for (Map.Entry<String, ProbabilisticNode> each : nodes.entrySet()) {
+			ProbabilisticNode node = each.getValue();
 			UShape shape = new UShapeProbabilisticNode(this, node, (int) node.getPosition().getX(),
 					(int) node.getPosition().getY(), node.getWidth(), node.getHeight());
-			shapes.put(node, shape);
+			shapes.put(each.getKey(), shape);
 			addShape(shape);
 		}
-		for (Edge edge : edges) {
-			UShapeLine line = new UShapeLine(this, shapes.get(edge.getOriginNode()),
-					shapes.get(edge.getDestinationNode()));
+		draw(arcs, labels, dashed, said);
+		fitCanvasSizeToAllUShapes();
+		repaint();
+	}
+
+	/**
+	 * Draws other arcs between the nodes where they are, as after a change of direction.
+	 *
+	 * @param selection the index of the arc to show as selected, -1 for none
+	 */
+	void redraw(List<String[]> arcs, List<String> labels, List<Boolean> dashed, List<String> said, int selection) {
+		Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		setArcKeys(null);
+		boolean focused = false;
+		for (UShapeLine line : lines) {
+			focused |= line.isFocusOwner();
+			remove(line);
+		}
+		lines.clear();
+		edges.clear();
+		for (String[] arc : arcs) {
+			edges.add(new Edge(nodes.get(arc[0]), nodes.get(arc[1])));
+		}
+		draw(arcs, labels, dashed, said);
+		selected = selection;
+		if (selection >= 0) {
+			lines.get(selection).setState(UShape.STATE_SELECTED, null);
+		}
+		if (focused) { // or it goes elsewhere, and the keys of the step with it
+			(selection >= 0 ? lines.get(selection) : this).requestFocusInWindow();
+		} else if (owner != null) { // selecting the arc takes the focus: give it back, to the panel's button say
+			owner.requestFocusInWindow();
+		}
+		repaint();
+	}
+
+	private void draw(List<String[]> arcs, List<String> labels, List<Boolean> dashed, List<String> said) {
+		Map<Edge, Integer> index = new IdentityHashMap<Edge, Integer>();
+		for (int i = 0; i < edges.size(); i++) {
+			Edge edge = edges.get(i);
+			index.put(edge, i);
+			UShapeLine line = new UShapeLine(this, shapes.get(arcs.get(i)[0]), shapes.get(arcs.get(i)[1]));
 			line.setEdge(edge);
+			lines.add(line);
 			addShape(line);
 			line.update();
 		}
@@ -158,8 +202,6 @@ class ReviewPicture extends UCanvas {
 				// removing an arc, and undoing it, come with the next part of the step
 			}
 		});
-		fitCanvasSizeToAllUShapes();
-		repaint();
 	}
 
 	/** A canvas drops the selection when it moves; this one moves as it scrolls to the selected arc. */

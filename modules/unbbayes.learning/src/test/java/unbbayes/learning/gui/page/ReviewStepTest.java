@@ -19,6 +19,8 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 
 import javax.imageio.ImageIO;
+import javax.swing.JRadioButton;
+import javax.swing.JComponent;
 import javax.swing.JTextArea;
 
 import org.junit.Test;
@@ -75,7 +77,7 @@ public class ReviewStepTest {
 		assertNotNull(learn.result());
 		review.shown();
 		assertEquals("Select an arc to see how often it came back.", said.getText());
-		assertEquals(learn.result().getArcs().size() + " arcs learned.", review.status());
+		assertEquals("2 arcs have a direction the data can't tell.", review.status());
 
 		ReviewPicture picture = (ReviewPicture) find(review.component(), "reviewPicture");
 		review.component().setSize(900, 600);
@@ -95,6 +97,74 @@ public class ReviewStepTest {
 		});
 		assertTrue(said.getText(), said.getText().startsWith("Connected in "));
 		paint(review.component(), "review-first");
+	}
+
+	/** Choosing one of the chest clinic's two open arcs leaves the other with one direction, which can be changed. */
+	@Test
+	public void aChosenDirectionIsCountedAndCanBeUndone() throws Exception {
+		LearningData data = LearningData.read(new File("examples/Chest_Clinic.txt"));
+		LearnStep learn = new LearnStep(WORDS, () -> LearningRequest.of(data).resamples(20));
+		ReviewStep review = new ReviewStep(WORDS, learn);
+		learn.mainAction().actionPerformed(null);
+		for (int i = 0; i < 600 && learn.result() == null; i++) {
+			Thread.sleep(100);
+			javax.swing.SwingUtilities.invokeAndWait(() -> {
+			});
+		}
+		javax.swing.SwingUtilities.invokeAndWait(() -> {
+			review.shown();
+			review.component().setSize(1100, 700);
+			layout(review.component());
+		});
+		List<LearnedArc> open = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : learn.result().getArcs()) {
+			if (arc.isOpen()) {
+				open.add(arc);
+			}
+		}
+		assertEquals(2, open.size());
+		assertEquals("2 arcs have a direction the data can't tell.", review.status());
+
+		ReviewPicture picture = (ReviewPicture) find(review.component(), "reviewPicture");
+		point(review, picture, open.get(0), "Fumante");
+		assertEquals("1 other arc had only one direction left.", review.status());
+
+		point(review, picture, open.get(1), "Fumante");
+		assertEquals("You chose 2 directions.", review.status());
+
+		javax.swing.SwingUtilities.invokeAndWait(() -> ((JComponent) review.component()).getActionMap()
+				.get("reviewUndo").actionPerformed(null));
+		assertEquals("You chose 1 direction.", review.status());
+
+		// the direction it got from the first choice, pressed: the button stays marked
+		LearnedArc other = open.get(1);
+		point(review, picture, other, other.getFrom().equals("Fumante") ? other.getTo() : other.getFrom());
+		assertEquals("You chose 2 directions.", review.status());
+		assertTrue(((JRadioButton) find(review.component(), "reviewForward")).isSelected()
+				|| ((JRadioButton) find(review.component(), "reviewBackward")).isSelected());
+	}
+
+	/** Selects the arc and chooses, in the panel, the direction that ends at {@code child}. */
+	private static void point(ReviewStep review, ReviewPicture picture, LearnedArc arc, String child) throws Exception {
+		javax.swing.SwingUtilities.invokeAndWait(() -> {
+			for (Component each : picture.getComponents()) {
+				if (each instanceof UShapeLine && joins((UShapeLine) each, arc)) {
+					for (FocusListener listener : each.getFocusListeners()) {
+						listener.focusGained(new FocusEvent(each, FocusEvent.FOCUS_GAINED));
+					}
+				}
+			}
+		});
+		javax.swing.SwingUtilities.invokeAndWait(() -> {
+			JRadioButton forward = (JRadioButton) find(review.component(), "reviewForward");
+			JRadioButton backward = (JRadioButton) find(review.component(), "reviewBackward");
+			(forward.getText().endsWith(child) ? forward : backward).doClick();
+		});
+	}
+
+	private static boolean joins(UShapeLine line, LearnedArc arc) {
+		String from = line.getEdge().getOriginNode().getName(), to = line.getEdge().getDestinationNode().getName();
+		return from.equals(arc.getFrom()) && to.equals(arc.getTo()) || from.equals(arc.getTo()) && to.equals(arc.getFrom());
 	}
 
 	private static void paint(Component component, String name) throws Exception {

@@ -72,6 +72,55 @@ public class ReviewDirectionsTest {
 		assertEquals("b>a c>a", text(review.getArcs()));
 	}
 
+	/** What followed a choice goes with it: a changed choice leaves the arcs as if it had been the first. */
+	@Test
+	public void aChangedChoiceIsAsAFirstOne() {
+		ReviewModel fresh = review("a-b", "b-c");
+		fresh.direct("b", "a");
+		ReviewModel review = review("a-b", "b-c");
+		review.direct("a", "b"); // so b -> c
+		assertFalse(review.direct("b", "a").isPresent());
+		assertEquals(text(fresh.getArcs()), text(review.getArcs()));
+
+		fresh = review("a-b", "b-c");
+		fresh.direct("b", "c");
+		review = review("a-b", "b-c");
+		review.direct("b", "c");
+		review.direct("c", "b"); // so b -> a
+		review.direct("b", "c");
+		assertEquals(text(fresh.getArcs()), text(review.getArcs()));
+		review.undo();
+		assertEquals("b>a c>b", text(review.getArcs()));
+	}
+
+	/** An arc that followed can be turned too, and what followed from it goes with it. */
+	@Test
+	public void aTurnedFollowerIsAsChosenFirst() {
+		ReviewModel fresh = review("a-b", "b-c", "c-d");
+		fresh.direct("c", "b");
+		fresh.direct("a", "b");
+		ReviewModel review = review("a-b", "b-c", "c-d");
+		review.direct("a", "b"); // so b -> c -> d
+		review.direct("c", "b");
+		assertEquals(text(fresh.getArcs()), text(review.getArcs()));
+	}
+
+	/** To press the direction that an arc got from another choice is a choice too, and no later one turns it. */
+	@Test
+	public void aPressedFollowerIsAChoice() {
+		ReviewModel review = review("a-b", "b-c");
+		review.direct("a", "b"); // so b -> c
+		review.direct("b", "c");
+		assertTrue(review.isChosen(review.getArcs().get(1)));
+		review.undo();
+		assertFalse(review.isChosen(review.getArcs().get(1)));
+		assertEquals("a>b b>c", text(review.getArcs()));
+		review.redo();
+		review.direct("b", "a");
+		assertEquals("b>a b>c", text(review.getArcs()));
+		assertTrue(review.isChosen(LearnedArc.find(review.getArcs(), "b", "c")));
+	}
+
 	/** The choices fit, but an arc that followed from an older choice doesn't fit them any more. */
 	@Test
 	public void choicesThatFitAreKept() {
@@ -79,12 +128,12 @@ public class ReviewDirectionsTest {
 		review.direct("a", "b"); // so b -> c and c -> d
 		review.direct("d", "c");
 		assertEquals(Arrays.asList("a", "b", "c", "d"), review.checkDirections().getInTheWay());
-		review.direct("b", "a"); // now b -> c <- d is left
+		review.remove("a", "b"); // now b -> c <- d is left
 		DirectionCheck check = review.checkDirections();
 		assertFalse(check.isFitting());
 		assertEquals(Collections.<String>emptyList(), check.getInTheWay());
 		assertTrue(review.useDirectionsThatFit());
-		assertEquals("b>a c>b d>c", text(review.getArcs()));
+		assertEquals("c>b d>c", text(review.getArcs()));
 	}
 
 	/** Every other set of directions closes a circle with the arc that was drawn, so the search must go back. */

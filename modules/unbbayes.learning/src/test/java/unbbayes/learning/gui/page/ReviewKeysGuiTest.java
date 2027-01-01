@@ -20,6 +20,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.JFrame;
+import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -28,6 +29,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.draw.UShapeLine;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.learning.api.LearningData;
 import unbbayes.learning.api.LearningRequest;
 
@@ -116,6 +118,27 @@ public class ReviewKeysGuiTest {
 		assertEquals(0, (int) on(() -> picture.selected));
 	}
 
+	@Test
+	public void theChosenDirectionKeepsTheFocusAndCtrlZUndoes() throws Exception {
+		for (UShapeLine arc : on(this::arcs)) { // up to one whose direction is open
+			click(arc, on(() -> middle(arc)));
+			if (on(() -> find(review.component(), "reviewForward").isVisible())) {
+				break;
+			}
+		}
+		JRadioButton forward = (JRadioButton) on(() -> find(review.component(), "reviewForward"));
+		SwingUtilities.invokeAndWait(forward::requestFocusInWindow);
+		settle();
+
+		key(KeyEvent.VK_SPACE, 0);
+		assertTrue(on(forward::isSelected));
+		assertTrue(on(forward::isFocusOwner));
+
+		key(KeyEvent.VK_Z, Shortcuts.menuMask());
+		assertTrue(!on(forward::isSelected));
+		assertTrue(on(forward::isFocusOwner));
+	}
+
 	private List<UShapeLine> arcs() {
 		List<UShapeLine> arcs = new ArrayList<UShapeLine>();
 		for (Component each : picture.getComponents()) {
@@ -166,11 +189,13 @@ public class ReviewKeysGuiTest {
 	}
 
 	private void key(int code, int modifiers) throws Exception {
+		// straight to the component: the focus manager holds keys back while an earlier focus request is still open, which
+		// a screen with no window manager can leave so
 		SwingUtilities.invokeAndWait(() -> {
 			Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 			long now = System.currentTimeMillis();
-			owner.dispatchEvent(new KeyEvent(owner, KeyEvent.KEY_PRESSED, now, modifiers, code, KeyEvent.CHAR_UNDEFINED));
-			owner.dispatchEvent(new KeyEvent(owner, KeyEvent.KEY_RELEASED, now, modifiers, code, KeyEvent.CHAR_UNDEFINED));
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(owner, new KeyEvent(owner, KeyEvent.KEY_PRESSED, now, modifiers, code, KeyEvent.CHAR_UNDEFINED));
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(owner, new KeyEvent(owner, KeyEvent.KEY_RELEASED, now, modifiers, code, KeyEvent.CHAR_UNDEFINED));
 		});
 		settle();
 	}
