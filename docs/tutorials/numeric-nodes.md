@@ -1,4 +1,7 @@
-# Build a network with a number in it
+# A network with a number, classic window
+
+*Using the new window of UnBBayes 5? Follow [the steps for the new window](numeric-nodes-5.md). This page is
+for UnBBayes 4 and for the classic window of 5.*
 
 You build a small network about a machine: its load and its temperature are numbers, not states. You say how the temperature depends
 on the load and on a fault, set an alarm at 90 °C, and ask what a reading of 88 °C means. It takes about fifteen minutes.

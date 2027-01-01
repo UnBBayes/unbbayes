@@ -1,4 +1,7 @@
-# Montar uma rede com um número
+# Uma rede com um número, janela clássica
+
+*Usa a janela nova do UnBBayes 5? Siga [os passos da janela nova](nos-numericos-5.md). Esta página é para o
+UnBBayes 4 e para a janela clássica do 5.*
 
 Você monta uma pequena rede sobre uma máquina: a carga e a temperatura dela são números, não estados. Você diz como a temperatura
 depende da carga e de um defeito, põe um alarme em 90 °C e pergunta o que significa uma leitura de 88 °C. Leva uns quinze minutos.
