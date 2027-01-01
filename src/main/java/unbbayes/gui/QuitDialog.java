@@ -49,6 +49,8 @@ class QuitDialog extends JDialog {
 
 	private static final String MODULE = "unbbayes.quitModule";
 
+	private static final String EVIDENCE = "unbbayes.quitEvidence";
+
 	/** One changed window, and what the user wants for it. */
 	static final class Line {
 		final UnBBayesModule module;
@@ -63,6 +65,8 @@ class QuitDialog extends JDialog {
 		boolean save = true;
 		/** Whether there is something to save; if not, the line only says what no file has. */
 		boolean canSave = true;
+		/** Whether the line is about the window's evidence, which has its own save, and not about its file. */
+		boolean evidence = false;
 		/** Whether the network compiles or updates: nobody can quit until that is done. */
 		boolean calculating = false;
 		/** While it calculates: its line from before, with what the user chose and why it wasn't saved; or null. */
@@ -180,9 +184,11 @@ class QuitDialog extends JDialog {
 
 	private void replace(List<Line> newLines) {
 		UnBBayesModule focused = null;
+		Object focusedEvidence = null;
 		for (JCheckBox check : checks) {
 			if (check.isFocusOwner()) {
 				focused = (UnBBayesModule) check.getClientProperty(MODULE);
+				focusedEvidence = check.getClientProperty(EVIDENCE);
 			}
 		}
 		fill(newLines);
@@ -200,7 +206,7 @@ class QuitDialog extends JDialog {
 		if (focused != null) {
 			keepWorking.requestFocusInWindow();
 			for (JCheckBox check : checks) {
-				if (check.getClientProperty(MODULE) == focused) {
+				if (check.getClientProperty(MODULE) == focused && focusedEvidence.equals(check.getClientProperty(EVIDENCE))) {
 					check.requestFocusInWindow();
 				}
 			}
@@ -213,10 +219,13 @@ class QuitDialog extends JDialog {
 	}
 
 	private void addLine(final Line line) {
-		JLabel name = new JLabel(line.name);
-		name.putClientProperty("html.disable", Boolean.TRUE); // a file's name is text, never markup
-		name.setFont(name.getFont().deriveFont(Font.BOLD));
-		addLeft(list, name);
+		int at = lines.indexOf(line);
+		if (at == 0 || lines.get(at - 1).module != line.module) { // a window's second line stands under its name
+			JLabel name = new JLabel(line.name);
+			name.putClientProperty("html.disable", Boolean.TRUE); // a file's name is text, never markup
+			name.setFont(name.getFont().deriveFont(Font.BOLD));
+			addLeft(list, name);
+		}
 
 		addMessage(line.message);
 		if (line.calculating) {
@@ -227,7 +236,7 @@ class QuitDialog extends JDialog {
 			loses = true;
 			return;
 		}
-		String action = resource.getString(line.needsAnotherFile ? "closeSaveAs" : "quitSaveIt");
+		String action = resource.getString(line.evidence ? "quitSaveEvidence" : line.needsAnotherFile ? "closeSaveAs" : "quitSaveIt");
 		final JCheckBox check = new JCheckBox(action, line.save);
 		// a screen reader reads the box alone, so its name says which network
 		check.getAccessibleContext().setAccessibleName(action + ": " + line.name);
@@ -236,6 +245,7 @@ class QuitDialog extends JDialog {
 			updateQuitButton();
 		});
 		check.putClientProperty(MODULE, line.module);
+		check.putClientProperty(EVIDENCE, line.evidence);
 		checks.add(check);
 		addLeft(list, check);
 	}

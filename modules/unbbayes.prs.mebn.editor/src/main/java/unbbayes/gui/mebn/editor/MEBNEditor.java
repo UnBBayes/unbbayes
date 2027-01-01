@@ -2981,10 +2981,6 @@ public class MEBNEditor extends JPanel {
 		return knowledgeBase.canSaveEvidence();
 	}
 
-	/**
-	 * A model may become of another kind when it is saved: PR-OWL 2's format puts a new model in an ontology. The plug-ins' tabs are
-	 * then other ones too, and only then are they made again.
-	 */
 	boolean hasUnsavedEvidence() {
 		return knowledgeBase.hasUnsavedEvidence();
 	}
@@ -2993,6 +2989,10 @@ public class MEBNEditor extends JPanel {
 		return knowledgeBase.save();
 	}
 
+	/**
+	 * A model may become of another kind when it is saved: PR-OWL 2's format puts a new model in an ontology. The plug-ins' tabs are
+	 * then other ones too, and only then are they made again.
+	 */
 	void modelSaved() {
 		if (!tabsForThisModel().equals(shownTabs)) {
 			showPlugins();

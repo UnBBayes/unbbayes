@@ -115,10 +115,6 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		return readFrom != null && editor.hasMissingParts() ? words.get("saveOverMissing", readFrom) : null;
 	}
 
-	/**
-	 * Tells the main window whether to ask before this window closes or UnBBayes quits (#3068). Text that is typed in a table
-	 * window counts too, so that there is one question about everything.
-	 */
 	@Override
 	public boolean hasUnsavedEvidence() {
 		return editor.hasUnsavedEvidence();
@@ -134,6 +130,10 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		return editor.saveEvidence();
 	}
 
+	/**
+	 * Tells the main window whether to ask before this window closes or UnBBayes quits (#3068). Text that is typed in a table
+	 * window counts too, so that there is one question about everything.
+	 */
 	@Override
 	public boolean hasUnsavedChanges() {
 		return editor.hasTypedInTables() || editor.getModel().hasUnsavedChanges();
