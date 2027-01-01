@@ -241,6 +241,7 @@ public class ModelFormatsTest {
 		MEBNEditorWindow window = open(withFacts("as-opened"));
 		on(() -> {
 			assertTrue(observations(model(window)) > 0);
+			assertFalse("closing asks nothing", window.hasUnsavedEvidence());
 			editorIn(window).modelSaved();
 			assertFalse(editorIn(window).getStatus().getText(), editorIn(window).getStatus().getText().startsWith("Model saved."));
 		});

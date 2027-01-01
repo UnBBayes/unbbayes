@@ -489,6 +489,38 @@ public class EvidenceTest {
 		on(() -> assertEquals("Knowledge base: 36 observations", button().getText()));
 	}
 
+	/** Evidence that a file has isn't missing: after it was loaded from one, and after it was saved in one (#5022). */
+	@Test
+	public void savingTheModelSaysNothingAboutEvidenceThatAFileHas() throws Exception {
+		ResidentNode node = node("StarshipClass");
+		File saved = new File(folder.getRoot(), "added.plm");
+		on(() -> select(node));
+		on(() -> {
+			press(part("addObservation"));
+			editor.modelSaved();
+			assertEquals("Model saved. 1 observation isn't in the file.", editor.getStatus().getText());
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> saved);
+			choose("saveEvidence");
+			editor.modelSaved();
+			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
+			choose("clearEvidence");
+			load(saved);
+		});
+		on(() -> {
+			assertEquals("Knowledge base: 1 observation", button().getText());
+			editor.modelSaved();
+			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
+		});
+		on(() -> {
+			choose("clearEvidence");
+			load(SITUATION); // a file that this model never wrote
+		});
+		on(() -> {
+			editor.modelSaved();
+			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
+		});
+	}
+
 	@Test
 	public void whatFailsIsSaidAndNoFileChosenDoesNothing() throws Exception {
 		on(() -> {
