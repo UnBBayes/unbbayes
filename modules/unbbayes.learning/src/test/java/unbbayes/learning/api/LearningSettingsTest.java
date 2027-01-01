@@ -1,0 +1,98 @@
+package unbbayes.learning.api;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.learning.StructureConstraints;
+
+public class LearningSettingsTest {
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	@Test
+	public void theChoicesComeBackAsTheyWere() throws Exception {
+		LearningData data = data("a b c d", "x x x x", "y y y y", "x y ? y");
+		LearningRequest made = LearningRequest.of(data).variables(Arrays.asList("a", "b", "c"))
+				.method(LearningMethod.TABU).score(LearningScore.values()[1]).equivalentRows(2.5).mostParents(3)
+				.mostParents("b", 1).tabuLength(7).stepsWithoutGain(9).seed(-4L)
+				.knowledge(new StructureConstraints().require("a", "b").forbid("c", "a").comesBefore("b", "c")
+						.addTier(Arrays.asList("a")).addTier(Arrays.asList("b", "c")))
+				.build();
+
+		LearningSettings read = saved(made);
+		LearningRequest again = read.on(data);
+
+		assertEquals("rows.txt", read.getDataName());
+		assertEquals("2.0.0", read.getVersion());
+		assertTrue(read.hasRowsOf(data));
+		assertEquals(made.getVariables(), again.getVariables());
+		assertEquals(made.getMethod(), again.getMethod());
+		for (LearningSetting setting : LearningSetting.values()) {
+			assertEquals(setting.name(), made.isSet(setting), again.isSet(setting));
+		}
+		assertEquals(made.getScore(), again.getScore());
+		assertEquals(2.5, again.getEquivalentRows(), 0);
+		assertEquals(3, again.getMostParents("a"));
+		assertEquals(1, again.getMostParents("b"));
+		assertEquals(7, again.getTabuLength());
+		assertEquals(9, again.getStepsWithoutGain());
+		assertEquals(-4L, again.getSeed());
+		assertEquals(made.getKnowledge().toString(), again.getKnowledge().toString());
+		assertTrue(again.getKnowledge().isBefore("b", "c"));
+	}
+
+	@Test
+	public void theSeparatorDoesNotChangeTheFingerprintAndTheOrderOfTheRowsDoes() throws Exception {
+		String fingerprint = data("a b", "x x", "y y").getFingerprint();
+
+		assertEquals(64, fingerprint.length());
+		assertEquals(fingerprint, data("a,b", "x,x", "y,y").getFingerprint());
+		assertFalse(fingerprint.equals(data("a b", "y y", "x x").getFingerprint()));
+		assertFalse(fingerprint.equals(data("a b", "x x", "y ?").getFingerprint()));
+	}
+
+	@Test
+	public void otherRowsAreSeenAndAMissingColumnIsNamed() throws Exception {
+		LearningSettings read = saved(LearningRequest.of(data("a b", "x x", "y y")).build());
+
+		assertFalse(read.hasRowsOf(data("a b", "x y", "y y")));
+		try {
+			read.on(data("a c", "x x", "y y"));
+			fail("there is no column b");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().endsWith("b"));
+		}
+	}
+
+	@Test(expected = IOException.class)
+	public void anotherTextFileIsNotASettingsFile() throws Exception {
+		File file = folder.newFile();
+		Files.write(file.toPath(), Arrays.asList("a b", "x x"), StandardCharsets.UTF_8);
+		LearningSettings.read(file);
+	}
+
+	private LearningSettings saved(LearningRequest request) throws IOException {
+		File file = folder.newFile("c" + System.nanoTime() + LearningSettings.EXTENSION);
+		LearningSettings.write(file, request, "rows.txt", "2.0.0");
+		return LearningSettings.read(file);
+	}
+
+	private LearningData data(String... lines) throws IOException {
+		File file = folder.newFile("d" + System.nanoTime() + ".txt");
+		Files.write(file.toPath(), Arrays.asList(lines), StandardCharsets.UTF_8);
+		return LearningData.read(file);
+	}
+}

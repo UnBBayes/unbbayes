@@ -1,0 +1,245 @@
+package unbbayes.learning.api;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Properties;
+
+import unbbayes.learning.StructureConstraints;
+
+
+/**
+ * The choices of a {@link LearningRequest} as a small text file, so that somebody else gets the same network (#1304): the
+ * columns, the method and what was set, the seed and what the person already knew. It names the data file, its number of
+ * rows and their {@linkplain LearningData#getFingerprint() fingerprint}; the rows themselves aren't in it.
+ */
+public final class LearningSettings {
+
+	/** How such a file ends. */
+	public static final String EXTENSION = ".learning-settings";
+
+	private static final String FORMAT = "unbbayes.learning-settings";
+
+	private final Properties values;
+
+	private LearningSettings(Properties values) {
+		this.values = values;
+	}
+
+	/**
+	 * @param file where to write
+	 * @param request the choices
+	 * @param dataName the name of the data file
+	 * @param version the version of Learning, because a later one can find other arcs
+	 */
+	public static void write(File file, LearningRequest request, String dataName, String version) throws IOException {
+		Properties values = new Properties();
+		LearningData data = request.getData();
+		values.setProperty("format", FORMAT);
+		values.setProperty("learning", version);
+		values.setProperty("data", dataName);
+		values.setProperty("rows", String.valueOf(data.getRowCount()));
+		values.setProperty("fingerprint", data.getFingerprint());
+		values.setProperty("method", request.getMethod().name());
+		put(values, "variable", request.getVariables());
+		for (LearningSetting setting : LearningSetting.values()) {
+			if (request.isSet(setting)) {
+				putSetting(values, request, setting);
+			}
+		}
+		int limit = 0;
+		for (String name : request.getVariables()) {
+			int own = request.getMostParents(name);
+			if (own != request.getMostParents()) {
+				values.setProperty("parentsOf." + limit + ".name", name);
+				values.setProperty("parentsOf." + limit++ + ".most", String.valueOf(own));
+			}
+		}
+		putKnowledge(values, request.getKnowledge(), data.getNames());
+		try (Writer out = new OutputStreamWriter(Files.newOutputStream(file.toPath()), StandardCharsets.UTF_8)) {
+			values.store(out, "UnBBayes Learning: the choices of a learned network");
+		}
+	}
+
+	/**
+	 * @throws IOException if the file can't be read, or isn't a settings file of Learning
+	 */
+	public static LearningSettings read(File file) throws IOException {
+		Properties values = new Properties();
+		try (InputStream in = Files.newInputStream(file.toPath())) {
+			values.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Not a settings file of Learning", e);
+		}
+		if (!FORMAT.equals(values.getProperty("format"))) {
+			throw new IOException("Not a settings file of Learning");
+		}
+		return new LearningSettings(values);
+	}
+
+	/** @return the name of the data file that the choices were made with */
+	public String getDataName() {
+		return values.getProperty("data");
+	}
+
+	/** @return the version of Learning that wrote the file */
+	public String getVersion() {
+		return values.getProperty("learning");
+	}
+
+	/** @return whether these are the rows that the choices were made with */
+	public boolean hasRowsOf(LearningData data) {
+		return data.getFingerprint().equals(values.getProperty("fingerprint"));
+	}
+
+	/** @return the columns that the choices need */
+	public List<String> getVariables() {
+		return list("variable");
+	}
+
+	/**
+	 * @return the choices, made for these data
+	 * @throws IllegalArgumentException if the data lack a column that the choices need, or a value in the file is no choice
+	 */
+	public LearningRequest on(LearningData data) {
+		for (String name : getVariables()) {
+			data.indexOf(name);
+		}
+		LearningRequest.Builder builder = LearningRequest.of(data).variables(getVariables())
+				.method(LearningMethod.valueOf(values.getProperty("method", "")));
+		for (LearningSetting setting : LearningSetting.values()) {
+			String value = values.getProperty("set." + setting.name());
+			if (value != null) {
+				set(builder, setting, value);
+			}
+		}
+		for (int i = 0; values.containsKey("parentsOf." + i + ".name"); i++) {
+			builder.mostParents(values.getProperty("parentsOf." + i + ".name"),
+					Integer.parseInt(values.getProperty("parentsOf." + i + ".most", "")));
+		}
+		return builder.knowledge(knowledge()).build();
+	}
+
+	private static void putSetting(Properties values, LearningRequest request, LearningSetting setting) {
+		Object value;
+		switch (setting) {
+		case SCORE: value = request.getScore().name(); break;
+		case EQUIVALENT_ROWS: value = request.getEquivalentRows(); break;
+		case MOST_PARENTS: value = request.getMostParents(); break;
+		case ORDER:
+			put(values, "order", request.getOrder());
+			value = "";
+			break;
+		case LEAST_GAIN: value = request.getLeastGain(); break;
+		case SIGNIFICANCE: value = request.getSignificance(); break;
+		case LIMIT_SPARSE_TESTS: value = request.isLimitSparseTests(); break;
+		case MOST_CONDITIONS: value = request.getMostConditions().getAsInt(); break;
+		case MOST_STEPS: value = request.getMostSteps().getAsInt(); break;
+		case TURNING: value = request.isTurning(); break;
+		case TABU_LENGTH: value = request.getTabuLength(); break;
+		case STEPS_WITHOUT_GAIN: value = request.getStepsWithoutGain(); break;
+		case RESTARTS: value = request.getRestarts(); break;
+		case CHANGES_AT_RESTART: value = request.getChangesAtRestart(); break;
+		case RESAMPLES: value = request.getResamples(); break;
+		case SHARE_TO_KEEP: value = request.getShareToKeep(); break;
+		case SEED: value = request.getSeed(); break;
+		default: throw new IllegalStateException("A setting that the file doesn't know: " + setting);
+		}
+		values.setProperty("set." + setting.name(), String.valueOf(value));
+	}
+
+	private void set(LearningRequest.Builder builder, LearningSetting setting, String value) {
+		switch (setting) {
+		case SCORE: builder.score(LearningScore.valueOf(value)); break;
+		case EQUIVALENT_ROWS: builder.equivalentRows(Double.parseDouble(value)); break;
+		case MOST_PARENTS: builder.mostParents(Integer.parseInt(value)); break;
+		case ORDER: builder.order(list("order")); break;
+		case LEAST_GAIN: builder.leastGain(Double.parseDouble(value)); break;
+		case SIGNIFICANCE: builder.significance(Double.parseDouble(value)); break;
+		case LIMIT_SPARSE_TESTS: builder.limitSparseTests(Boolean.parseBoolean(value)); break;
+		case MOST_CONDITIONS: builder.mostConditions(Integer.parseInt(value)); break;
+		case MOST_STEPS: builder.mostSteps(Integer.parseInt(value)); break;
+		case TURNING: builder.turning(Boolean.parseBoolean(value)); break;
+		case TABU_LENGTH: builder.tabuLength(Integer.parseInt(value)); break;
+		case STEPS_WITHOUT_GAIN: builder.stepsWithoutGain(Integer.parseInt(value)); break;
+		case RESTARTS: builder.restarts(Integer.parseInt(value)); break;
+		case CHANGES_AT_RESTART: builder.changesAtRestart(Integer.parseInt(value)); break;
+		case RESAMPLES: builder.resamples(Integer.parseInt(value)); break;
+		case SHARE_TO_KEEP: builder.shareToKeep(Double.parseDouble(value)); break;
+		case SEED: builder.seed(Long.parseLong(value)); break;
+		default: throw new IllegalStateException("A setting that the file doesn't know: " + setting);
+		}
+	}
+
+	private static void putKnowledge(Properties values, StructureConstraints knowledge, List<String> names) {
+		putArcs(values, "require", knowledge.getRequiredArcs());
+		putArcs(values, "forbid", knowledge.getForbiddenArcs());
+		List<String[]> before = new ArrayList<String[]>();
+		for (String first : names) {
+			for (String later : names) {
+				if (knowledge.isBefore(first, later)) {
+					before.add(new String[] { first, later });
+				}
+			}
+		}
+		putArcs(values, "before", before);
+		int tier = 0;
+		for (List<String> of : knowledge.getTiers()) {
+			put(values, "tier." + tier++, of);
+		}
+	}
+
+	private StructureConstraints knowledge() {
+		StructureConstraints knowledge = new StructureConstraints();
+		for (String[] arc : arcs("require")) {
+			knowledge.require(arc[0], arc[1]);
+		}
+		for (String[] arc : arcs("forbid")) {
+			knowledge.forbid(arc[0], arc[1]);
+		}
+		for (String[] pair : arcs("before")) {
+			knowledge.comesBefore(pair[0], pair[1]);
+		}
+		for (int i = 0; values.containsKey("tier." + i + ".0"); i++) {
+			knowledge.addTier(list("tier." + i));
+		}
+		return knowledge;
+	}
+
+	private static void put(Properties values, String key, List<String> texts) {
+		for (int i = 0; i < texts.size(); i++) {
+			values.setProperty(key + "." + i, texts.get(i));
+		}
+	}
+
+	private List<String> list(String key) {
+		List<String> texts = new ArrayList<String>();
+		for (int i = 0; values.containsKey(key + "." + i); i++) {
+			texts.add(values.getProperty(key + "." + i));
+		}
+		return Collections.unmodifiableList(texts);
+	}
+
+	private static void putArcs(Properties values, String key, List<String[]> arcs) {
+		for (int i = 0; i < arcs.size(); i++) {
+			values.setProperty(key + "." + i + ".from", arcs.get(i)[0]);
+			values.setProperty(key + "." + i + ".to", arcs.get(i)[1]);
+		}
+	}
+
+	private List<String[]> arcs(String key) {
+		List<String[]> arcs = new ArrayList<String[]>();
+		for (int i = 0; values.containsKey(key + "." + i + ".from"); i++) {
+			arcs.add(new String[] { values.getProperty(key + "." + i + ".from"), values.getProperty(key + "." + i + ".to") });
+		}
+		return arcs;
+	}
+}
