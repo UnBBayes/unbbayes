@@ -228,6 +228,8 @@ public class Resources extends ListResourceBundle {
 			{"saveFailed", "The evidence couldn't be saved: {0}"},
 			{"clearFailed", "The evidence couldn't be cleared: {0}"},
 			{"savedNow", "Knowledge base saved: {0}."},
+			{"savedWithoutOne", "Model saved. 1 observation isn\u0027t in the file."},
+			{"savedWithoutMany", "Model saved. {0} observations aren\u0027t in the file."},
 			{"savedTo", "Evidence saved in {0}."},
 			{"replaceFile", "Replace {0}?"},
 			{"replace", "Replace"},

@@ -220,6 +220,7 @@ public class EvidenceTest {
 		});
 		on(() -> {
 			assertEquals("Knowledge base loaded: 16 entities, 36 observations.", editor.getStatus().getText());
+			assertFalse("a file has them", editor.hasUnsavedEvidence());
 			assertTrue("no dialog", warned.isEmpty() && asked.isEmpty());
 			assertEquals("Knowledge base: 36 observations", button().getText());
 			assertEquals("16 entities, 36 observations\nFrom KnowledgeBase_Situation1.plm", line());
@@ -488,6 +489,38 @@ public class EvidenceTest {
 		on(() -> assertEquals("Knowledge base: 36 observations", button().getText()));
 	}
 
+	/** A file of evidence isn't the model's file: loading from one, or saving in one, leaves the model without them (#5022). */
+	@Test
+	public void savingTheModelSaysThatEvidenceOfAnotherFileIsNotInIt() throws Exception {
+		ResidentNode node = node("StarshipClass");
+		File saved = new File(folder.getRoot(), "added.plm");
+		on(() -> select(node));
+		on(() -> {
+			press(part("addObservation"));
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> saved);
+			choose("saveEvidence");
+			editor.modelSaved();
+			assertEquals("Model saved. 1 observation isn't in the file.", editor.getStatus().getText());
+			choose("clearEvidence");
+			load(SITUATION);
+		});
+		on(() -> {
+			editor.modelSaved();
+			assertEquals("Model saved. 36 observations aren't in the file.", editor.getStatus().getText());
+		});
+	}
+
+	/** The file keeps what <i>Clear all</i> took away here, so closing asks (#5022). */
+	@Test
+	public void closingAsksAfterClearingWhatAFileHas() throws Exception {
+		on(() -> load(SITUATION));
+		on(() -> {
+			assertFalse(editor.hasUnsavedEvidence());
+			choose("clearEvidence");
+		});
+		on(() -> assertTrue(editor.hasUnsavedEvidence()));
+	}
+
 	@Test
 	public void whatFailsIsSaidAndNoFileChosenDoesNothing() throws Exception {
 		on(() -> {
@@ -538,6 +571,9 @@ public class EvidenceTest {
 			assertEquals("Knowledge base: 1 observation", button().getText());
 			assertEquals("the choice stays", 3, ((JComboBox<?>) part("argument")).getSelectedIndex());
 			((JComboBox<?>) part("value")).setSelectedIndex(0);
+			assertTrue("closing asks about it", editor.hasUnsavedEvidence());
+			editor.modelSaved(); // File > Save writes no observation (#5022)
+			assertEquals("Model saved. 1 observation isn't in the file.", editor.getStatus().getText());
 			press(part("addObservation"));
 			assertEquals("one value for the same entity", 1, node.getRandomVariableFindingList().size());
 			assertTrue(part("evidenceProblem").isVisible());
@@ -547,6 +583,9 @@ public class EvidenceTest {
 		on(() -> {
 			assertTrue(node.getRandomVariableFindingList().isEmpty());
 			assertEquals("Removed " + added + ".", editor.getStatus().getText());
+			assertFalse("as it was opened", editor.hasUnsavedEvidence());
+			editor.modelSaved();
+			assertEquals("nothing is left out, so nothing more is said", "Removed " + added + ".", editor.getStatus().getText());
 			assertTrue(part("evidenceNone").isVisible());
 		});
 	}

@@ -495,7 +495,9 @@ public class MEBNEditor extends JPanel {
 				if (own != null) {
 					try (EngineLock.Hold hold = model.holdForKnowledgeBase()) {
 						model.setKnowledgeBase(own);
+						AsOpened had = AsOpened.of(getModel());
 						model.resetKnowledgeBase(); // fills it
+						knowledgeBase.cameWithModel(had);
 					}
 					readModel();
 					context.tell(EditorContextListener::modelChanged);
@@ -1321,6 +1323,21 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public KnowledgeBaseSection section() {
 			return knowledgeBaseSection();
+		}
+
+		@Override
+		public Collection<RandomVariableFinding> inModelFile(List<RandomVariableFinding> observations) {
+			for (EditorPlugins.Added<KnowledgeBaseSection> section : plugins.knowledgeBaseSections) {
+				try {
+					Collection<RandomVariableFinding> stated = section.code.inModelFile(getModel(), observations);
+					if (stated != null) {
+						return stated;
+					}
+				} catch (RuntimeException | LinkageError e) {
+					Debug.println(getClass(), "The plug-in couldn't say what was saved", e);
+				}
+			}
+			return null;
 		}
 
 		@Override
@@ -2974,6 +2991,19 @@ public class MEBNEditor extends JPanel {
 		repaint();
 	}
 
+	/** @return whether the observations can be written at all */
+	boolean canSaveEvidence() {
+		return knowledgeBase.canSaveEvidence();
+	}
+
+	boolean hasUnsavedEvidence() {
+		return knowledgeBase.hasUnsavedEvidence();
+	}
+
+	boolean saveEvidence() {
+		return knowledgeBase.save();
+	}
+
 	/**
 	 * A model may become of another kind when it is saved: PR-OWL 2's format puts a new model in an ontology. The plug-ins' tabs are
 	 * then other ones too, and only then are they made again.
@@ -2981,6 +3011,10 @@ public class MEBNEditor extends JPanel {
 	void modelSaved() {
 		if (!tabsForThisModel().equals(shownTabs)) {
 			showPlugins();
+		}
+		String left = knowledgeBase.notInSavedModel();
+		if (left != null) {
+			say(left);
 		}
 	}
 

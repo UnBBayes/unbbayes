@@ -249,6 +249,121 @@ public class UnsavedChangesTest {
 		assertTrue(result(close(open("a.net"))));
 	}
 
+	/** A window of evidence that no file has, which can be saved, or can't, or whose save is cancelled (#5022). */
+	private static class EvidenceWindow extends NetworkWindow {
+		private static final long serialVersionUID = 1L;
+
+		boolean canSave = true, cancels = false, saved = false;
+
+		EvidenceWindow() {
+			super(new ProbabilisticNetwork("evidence"));
+		}
+
+		@Override
+		public boolean hasUnsavedEvidence() {
+			return !saved;
+		}
+
+		@Override
+		public boolean canSaveEvidence() {
+			return canSave;
+		}
+
+		@Override
+		public boolean saveEvidence() {
+			return saved = !cancels;
+		}
+	}
+
+	private EvidenceWindow evidence() throws Exception {
+		return onEdt(() -> {
+			EvidenceWindow made = new EvidenceWindow();
+			frame.addWindow(made);
+			made.setVisible(true);
+			return made;
+		});
+	}
+
+	@Test(timeout = 120000)
+	public void observationsThatNoFileHasAreAskedAboutAndReallySaved() throws Exception {
+		EvidenceWindow window = evidence();
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeEvidenceTitle"), "closeCancel");
+		assertFalse(result(closing));
+		assertFalse(window.saved);
+		closing = close(window);
+		press(question("closeEvidenceTitle"), "closeSaveEvidence");
+		assertTrue(result(closing));
+		assertTrue(window.saved);
+	}
+
+	/** A triplestore can't save observations, so the question doesn't offer to (#5022). */
+	@Test(timeout = 120000)
+	public void observationsThatCannotBeSavedAreAskedAboutWithoutASaveButton() throws Exception {
+		EvidenceWindow window = evidence();
+		window.canSave = false;
+		FutureTask<Boolean> closing = close(window);
+		JDialog question = question("closeEvidenceNoSaveTitle");
+		assertEquals(2, (int) onEdt(() -> all(question, JOptionPane.class, new ArrayList<>()).get(0).getOptions().length));
+		press(question, "closeCancel");
+		assertFalse(result(closing));
+		closing = close(window);
+		press(question("closeEvidenceNoSaveTitle"), "closeAnyway");
+		assertTrue(result(closing));
+		assertFalse(window.saved);
+	}
+
+	@Test(timeout = 120000)
+	public void notSavingTheModelStillAsksAboutTheEvidence() throws Exception {
+		EvidenceWindow window = evidence();
+		onEdt(() -> {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName("A");
+			node.appendState("yes");
+			window.getNet().addNode(node);
+			return null;
+		});
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeDontSave");
+		press(question("closeEvidenceTitle"), "closeCancel");
+		assertFalse(result(closing));
+		assertFalse(window.saved);
+	}
+
+	@Test(timeout = 120000)
+	public void quittingListsTheEvidenceAndSavesIt() throws Exception {
+		EvidenceWindow window = evidence();
+		FutureTask<Boolean> quitting = quit();
+		JDialog question = quitQuestion();
+		assertEquals(Arrays.asList(TEXT.getString("quitEvidence")), messages(question));
+		press(question, "quitSaveAndQuit");
+		assertTrue(result(quitting));
+		assertTrue(window.saved);
+	}
+
+	@Test(timeout = 120000)
+	public void uncheckedEvidenceIsNotSavedWhenQuitting() throws Exception {
+		EvidenceWindow window = evidence();
+		FutureTask<Boolean> quitting = quit();
+		JDialog question = quitQuestion();
+		SwingUtilities.invokeAndWait(() -> all(question, JCheckBox.class, new ArrayList<>()).get(0).doClick(0));
+		press(question, "quitWithoutSaving");
+		assertTrue(result(quitting));
+		assertFalse(window.saved);
+	}
+
+	@Test(timeout = 120000)
+	public void aCancelledSaveOfEvidenceBringsTheQuitListBack() throws Exception {
+		EvidenceWindow window = evidence();
+		window.cancels = true;
+		FutureTask<Boolean> quitting = quit();
+		press(quitQuestion(), "quitSaveAndQuit");
+		JDialog again = quitQuestion();
+		assertEquals(Arrays.asList(TEXT.getString("quitNotSaved")), messages(again));
+		press(again, "quitKeepWorking");
+		assertFalse(result(quitting));
+	}
+
 	@Test(timeout = 120000)
 	public void saveWritesTheChangesAndCloses() throws Exception {
 		NetworkWindow window = open("a.net");

@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -8,6 +9,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import java.util.Set;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
@@ -21,6 +24,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
+import javax.swing.JMenuItem;
 import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
 
@@ -32,6 +36,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.io.ReaderChoices;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
@@ -230,6 +236,190 @@ public class ModelFormatsTest {
 					.getKnowledgeBaseInUse().getClass().getSimpleName());
 			assertFalse(window.hasUnsavedChanges());
 		});
+	}
+
+	/** What the ontology brought is in the file, so Save has nothing to say about it (#5022). */
+	@Test
+	public void savingSaysNothingAboutTheFactsThatTheModelCameWith() throws Exception {
+		MEBNEditorWindow window = open(withFacts("as-opened"));
+		on(() -> {
+			assertTrue(observations(model(window)) > 0);
+			assertFalse("closing asks nothing", window.hasUnsavedEvidence());
+			editorIn(window).modelSaved();
+			assertFalse(editorIn(window).getStatus().getText(), editorIn(window).getStatus().getText().startsWith("Model saved."));
+		});
+	}
+
+	/** <i>Save the model with its evidence</i> writes a new observation, so Save doesn't say it is missing (#5022). */
+	@Test
+	public void savingSaysNothingAfterTheEvidenceWasSavedWithTheModel() throws Exception {
+		MEBNEditorWindow window = open(withFacts("saved-evidence"));
+		on(() -> {
+			MEBNEditor editor = editorIn(window);
+			ModelController commands = editor.getController().getModelController();
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+			Entity other = node.getPossibleValueList().stream()
+					.filter(state -> state != first.getState()).findFirst().get();
+			commands.removeFinding(first);
+			commands.addFinding(node, first.getArguments(), other);
+			editor.setConfirm(question -> true); // the menu asks before it writes the file again
+			editor.setWarn(text -> fail(text));
+			for (Component item : editor.knowledgeBaseMenu().getComponents()) {
+				if (item instanceof JMenuItem && "saveEvidence".equals(item.getName())) {
+					((JMenuItem) item).doClick();
+				}
+			}
+			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Knowledge base saved:"));
+			editor.modelSaved();
+			assertFalse(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Model saved."));
+		});
+	}
+
+	/** The classic editor doesn't ask about observations, so switching to it does (#5022). */
+	@Test
+	public void switchingToTheClassicEditorAsksAboutEvidence() throws Exception {
+		MEBNEditorWindow window = open(withFacts("classic-switch"));
+		on(() -> {
+			RandomVariableFinding first = model(window).getDomainResidentNode("TerrainType").getRandomVariableFindingList().get(0);
+			editorIn(window).getController().getModelController().removeFinding(first);
+			assertFalse("staying keeps the window", window.mayLeaveEvidence(module -> !module.hasUnsavedEvidence()));
+		});
+	}
+
+	/** The line after <i>File &rsaquo; Save</i> counts what the saved file really doesn't have (#5022). */
+	@Test
+	public void theLineAfterSaveAgreesWithTheSavedFile() throws Exception {
+		assertLineAgrees("line-changed", false, true);
+		assertLineAgrees("line-new", true, false);
+		assertLineAgrees("line-new-changed", true, true);
+	}
+
+	/** Adds an observation about a new entity, changes one, or both; saves, opens the file again and compares. */
+	private void assertLineAgrees(String name, boolean add, boolean change) throws Exception {
+		File file = withFacts(name);
+		MEBNEditorWindow window = open(file);
+		Set<String> now = new HashSet<String>();
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+			ObjectEntityInstance[] arguments = first.getArguments();
+			Entity state = first.getState();
+			ModelController commands = editorIn(window).getController().getModelController();
+			if (add) {
+				try {
+					ObjectEntityInstance report = arguments[0].getInstanceOf().addInstance("zzRegion");
+					model(window).getObjectEntityContainer().addEntityInstance(report);
+					arguments = new ObjectEntityInstance[] {report};
+				} catch (Exception e) {
+					throw new AssertionError(e);
+				}
+				commands.addFinding(node, arguments, state);
+			}
+			if (change) {
+				Entity old = state;
+				RandomVariableFinding changed = add ? node.getRandomVariableFindingList().get(node.getRandomVariableFindingList().size() - 1)
+						: first;
+				Entity other = node.getPossibleValueList().stream().filter(one -> one != old).findFirst().get();
+				commands.removeFinding(changed);
+				commands.addFinding(node, arguments, other);
+			}
+			now.addAll(described(model(window)));
+		});
+		String[] line = new String[1];
+		on(() -> {
+			window.getIO().save(file, window.getPersistingGraph());
+			line[0] = editorIn(window).getStatus().getText();
+		});
+		MEBNEditorWindow again = open(file);
+		on(() -> {
+			now.removeAll(described(model(again)));
+			if (now.isEmpty()) {
+				assertFalse(name + ": " + line[0], line[0].contains("in the file"));
+			} else {
+				assertTrue(name + ": " + line[0], line[0].contains(" " + now.size() + " observation"));
+			}
+		});
+	}
+
+	private static Set<String> described(MultiEntityBayesianNetwork model) {
+		Set<String> all = new HashSet<String>();
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				StringBuilder one = new StringBuilder(node.getName());
+				for (ObjectEntityInstance argument : finding.getArguments()) {
+					one.append(' ').append(argument.getName());
+				}
+				all.add(one.append('=').append(finding.getState().getName()).toString());
+			}
+		}
+		return all;
+	}
+
+	/** After a save, closing compares with what the saved file has: the new value, not the one it had (#5022). */
+	@Test
+	public void closingAfterSaveComparesWithWhatTheFileHas() throws Exception {
+		File file = withFacts("close-after-save");
+		MEBNEditorWindow window = open(file);
+		Entity[] states = new Entity[2];
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			states[0] = node.getRandomVariableFindingList().get(0).getState();
+			states[1] = node.getPossibleValueList().stream().filter(one -> one != states[0]).findFirst().get();
+		});
+		changeTerrain(window, states[1]);
+		on(() -> {
+			assertTrue(window.hasUnsavedEvidence());
+			window.getIO().save(file, window.getPersistingGraph());
+		});
+		on(() -> assertFalse("the file has it", window.hasUnsavedEvidence()));
+		changeTerrain(window, states[0]);
+		on(() -> assertTrue("the file has the other one", window.hasUnsavedEvidence()));
+	}
+
+	/** Changes the first observation about terrain, as removing it and adding another does. */
+	private void changeTerrain(MEBNEditorWindow window, Entity state) throws Exception {
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().stream()
+					.filter(one -> one.getArguments()[0].getName().equals("Rgn2")).findFirst().get();
+			ModelController commands = editorIn(window).getController().getModelController();
+			commands.removeFinding(first);
+			commands.addFinding(node, first.getArguments(), state);
+		});
+	}
+
+	/** <i>Save</i> writes the model's ontology with any knowledge base, so the line asks the ontology with any (#5022). */
+	@Test
+	public void theLineAfterSaveAsksTheModelsFileWhateverKnowledgeBaseIsChosen() throws Exception {
+		File file = withFacts("line-powerloom");
+		MEBNEditorWindow window = open(file);
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			RandomVariableFinding first = node.getRandomVariableFindingList().get(0);
+			Entity other = node.getPossibleValueList().stream().filter(one -> one != first.getState()).findFirst().get();
+			ModelController commands = editorIn(window).getController().getModelController();
+			commands.removeFinding(first);
+			commands.addFinding(node, first.getArguments(), other);
+			commands.setKnowledgeBase(PowerLoomKB.getNewInstanceKB());
+			window.getIO().save(file, window.getPersistingGraph());
+			String line = editorIn(window).getStatus().getText();
+			assertFalse(line, line.contains("in the file"));
+		});
+	}
+
+	/** @return a copy of the example whose ontology has facts */
+	private File withFacts(String name) throws Exception {
+		File copy = folder.newFolder(name);
+		File example = new File(MODULE, "../unbbayes.gui.mebn.ontology.protege/src/test/resources/VehicleIdentification");
+		for (File file : example.listFiles()) {
+			Files.copy(file.toPath(), new File(copy, file.getName()).toPath());
+		}
+		return new File(copy, "VehicleIdentification.ubf");
+	}
+
+	private static int observations(MultiEntityBayesianNetwork model) {
+		return model.getDomainResidentNodes().stream().mapToInt(node -> node.getRandomVariableFindingList().size()).sum();
 	}
 
 	/**

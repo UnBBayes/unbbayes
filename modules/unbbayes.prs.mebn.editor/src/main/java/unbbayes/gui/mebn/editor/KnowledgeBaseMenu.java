@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.Collection;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Cursor;
@@ -27,6 +28,7 @@ import javax.swing.JPopupMenu;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.util.Debug;
 import unbbayes.prs.mebn.RemovedObservations;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.controller.FileHistoryController;
@@ -53,6 +55,14 @@ class KnowledgeBaseMenu {
 
 		/** @return the plug-in's section for the knowledge base in use, or null */
 		KnowledgeBaseSection section();
+
+		/**
+		 * @return those that a plug-in finds in the model's own file, whatever knowledge base is chosen, as a save writes
+		 *         the file with any; null if Save writes no observations into it, or no plug-in can say
+		 */
+		default Collection<RandomVariableFinding> inModelFile(List<RandomVariableFinding> observations) {
+			return null;
+		}
 
 		/** A plug-in's section failed. */
 		void failed(Throwable error);
@@ -136,6 +146,8 @@ class KnowledgeBaseMenu {
 	private final AsOpened opened;
 	/** What was there when nothing would be lost by replacing it: as opened, as a set left it, or as saved. */
 	private AsOpened kept;
+	/** What the model's own file has; <i>File &rsaquo; Save</i> says what it hasn't. A file of evidence doesn't count here. */
+	private AsOpened inModelFile;
 	/**
 	 * The files that were loaded since the evidence was cleared or a set replaced it, each with what it brought: a file has
 	 * a tick while some of that is there, whatever took the rest away.
@@ -155,6 +167,7 @@ class KnowledgeBaseMenu {
 		this.host = host;
 		opened = AsOpened.of(commands.getModel());
 		kept = opened;
+		inModelFile = opened;
 	}
 
 	/** A list of evidence with its heading and the line that says what a click does. */
@@ -459,6 +472,34 @@ class KnowledgeBaseMenu {
 	}
 
 	/**
+	 * @return what to say after <i>File &rsaquo; Save</i>, which writes the model and no observation that was added or changed
+	 *         (#5022); null if there is none
+	 */
+	String notInSavedModel() {
+		AsOpened now = AsOpened.of(commands.getModel());
+		savedWithModel(now);
+		int left = now.observationsNotIn(inModelFile);
+		return left == 0 ? null : words.count("savedWithout", left);
+	}
+
+	/** @return whether <i>Save evidence</i> works with this knowledge base: a triplestore has no way to */
+	boolean canSaveEvidence() {
+		return loadsAndSaves();
+	}
+
+	/** @return whether observations were added, changed or removed since they were last loaded or saved */
+	boolean hasUnsavedEvidence() {
+		return !AsOpened.of(commands.getModel()).hasObservationsOf(kept);
+	}
+
+	/** What the knowledge base brought when the model was opened is in the model's file. @param before what there was before */
+	void cameWithModel(AsOpened before) {
+		AsOpened now = AsOpened.of(commands.getModel());
+		kept = kept.with(before, now);
+		inModelFile = inModelFile.with(before, now);
+	}
+
+	/**
 	 * Loads a set into the example as it was opened, in the place of what is there. What the user added or changed is asked
 	 * about first. If the file can't be read, what was there stays.
 	 */
@@ -518,6 +559,25 @@ class KnowledgeBaseMenu {
 	}
 
 	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
+	/**
+	 * Makes the records follow what the model's file states after a save: a changed value replaces the old one, and what was
+	 * taken out is no longer there, so putting it back is a change again.
+	 */
+	private void savedWithModel(AsOpened now) {
+		List<RandomVariableFinding> current = observations();
+		List<RandomVariableFinding> before = inModelFile.findingsNotIn(now);
+		List<RandomVariableFinding> all = new ArrayList<RandomVariableFinding>(current);
+		all.addAll(before);
+		Collection<RandomVariableFinding> stated = host.inModelFile(all);
+		if (stated == null) {
+			return; // Save doesn't write this knowledge base
+		}
+		before.removeAll(stated);
+		current.retainAll(stated);
+		inModelFile = inModelFile.without(before).plus(current);
+		kept = kept.without(before).plus(current);
+	}
+
 	boolean loadsAndSaves() {
 		return host.paused() != null && before != null ? before.loadsAndSaves
 				: asksToLoadAndSave(host.section(), commands.getKnowledgeBaseInUse());
@@ -641,6 +701,7 @@ class KnowledgeBaseMenu {
 			AsOpened before = AsOpened.of(commands.getModel());
 			try {
 				commands.loadFindings(load, choice);
+				kept = kept.with(before, AsOpened.of(commands.getModel())); // closing needn't ask about what a file has
 				if (source != null) {
 					loaded.add(source);
 					brought(file, before);
@@ -681,7 +742,9 @@ class KnowledgeBaseMenu {
 		}
 	}
 
-	void save() {
+	/** @return whether the observations were written */
+	boolean save() {
+		boolean[] written = new boolean[1];
 		work("saveFailed", () -> {
 			KnowledgeBase base = commands.getKnowledgeBase();
 			// no knowledge base gets uncertain evidence (MEBNQueryService), so this is said before it is lost (#3319)
@@ -697,6 +760,11 @@ class KnowledgeBaseMenu {
 				}
 				commands.saveGenerativeMTheory(null); // it keeps the model too, as in the classic editor
 				saveEvidence(null);
+				written[0] = true;
+				if (uncertain == 0) {
+					kept = AsOpened.of(commands.getModel()); // all of it is in the ontology
+					inModelFile = kept; // and the ontology is part of the model
+				}
 				host.say(words.get("savedNow", words.count("observations", evidence.count() - uncertain)));
 				return;
 			}
@@ -718,8 +786,10 @@ class KnowledgeBaseMenu {
 			if (uncertain == 0) {
 				kept = AsOpened.of(commands.getModel()); // all of it is in the file
 			}
+			written[0] = true;
 			host.say(words.get("savedTo", file.getName()));
 		});
+		return written[0];
 	}
 
 	/** A knowledge base that can't take a removal out puts the observation back in the model, so the lists are read again (#4947). */
@@ -741,8 +811,7 @@ class KnowledgeBaseMenu {
 				loaded.clear();
 				loadedFiles.clear();
 				set = null;
-				kept = AsOpened.of(commands.getModel());
-				host.modelChanged();
+				host.modelChanged(); // what was removed is still in its file, so closing asks (#5022)
 				host.say(words.get("clearedNow"));
 			});
 		}

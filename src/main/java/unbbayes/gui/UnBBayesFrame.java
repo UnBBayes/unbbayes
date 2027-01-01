@@ -2177,6 +2177,31 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
+	 * Asks about evidence that no file has (#5022), and saves it if the user wants that.
+	 * @return whether the window can close, or hand its model to a window that won't ask
+	 */
+	public boolean confirmEvidence(UnBBayesModule module) {
+		if (!module.hasUnsavedEvidence()) {
+			return true;
+		}
+		bringToFront(module);
+		boolean canSave = module.canSaveEvidence();
+		Object[] answers = canSave
+				? new Object[] { resource.getString("closeSaveEvidence"), resource.getString("closeDontSave"),
+						resource.getString("closeCancel") }
+				: new Object[] { resource.getString("closeAnyway"), resource.getString("closeCancel") };
+		int answer = JOptionPane.showOptionDialog(this,
+				java.text.MessageFormat.format(resource.getString(canSave ? "closeEvidence" : "closeEvidenceNoSave"),
+						nameOf(module)),
+				resource.getString(canSave ? "closeEvidenceTitle" : "closeEvidenceNoSaveTitle"), JOptionPane.DEFAULT_OPTION,
+				JOptionPane.QUESTION_MESSAGE, null, answers, answers[canSave ? 0 : 1]); // without a save, Cancel
+		if (!canSave) {
+			return answer == 0;
+		}
+		return answer == 1 || answer == 0 && module.saveEvidence();
+	}
+
+	/**
 	 * Asks what to do with the unsaved changes of a window that is closing (#2908), and saves them if the user wants that.
 	 * @return whether the window can close: it has no changes, they were saved, or the user does not want them
 	 */
@@ -2185,6 +2210,12 @@ public class UnBBayesFrame extends JFrame {
 			return confirmLeave(module);
 		}
 		applyTypedText(module);
+		// the model first, then the evidence: "Don't save" for one is no answer about the other
+		return confirmChanges(module) && confirmEvidence(module);
+	}
+
+	/** @return whether the window can close as far as its file goes */
+	private boolean confirmChanges(UnBBayesModule module) {
 		while (hasUnsavedChanges(module)) {
 			bringToFront(module);
 			String notKept = notKept(module);
@@ -2325,15 +2356,16 @@ public class UnBBayesFrame extends JFrame {
 				return false;
 			}
 		}
+		Set<UnBBayesModule> evidenceSaved = new java.util.HashSet<UnBBayesModule>();
 		List<QuitDialog.Line> lines = Collections.<QuitDialog.Line>emptyList();
 		while (true) {
-			lines = linesForQuitting(lines);
+			lines = linesForQuitting(lines, evidenceSaved);
 			if (lines.isEmpty()) {
 				return !isNew || closeAllToQuit();
 			}
 			final QuitDialog dialog = new QuitDialog(this, lines, resource);
 			if (isNew) {
-				dialog.follow(this::getCalculating, () -> linesForQuitting(dialog.getLines()));
+				dialog.follow(this::getCalculating, () -> linesForQuitting(dialog.getLines(), evidenceSaved));
 			}
 			if (!dialog.ask()) {
 				return false;
@@ -2341,7 +2373,16 @@ public class UnBBayesFrame extends JFrame {
 			lines = dialog.getLines();
 			boolean allSaved = true;
 			for (QuitDialog.Line line : lines) {
-				if (line.save) {
+				if (line.save && line.evidence) {
+					bringToFront(line.module);
+					line.failed = !line.module.saveEvidence();
+					if (line.failed) { // the editor has said why, if it wasn't cancelled
+						line.message = resource.getString("quitNotSaved");
+						allSaved = false;
+					} else {
+						evidenceSaved.add(line.module);
+					}
+				} else if (line.save) {
 					bringToFront(line.module);
 					String problem = saveModule(line.module, notKept(line.module) != null, true);
 					if (line.module instanceof NetworkWindow && ((NetworkWindow) line.module).getRefusedName() != null) {
@@ -2370,7 +2411,7 @@ public class UnBBayesFrame extends JFrame {
 	 * @param before the lines that were shown before: what the user checked, and why a file wasn't saved, stays
 	 * @return a line for each window that would lose something, or that is still calculating
 	 */
-	private List<QuitDialog.Line> linesForQuitting(List<QuitDialog.Line> before) {
+	private List<QuitDialog.Line> linesForQuitting(List<QuitDialog.Line> before, Set<UnBBayesModule> evidenceSaved) {
 		Set<UnBBayesModule> calculating = getCalculating();
 		List<QuitDialog.Line> lines = new ArrayList<QuitDialog.Line>();
 		JInternalFrame[] frames = desktop.getAllFrames(); // the one in front first
@@ -2398,6 +2439,7 @@ public class UnBBayesFrame extends JFrame {
 					line.canSave = false;
 					lines.add(line);
 				}
+				addEvidenceLine(lines, before, evidenceSaved, module);
 				continue;
 			}
 			String notKept = notKept(module);
@@ -2410,14 +2452,37 @@ public class UnBBayesFrame extends JFrame {
 				line.message = java.text.MessageFormat.format(resource.getString("quitNotKept"), notKept);
 			}
 			lines.add(line);
+			addEvidenceLine(lines, before, evidenceSaved, module);
 		}
 		return lines;
+	}
+
+	/** Adds the line about the window's evidence, if no file has it (#5022). */
+	private void addEvidenceLine(List<QuitDialog.Line> lines, List<QuitDialog.Line> before,
+			Set<UnBBayesModule> evidenceSaved, UnBBayesModule module) {
+		if (evidenceSaved.contains(module) || !module.hasUnsavedEvidence()) {
+			return;
+		}
+		boolean canSave = module.canSaveEvidence();
+		QuitDialog.Line line = null;
+		for (QuitDialog.Line each : before) { // what the user chose, and that a save failed, stay
+			if (each.module == module && each.evidence && each.canSave == canSave) {
+				line = each;
+			}
+		}
+		if (line == null) {
+			line = new QuitDialog.Line(module, nameOf(module),
+					resource.getString(canSave ? "quitEvidence" : "quitEvidenceNoSave"));
+			line.evidence = true;
+			line.canSave = canSave;
+		}
+		lines.add(line);
 	}
 
 	/** @return the module's last line with something to save, also if it has calculated since then; or null */
 	private static QuitDialog.Line lineToKeep(List<QuitDialog.Line> before, UnBBayesModule module) {
 		for (QuitDialog.Line each : before) {
-			if (each.module == module) {
+			if (each.module == module && !each.evidence) {
 				QuitDialog.Line line = each.calculating ? each.before : each;
 				return line != null && line.canSave ? line : null;
 			}

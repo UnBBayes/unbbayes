@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.stream.Collectors;
+import java.util.Collection;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.ArrayList;
@@ -56,8 +58,10 @@ final class AsOpened {
 		private final ResidentNode node;
 		private final List<String> arguments = new ArrayList<String>();
 		private final Object value;
+		private final RandomVariableFinding finding;
 
 		private Observation(RandomVariableFinding finding) {
+			this.finding = finding;
 			node = finding.getNode();
 			for (ObjectEntityInstance argument : finding.getArguments()) {
 				arguments.add(argument.getName());
@@ -92,6 +96,50 @@ final class AsOpened {
 			}
 		}
 		return state;
+	}
+
+	/** @return this with these observations too, as a file has them now */
+	AsOpened plus(Collection<RandomVariableFinding> findings) {
+		AsOpened all = new AsOpened();
+		all.instances.addAll(instances);
+		all.observations.addAll(observations);
+		findings.stream().map(Observation::new).filter(one -> !all.observations.contains(one)).forEach(all.observations::add);
+		return all;
+	}
+
+	/** @return the observations of this that the other one doesn't have */
+	List<RandomVariableFinding> findingsNotIn(AsOpened other) {
+		return observations.stream().filter(one -> !other.observations.contains(one)).map(one -> one.finding)
+				.collect(Collectors.toList());
+	}
+
+	/** @return this without these observations, as a file doesn't have them any more */
+	AsOpened without(Collection<RandomVariableFinding> findings) {
+		AsOpened all = new AsOpened();
+		all.instances.addAll(instances);
+		all.observations.addAll(observations);
+		findings.stream().map(Observation::new).forEach(all.observations::remove);
+		return all;
+	}
+
+	/** @return how many observations this has that the other one doesn't */
+	int observationsNotIn(AsOpened other) {
+		return (int) observations.stream().filter(observation -> !other.observations.contains(observation)).count();
+	}
+
+	/** @return whether the other one has the same observations */
+	boolean hasObservationsOf(AsOpened other) {
+		return observationsNotIn(other) == 0 && other.observationsNotIn(this) == 0;
+	}
+
+	/** @return this with what a file brought: what {@code after} has and {@code before} hadn't, which is in that file */
+	AsOpened with(AsOpened before, AsOpened after) {
+		AsOpened all = new AsOpened();
+		all.instances.addAll(instances);
+		all.observations.addAll(observations);
+		all.observations.removeIf(one -> before.observations.contains(one) && !after.observations.contains(one));
+		after.observations.stream().filter(one -> !before.observations.contains(one)).forEach(all.observations::add);
+		return all;
 	}
 
 	/** @return each entity, by its name and type, and each observation: what can be looked for later */

@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.util.function.Predicate;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
@@ -115,6 +116,21 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		return readFrom != null && editor.hasMissingParts() ? words.get("saveOverMissing", readFrom) : null;
 	}
 
+	@Override
+	public boolean hasUnsavedEvidence() {
+		return editor.hasUnsavedEvidence();
+	}
+
+	@Override
+	public boolean canSaveEvidence() {
+		return editor.canSaveEvidence();
+	}
+
+	@Override
+	public boolean saveEvidence() {
+		return editor.saveEvidence();
+	}
+
 	/**
 	 * Tells the main window whether to ask before this window closes or UnBBayes quits (#3068). Text that is typed in a table
 	 * window counts too, so that there is one question about everything.
@@ -178,7 +194,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	/** Opens the model, as it is now, in a window of the classic editor, which takes this window's place. */
 	private void openInClassicEditor() {
 		UnBBayesFrame main = getUnbbayesFrame();
-		if (main == null || !editor.mayLeave()) {
+		if (main == null || !editor.mayLeave() || !mayLeaveEvidence(main::confirmEvidence)) {
 			return;
 		}
 		MEBNNetworkWindow classic = classicWindow();
@@ -186,6 +202,15 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		classic.setBounds(getBounds());
 		classic.setVisible(true);
 		dispose();
+	}
+
+	/**
+	 * The classic editor doesn't ask about observations, so it is asked here, before they go to it (#5022).
+	 * @param ask asks about this window's evidence, and saves it if the user wants that
+	 * @return whether the classic editor can take this window's place
+	 */
+	boolean mayLeaveEvidence(Predicate<UnBBayesModule> ask) {
+		return ask.test(this);
 	}
 
 	/**

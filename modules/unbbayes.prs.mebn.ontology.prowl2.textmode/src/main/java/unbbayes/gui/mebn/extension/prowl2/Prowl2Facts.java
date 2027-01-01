@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.extension.prowl2;
 
+import unbbayes.prs.mebn.RandomVariableFinding;
+import java.util.Collection;
 import java.io.File;
 import java.util.Collections;
 import java.util.List;
@@ -50,6 +52,12 @@ public class Prowl2Facts implements KnowledgeBaseSection {
 				.flatMap(type -> ontology.axioms(type, Imports.INCLUDED))
 				.map(axiom -> ((OWLPropertyAssertionAxiom<?, ?>) axiom).getProperty())
 				.anyMatch(property -> property.signature().anyMatch(used -> properties.contains(used.getIRI())));
+	}
+
+	@Override
+	public Collection<RandomVariableFinding> inModelFile(MultiEntityBayesianNetwork model,
+			Collection<RandomVariableFinding> observations) {
+		return Prowl2Ontology.of(model) == null ? null : PROWL2KnowledgeBase.statedInModel(model, observations);
 	}
 
 	@Override
