@@ -7,6 +7,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GridLayout;
 import java.awt.Graphics2D;
 import java.awt.Graphics;
 import java.awt.RenderingHints;
@@ -24,11 +25,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JComboBox;
+import javax.swing.JRadioButton;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -50,6 +56,7 @@ import javax.swing.table.TableCellRenderer;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.learning.api.ClueScores;
 import unbbayes.learning.api.LearningData;
 import unbbayes.learning.api.LearningRequest;
 
@@ -70,6 +77,8 @@ public class VariablesStep implements LearningStep {
 	private static final class Column {
 		String name;
 		List<String> states;
+		/** Found once when the data are read, as this is asked for every cell that is drawn; for a classifier only. */
+		boolean looksLikeScores;
 		/** How many cases have each state; a missing value counts for none. */
 		long[] cases;
 		long total;
@@ -112,7 +121,28 @@ public class VariablesStep implements LearningStep {
 	/** The panel's sentence, under the table where the panel doesn't fit. */
 	private final LearnStep.Text under = new LearnStep.Text();
 
+	/** How the clues of a classifier may depend on each other, or that they are scores, which can't. */
+	enum Clues {
+		TREE, AS_DATA, SCORES
+	}
+
+	/** Step 2 of <i>Learn a classifier</i>, which asks what to predict; false for <i>Learn a network</i>. */
+	private final boolean classifier;
+	private final JComboBox<String> predict = new JComboBox<String>();
+	private final JRadioButton tree = new JRadioButton(), asData = new JRadioButton();
+	private final LearnStep.Text scoresSaid = new LearnStep.Text();
+	private final JPanel kinds = new JPanel(new GridLayout(0, 1, 0, UIScale.scale(2)));
+	/** What the person chose to predict, or null for the last column that can be. */
+	private String chosen;
+	private boolean scores, filling;
+
 	public VariablesStep(ResourceBundle words, Supplier<LearningData> data, Supplier<LearningRequest.Builder> builder) {
+		this(words, data, builder, false);
+	}
+
+	VariablesStep(ResourceBundle words, Supplier<LearningData> data, Supplier<LearningRequest.Builder> builder,
+			boolean classifier) {
+		this.classifier = classifier;
 		this.words = words;
 		this.source = data;
 		this.builder = builder;
@@ -123,9 +153,9 @@ public class VariablesStep implements LearningStep {
 	}
 
 	private void build() {
-		title.setText(words.getString("variablesTitle"));
+		title.setText(words.getString(classifier ? "predictTitle" : "variablesTitle"));
 		title.setName("variablesTitle");
-		subtitle.setText(words.getString("variablesHint"));
+		subtitle.setText(words.getString(classifier ? "predictHint" : "variablesHint"));
 		link(all, "selectAll", true);
 		link(none, "selectNone", false);
 
@@ -166,7 +196,7 @@ public class VariablesStep implements LearningStep {
 			@Override
 			public void actionPerformed(ActionEvent e) {
 				int row = table.getSelectedRow();
-				if (row >= 0 && columns.get(row).canBeTicked) {
+				if (row >= 0 && columns.get(row).canBeTicked && !isPredicted(columns.get(row))) {
 					rows.setValueAt(!isTicked(columns.get(row)), row, 0);
 				}
 			}
@@ -177,6 +207,9 @@ public class VariablesStep implements LearningStep {
 		heading.setOpaque(false);
 		heading.add(title);
 		heading.add(subtitle);
+		if (classifier) {
+			heading.add(predictRow());
+		}
 		JPanel links = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
 		links.setOpaque(false);
 		links.add(all);
@@ -201,7 +234,14 @@ public class VariablesStep implements LearningStep {
 		middle.add(new JScrollPane(table), BorderLayout.CENTER);
 		under.setName("variableUnder");
 		under.setVisible(false);
-		middle.add(under, BorderLayout.SOUTH);
+		JPanel below = new JPanel(new BorderLayout(0, UIScale.scale(8)));
+		below.setOpaque(false);
+		below.add(under, BorderLayout.NORTH);
+		if (classifier) {
+			below.add(kindsPanel(), BorderLayout.SOUTH);
+			table.removeColumn(table.getColumnModel().getColumn(3)); // the shares give their room to "Used as"
+		}
+		middle.add(below, BorderLayout.SOUTH);
 		panel.add(middle, BorderLayout.CENTER);
 		panel.add(sideScroll, BorderLayout.EAST);
 		// in a narrow window the table needs the room; the tooltips still have the shares
@@ -223,6 +263,137 @@ public class VariablesStep implements LearningStep {
 			}
 		});
 		style();
+	}
+
+	private JPanel predictRow() {
+		JLabel question = new JLabel(words.getString("predictTitle"));
+		question.setLabelFor(predict);
+		predict.setName("predict");
+		DefaultListCellRenderer names = new DefaultListCellRenderer();
+		names.putClientProperty("html.disable", Boolean.TRUE); // a column's name comes from a file
+		predict.setRenderer(names);
+		predict.addActionListener(e -> {
+			if (!filling && predict.getSelectedItem() != null) {
+				chosen = (String) predict.getSelectedItem();
+				readKind();
+				rows.fireTableRowsUpdated(0, Math.max(0, columns.size() - 1));
+				changed.run();
+			}
+		});
+		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		row.setOpaque(false);
+		question.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, UIScale.scale(8)));
+		row.add(question);
+		row.add(predict);
+		return row;
+	}
+
+	private JPanel kindsPanel() {
+		kinds.setOpaque(false);
+		JLabel question = new JLabel(words.getString("cluesQuestion"));
+		kinds.add(question);
+		ButtonGroup group = new ButtonGroup();
+		for (JRadioButton kind : new JRadioButton[] { tree, asData }) {
+			String key = kind == tree ? "tree" : "data";
+			kind.setName(key);
+			kind.setText(words.getString(key + "Title"));
+			kind.setOpaque(false);
+			kind.addActionListener(e -> {
+				kinds.repaint();
+				changed.run();
+			});
+			group.add(kind);
+			kinds.add(new KindRow(kind, words.getString(key + "Text")));
+		}
+		tree.setSelected(true);
+		scoresSaid.setName("scoresSaid");
+		scoresSaid.setText(words.getString("scoresText"));
+		JPanel both = new JPanel(new BorderLayout());
+		both.setOpaque(false);
+		both.add(scoresSaid, BorderLayout.NORTH);
+		both.add(kinds, BorderLayout.SOUTH);
+		return both;
+	}
+
+	/** One of the two kinds, as a method in step Learn: its name, a line about it, and the fill when chosen. */
+	private static final class KindRow extends JPanel {
+		private static final long serialVersionUID = 1L;
+		private final JRadioButton button;
+		private final LearnStep.Text about = new LearnStep.Text();
+
+		KindRow(JRadioButton button, String text) {
+			super(new BorderLayout());
+			this.button = button;
+			setOpaque(false);
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), UIScale.scale(8), UIScale.scale(6),
+					UIScale.scale(8)));
+			about.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(24), 0, 0));
+			about.setText(text);
+			button.getAccessibleContext().setAccessibleDescription(text);
+			add(button, BorderLayout.NORTH);
+			add(about, BorderLayout.CENTER);
+			style();
+		}
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			if (button != null) {
+				style(); // the theme changed
+			}
+		}
+
+		private void style() {
+			button.setFont(UIManager.getFont("Label.font").deriveFont(Font.BOLD));
+			about.setForeground(CanvasPalette.current().mutedText());
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			if (button.isSelected()) {
+				Graphics2D g2 = (Graphics2D) g.create();
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g2.setColor(CanvasPalette.current().selectionFill());
+				g2.fillRoundRect(0, 0, getWidth(), getHeight(), UIScale.scale(12), UIScale.scale(12));
+				g2.dispose();
+			}
+		}
+	}
+
+	/** Whether the clues are scores, which is asked of the file and not of the person. */
+	private void readKind() {
+		String predicted = predicted();
+		scores = classifier && predicted != null && ClueScores.areScores(shown, predicted);
+		scoresSaid.setVisible(scores);
+		kinds.setVisible(!scores && predicted != null);
+	}
+
+	/**
+	 * @return the column to predict: the one chosen, or the last that <i>Learn a network</i> would tick at first,
+	 *         as scores are not what is predicted; null if none can be, or for <i>Learn a network</i> */
+	String predicted() {
+		follow();
+		String last = null, likely = null;
+		for (Column column : columns) {
+			if (classifier && column.states.size() > 1) {
+				if (column.name.equals(chosen)) {
+					return chosen;
+				}
+				last = column.name;
+				likely = column.tickedAtFirst && !column.looksLikeScores ? column.name : likely;
+			}
+		}
+		return likely != null ? likely : last;
+	}
+
+	/** @return how the clues may depend on each other */
+	Clues clues() {
+		follow();
+		return scores ? Clues.SCORES : asData.isSelected() ? Clues.AS_DATA : Clues.TREE;
+	}
+
+	private boolean isPredicted(Column column) {
+		return classifier && column.name.equals(predicted());
 	}
 
 	private void link(JButton button, String key, boolean ticked) {
@@ -251,6 +422,18 @@ public class VariablesStep implements LearningStep {
 		String name = selected < 0 || selected >= columns.size() ? null : columns.get(selected).name;
 		shown = data;
 		columns = data == null ? new ArrayList<Column>() : read(data);
+		if (classifier) {
+			filling = true;
+			predict.removeAllItems();
+			for (Column column : columns) {
+				if (column.states.size() > 1) {
+					predict.addItem(column.name);
+				}
+			}
+			predict.setSelectedItem(predicted());
+			filling = false;
+			readKind();
+		}
 		rows.fireTableDataChanged();
 		// what is worth knowing is read in full; the states make room, naming fewer
 		FontMetrics metrics = table.getFontMetrics(table.getFont());
@@ -261,7 +444,7 @@ public class VariablesStep implements LearningStep {
 			widest = column.worth == null ? widest : Math.max(widest, metrics.stringWidth(column.worth));
 		}
 		table.getColumnModel().getColumn(1).setMinWidth(Math.min(UIScale.scale(WIDEST_NAME), longest + UIScale.scale(12)));
-		table.getColumnModel().getColumn(4).setMinWidth(Math.min(UIScale.scale(WIDEST_WORTH), widest + UIScale.scale(32)));
+		table.getColumnModel().getColumn(classifier ? 3 : 4).setMinWidth(Math.min(UIScale.scale(WIDEST_WORTH), widest + UIScale.scale(32)));
 		if (!columns.isEmpty()) {
 			int row = 0;
 			for (int i = 0; i < columns.size(); i++) {
@@ -292,6 +475,7 @@ public class VariablesStep implements LearningStep {
 				column.rarest = column.cases[s] < column.cases[column.rarest] ? s : column.rarest;
 			}
 			judge(column, data.getCaseCount());
+			column.looksLikeScores = classifier && ClueScores.isScoreColumn(data, column.name);
 		}
 		return read;
 	}
@@ -319,6 +503,9 @@ public class VariablesStep implements LearningStep {
 		} else if (column.cases[column.rarest] < RARE) {
 			column.worth = MessageFormat.format(words.getString("onlyRows"), column.cases[column.rarest],
 					column.states.get(column.rarest));
+			if (classifier) { // the advice is about arcs that can be missed and added, which a classifier has not
+				return;
+			}
 			column.note = MessageFormat.format(words.getString(column.total < cases ? "rareStateWithGaps" : "rareState"),
 					column.cases[column.rarest], column.total, column.states.get(column.rarest));
 			column.next = words.getString("addInNext");
@@ -327,10 +514,18 @@ public class VariablesStep implements LearningStep {
 
 	/** The columns that were ticked when a network was opened; null until then. */
 	private Set<String> keptTicks;
+	/** What a classifier was to predict, and how its clues could depend, at that time. */
+	private String keptPredicted;
+	private boolean keptAsData;
 
 	private boolean isTicked(Column column) {
 		Boolean choice = choices.get(column.name);
-		return column.canBeTicked && (choice == null ? column.tickedAtFirst : choice);
+		return isPredicted(column) || column.canBeTicked && (choice == null ? tickedAtFirst(column) : choice);
+	}
+
+	/** Scores are all different numbers, which in a network would leave a column out. */
+	private boolean tickedAtFirst(Column column) {
+		return scores ? column.canBeTicked : column.tickedAtFirst;
 	}
 
 	/** @return the names of the columns whose box is ticked */
@@ -378,16 +573,25 @@ public class VariablesStep implements LearningStep {
 	@Override
 	public String status() {
 		int ticked = getVariables().size();
-		if (ticked == 0 && problem() != null) {
+		if ((classifier || ticked == 0) && problem() != null) {
 			return problem();
+		}
+		if (classifier) {
+			return MessageFormat.format(words.getString("cluesStatus"), ticked - 1);
 		}
 		return MessageFormat.format(words.getString("willBeLearned"), ticked, columns.size());
 	}
 
 	@Override
 	public String problem() {
-		if (!getVariables().isEmpty()) {
+		if (classifier && !columns.isEmpty() && predicted() == null) {
+			return words.getString("nonePredictable");
+		}
+		if (getVariables().size() > (classifier && predicted() != null ? 1 : 0)) {
 			return null;
+		}
+		if (classifier && predicted() != null) {
+			return words.getString("tickClue");
 		}
 		boolean any = columns.isEmpty() || columns.stream().anyMatch(column -> column.canBeTicked);
 		return words.getString(any ? "tickOne" : "noneCanBeLearned");
@@ -397,17 +601,25 @@ public class VariablesStep implements LearningStep {
 	public void kept() {
 		follow();
 		keptTicks = columns.stream().filter(this::isTicked).map(column -> column.name).collect(Collectors.toSet());
+		keptPredicted = predicted();
+		keptAsData = asData.isSelected();
 	}
 
 	@Override
 	public boolean hasChanges() {
 		follow();
 		for (Column column : columns) {
-			if (isTicked(column) != (keptTicks == null ? column.tickedAtFirst : keptTicks.contains(column.name))) {
+			boolean kept = keptTicks == null ? column.canBeTicked && tickedAtFirst(column) : keptTicks.contains(column.name);
+			if (!isPredicted(column) && isTicked(column) != kept) {
 				return true;
 			}
 		}
-		return false;
+		// choosing what to predict and how the clues depend is work too
+		if (!classifier) {
+			return false;
+		}
+		return keptTicks == null ? chosen != null || asData.isSelected()
+				: !Objects.equals(predicted(), keptPredicted) || asData.isSelected() != keptAsData;
 	}
 
 	@Override
@@ -496,7 +708,7 @@ public class VariablesStep implements LearningStep {
 			}
 		}
 		Column selected = row >= 0 && row < columns.size() ? columns.get(row) : null;
-		under.setText(selected == null || selected.note == null ? ""
+		under.setText(selected == null || selected.note == null || scores ? ""
 				: selected.note + (selected.next == null ? "" : " " + selected.next));
 		under.setVisible(!wide && !under.getText().isEmpty());
 		side.revalidate();
@@ -505,13 +717,13 @@ public class VariablesStep implements LearningStep {
 
 	/** The column's sentence in the panel, and what to do about it. */
 	private void addSentence(Column column) {
-		if (column.note != null) {
+		if (column.note != null && !scores) { // what is said of a column is said of states
 			LearnStep.Text note = new LearnStep.Text();
 			note.setName("variableNote");
 			note.setText(column.note);
 			side.add(note);
 		}
-		if (column.next != null) {
+		if (column.next != null && !scores) {
 			LearnStep.Text next = new LearnStep.Text();
 			next.setText(column.next);
 			next.setForeground(CanvasPalette.current().mutedText());
@@ -637,7 +849,8 @@ public class VariablesStep implements LearningStep {
 				int col) {
 			Column column = columns.get(row);
 			setSelected(Boolean.TRUE.equals(value));
-			setEnabled(column.canBeTicked);
+			boolean locked = isPredicted(column);
+			setEnabled(column.canBeTicked && !locked);
 			// a greyed box with a dash, as the theme's own disabled box looks much like an empty one
 			Icon icon = column.canBeTicked ? null : new Off();
 			setIcon(icon);
@@ -645,9 +858,10 @@ public class VariablesStep implements LearningStep {
 			setHorizontalAlignment(SwingConstants.CENTER);
 			setOpaque(true);
 			setBackground(selected ? in.getSelectionBackground() : in.getBackground());
-			setToolTipText(column.canBeTicked ? null : column.note);
+			String why = locked ? words.getString("keepPredicted") : column.canBeTicked ? null : column.note;
+			setToolTipText(why);
 			getAccessibleContext().setAccessibleName(column.name);
-			getAccessibleContext().setAccessibleDescription(column.canBeTicked ? null : column.note);
+			getAccessibleContext().setAccessibleDescription(why);
 			return this;
 		}
 	}
@@ -748,6 +962,9 @@ public class VariablesStep implements LearningStep {
 
 		@Override
 		public String getColumnName(int column) {
+			if (classifier && column == 4) {
+				return words.getString("usedAs");
+			}
 			return column == 0 ? ""
 					: words.getString(new String[] { "variable", "states", "shareOfRows", "worthKnowing" }[column - 1]);
 		}
@@ -759,7 +976,7 @@ public class VariablesStep implements LearningStep {
 
 		@Override
 		public boolean isCellEditable(int row, int column) {
-			return column == 0 && columns.get(row).canBeTicked;
+			return column == 0 && columns.get(row).canBeTicked && !isPredicted(columns.get(row));
 		}
 
 		@Override
@@ -775,7 +992,10 @@ public class VariablesStep implements LearningStep {
 			case 3:
 				return sharesText(c);
 			default:
-				return c.worth == null ? "" : c.worth;
+				if (classifier && isTicked(c)) {
+					return words.getString(isPredicted(c) ? "toPredict" : "clue");
+				}
+				return c.worth == null || scores ? "" : c.worth;
 			}
 		}
 
@@ -800,8 +1020,9 @@ public class VariablesStep implements LearningStep {
 			column = columns.get(row);
 			at = in.convertColumnIndexToModel(col);
 			putClientProperty("html.disable", Boolean.TRUE);
-			setFont(at == 1 ? in.getFont().deriveFont(Font.BOLD) : in.getFont());
-			setIcon(at == 4 && column.worth != null ? new Sign() : null);
+			boolean strong = at == 1 || classifier && at == 4 && isPredicted(column); // its name, and "To predict"
+			setFont(strong ? in.getFont().deriveFont(Font.BOLD) : in.getFont());
+			setIcon(at == 4 && column.worth != null && !scores && !(classifier && isTicked(column)) ? new Sign() : null);
 			setIconTextGap(UIScale.scale(8));
 			setToolTipText(value.toString().isEmpty() ? null : at == 2 || at == 3 ? sharesText(column) : value.toString());
 			getAccessibleContext().setAccessibleName(value.toString());

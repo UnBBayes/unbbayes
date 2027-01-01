@@ -69,19 +69,15 @@ public final class ClueScores {
 	private ClueScores(LearningData data, String predicted) {
 		this.data = data;
 		this.predicted = predicted;
-		data.getStates(predicted); // refuses a name that isn't there
-		boolean mostly = true;
-		boolean between = false; // columns of only 0 and 1 are states, not scores
+		scores = areScores(data, predicted);
 		for (String name : data.getNames()) {
 			if (!name.equals(predicted)) {
 				clues.add(name);
 			}
 		}
-		int[] good = new int[clues.size()];
 		// by row, as a person reads the file, so the ones kept are the first
 		for (int row = 0; row < data.getRowCount(); row++) {
-			for (int c = 0; c < good.length; c++) {
-				String name = clues.get(c);
+			for (String name : clues) {
 				String text = data.getValue(row, name).orElse("");
 				double score = score(text);
 				if (Double.isNaN(score)) {
@@ -90,15 +86,54 @@ public final class ClueScores {
 						badCells.add(new Cell(row, name, text));
 					}
 				} else {
-					good[c]++;
-					between |= score > 0 && score < 1;
 				}
 			}
 		}
-		for (int count : good) {
-			mostly &= 2 * count > data.getRowCount();
+	}
+
+	/**
+	 * What {@link #areScores()} answers, without reading the cells: this is asked of any file, and from a screen.
+	 *
+	 * @param data      the data of the file
+	 * @param predicted the column that says what to predict; the others are the clues
+	 * @return whether the clues are scores: more than half of each clue's cases are numbers from 0 to 1, and at least
+	 *         one is neither 0 nor 1
+	 * @throws IllegalArgumentException if there is no such column
+	 */
+	public static boolean areScores(LearningData data, String predicted) {
+		data.getStates(predicted); // refuses a name that isn't there
+		boolean any = false;
+		boolean between = false; // columns of only 0 and 1 are states, not scores
+		for (String name : data.getNames()) {
+			if (name.equals(predicted)) {
+				continue;
+			}
+			any = true;
+			if (!isMostlyScores(data, name)) {
+				return false;
+			}
+			between |= hasScoreBetween(data, name);
 		}
-		scores = !clues.isEmpty() && mostly && between;
+		return any && between;
+	}
+
+	/** @return whether a column by itself looks like scores, so it isn't what a person would predict */
+	public static boolean isScoreColumn(LearningData data, String column) {
+		return isMostlyScores(data, column) && hasScoreBetween(data, column);
+	}
+
+	private static boolean isMostlyScores(LearningData data, String column) {
+		List<String> states = data.getStates(column);
+		long[] cases = data.getStateCounts(column);
+		long good = 0;
+		for (int s = 0; s < cases.length; s++) {
+			good += Double.isNaN(score(states.get(s))) ? 0 : cases[s];
+		}
+		return 2 * good > data.getCaseCount();
+	}
+
+	private static boolean hasScoreBetween(LearningData data, String column) {
+		return data.getStates(column).stream().mapToDouble(ClueScores::score).anyMatch(s -> s > 0 && s < 1);
 	}
 
 	/**
@@ -121,10 +156,7 @@ public final class ClueScores {
 		}
 	}
 
-	/**
-	 * @return whether the clues are scores: more than half of each clue's cells are numbers from 0 to 1, and at least
-	 *         one is neither 0 nor 1
-	 */
+	/** @return what {@link #areScores(LearningData, String)} answers */
 	public boolean areScores() {
 		return scores;
 	}
