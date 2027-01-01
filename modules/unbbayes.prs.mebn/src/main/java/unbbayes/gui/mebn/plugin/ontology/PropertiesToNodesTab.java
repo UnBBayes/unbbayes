@@ -217,7 +217,8 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 			add(new JScrollPane(table), BorderLayout.CENTER);
 			drop = new PropertyDrop(context, ontology);
 			properties = new OwlPropertiesTab.View(context, ontology, drop);
-			properties.setPreferredSize(new Dimension(260, 0));
+			properties.dragHint.setText(Texts.get("selectProperty")); // no MFrag is on screen to drag to
+			properties.setPreferredSize(new Dimension(340, 0));
 			add(properties, BorderLayout.WEST);
 			properties.list.addListSelectionListener(e -> showButtons());
 
@@ -323,7 +324,8 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 		}
 
 		private void showButtons() {
-			make.setEnabled(properties != null && !properties.list.isSelectionEmpty() && !context.isEditingPaused());
+			make.setEnabled(properties != null && !properties.list.isSelectionEmpty() && !context.isEditingPaused()
+					&& !context.getModel().getDomainMFragList().isEmpty());
 			Row row = selected();
 			boolean on = row != null && !context.isEditingPaused();
 			choose.setEnabled(on);
@@ -382,8 +384,7 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 			List<OwlProperty> chosen = properties.list.getSelectedValuesList();
 			List<MFrag> mfrags = new ArrayList<MFrag>(context.getModel().getDomainMFragList());
 			if (chosen.isEmpty() || mfrags.isEmpty()) {
-				context.say(Texts.get(chosen.isEmpty() ? "chooseAPropertyFirst" : "noMFragForANode"));
-				return;
+				return; // the button is disabled then
 			}
 			MFrag mfrag = askMFrag(mfrags);
 			if (mfrag != null) {

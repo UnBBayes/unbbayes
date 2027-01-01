@@ -317,7 +317,7 @@ public class PropertiesToNodesTabTest {
 	}
 	@Test
 	public void aNodeIsMadeFromAPropertyWithoutAMouse() {
-		MFrag mfrag = model.getDomainMFragList().get(0);
+		MFrag mfrag = model.getDomainMFragList().get(1); // not the one the editor shows
 		ModelOntology ontology = ontology();
 		PropertiesToNodesTab.View tab = new PropertiesToNodesTab.View(editor.context(model), ontology) {
 			private static final long serialVersionUID = 1L;
@@ -338,7 +338,7 @@ public class PropertiesToNodesTabTest {
 		tab.properties.list.setSelectedIndex(free);
 		assertTrue(tab.make.isEnabled());
 		tab.make.doClick();
-		assertTrue(editor.added.stream().anyMatch(node -> node.getName().equals(name)
+		assertTrue(editor.added.stream().anyMatch(node -> node.getName().equals(name) && node.getMFrag() == mfrag
 				&& property.getAddress().equals(ontology.getProperty(node))));
 	}
 
