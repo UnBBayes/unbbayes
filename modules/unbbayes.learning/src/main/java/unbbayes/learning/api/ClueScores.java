@@ -4,7 +4,10 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
+
+import org.apache.commons.csv.CSVRecord;
 
 import unbbayes.learning.LearnedFromFileNote;
 import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
@@ -227,7 +230,8 @@ public final class ClueScores {
 	 * any separator the reader takes, rows counted as often as they occur, and columns whose names differ only in
 	 * capitals kept apart. A clue's cell that isn't a number from 0 to 1 is left out, and the rest of its row is used.
 	 *
-	 * @throws IllegalStateException if no row has a value in the column to predict
+	 * @throws IllegalStateException if no row has a value in the column to predict, or there are more cases than
+	 *                               {@link Integer#MAX_VALUE}
 	 */
 	public Trained train() {
 		ProbabilisticNetwork network = createNetwork();
@@ -247,29 +251,40 @@ public final class ClueScores {
 			nodes.get(i).setName(stand.get(i));
 		}
 		StringBuilder text = new StringBuilder(String.join(",", stand)).append('\n');
+		// one line for each row, however many cases it stands for
+		final List<Integer> weights = new ArrayList<Integer>();
 		long leftOut = 0, used = 0;
 		for (int row = 0; row < data.getRowCount(); row++) {
 			if (!data.getValue(row, predicted).isPresent()) {
 				leftOut += data.getCount(row);
 				continue;
 			}
-			StringBuilder line = new StringBuilder();
-			for (String column : columns) {
-				line.append(line.length() == 0 ? "" : ",").append('"')
-						.append(data.getValue(row, column).orElse("").replace("\"", "\"\"")).append('"');
+			for (int i = 0; i < columns.size(); i++) {
+				text.append(i == 0 ? "\"" : ",\"").append(data.getValue(row, columns.get(i)).orElse("").replace("\"", "\"\""))
+						.append('"');
 			}
-			line.append('\n');
-			for (int times = 0; times < data.getCount(row); times++) {
-				text.append(line);
-				used++;
-			}
+			text.append('\n');
+			weights.add(data.getCount(row));
+			used += data.getCount(row);
 		}
 		if (used == 0) {
 			throw new IllegalStateException("No row has a value in the column to predict, " + predicted);
 		}
+		if (used > Integer.MAX_VALUE) {
+			throw new IllegalStateException("Too many cases to train with: " + used);
+		}
+		CSVLikelihoodEvidenceParameterLearning trainer = new CSVLikelihoodEvidenceParameterLearning() {
+			private final Iterator<Integer> next = weights.iterator();
+
+			@Override
+			protected int getRecordWeight(CSVRecord record) {
+				return next.next(); // the rows are read in their order
+			}
+		};
+		trainer.setNet(network);
 		// in the charset that the trainer reads with
-		CSVLikelihoodEvidenceParameterLearning.getInstance(network,
-				new ByteArrayInputStream(text.toString().getBytes(Charset.defaultCharset()))).run();
+		trainer.setData(new ByteArrayInputStream(text.toString().getBytes(Charset.defaultCharset())));
+		trainer.run();
 		for (int i = 0; i < nodes.size(); i++) {
 			nodes.get(i).setName(columns.get(i));
 		}

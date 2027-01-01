@@ -98,6 +98,16 @@ public class ClueScoresTest {
 		assertTrue(note, note.contains("\"cough\"") && !note.contains("\"c0\""));
 	}
 
+	/** A row that stands for millions of cases is read once, not written out millions of times. */
+	@Test(timeout = 60000)
+	public void trainsAFileWithLargeCounts() throws Exception {
+		ProbabilisticNetwork network = ClueScores.of(LearningData.from(file("D,Cough,count", "flu,0.9,400000000",
+				"cold,0.2,300000000", "flu,0.4,100000000")).countColumn("count").read(), "D").train().getNetwork();
+		// P(flu) = 5/8; Cough true given flu = (4 * 0.9 + 1 * 0.4) / 5
+		assertEquals(0.625, Math.max(table(network, "D").get(0), table(network, "D").get(1)), 1e-6);
+		assertTrue(table(network, "Cough").toString(), table(network, "Cough").stream().anyMatch(v -> Math.abs(v - 0.8) < 1e-6));
+	}
+
 	private static java.util.List<Float> table(ProbabilisticNetwork network, String name) {
 		ProbabilisticNode node = (ProbabilisticNode) network.getNodes().stream().filter(n -> n.getName().equals(name))
 				.findFirst().get();

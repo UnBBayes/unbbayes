@@ -503,6 +503,14 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	}
 
 	/**
+	 * @param record : a row of the file
+	 * @return how many cases the row stands for: 1, unless a subclass knows better
+	 */
+	protected int getRecordWeight(CSVRecord record) {
+		return 1;
+	}
+
+	/**
 	 * Process a single row in the input CSV data. Here it only adds the numbers of the row to the sums; the tables
 	 * change after the last row, in {@link #updateTables(ProbabilisticNode[], int[])}.
 	 * 
@@ -550,7 +558,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 					"The state " + classVarValue + " was not found in the class variable " + headerNodes[0]);
 		}
 		// increment the counter of this class var's value
-		classVarAbsoluteFrequency[classVarValueIndex]++;
+		int weight = getRecordWeight(record);
+		classVarAbsoluteFrequency[classVarValueIndex] += weight;
 
 		// iterate on other columns
 		// (assuming that the class variable was in the column 0)
@@ -562,8 +571,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				if (!(chance >= 0f && chance <= 1f)) {
 					throw new IllegalArgumentException("Not a number from 0 to 1: " + chance);
 				}
-				clueSums[column][classVarValueIndex] += chance;
-				clueCounts[column][classVarValueIndex]++;
+				clueSums[column][classVarValueIndex] += (double) chance * weight;
+				clueCounts[column][classVarValueIndex] += weight;
 			} catch (Exception e) {
 				// the other columns are still used
 				skipCell(record, column, headerNodes[column], e);
