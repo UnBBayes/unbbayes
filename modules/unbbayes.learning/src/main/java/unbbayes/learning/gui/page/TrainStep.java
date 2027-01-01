@@ -88,7 +88,7 @@ public class TrainStep implements LearningStep {
 		said.setText(text());
 	}
 
-	/** @return what will be learned, and how many rows can't be used */
+	/** @return what will be learned, and how many rows and cells can't be used; it stays while the network is ready */
 	private String text() {
 		String predicted = variables.predicted();
 		String text = MessageFormat.format(words.getString("trainScoresText"), predicted);
@@ -97,6 +97,13 @@ public class TrainStep implements LearningStep {
 			text += "\n" + MessageFormat.format(words.getString("trainRowLeftOut"), predicted);
 		} else if (leftOut > 1) {
 			text += "\n" + MessageFormat.format(words.getString("trainRowsLeftOut"), leftOut, predicted);
+		}
+		ClueScores scores = variables.clueScores();
+		long bad = scores == null ? 0 : scores.getBadCellCount();
+		if (bad == 1) {
+			text += "\n" + words.getString("badCell");
+		} else if (bad > 1) {
+			text += "\n" + MessageFormat.format(words.getString("badCells"), bad);
 		}
 		return text;
 	}

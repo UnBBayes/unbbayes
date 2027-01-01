@@ -66,6 +66,21 @@ public class TrainStepTest {
 	}
 
 	@Test
+	public void whatIsLeftOutIsStillSaidWhenTheNetworkIsReady() throws Exception {
+		VariablesStep variables = variables("D,A,B", "x,0.9,0.1", "?,0.2,0.8", "x,2,0.3", "y,0.4,0.6", "y,0.5,0.2");
+		((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict")).setSelectedItem("D");
+		BlockingQueue<Boolean> ready = new ArrayBlockingQueue<Boolean>(1);
+		TrainStep step = new TrainStep(WORDS, variables, () -> ready.add(true), opened::add);
+		step.shown();
+		press(step);
+		assertNotNull(ready.poll(30, TimeUnit.SECONDS));
+		String said = ((javax.swing.text.JTextComponent) ClassifierVariablesTest.find(step.component(), "trainSaid"))
+				.getText();
+		assertTrue(said, said.contains("1 row has no value for D and will be left out."));
+		assertTrue(said, said.contains(WORDS.getString("badCell")));
+	}
+
+	@Test
 	public void cluesThatAreNotScoresStopAtStepTwo() throws Exception {
 		VariablesStep variables = variables("A,B,C", "x,0a,p", "y,0b,q", "x,0a,q");
 		assertNull(variables.problem());
