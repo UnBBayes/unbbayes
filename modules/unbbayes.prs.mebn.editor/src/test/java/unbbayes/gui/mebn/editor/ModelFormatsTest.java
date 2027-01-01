@@ -498,6 +498,26 @@ public class ModelFormatsTest {
 		});
 	}
 
+	/** A value that a save wrote takes the place of the one on record, whichever file brought that one (#5022). */
+	@Test
+	public void aWrittenValueTakesThePlaceOfTheRecordedOne() throws Exception {
+		MEBNEditorWindow window = open(withFacts("record"));
+		AsOpened[] recorded = new AsOpened[1];
+		Entity[] other = new Entity[1];
+		on(() -> {
+			ResidentNode node = model(window).getDomainResidentNode("TerrainType");
+			Entity now = node.getRandomVariableFindingList().get(0).getState();
+			other[0] = node.getPossibleValueList().stream().filter(one -> one != now).findFirst().get();
+			recorded[0] = AsOpened.of(model(window));
+		});
+		changeTerrain(window, other[0]);
+		on(() -> {
+			List<RandomVariableFinding> written = model(window).getDomainResidentNode("TerrainType")
+					.getRandomVariableFindingList();
+			assertTrue(recorded[0].plus(written).hasObservationsOf(AsOpened.of(model(window))));
+		});
+	}
+
 	/** @return a copy of the example whose ontology has facts */
 	private File withFacts(String name) throws Exception {
 		File copy = folder.newFolder(name);

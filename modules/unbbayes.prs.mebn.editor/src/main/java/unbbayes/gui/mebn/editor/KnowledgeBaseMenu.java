@@ -563,7 +563,6 @@ class KnowledgeBaseMenu {
 		});
 	}
 
-	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
 	/**
 	 * Makes the records follow what the model's file states after a save: a changed value replaces the old one, and what was
 	 * taken out is no longer there, so putting it back is a change again.
@@ -583,6 +582,7 @@ class KnowledgeBaseMenu {
 		kept = kept.without(before).plus(current);
 	}
 
+	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
 	boolean loadsAndSaves() {
 		return host.paused() != null && before != null ? before.loadsAndSaves
 				: asksToLoadAndSave(host.section(), commands.getKnowledgeBaseInUse());

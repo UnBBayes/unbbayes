@@ -103,7 +103,12 @@ final class AsOpened {
 		AsOpened all = new AsOpened();
 		all.instances.addAll(instances);
 		all.observations.addAll(observations);
-		findings.stream().map(Observation::new).filter(one -> !all.observations.contains(one)).forEach(all.observations::add);
+		for (RandomVariableFinding finding : findings) {
+			Observation now = new Observation(finding);
+			// it takes the place of another value of the same observation, such as one that a file of evidence brought
+			all.observations.removeIf(one -> one.node == now.node && one.arguments.equals(now.arguments));
+			all.observations.add(now);
+		}
 		return all;
 	}
 
