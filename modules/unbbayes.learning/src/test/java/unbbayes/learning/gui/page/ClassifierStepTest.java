@@ -55,6 +55,22 @@ public class ClassifierStepTest {
 	}
 
 	private String method;
+	/** Whether another column is picked to predict while the run goes, and not after it */
+	private boolean changeWhileItRuns;
+
+	@Test
+	public void whatWasLearnedForOneColumnIsNotOfferedForAnother() throws Exception {
+		predictAnother = true;
+		learnsAndOpens(false);
+	}
+
+	@Test
+	public void norWhenTheColumnIsChangedWhileItLearns() throws Exception {
+		predictAnother = changeWhileItRuns = true;
+		learnsAndOpens(false);
+	}
+
+	private boolean predictAnother;
 
 	private void learnsAndOpens(boolean orderSetBefore) throws Exception {
 		List<String> lines = new ArrayList<String>();
@@ -94,10 +110,27 @@ public class ClassifierStepTest {
 			});
 		}
 		assertTrue((Boolean) step.mainAction().isEnabled());
-		SwingUtilities.invokeAndWait(() -> step.mainAction().actionPerformed(null));
+		Runnable another = () -> ((JComboBox<?>) ClassifierVariablesTest.find(variables.component(), "predict"))
+				.setSelectedItem("B");
+		SwingUtilities.invokeAndWait(() -> {
+			step.mainAction().actionPerformed(null);
+			if (changeWhileItRuns) {
+				another.run();
+			}
+		});
 		String predicted = orderSetBefore ? "B" : "D";
 		assertNotNull(ready.poll(60, TimeUnit.SECONDS));
 		SwingUtilities.invokeAndWait(() -> { });
+		if (predictAnother) {
+			SwingUtilities.invokeAndWait(() -> {
+				if (!changeWhileItRuns) {
+					another.run();
+				}
+				step.shown();
+			});
+			assertEquals(WORDS.getString("learn"), step.mainAction().getValue(Action.NAME));
+			return;
+		}
 		assertEquals(WORDS.getString("openNetwork"), step.mainAction().getValue(Action.NAME));
 		SwingUtilities.invokeAndWait(() -> step.mainAction().actionPerformed(null));
 		ProbabilisticNetwork network = opened.poll(30, TimeUnit.SECONDS);

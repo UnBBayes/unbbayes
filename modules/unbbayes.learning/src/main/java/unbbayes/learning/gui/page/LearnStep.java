@@ -26,6 +26,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import unbbayes.learning.StructureConstraints;
 import java.util.function.Function;
@@ -141,6 +142,8 @@ public class LearnStep implements LearningStep {
 	/** What a run that ended well learned, and its network while no window has it. */
 	private LearningResult learned;
 	private ProbabilisticNetwork unopened;
+	/** For a classifier: what was predicted when the run started. The data and the variables don't tell. */
+	private String learnedFor;
 	private BiConsumer<ProbabilisticNetwork, LearningRequest> opener = (network, request) -> { };
 	private final JButton toChoices = new JButton();
 	private Runnable whenLearned = () -> { };
@@ -291,8 +294,8 @@ public class LearnStep implements LearningStep {
 			return null;
 		}
 		LearningRequest now = request(), then = learned.getRequest();
-		return now != null && now.getData() == then.getData() && now.getVariables().equals(then.getVariables()) ? learned
-				: null;
+		return now != null && now.getData() == then.getData() && now.getVariables().equals(then.getVariables())
+				&& Objects.equals(learnedFor, predicted()) ? learned : null;
 	}
 
 	/** <i>Learn the network</i>, <i>Cancel</i> while it learns, then <i>Back to the choices</i>. */
@@ -433,7 +436,12 @@ public class LearnStep implements LearningStep {
 	}
 
 	/** Learns from the choices as they are now. */
+	private String predicted() {
+		return choices.first == null ? null : choices.first.get();
+	}
+
 	private void learn() {
+		learnedFor = predicted();
 		view = views.apply(request(), new RunningView.Outcome() {
 			@Override
 			public void learned(LearningResult result, ProbabilisticNetwork network) {
