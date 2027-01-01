@@ -108,6 +108,22 @@ public class ClueScoresTest {
 		assertTrue(table(network, "Cough").toString(), table(network, "Cough").stream().anyMatch(v -> Math.abs(v - 0.8) < 1e-6));
 	}
 
+	/** Columns named like the names that stand in while the trainer runs are still found by their own. */
+	@Test
+	public void findsEachColumnByItsOwnName() throws Exception {
+		ProbabilisticNetwork plain = ClueScores
+				.of(LearningData.read(file("D,A,B", "flu,0.9,0.8", "cold,0.2,0.1", "flu,0.7,0.6")), "D").train()
+				.getNetwork();
+		ProbabilisticNetwork network = ClueScores
+				.of(LearningData.read(file("class,c2,C1", "flu,0.9,0.8", "cold,0.2,0.1", "flu,0.7,0.6")), "class").train()
+				.getNetwork();
+		for (String name : new String[] { "class", "c2", "C1" }) {
+			assertEquals(name, network.getNode(name).getName());
+		}
+		assertEquals(table(plain, "A"), table(network, "c2"));
+		assertEquals(table(plain, "B"), table(network, "C1"));
+	}
+
 	private static java.util.List<Float> table(ProbabilisticNetwork network, String name) {
 		ProbabilisticNode node = (ProbabilisticNode) network.getNodes().stream().filter(n -> n.getName().equals(name))
 				.findFirst().get();

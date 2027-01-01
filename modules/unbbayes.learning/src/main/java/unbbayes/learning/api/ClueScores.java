@@ -239,9 +239,14 @@ public final class ClueScores {
 		columns.add(predicted);
 		columns.addAll(clues);
 		// the trainer finds a column's node by name without regard to capitals: numbers can't be mistaken
+		// a stand-in that a column is named, even in other capitals, would take that column's place in the network
+		String prefix = "c";
+		while (startsAny(columns, prefix)) {
+			prefix += "_";
+		}
 		List<String> stand = new ArrayList<String>();
 		for (int i = 0; i < columns.size(); i++) {
-			stand.add("c" + i);
+			stand.add(prefix + i);
 		}
 		List<Node> nodes = new ArrayList<Node>();
 		for (String column : columns) {
@@ -280,6 +285,11 @@ public final class ClueScores {
 			protected int getRecordWeight(CSVRecord record) {
 				return next.next(); // the rows are read in their order
 			}
+
+			@Override
+			protected void skipCell(CSVRecord record, int column, ProbabilisticNode node, Exception cause) {
+				// getBadCells() has them, with the columns' own names and the rows' own numbers
+			}
 		};
 		trainer.setNet(network);
 		// in the charset that the trainer reads with
@@ -292,6 +302,15 @@ public final class ClueScores {
 		network.removeProperty(LearnedFromFileNote.PROPERTY);
 		LearnedFromFileNote.write(network, columns);
 		return new Trained(network, leftOut);
+	}
+
+	private static boolean startsAny(List<String> names, String prefix) {
+		for (String name : names) {
+			if (name.regionMatches(true, 0, prefix, 0, prefix.length())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static ProbabilisticNode node(String name, List<String> states) {
