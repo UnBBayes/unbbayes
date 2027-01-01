@@ -36,8 +36,8 @@ public final class ClassifierShape {
 	 * predicted is known. A row with no value in one of these columns is left out of the choice.
 	 *
 	 * @return for each clue that depends on another one, that other one; the arcs from what is predicted are not listed
-	 * @throws IllegalStateException if no row has a value in every one of the columns, two clues have so many values that
-	 *                               a table of the two and what is predicted would pass
+	 * @throws IllegalStateException if no row has a value in every one of the columns, the columns have so many values
+	 *                               that a table of the old code would pass
 	 *                               {@link LearningRequest#MOST_CELLS} cells, or there are more cases than an
 	 *                               {@code int} holds
 	 */
@@ -61,7 +61,7 @@ public final class ClassifierShape {
 			}
 			nodes.add(node);
 		}
-		// the old code fills a table for each pair of clues, and counts in int
+		// the old code fills a table for each pair of clues, and for what is predicted with each clue, and counts in int
 		int most = 1, second = 1;
 		for (String clue : clues) {
 			int states = data.getStates(clue).size();
@@ -72,9 +72,10 @@ public final class ClassifierShape {
 				second = Math.max(second, states);
 			}
 		}
-		long cells = (long) data.getStates(predicted).size() * most * second;
+		int classes = data.getStates(predicted).size();
+		long cells = (long) classes * most * Math.max(second, classes);
 		if (cells > LearningRequest.MOST_CELLS) {
-			throw new IllegalStateException("The clues have too many values to be compared: a table of two of them has "
+			throw new IllegalStateException("The columns have too many values to be compared: a table of them has "
 					+ cells + " cells, and the most is " + LearningRequest.MOST_CELLS);
 		}
 		List<int[]> rows = new ArrayList<int[]>();

@@ -66,6 +66,19 @@ public class ClassifierShapeTest {
 		ClassifierShape.tree(LearningData.read(file), "D", Arrays.asList("A", "B"));
 	}
 
+	/** The old code also compares what is predicted with each clue: its values, squared, times the clue's. */
+	@Test(expected = IllegalStateException.class)
+	public void veryManyValuesToPredictAreRefused() throws Exception {
+		List<String> lines = new ArrayList<String>();
+		lines.add("D,A,B");
+		for (int i = 0; i < 1100; i++) {
+			lines.add("d" + i + ",x" + (i & 1) + ",y" + (i & 2));
+		}
+		File file = folder.newFile();
+		Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
+		ClassifierShape.tree(LearningData.read(file), "D", Arrays.asList("A", "B"));
+	}
+
 	@Test
 	public void asTheDataSayRequiresAnArcToEachClue() {
 		StructureConstraints knowledge = ClassifierShape.asTheDataSay("D", Arrays.asList("A", "B"));
