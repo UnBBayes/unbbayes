@@ -4,11 +4,15 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 
 import org.junit.Rule;
@@ -89,6 +93,21 @@ public class LearningSettingsTest {
 
 		assertEquals(Arrays.asList("b", "a"), again.getOrder());
 		assertEquals(Arrays.asList(Arrays.asList("a")), again.getKnowledge().getTiers());
+	}
+
+	@Test
+	public void aSavedFileHasTheUsualPermissionsAndKeepsThoseItHad() throws Exception {
+		assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+		LearningRequest request = LearningRequest.of(data("a b", "x x", "y y")).build();
+		Path file = folder.getRoot().toPath().resolve("new" + LearningSettings.EXTENSION);
+		Path usual = Files.createFile(folder.getRoot().toPath().resolve("usual"));
+
+		LearningSettings.write(file.toFile(), request, "rows.txt", "2.0.0");
+		assertEquals(Files.getPosixFilePermissions(usual), Files.getPosixFilePermissions(file));
+
+		Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-rw-r--"));
+		LearningSettings.write(file.toFile(), request, "rows.txt", "2.0.0");
+		assertEquals(PosixFilePermissions.fromString("rw-rw-r--"), Files.getPosixFilePermissions(file));
 	}
 
 	@Test(expected = IOException.class)

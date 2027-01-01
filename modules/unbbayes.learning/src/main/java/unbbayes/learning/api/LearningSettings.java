@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
+import java.util.UUID;
 
 import unbbayes.learning.StructureConstraints;
 
@@ -71,14 +72,19 @@ public final class LearningSettings {
 		store(values, file.toPath().toAbsolutePath());
 	}
 
-	/** Writes beside the file and then moves over it, so that a save that fails leaves the old file as it was. */
+	/**
+	 * Writes beside the file and then moves over it, so that a save that fails leaves the old file as it was. The core does
+	 * the same in {@code unbbayes.io.AtomicFileWrite}, which isn't public.
+	 */
 	private static void store(Properties values, Path file) throws IOException {
-		Path written = Files.createTempFile(file.getParent(), "settings", ".tmp");
+		// not Files.createTempFile: its file is readable by its owner only, and the move would keep that
+		Path written = file.resolveSibling("." + file.getFileName() + "." + UUID.randomUUID() + ".tmp");
 		try {
 			try (Writer out = new OutputStreamWriter(Files.newOutputStream(written), StandardCharsets.UTF_8)) {
 				values.store(out, "UnBBayes Learning: the choices of a learned network");
 				out.write(END + "=yes\n"); // the last line: a file that was cut doesn't have it
 			}
+			keepPermissions(file, written);
 			try {
 				Files.move(written, file, StandardCopyOption.ATOMIC_MOVE);
 			} catch (AtomicMoveNotSupportedException e) {
@@ -86,6 +92,17 @@ public final class LearningSettings {
 			}
 		} finally {
 			Files.deleteIfExists(written);
+		}
+	}
+
+	/** The replaced file's permissions go to the new one, where the file system has any. */
+	private static void keepPermissions(Path old, Path replacement) {
+		try {
+			if (Files.exists(old)) {
+				Files.setPosixFilePermissions(replacement, Files.getPosixFilePermissions(old));
+			}
+		} catch (UnsupportedOperationException | IOException e) {
+			// not POSIX (Windows) or not allowed: the new file keeps the usual permissions
 		}
 	}
 
