@@ -10,8 +10,10 @@ import java.util.Collections;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.protege.editor.owl.model.inference.NoOpReasoner;
 
 import unbbayes.io.mebn.UbfIO2;
+import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -56,6 +58,15 @@ public class ProtegeFactsTest {
 	@Test
 	public void aModelWithoutFactsKeepsMebnsOwn() throws Exception {
 		assertNull(new ProtegeFacts().getKnowledgeBaseFor(open("/EntityContextExample.ubf")));
+	}
+
+	/** Protégé is left with a reasoner that does nothing when its own stops while the file opens (#4220). */
+	@Test
+	public void aModelWhoseReasonerStoppedKeepsMebnsOwn() throws Exception {
+		MultiEntityBayesianNetwork model = open("/VehicleIdentification/VehicleIdentification.ubf");
+		IOWLAPIStorageImplementorDecorator storage = (IOWLAPIStorageImplementorDecorator) model.getStorageImplementor();
+		storage.setOWLReasoner(new NoOpReasoner(storage.getAdaptee()));
+		assertNull(new ProtegeFacts().getKnowledgeBaseFor(model));
 	}
 
 	@Test

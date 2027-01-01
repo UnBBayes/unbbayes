@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.protege.editor.owl.model.inference.NoOpReasoner;
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAxiom;
@@ -31,7 +32,17 @@ public class ProtegeFacts implements KnowledgeBaseSection {
 
 	@Override
 	public KnowledgeBase getKnowledgeBaseFor(MultiEntityBayesianNetwork model) throws Exception {
-		return ontology(model) != null && hasFacts(model) ? new PROWL2KnowledgeBaseBuilder().buildKB(model, null) : null;
+		return ontology(model) != null && canReason(model) && hasFacts(model)
+				? new PROWL2KnowledgeBaseBuilder().buildKB(model, null)
+				: null;
+	}
+
+	/**
+	 * @return false when Protégé's reasoner stopped while the file opened (#4220): it would read none of the facts, so MEBN's
+	 *         own stays and the evidence files beside the model can be loaded
+	 */
+	private static boolean canReason(MultiEntityBayesianNetwork model) {
+		return !(((IOWLAPIStorageImplementorDecorator) model.getStorageImplementor()).getOWLReasoner() instanceof NoOpReasoner);
 	}
 
 	/** @return null if the model is in no ontology, or in another plug-in's */
