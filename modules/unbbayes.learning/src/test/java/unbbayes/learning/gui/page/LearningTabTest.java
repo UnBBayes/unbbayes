@@ -27,6 +27,11 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.learning.api.LearningSettings;
+import unbbayes.learning.api.LearningScore;
+import unbbayes.learning.api.LearningRequest;
+import unbbayes.learning.api.LearningMethod;
+import unbbayes.learning.api.LearningData;
 import unbbayes.gui.PanelSection;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.controller.MainController;
@@ -255,6 +260,60 @@ public class LearningTabTest {
 					find((Container) second.getContent(null), "saveSettings"));
 			assertEquals("the network no longer holds on to the closed tab", listeners - 1,
 					other.getInternalFrameListeners().length);
+		});
+	}
+
+	/** A settings file that is opened reads the data beside it and shows step 3 with its choices (#1304). */
+	@Test
+	public void anOpenedSettingsFileShowsStep3WithItsChoices() throws Exception {
+		File data = File.createTempFile("rows", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b c", "x x x", "y y y", "x x y", "y x y"));
+		File settings = new File(data.getPath().replace(".txt", LearningSettings.EXTENSION));
+		settings.deleteOnExit();
+		LearningSettings.write(settings, LearningRequest.of(LearningData.read(data)).variables(Arrays.asList("a", "b"))
+				.method(LearningMethod.HILL_CLIMBING).score(LearningScore.BIC).seed(7).build(), data.getName(), "0");
+
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				frame.addWindow(new LearningModule().openFile(settings));
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+			LearningPageModule module = (LearningPageModule) frame.getSelectedWindow();
+
+			AbstractButton act = (AbstractButton) find(module.getPage(), "act");
+			assertEquals("Learn the network", act.getText());
+			assertTrue(((AbstractButton) find(module.getPage(), "method.HILL_CLIMBING")).isSelected());
+			Component said = find(module.getPage(), "settingsSaid");
+			assertTrue(said.isVisible());
+			assertTrue("another version wrote it", find(module.getPage(), "settingsNotes").isVisible());
+
+			((AbstractButton) find(module.getPage(), "method.GES")).doClick(0);
+			assertTrue("a choice changed", !said.isVisible());
+		});
+	}
+
+	/** A column that has lost its values is named, and the file isn't said to be where the choices come from (#3137). */
+	@Test
+	public void aColumnWithNoValuesIsSaidToBeLeftOut() throws Exception {
+		File data = File.createTempFile("emptied", ".txt");
+		data.deleteOnExit();
+		Files.write(data.toPath(), Arrays.asList("a b c", "x x x", "y y y", "x y x"));
+		File settings = new File(data.getPath().replace(".txt", LearningSettings.EXTENSION));
+		settings.deleteOnExit();
+		LearningSettings.write(settings, LearningRequest.of(LearningData.read(data)).build(), data.getName(), "0");
+		Files.write(data.toPath(), Arrays.asList("a b c", "x x ?", "y y ?", "x y ?"));
+
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				frame.addWindow(new LearningModule().openFile(settings));
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+			LearningPageModule module = (LearningPageModule) frame.getSelectedWindow();
+			assertTrue(!find(module.getPage(), "settingsSaid").isVisible());
+			assertTrue(find(module.getPage(), "settingsNotes").isVisible());
 		});
 	}
 

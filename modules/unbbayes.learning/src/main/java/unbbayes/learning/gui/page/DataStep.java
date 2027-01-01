@@ -264,6 +264,18 @@ public class DataStep implements LearningStep {
 		return row;
 	}
 
+	/** Reads the file as a settings file that was opened says. */
+	public void use(LearningDataReader reader) {
+		showing = true; // the controls follow the reader, and read nothing by themselves
+		names.setSelected(reader.hasNamesInFirstRow());
+		missing.setText(String.join(", ", reader.getMissing()));
+		counts.setSelected(reader.getCountColumn().isPresent());
+		showing = false;
+		data = null;
+		read(reader, Change.OTHER);
+		changed.run();
+	}
+
 	private void readAgain(Change change) {
 		if (showing || settings().equals(settingsRead)) {
 			return;

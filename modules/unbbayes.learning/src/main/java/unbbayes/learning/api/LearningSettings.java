@@ -16,6 +16,13 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
+import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.HashSet;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import java.util.Optional;
 import java.util.UUID;
 
 import unbbayes.learning.StructureConstraints;
@@ -56,29 +63,13 @@ public final class LearningSettings {
 	 */
 	public static void write(File file, LearningRequest request, String dataName, String version, ReviewModel review)
 			throws IOException {
-		Properties values = new Properties();
+		Properties values = choices(request);
 		LearningData data = request.getData();
 		values.setProperty("format", FORMAT);
 		values.setProperty("learning", version);
 		values.setProperty("data", dataName);
 		values.setProperty("rows", String.valueOf(data.getRowCount()));
 		values.setProperty("fingerprint", data.getFingerprint());
-		values.setProperty("method", request.getMethod().name());
-		put(values, "variable", request.getVariables());
-		for (LearningSetting setting : LearningSetting.values()) {
-			if (request.isSet(setting)) {
-				putSetting(values, request, setting);
-			}
-		}
-		int limit = 0;
-		for (String name : request.getVariables()) {
-			int own = request.getMostParents(name);
-			if (own != request.getMostParents()) {
-				values.setProperty("parentsOf." + limit + ".name", name);
-				values.setProperty("parentsOf." + limit++ + ".most", String.valueOf(own));
-			}
-		}
-		putKnowledge(values, request.getKnowledge(), data.getNames());
 		if (data.getReader().isPresent()) {
 			putReading(values, data, data.getReader().get());
 		}
@@ -124,6 +115,12 @@ public final class LearningSettings {
 		}
 	}
 
+	/** Every line that a settings file can have. */
+	private static final Pattern KEYS = Pattern.compile("format|end|learning|data|rows|fingerprint|method"
+			+ "|set\\.(" + Arrays.stream(LearningSetting.values()).map(Enum::name).collect(Collectors.joining("|")) + ")"
+			+ "|read\\.(separator|names|countColumn)|(variable|order|read\\.missing)\\.(\\d+|count)"
+			+ "|parentsOf\\.\\d+\\.(name|most)|(require|forbid|before)\\.\\d+\\.(from|to)|(tier|review)\\.\\d+\\.(\\d+|count)");
+
 	/**
 	 * @throws IOException if the file can't be read, isn't a settings file of Learning or isn't whole
 	 */
@@ -137,7 +134,107 @@ public final class LearningSettings {
 		if (!FORMAT.equals(values.getProperty("format")) || !"yes".equals(values.getProperty(END))) {
 			throw new IOException("Not a settings file of Learning");
 		}
+		for (String key : values.stringPropertyNames()) {
+			if (!KEYS.matcher(key).matches()) {
+				// a misspelt line would leave its setting at the default, and nothing would say so
+				throw new IOException("A settings file of Learning with an unknown line: " + key);
+			}
+		}
+		if (values.getProperty("learning", "").isEmpty() || values.getProperty("data", "").isEmpty() || !isComplete(values)) {
+			throw new IOException("A settings file of Learning with lines missing");
+		}
 		return new LearningSettings(values);
+	}
+
+	/** @return whether no list has a line missing: they are numbered from 0, and newer files say how long each is */
+	private static boolean isComplete(Properties values) {
+		Pattern entry = Pattern.compile("(.*?)\\.(\\d{1,9})(\\..*)?");
+		Set<String> keys = values.stringPropertyNames();
+		Set<String> starts = new HashSet<String>(keys); // every key, and what stands before each of its dots
+		for (String key : keys) {
+			for (int dot = key.indexOf('.'); dot >= 0; dot = key.indexOf('.', dot + 1)) {
+				starts.add(key.substring(0, dot));
+			}
+		}
+		for (String key : keys) {
+			Matcher found = entry.matcher(key);
+			if (found.matches() && !"0".equals(found.group(2))) {
+				if (!starts.contains(found.group(1) + "." + (Integer.parseInt(found.group(2)) - 1))) {
+					return false;
+				}
+			}
+			// a pair of lines: both or none
+			for (String[] pair : new String[][] { { ".from", ".to" }, { ".name", ".most" } }) {
+				for (int i = 0; i < 2; i++) {
+					if (key.endsWith(pair[i])
+							&& values.getProperty(key.substring(0, key.length() - pair[i].length()) + pair[1 - i]) == null) {
+						return false;
+					}
+				}
+			}
+			if (key.endsWith(".count")) {
+				String list = key.substring(0, key.length() - ".count".length());
+				String count = values.getProperty(key);
+				if (!count.matches("\\d{1,9}") || Integer.parseInt(count) > 0
+						&& values.getProperty(list + "." + (Integer.parseInt(count) - 1)) == null) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/** @return every column that the file names: the ones to learn from, the count's and what the person knew of */
+	public List<String> getColumns() {
+		Set<String> columns = new LinkedHashSet<String>(getVariables());
+		getCountColumn().ifPresent(columns::add);
+		columns.addAll(list("order"));
+		for (int i = 0; values.containsKey("parentsOf." + i + ".name"); i++) {
+			columns.add(values.getProperty("parentsOf." + i + ".name"));
+		}
+		for (String key : new String[] { "require", "forbid", "before" }) {
+			for (String[] arc : arcs(key)) {
+				columns.add(arc[0]);
+				columns.add(arc[1]);
+			}
+		}
+		for (int i = 0; values.containsKey("tier." + i + ".0"); i++) {
+			columns.addAll(list("tier." + i));
+		}
+		return new ArrayList<String>(columns);
+	}
+
+	/** @return the column that says how often each row occurs, if the data were read with one */
+	public Optional<String> getCountColumn() {
+		return Optional.ofNullable(values.getProperty("read.countColumn"));
+	}
+
+	/** @return whether the two ask for the same learning, whatever their data */
+	public static boolean hasSameChoices(LearningRequest one, LearningRequest other) {
+		return choices(one).equals(choices(other));
+	}
+
+	/** The method, the columns, the settings and what the person knew, as the file writes them. */
+	private static Properties choices(LearningRequest request) {
+		Properties values = new Properties();
+		values.setProperty("method", request.getMethod().name());
+		put(values, "variable", request.getVariables());
+		values.setProperty("variable.count", String.valueOf(request.getVariables().size()));
+		for (LearningSetting setting : LearningSetting.values()) {
+			if (request.isSet(setting)) {
+				putSetting(values, request, setting);
+			}
+		}
+		int limit = 0;
+		for (String name : request.getVariables()) {
+			int own = request.getMostParents(name);
+			if (own != request.getMostParents()) {
+				values.setProperty("parentsOf." + limit + ".name", name);
+				values.setProperty("parentsOf." + limit++ + ".most", String.valueOf(own));
+			}
+		}
+		putKnowledge(values, request.getKnowledge(), request.getData().getNames());
+		return values;
 	}
 
 	private static void putReading(Properties values, LearningData data, LearningDataReader reader) {
@@ -253,6 +350,12 @@ public final class LearningSettings {
 		for (int i = 0; values.containsKey("parentsOf." + i + ".name"); i++) {
 			builder.mostParents(values.getProperty("parentsOf." + i + ".name"),
 					Integer.parseInt(values.getProperty("parentsOf." + i + ".most", "")));
+		}
+		for (String key : new String[] { "require", "forbid", "before" }) {
+			for (String[] arc : arcs(key)) {
+				data.indexOf(arc[0]); // throws for a column that isn't there
+				data.indexOf(arc[1]);
+			}
 		}
 		return builder.knowledge(knowledge()).build();
 	}
