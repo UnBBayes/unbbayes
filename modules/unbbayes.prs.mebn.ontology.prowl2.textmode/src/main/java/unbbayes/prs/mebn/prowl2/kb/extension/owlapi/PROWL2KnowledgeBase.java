@@ -225,7 +225,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			// uncertain evidence is written as "true", which the file may not have said
 			if (!(now.getState() instanceof SoftEvidenceEntity)) {
 				Set<OWLAxiom> written = knowledgeBase.axiomsOf(now);
-				if (ontology.getImportsClosure().stream()
+				if (saysWhole(now, written) && ontology.getImportsClosure().stream()
 						.allMatch(one -> knowledgeBase.observations.statements.of(one, written).isEmpty())
 						&& !knowledgeBase.follows(written)) {
 					ontology.getOWLOntologyManager().addAxioms(ontology, written);
@@ -238,6 +238,20 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	public boolean keepsFactsInModel() {
 		// not with "Keep the facts in a separate ontology file", nor in a subclass, as a triplestore's is
 		return getClass() == PROWL2KnowledgeBase.class && isToUseSameOntology();
+	}
+
+	/**
+	 * @return false if an argument is missing from what would be written, as with a variable of two arguments that the
+	 *         ontology has no properties for: such a fact would be lost, so it counts as not in the file (#5022)
+	 */
+	private static boolean saysWhole(RandomVariableFinding finding, Set<OWLAxiom> axioms) {
+		if (finding.getArguments().length < 2) {
+			return true;
+		}
+		List<String> named = axioms.stream().flatMap(axiom -> axiom.individualsInSignature())
+				.map(individual -> individual.getIRI().toString()).collect(Collectors.toList());
+		return Arrays.stream(finding.getArguments()).allMatch(argument -> named.stream()
+				.anyMatch(iri -> iri.endsWith("#" + argument.getName()) || iri.endsWith("/" + argument.getName())));
 	}
 
 	/** Lets the reasoner see what has changed in the ontology since it was last asked. */
@@ -269,6 +283,9 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		OWLOntology ontology = knowledgeBase.getDefaultOWLReasoner().getRootOntology();
 		return findings.stream().filter(one -> !(one.getState() instanceof SoftEvidenceEntity)).filter(one -> {
 			Set<OWLAxiom> written = knowledgeBase.axiomsOf(one);
+			if (!saysWhole(one, written)) {
+				return false;
+			}
 			return !written.isEmpty() && ontology.getImportsClosure().stream()
 					.anyMatch(imported -> !knowledgeBase.observations.statements.of(imported, written).isEmpty())
 					|| !written.isEmpty() && knowledgeBase.follows(written);

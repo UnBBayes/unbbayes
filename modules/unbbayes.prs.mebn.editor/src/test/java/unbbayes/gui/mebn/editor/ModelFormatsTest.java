@@ -674,6 +674,29 @@ public class ModelFormatsTest {
 		});
 	}
 
+	/** The ontology has no properties for the arguments of Speed, so the line doesn't claim it was written (#5022). */
+	@Test
+	public void fileSaveSaysThatAFactWithoutItsArgumentsIsNotInTheFile() throws Exception {
+		File file = withFacts("two-arguments");
+		MEBNEditorWindow window = open(file);
+		on(() -> {
+			MultiEntityBayesianNetwork mebn = model(window);
+			ResidentNode node = mebn.getDomainResidentNode("Speed");
+			Entity fast = node.getPossibleValueListIncludingEntityInstances().stream()
+					.filter(one -> one.getName().equals("VeryFast")).findFirst().get();
+			editorIn(window).getController().getModelController().addFinding(node,
+					new ObjectEntityInstance[] {mebn.getObjectEntityContainer().getEntityInstanceByName("Obj1"),
+							mebn.getObjectEntityContainer().getEntityInstanceByName("T1")},
+					fast);
+			window.getIO().save(file, window.getPersistingGraph());
+			String line = editorIn(window).getStatus().getText();
+			assertTrue(line, line.contains("1 observation isn't in the file"));
+			assertTrue("closing still asks", window.hasUnsavedEvidence());
+		});
+		MEBNEditorWindow again = open(file);
+		on(() -> assertTrue(model(again).getDomainResidentNode("Speed").getRandomVariableFindingList().isEmpty()));
+	}
+
 	/** What only an imported ontology states isn't written into the model's (#5022). */
 	@Test
 	public void fileSaveDoesNotCopyAFactOutOfAnImport() throws Exception {
