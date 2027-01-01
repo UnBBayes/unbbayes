@@ -27,6 +27,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import unbbayes.learning.StructureConstraints;
+import java.util.function.Function;
 import java.util.function.BiFunction;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
@@ -157,6 +159,12 @@ public class LearnStep implements LearningStep {
 		choices.pointSeparatesThousands = "pt".equals(words.getLocale().getLanguage());
 		this.views = (request, outcome) -> new RunningView(words, request, outcome);
 		build();
+		refresh();
+	}
+
+	/** Sets the arcs a classifier has to have; <i>What you already know</i> is then off, as it can't obey more. */
+	void forClassifier(Function<List<String>, StructureConstraints> arcs) {
+		choices.fixed = arcs;
 		refresh();
 	}
 
@@ -564,6 +572,10 @@ public class LearnStep implements LearningStep {
 					.setAccessibleName(knownNames[i].getText() + ": " + knownCounts[i].getText());
 		}
 		addKnown.setText(words.getString(any ? "changeKnown" : "addKnown"));
+		if (choices.fixed != null) {
+			knownAbout.setText(words.getString("knownOffClassifier"));
+			addKnown.setEnabled(false);
+		}
 	}
 
 	private String message(LearnChoices.Wrong wrong) {
@@ -880,7 +892,7 @@ public class LearnStep implements LearningStep {
 		title.setFont(font(Font.BOLD, 6f));
 		title.setForeground(palette.text());
 
-		boolean lines = built != null && !choices.known.constraints(variables).isEmpty();
+		boolean lines = built != null && (choices.fixed != null || !choices.known.constraints(variables).isEmpty());
 		showCard(variables, palette);
 		for (MethodRow row : methods.values()) {
 			row.show(palette, lines);
@@ -1148,7 +1160,7 @@ public class LearnStep implements LearningStep {
 			button.setForeground(off ? palette.mutedText() : palette.text());
 			String text = MessageFormat.format(words.getString("about." + method.name()), choices.averagedResamples());
 			if (off) {
-				text = words.getString("problem.KNOWLEDGE_NOT_OBEYED") + " " + text;
+				text = words.getString(choices.fixed != null ? "offClassifier" : "problem.KNOWLEDGE_NOT_OBEYED") + " " + text;
 			}
 			about.setText(text);
 			// a method that is off but not chosen stops nothing

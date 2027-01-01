@@ -1,5 +1,7 @@
 package unbbayes.learning.gui.page;
 
+import unbbayes.learning.StructureConstraints;
+import java.util.function.Function;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.MathContext;
@@ -352,6 +354,8 @@ public class LearnChoices {
 
 	/** Whether a thousand is written <i>1.000</i>, as in Portuguese */
 	boolean pointSeparatesThousands;
+	/** For a classifier: what the arcs from the predicted variable require, in place of what the person knows. */
+	Function<List<String>, StructureConstraints> fixed;
 
 	/** Puts the choices into the request. A field that can't be used is left out; see {@link #firstWrong()}. */
 	LearningRequest.Builder applyTo(LearningRequest.Builder builder) {
@@ -359,7 +363,8 @@ public class LearnChoices {
 			builder.reset(setting);
 		}
 		builder.method(method);
-		builder.knowledge(known.constraints(builder.build().getVariables()));
+		List<String> variables = builder.build().getVariables();
+		builder.knowledge(fixed != null ? fixed.apply(variables) : known.constraints(variables));
 		LearningRequest before = builder.build();
 		if (method.getSettings().contains(LearningSetting.SCORE)) {
 			builder.score(score());

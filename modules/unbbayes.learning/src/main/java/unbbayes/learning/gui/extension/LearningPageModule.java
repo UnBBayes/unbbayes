@@ -37,7 +37,7 @@ import unbbayes.learning.gui.page.LearningPage;
 import unbbayes.learning.gui.page.PageResources;
 import unbbayes.learning.gui.page.VariablesStep;
 import unbbayes.learning.gui.page.StartTask;
-import unbbayes.learning.gui.page.TrainStep;
+import unbbayes.learning.gui.page.ClassifierStep;
 import unbbayes.prs.Graph;
 import unbbayes.util.extension.UnBBayesModule;
 
@@ -332,7 +332,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		String name = data.getName().replaceFirst("(?<=.)\\.[^.]*$", "");
 		Runnable ready = () -> putClientProperty(PageWindow.READY,
 				MessageFormat.format(words.getString("readyElsewhere"), name));
-		TrainStep train = new TrainStep(words, variables, ready, network -> {
+		ClassifierStep learn = new ClassifierStep(words, variables, ready, network -> {
 			try {
 				getUnbbayesFrame().openUnsaved(network, name, data.getAbsoluteFile().getParentFile());
 				page.kept(); // the new network has its own question before it is lost
@@ -343,7 +343,7 @@ public class LearningPageModule extends UnBBayesModule implements PageWindow {
 		endLinks();
 		lastOpened = null;
 		taskTitle = words.getString("learnClassifierTitle");
-		page.start(taskTitle, Arrays.asList(read, variables, train), data.getName());
+		page.start(taskTitle, Arrays.asList(read, variables, learn), data.getName());
 	}
 
 	/** The network that was opened last from this tab. */
