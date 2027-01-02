@@ -111,43 +111,39 @@ public class CSVLikelihoodEvidenceTesting extends CSVLikelihoodEvidenceParameter
 	@Override
 	public void run() {
 
-		// point to a temporary file to save the processed records
-		// BUT DO NOT CREATE IT YET
-		File file;
-		do {
-			file = new File(System.getProperty("java.io.tmpdir"),
-					getClass().getName() + System.currentTimeMillis() + ".csv");
-			// Make sure we are not overwriting existing one
-			if (file.exists()) {
-				try {
-					// wait a while before retrying
-					Thread.sleep(1);
-				} catch (InterruptedException e) {
-					Debug.println(getClass(), "Failed to sleep while preparing a temporary file path", e);
-				}
-			}
-		} while (file.exists());
+		// a folder of this run only, so runs at the same time don't share the file (#3810)
+		Path folder;
+		try {
+			folder = Files.createTempDirectory(getClass().getName());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		// the file itself is not created yet: saveEvidence writes the header when it creates it
+		File file = folder.resolve("result.csv").toFile();
 		setTempOutputFile(file);
 
-		super.run();
-
-		// copy the content of the temporary file to output stream
-		if (file.exists()) {
-			try (OutputStream out = getOutput()) {
-				Path path = getTempOutputFile().toPath();
-				Files.copy(path, out);
-				out.flush();
-			} catch (IOException e) {
-				throw new UncheckedIOException(e);
-			}
-		}
-
-		// try to delete the file
 		try {
-			Files.deleteIfExists(file.toPath());
-		} catch (IOException e) {
-			Debug.println(getClass(), "Failed to delete temporary file " + file + ", but the program will continue.",
-					e);
+			super.run();
+
+			// copy the content of the temporary file to output stream
+			if (file.exists()) {
+				try (OutputStream out = getOutput()) {
+					Path path = getTempOutputFile().toPath();
+					Files.copy(path, out);
+					out.flush();
+				} catch (IOException e) {
+					throw new UncheckedIOException(e);
+				}
+			}
+		} finally {
+			// try to delete the file and its folder, also when the run fails
+			try {
+				Files.deleteIfExists(file.toPath());
+				Files.deleteIfExists(folder);
+			} catch (IOException e) {
+				Debug.println(getClass(), "Failed to delete temporary file " + file + ", but the program will continue.",
+						e);
+			}
 		}
 	}
 
@@ -270,20 +266,18 @@ public class CSVLikelihoodEvidenceTesting extends CSVLikelihoodEvidenceParameter
 					rowBuilder.append(',');
 				}
 			}
-		} else {
-			// just append state/evidence of the class variable
-			// do not forget to add new line
-			rowBuilder.append('\n');
-			// append the probabilities
-			for (int stateIndex = 0; stateIndex < classVar.getStatesSize(); stateIndex++) {
-				rowBuilder.append(classVar.getMarginalAt(stateIndex));
-				if (stateIndex + 1 < classVar.getStatesSize()) {
-					rowBuilder.append(',');
-				}
+		}
+		// append the probabilities of the class variable in a new line, also right after the header
+		rowBuilder.append('\n');
+		for (int stateIndex = 0; stateIndex < classVar.getStatesSize(); stateIndex++) {
+			rowBuilder.append(classVar.getMarginalAt(stateIndex));
+			if (stateIndex + 1 < classVar.getStatesSize()) {
+				rowBuilder.append(',');
 			}
 		}
 
-		Files.write(file.toPath(), rowBuilder.toString().getBytes(), StandardOpenOption.APPEND);
+		Files.write(file.toPath(), rowBuilder.toString().getBytes(), StandardOpenOption.CREATE,
+				StandardOpenOption.APPEND);
 	}
 
 	@Override
