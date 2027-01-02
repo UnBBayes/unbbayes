@@ -23,7 +23,8 @@ final class UniformDistribution implements NumericDistribution {
 		// every probability divides by the width: an infinite one gave a table of NaN (#3852)
 		if (Double.isInfinite(size())) {
 			throw new NumericModelException("The range from " + Numbers.text(low) + " to " + Numbers.text(high)
-					+ " is too wide to calculate with: its width is above the largest number. Use a narrower range.");
+					+ " is too wide to calculate with: its width is above the largest number. Use a narrower range.",
+					-1, NumericModelException.Reason.TOO_WIDE);
 		}
 	}
 

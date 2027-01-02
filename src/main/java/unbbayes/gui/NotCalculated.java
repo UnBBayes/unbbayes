@@ -68,6 +68,8 @@ final class NotCalculated {
 			String key = Double.isInfinite(low) ? "notCalculated.FAR_AWAY.BELOW" : Double.isInfinite(high) ? "notCalculated.FAR_AWAY.ABOVE"
 					: "notCalculated.FAR_AWAY";
 			return lines(GraphPane.text(key, node, number(low), number(high)), GraphPane.text("notCalculated.FAR_AWAY.WAY"));
+		case TOO_WIDE:
+			return lines(GraphPane.text("notCalculated.TOO_WIDE", node), GraphPane.text("notCalculated.TOO_WIDE.WAY"));
 		case DEVIATION:
 			return lines(GraphPane.text("notCalculated.DEVIATION", node), GraphPane.text("notCalculated.DEVIATION.WAY", number(about.get(0), 3)));
 		case ONE_VALUE:

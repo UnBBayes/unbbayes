@@ -95,6 +95,14 @@ public class NotCalculatedTest {
 				"truncate(normal(5000, 5), -inf, 100)", "uniform(0, 200)"));
 	}
 
+	/** The window says why, as the action does (#3852). */
+	@Test
+	public void aRangeIsTooWideToCalculate() {
+		assertEquals("A uniform range of Heat is too wide to calculate with.\nUse a narrower range.",
+				refused(LOAD, USUAL, "uniform(-1.7e308, 1.7e308)"));
+		assertEquals(Reason.TOO_WIDE, reason);
+	}
+
 	@Test
 	public void aFormulaMakesTheDeviationNegative() {
 		String text = refused(LOAD, USUAL, "truncate(normal(40, Load - 60), 0, 200)");

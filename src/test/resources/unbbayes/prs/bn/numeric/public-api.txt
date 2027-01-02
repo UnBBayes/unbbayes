@@ -172,6 +172,7 @@ Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason DEVIATION
 Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason FAR_AWAY
 Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason LIMIT_IN_BIN
 Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason ONE_VALUE
+Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason TOO_WIDE
 Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason VALUE_IN_BINS
 Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason valueOf(java.lang.String)
 Reason: static unbbayes.prs.bn.numeric.NumericModelException$Reason[] values()

@@ -27,7 +27,9 @@ public class NumericModelException extends IllegalArgumentException {
 		/** a standard deviation is 0 or less; about: its value */
 		DEVIATION,
 		/** a formula alone fixes the value; about: the formula, and the {@link NumericType} of the number */
-		ONE_VALUE
+		ONE_VALUE,
+		/** the width of a uniform range is above the largest number; about: nothing */
+		TOO_WIDE
 	}
 
 	private final int position;
