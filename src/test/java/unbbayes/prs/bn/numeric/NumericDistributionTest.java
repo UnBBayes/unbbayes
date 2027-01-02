@@ -101,6 +101,17 @@ public class NumericDistributionTest {
 		assertTrue(refusal(() -> new NormalDistribution(0, 1).truncate(40, 50)).contains("almost no probability"));
 	}
 
+	/** A width above the largest double is infinite, and every probability would be NaN (#3852). */
+	@Test
+	public void aUniformWiderThanADoubleIsRefused() {
+		assertTrue(refusal(() -> new UniformDistribution(-1.7e308, 1.7e308, false)).contains("too wide"));
+		assertTrue(refusal(() -> new UniformDistribution(-1.7e308, 1.7e308, true)).contains("too wide"));
+		// a wide range whose width still is a number
+		NumericDistribution wide = new UniformDistribution(-8e307, 8e307, false);
+		assertEquals(0.5, wide.probability(0, 8e307), 1e-15);
+		assertEquals(0, wide.mean(), 0);
+	}
+
 	@Test
 	public void uniform() {
 		NumericDistribution real = new UniformDistribution(2, 6, false);

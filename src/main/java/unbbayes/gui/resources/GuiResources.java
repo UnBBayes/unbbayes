@@ -914,6 +914,8 @@ public class GuiResources extends ListResourceBundle {
         {"notCalculated.FAR_AWAY.WAY","Check the average, and the lowest and the highest value."},
         {"notCalculated.DEVIATION","The standard deviation of {0} must always be above 0."},
         {"notCalculated.DEVIATION.WAY","It can be {0} here."},
+        {"notCalculated.TOO_WIDE","A uniform range of {0} is too wide to calculate with."},
+        {"notCalculated.TOO_WIDE.WAY","Use a narrower range."},
         {"notCalculated.ONE_VALUE","A formula alone gives {0} only one value."},
         {"notCalculated.ONE_VALUE.WAY","For values around it, write for example normal({0}, 0.01)."},
         {"notCalculated.ONE_VALUE.WHOLE","For values around it, write uniform with the lowest and the highest value that it can have."},

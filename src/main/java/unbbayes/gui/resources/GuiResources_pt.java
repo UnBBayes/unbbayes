@@ -912,6 +912,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"notCalculated.FAR_AWAY.WAY","Confira a média, o mínimo e o máximo."},
         {"notCalculated.DEVIATION","O desvio padrão de {0} deve ser sempre maior que 0."},
         {"notCalculated.DEVIATION.WAY","Aqui ele pode ser {0}."},
+        {"notCalculated.TOO_WIDE","Um intervalo uniforme de {0} \u00e9 largo demais para o c\u00e1lculo."},
+        {"notCalculated.TOO_WIDE.WAY","Use um intervalo mais estreito."},
         {"notCalculated.ONE_VALUE","Só com uma fórmula, {0} tem um único valor."},
         {"notCalculated.ONE_VALUE.WAY","Para ter valores em torno dele, escreva por exemplo normal({0}, 0.01)."},
         {"notCalculated.ONE_VALUE.WHOLE","Para ter valores em torno dele, escreva uniform com o menor e o maior valor que ele pode ter."},
