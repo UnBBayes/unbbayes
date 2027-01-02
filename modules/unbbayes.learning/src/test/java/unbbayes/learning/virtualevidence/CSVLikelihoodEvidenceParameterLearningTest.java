@@ -429,6 +429,31 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 		assertTable(net, "E", 1 - no, no, 1 - yes, yes);
 	}
 
+	/** With its own output the result has the header and one line of probabilities for each record (#3810). */
+	@Test
+	public final void theResultHasTheHeaderAndOneLineForEachRecord() throws Exception {
+		ProbabilisticNetwork net = net("D", "E", "D>E");
+		learn(net, "D,E\nyes,0.9\nyes,0.9\nyes,0.9\nno,0.1\n");
+		java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+		CSVLikelihoodEvidenceTesting.getInstance(net,
+				new ByteArrayInputStream("D,E\nyes,0.9\nno,0.1\n".getBytes("UTF-8")), output).run();
+
+		String[] lines = output.toString("UTF-8").split("\n");
+		assertEquals(Arrays.toString(lines), 3, lines.length);
+		assertEquals("no,yes", lines[0]);
+		// from P(D = yes) = 4/6, and P(E = yes | D) = 1.1/3 for no and 3.7/5 for yes
+		float[] likelihoods = { 0.9f, 0.1f };
+		for (int row = 0; row < likelihoods.length; row++) {
+			float l = likelihoods[row];
+			float no = 2f / 6 * (l * 1.1f / 3 + (1 - l) * (1 - 1.1f / 3));
+			float yes = 4f / 6 * (l * 3.7f / 5 + (1 - l) * (1 - 3.7f / 5));
+			String[] cells = lines[row + 1].split(",");
+			assertEquals(lines[row + 1], 2, cells.length);
+			assertEquals(no / (no + yes), Float.parseFloat(cells[0]), 0.00001f);
+			assertEquals(yes / (no + yes), Float.parseFloat(cells[1]), 0.00001f);
+		}
+	}
+
 	/** A cell without a number is no finding, not the number of the record before (#4282). */
 	@Test
 	public final void anEmptyCellKeepsNoNumberFromTheRecordBefore() throws Exception {

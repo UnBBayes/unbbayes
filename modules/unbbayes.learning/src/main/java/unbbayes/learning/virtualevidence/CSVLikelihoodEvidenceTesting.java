@@ -270,20 +270,18 @@ public class CSVLikelihoodEvidenceTesting extends CSVLikelihoodEvidenceParameter
 					rowBuilder.append(',');
 				}
 			}
-		} else {
-			// just append state/evidence of the class variable
-			// do not forget to add new line
-			rowBuilder.append('\n');
-			// append the probabilities
-			for (int stateIndex = 0; stateIndex < classVar.getStatesSize(); stateIndex++) {
-				rowBuilder.append(classVar.getMarginalAt(stateIndex));
-				if (stateIndex + 1 < classVar.getStatesSize()) {
-					rowBuilder.append(',');
-				}
+		}
+		// append the probabilities of the class variable in a new line, also right after the header
+		rowBuilder.append('\n');
+		for (int stateIndex = 0; stateIndex < classVar.getStatesSize(); stateIndex++) {
+			rowBuilder.append(classVar.getMarginalAt(stateIndex));
+			if (stateIndex + 1 < classVar.getStatesSize()) {
+				rowBuilder.append(',');
 			}
 		}
 
-		Files.write(file.toPath(), rowBuilder.toString().getBytes(), StandardOpenOption.APPEND);
+		Files.write(file.toPath(), rowBuilder.toString().getBytes(), StandardOpenOption.CREATE,
+				StandardOpenOption.APPEND);
 	}
 
 	@Override
