@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.util.Arrays;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -145,6 +146,23 @@ public class OOBNSharedNodesTest {
 	}
 
 	/** The example of #4409: with two instances a showed 98.8 %. */
+	/** The message names the instance, the two inputs and the node, whether or not the inputs share a child (#4458). */
+	@Test
+	public void oneNodeInTwoInputsOfAnInstanceIsRefusedByName() throws Exception {
+		for (String[] parts : new String[][] { { node("n | a b", "0.8 0.2 0.5 0.5 0.4 0.6 0.1 0.9") },
+				{ node("n | a", "0.8 0.2 0.1 0.9"), node("k | b", "0.6 0.4 0.3 0.7") } }) {
+			List<String> all = new ArrayList<String>(Arrays.asList(node("a", "0.5 0.5"), node("b", "0.5 0.5")));
+			all.addAll(Arrays.asList(parts));
+			try {
+				compiled(type("Two", "a, b", "n", all.toArray(new String[0])), type("Top", "", "", node("m", "0.9 0.1"),
+						instance("x", "Two", "b = m, a = m; x_n = n")));
+				fail("compiled");
+			} catch (IllegalArgumentException e) {
+				assertTrue(e.getMessage(), e.getMessage().matches("(?s).*\\bx\\b.*\"a\" .*\"b\" .*\"m\".*"));
+			}
+		}
+	}
+
 	@Test
 	public void oneNodeIsTheInputOfSeveralInstances() throws Exception {
 		for (int count = 1; count <= 3; count++) {

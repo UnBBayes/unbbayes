@@ -271,6 +271,9 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 		String instanceName = path.isEmpty() ? thisInstance.getName() : String.join(".", path);
 		instanceOfNetwork.put(newNetwork, instanceName);
 		
+		// the node that each connected input of this instance was bound to, by its name, with the input that it is (#4458)
+		Map<String, String> inputOfBoundNode = new HashMap<String, String>();
+		
 		// start filling nodes using the class' nodes
 		for (IOOBNNode node : thisInstance.getParentClass().getAllNodes()) {
 			if ( node.getType() == node.TYPE_INSTANCE_INPUT ) {
@@ -305,6 +308,14 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 				ProbabilisticNode parentClone = inputInstanceToParentCloneMap.get(prefix + node.getName());
 				
 				if (parentClone != null) {
+					
+					// two inputs that are the same node can't both be in the network of the instance
+					String otherInput = inputOfBoundNode.put(parentClone.getName(), node.getName());
+					if (otherInput != null) {
+						throw new IllegalArgumentException(MessageFormat.format(ResourceController.newInstance()
+								.getBundle(Resources.class.getName()).getString("sameNodeInTwoInputs"), instanceName, otherInput,
+								node.getName(), parentClone.getName()));
+					}
 					
 					// since MSBN verifies node equality using names, setting the input name as the parent'name
 					// should  be equivalent to set them as equal nodes (only at MSBN)

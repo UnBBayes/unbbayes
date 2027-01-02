@@ -37,6 +37,7 @@ public class Resources extends ListResourceBundle {
 		{"InstanceInputNodeHasNoMultipleParents", "Input node of an instance should not have multiple parents"},
 		{"instancesInCircle", "Not compiled: instances share their nodes in a circle, and this can''t be calculated.\nThe node {0} is in {1} and in {2},\nbut it is not used in between, in: {3}.\nPut the nodes of these instances into one class."},
 		{"sameFullName", "Not compiled: two nodes would have the same name, {0},\nbecause a node in an instance gets the name of the instance in front.\nThey are {1} and {2}.\nGive one of them, or its instance, another name."},
+		{"sameNodeInTwoInputs", "Not compiled: in the instance {0}, the inputs \"{1}\" and \"{2}\" are both bound to the node \"{3}\".\nOne node can be bound to only one input of an instance. Bind one of the two inputs to another node."},
 		{"NoNodeIsParentOf2InstanceInput","No node should be parent of 2 or more instance input node"},
 		{"PleaseAddParentToInstanceInputNodes","Please, add an edge to an input node"},
 		{"PleaseAddChildToInstanceOutputNodes", "Please, add an edge to an output node"},
