@@ -272,6 +272,41 @@ public class OOBNSharedNodesTest {
 		throw new AssertionError(name);
 	}
 
+	/** An instance that shares no node with the rest: the message said "Não forma Hiperárvore" in every language (#4459). */
+	@Test
+	public void anInstanceThatIsNotConnected() throws Exception {
+		assertNotConnected("\"a\" (Top)", "\"x_", "(x)", CHILD,
+				type("Top", "", "", node("a", "0.9 0.1"), node("b | a", "0.8 0.2 0.1 0.9"), instance("x", "Child", "; x_n = n")));
+	}
+
+	/** Two parts of one class, without instances. */
+	@Test
+	public void aClassInTwoParts() throws Exception {
+		assertNotConnected("\"a\" (Top)", "\"c\"", "(Top)", type("Top", "", "", node("a", "0.9 0.1"), node("b | a", "0.8 0.2 0.1 0.9"),
+				node("c", "0.9 0.1"), node("d | c", "0.8 0.2 0.1 0.9")));
+	}
+
+	private void assertNotConnected(String one, String other, String instance, String... classes) throws Exception {
+		Locale before = Locale.getDefault();
+		try {
+			for (String language : new String[] {"en", "pt"}) {
+				Locale.setDefault(new Locale(language));
+				try {
+					compiled(classes);
+					fail("it was compiled");
+				} catch (Exception e) {
+					String message = e.getMessage();
+					assertTrue(message, message.startsWith("en".equals(language) ? "Not compiled: the parts of the class aren't all connected.\n"
+							: "N\u00e3o compilada: nem todas as partes da classe est\u00e3o ligadas.\n"));
+					assertTrue(message, message.contains(one) && message.contains(other) && message.contains(instance)
+							&& !message.contains("{") && !message.contains("section") && !message.contains("se\u00e7"));
+				}
+			}
+		} finally {
+			Locale.setDefault(before);
+		}
+	}
+
 	/** x_n goes from x to y, and a goes to both x and y, but nothing in Top connects a with x_n. The message names instances (#4407). */
 	@Test
 	public void instancesInACircleAreRefused() throws Exception {

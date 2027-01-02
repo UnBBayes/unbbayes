@@ -122,6 +122,14 @@ public class SectionProbabilitiesTest {
 		cut(new int[][] {{0, 1, 2}, {1, 2}, {2, 0, 3}}, parents, owner).assertRight(new Random(1));
 	}
 
+	/** Two sections share a node, and the third one nothing: the message said "Não forma Hiperárvore" in every language (#4459). */
+	@Test
+	public void sectionsThatAreNotConnectedAreRefused() throws Exception {
+		assertRefused(cut(new int[][] {{0, 1}, {1, 2}, {3, 4}}, new int[][] {NONE, {0}, {1}, NONE, {3}}, 0, 0, 1, 2, 2),
+				"Not compiled: the sections aren't all connected.\nThe section section 2 shares no node with the section section 0,\nnot even through other sections.\nShare a node between them, or make separate MSBNs.",
+				"N\u00e3o compilada: nem todas as se\u00e7\u00f5es est\u00e3o ligadas.\nA se\u00e7\u00e3o section 2 n\u00e3o compartilha nenhum n\u00f3 com a se\u00e7\u00e3o section 0,\nnem por meio de outras se\u00e7\u00f5es.\nCompartilhe um n\u00f3 entre elas ou fa\u00e7a MSBNs separadas.");
+	}
+
 	/** The message names every section where the node is missing. */
 	@Test
 	public void aLongerCircle() throws Exception {
