@@ -87,6 +87,7 @@ import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.cpt.ITableFunction;
@@ -1526,7 +1527,12 @@ public class PNEditionPane extends JPanel {
 		// one "Edit Description" undo step (issue #12)
 		netWindow.getGraphPane().recordingNodeEdit(node, "editDescriptionEdit", new Runnable() {
 			public void run() {
+				String oldDescription = node.getDescription();
 				node.setDescription(description);
+				// files link a node to its folder by the description (#4331)
+				if (controller != null && controller.getGraph() instanceof SingleEntityNetwork) {
+					((SingleEntityNetwork) controller.getGraph()).getNodeHierarchy().relabel(node, oldDescription);
+				}
 			}
 		});
 		redraw(node, confirmed);

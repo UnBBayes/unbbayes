@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 
 import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshotTest;
 import unbbayes.prs.bn.PotentialTable;
@@ -134,6 +135,33 @@ public class UndoNodeEditsTest {
 		assertEquals(old, panel().getTxtDescription().getText());
 		pane.redo();
 		assertEquals("Smokes tobacco", smoker.getDescription());
+	}
+
+	/** A new description leaves the node in its folder, also in the saved file (#4331). */
+	@Test
+	public void testDescriptionKeepsFolder() throws Exception {
+		NodeHierarchy folders = net.getNodeHierarchy();
+		Node smoker = select("Smoker");
+		folders.getRoot().add("Habits").add(folders.findEntryOf(smoker));
+		String old = smoker.getDescription();
+
+		typeAndEnter(panel().getTxtDescription(), "Smokes tobacco");
+		assertEquals("Habits", folderAfterSaving("Smokes tobacco"));
+		pane.undo();
+		assertEquals("Habits", folderAfterSaving(old));
+		pane.redo();
+		assertEquals("Habits", folderAfterSaving("Smokes tobacco"));
+	}
+
+	/** @return the folder of Smoker after saving the network and opening the file again */
+	private String folderAfterSaving(String description) throws Exception {
+		File file = File.createTempFile("folders", ".net");
+		file.deleteOnExit();
+		new NetIO().save(file, net);
+		ProbabilisticNetwork opened = (ProbabilisticNetwork) new NetIO().load(file);
+		Node smoker = opened.getNode("Smoker");
+		assertEquals(description, smoker.getDescription());
+		return opened.getNodeHierarchy().findEntryOf(smoker).getParent().getLabel();
 	}
 
 	/**
