@@ -153,6 +153,43 @@ public class UndoNodeEditsTest {
 		assertEquals("Habits", folderAfterSaving("Smokes tobacco"));
 	}
 
+	/**
+	 * With folders, the file could not tell two nodes with one description apart, and Undo after a visit to the hierarchy pane
+	 * moved them (#4331). So the field refuses the description of another node, and the name of a folder.
+	 */
+	@Test
+	public void testDescriptionThatFoldersCannotTellApartIsRefused() throws Exception {
+		NodeHierarchy folders = net.getNodeHierarchy();
+		Node smoker = select("Smoker");
+		folders.getRoot().add("Habits").add(folders.findEntryOf(smoker));
+		String old = smoker.getDescription();
+
+		for (String taken : new String[] { net.getNode("Asia").getDescription(), "Habits" }) {
+			typeAndEnter(panel().getTxtDescription(), taken);
+			closeMessage();
+			assertEquals(old, smoker.getDescription());
+			assertFalse(pane.canUndo());
+		}
+		assertEquals("Habits", folderAfterSaving(old));
+	}
+
+	/** Lets the message come, which the field shows after the event, and closes it. The test runs on the event thread. */
+	private static void closeMessage() {
+		boolean[] closed = new boolean[1];
+		javax.swing.Timer closer = new javax.swing.Timer(50, e -> {
+			for (java.awt.Window each : java.awt.Window.getWindows()) {
+				if (each instanceof javax.swing.JDialog && each.isShowing()) {
+					each.dispose();
+					closed[0] = true;
+				}
+			}
+		});
+		closer.start();
+		EdtTestSupport.settle();
+		closer.stop();
+		assertTrue("a message says why", closed[0]);
+	}
+
 	/** @return the folder of Smoker after saving the network and opening the file again */
 	private String folderAfterSaving(String description) throws Exception {
 		File file = File.createTempFile("folders", ".net");

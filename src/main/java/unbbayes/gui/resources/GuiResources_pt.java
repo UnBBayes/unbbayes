@@ -1322,6 +1322,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"nameReserved", "Nome é uma palavra reservada."}, 
         {"nameError","O nome não deve ser vazio, só pode conter letras, números e underscore."},
         {"descriptionError","A descrição só pode ter letras, números, parênteses, pontuações e espaços."},
+        {"descriptionTaken","Outro n\u00f3 ou uma pasta j\u00e1 tem essa descri\u00e7\u00e3o. O arquivo distingue os n\u00f3s nas pastas por ela."},
         
         /* Resident Panel */
         {"stateEditionTip", "Editar Estados"}, 
