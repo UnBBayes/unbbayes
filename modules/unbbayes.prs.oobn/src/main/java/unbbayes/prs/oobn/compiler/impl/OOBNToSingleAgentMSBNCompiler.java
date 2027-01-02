@@ -114,6 +114,14 @@ public class OOBNToSingleAgentMSBNCompiler implements IOOBNCompiler {
 						.getString("instancesInCircle"), node.getName(), instanceOfSection.get(one), instanceOfSection.get(other),
 						String.join(", ", between));
 			}
+
+			/** A class can split into several sections, so a node says which part is meant. */
+			@Override
+			protected String getUnconnectedMessage(SubNetwork one, SubNetwork other) {
+				return MessageFormat.format(ResourceController.newInstance().getBundle(Resources.class.getName())
+						.getString("partsNotConnected"), one.getNodes().get(0).getName(), instanceOfSection.get(one),
+						other.getNodes().get(0).getName(), instanceOfSection.get(other));
+			}
 		};
 					
 		// create an instance of mainClass

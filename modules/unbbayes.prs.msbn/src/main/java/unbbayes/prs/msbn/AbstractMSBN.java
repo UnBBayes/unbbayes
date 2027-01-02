@@ -262,6 +262,17 @@ public abstract class AbstractMSBN extends Network {
 				.getString("sectionsInCircle"), node.getName(), one.getName(), other.getName(), names);
 	}
 	
+	/**
+	 * The message if some sections share no node with the others. A subclass whose user doesn't know the sections can say it in other
+	 * words.
+	 * @param one	a section
+	 * @param other	a section that isn't connected with the first one, not even through other sections
+	 */
+	protected String getUnconnectedMessage(SubNetwork one, SubNetwork other) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(Resources.class.getName())
+				.getString("sectionsNotConnected"), one.getName(), other.getName());
+	}
+
 	private ArrayList<Node>[][] makeIntersection() {
 		int netsSize = nets.size();
 		ArrayList<Node> interseccoes[][] = new ArrayList[netsSize][netsSize];			
@@ -301,7 +312,12 @@ public abstract class AbstractMSBN extends Network {
 		}
 		
 		if (max == 0) {
-			throw new Exception("N�o forma Hiper�rvore");			
+			// no section outside of the tree shares a node with one inside: name the first of them
+			int outside = 1;
+			while (naArvore[outside]) {
+				outside++;
+			}
+			throw new Exception(getUnconnectedMessage(nets.get(0), nets.get(outside)));
 		}
 		
 	 	for (int j = 0; j < netsSize; j++) {
