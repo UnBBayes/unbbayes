@@ -1095,12 +1095,25 @@ public abstract class CBLToolkit extends LearningToolkit {
 		for (int i = 0; i < cc.size(); i++) {
 			aux = (LearningNode) variablesVector.get(((Integer) cc.get(i))
 					.intValue());
-			ac *= aux.getEstadoTamanho();
+			ac = combinations(ac, aux.getEstadoTamanho());
 		}
 		if (cc.size() == 0) {
 			return 0;
 		}
 		return ac;
+	}
+
+	/**
+	 * @return {@code states * more}
+	 * @throws IllegalStateException if that doesn't fit an int: the number would wrap, and rows be counted in wrong places
+	 */
+	private static int combinations(int states, int more) {
+		long product = (long) states * more;
+		if (product > Integer.MAX_VALUE) {
+			throw new IllegalStateException("Too many variables separate two variables: they have more than "
+					+ Integer.MAX_VALUE + " combinations of states");
+		}
+		return (int) product;
 	}
 
 	protected int[] multipliers(ArrayList a) {
@@ -1112,7 +1125,7 @@ public abstract class CBLToolkit extends LearningToolkit {
 		for (int i = m - 2; i >= 0; i--) {
 			aux = (LearningNode) variablesVector.get(((Integer) a.get(i + 1))
 					.intValue());
-			mult[i] = aux.getEstadoTamanho() * mult[i + 1];
+			mult[i] = combinations(mult[i + 1], aux.getEstadoTamanho());
 		}
 		return mult;
 	}
