@@ -1,5 +1,8 @@
 package unbbayes.gui.mebn.finding;
 
+import unbbayes.prs.mebn.entity.NumberEntity;
+import unbbayes.gui.mebn.NumberWords;
+import java.awt.Component;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -383,6 +386,14 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 	 * @version 1.0 (09/09/07)
 	 *
 	 */
+	/** toString is what findings are compared by, so a number is written for the user's language only here (#4206). */
+	private static String inTheList(RandomVariableFinding finding) {
+		String text = finding.toString();
+		return finding.getState() instanceof NumberEntity
+				? text.substring(0, text.lastIndexOf('=') + 1) + NumberWords.write(((NumberEntity) finding.getState()).getValue())
+				: text;
+	}
+
 	private class RandomVariableInstanceListPane extends JPanel{
 		
 		private IResidentNode residentNode; 
@@ -421,7 +432,14 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
         	jlistFindings = new JList(listModel); 
         	scrollListObjectEntity = new JScrollPane(jlistFindings); 
         	
-        	jlistFindings.setCellRenderer(new ListCellRenderer(iconController.getEntityInstanceIcon())); 
+        	jlistFindings.setCellRenderer(new ListCellRenderer(iconController.getEntityInstanceIcon()) {
+        		@Override
+        		public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+        			super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+        			setText(inTheList((RandomVariableFinding) value));
+        			return this;
+        		}
+        	});
         	
         	jlistFindings.addListSelectionListener(
         			new ListSelectionListener(){
