@@ -146,7 +146,8 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
      * Adds a state or option at the end, or removes the last one, and brings the tables of the children along (#4015):
      * <ul>
      * <li>a column that still exists keeps its numbers exactly, wherever this node stands among the parents;</li>
-     * <li>a column of a new state gets the average of the other states, for the same states of the other parents.</li>
+     * <li>a column of a new state gets the average of the other states, for the same states of the other parents. With no other
+     * state, as after {@code removeStates()}, a chance node is uniform and a payoff 0 (#4019).</li>
      * </ul>
      * Children without a table, such as decisions and continuous nodes, are left alone.
      *
@@ -167,7 +168,12 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     		Object function = child instanceof IRandomVariable ? ((IRandomVariable) child).getProbabilityFunction() : null;
     		if (function instanceof PotentialTable && ((PotentialTable) function).indexOfVariable(this) >= 0) {
     			PotentialTable table = (PotentialTable) function;
-    			if (newSize > oldSize && oldSize > 0) {
+    			if (hasVariableWithoutStates(table)) {
+    				long cells = 1; // the table is built again from nothing, so its old size says nothing about the new one
+    				for (Node variable : table.cloneVariables()) {
+    					cells = PotentialTable.checkedTableSize(cells * (variable == this ? newSize : variable.getStatesSize()));
+    				}
+    			} else if (newSize > oldSize) {
     				PotentialTable.checkedTableSize((long) table.tableSize() / oldSize * newSize);
     			}
     			float[] old = new float[table.tableSize()];
@@ -183,9 +189,15 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     	List<List<Node>> removed = new ArrayList<List<Node>>();
     	for (PotentialTable table : tables) {
     		List<Node> variables = table.cloneVariables();
-    		List<Node> after = variables.subList(table.requireVariableIndex(this), variables.size());
-    		for (int i = after.size() - 1; i >= 0; i--) {
-    			table.removeVariable(after.get(i), true);
+    		List<Node> after = variables;
+    		if (hasVariableWithoutStates(table)) {
+    			// there are no numbers to keep and no size to divide: removeStates() leaves a table that doesn't fit (#4019)
+    			table.variableList.clear();
+    		} else {
+    			after = variables.subList(table.requireVariableIndex(this), variables.size());
+    			for (int i = after.size() - 1; i >= 0; i--) {
+    				table.removeVariable(after.get(i), true);
+    			}
     		}
     		removed.add(after);
     	}
@@ -197,6 +209,15 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     		writeBack(tables.get(i), numbers.get(i), oldSize, dropped);
     	}
     	keepFinding(oldSize, dropped);
+    }
+
+    private static boolean hasVariableWithoutStates(PotentialTable table) {
+    	for (int i = 0; i < table.getVariablesSize(); i++) {
+    		if (table.getVariableAt(i).getStatesSize() == 0) {
+    			return true;
+    		}
+    	}
+    	return false;
     }
 
     /**

@@ -78,7 +78,75 @@ public class StateChangeTest {
 		}
 	}
 
-	/** Another number for each column, which a chance node's two rows share out. */
+	/**
+	 * After {@code removeStates()} and new states the table of a child has the right size, wherever the node stands among the parents,
+	 * and nothing is left to average: a chance child is uniform and a payoff 0 (#4019).
+	 */
+	@Test
+	public void newStatesAfterAllAreRemoved() throws Exception {
+		for (boolean decision : new boolean[] { false, true }) {
+			for (boolean utility : new boolean[] { false, true }) {
+				for (int place = 0; place < 3; place++) {
+					checkAllRemoved(decision, utility, place);
+				}
+			}
+		}
+	}
+
+	private static void checkAllRemoved(boolean decision, boolean utility, int place) throws Exception {
+		String what = "decision " + decision + ", utility " + utility + ", place " + place;
+		ProbabilisticNetwork net = new ProbabilisticNetwork("N");
+		Node changed = add(net, decision ? new DecisionNode() : new ProbabilisticNode(), "Changed", 3);
+		Node[] parents = { add(net, new ProbabilisticNode(), "P0", 2), add(net, new ProbabilisticNode(), "P1", 4), null };
+		parents[2] = parents[1];
+		if (place < 2) {
+			System.arraycopy(parents, place, parents, place + 1, 2 - place);
+		}
+		parents[place] = changed;
+		Node child = add(net, utility ? new UtilityNode() : new ProbabilisticNode(), "Child", 2);
+		for (Node parent : parents) {
+			net.addEdge(new Edge(parent, child));
+		}
+		int cells = (utility ? 1 : 2) * 2 * 4;
+		float value = utility ? 0f : 0.5f;
+
+		changed.removeStates();
+		changed.appendState("new0");
+		assertUniform(what, child, cells, value);
+		changed.appendState("new1");
+		assertUniform(what, child, cells * 2, value);
+		assertEquals(what, Arrays.asList(child, parents[0], parents[1], parents[2]), table(child).cloneVariables());
+	}
+
+	/** Two parents without states at once, which leaves the child's table empty until both have one again (#4019). */
+	@Test
+	public void twoParentsLoseAllStates() throws Exception {
+		for (boolean firstBack : new boolean[] { false, true }) {
+			ProbabilisticNetwork net = new ProbabilisticNetwork("N");
+			Node a = add(net, new ProbabilisticNode(), "A", 3);
+			Node b = add(net, new ProbabilisticNode(), "B", 2);
+			Node child = add(net, new ProbabilisticNode(), "Child", 2);
+			net.addEdge(new Edge(a, child));
+			net.addEdge(new Edge(b, child));
+
+			a.removeStates();
+			b.removeStates();
+			(firstBack ? a : b).appendState("x");
+			assertEquals(0, table(child).tableSize());
+			(firstBack ? b : a).appendState("y");
+			assertUniform("first back " + firstBack, child, 2, 0.5f);
+		}
+	}
+
+	private static void assertUniform(String what, Node child, int size, float value) {
+		PotentialTable table = table(child);
+		assertEquals(what, size, table.tableSize());
+		for (int cell = 0; cell < size; cell++) {
+			assertEquals(what, value, table.getValue(cell), 0f);
+		}
+	}
+
+	/** Another number for each column,which a chance node's two rows share out. */
 	private static float number(int[] states, boolean utility) {
 		float number = 1 + states[1] + 5 * states[2] + 25 * states[3];
 		return utility ? number - 40 : states[0] == 0 ? number / 200 : 1 - number / 200;
