@@ -11,6 +11,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import javax.xml.bind.JAXBContext;
@@ -554,7 +555,7 @@ public class XMLBIFIO {
 	private static Node makeNode(XMLBIFType.NetworkType.VariablesType.VariableType variable){
 		
 		Node node = null;
-		VariableType nodeType = VariableType.valueOf(variable.getType().toUpperCase());
+		VariableType nodeType = VariableType.valueOf(variable.getType().toUpperCase(Locale.ROOT));
 		if (nodeType == VariableType.DISCRETEPROBABILISTIC) {
 			node = new ProbabilisticNode();
 			//by young2
@@ -630,7 +631,7 @@ public class XMLBIFIO {
 					explanationPhrase.setNode(explanation.getEvidence());
 					explanationPhrase.setPhrase(explanation.getComments());
 					
-					EvidenceType evidenceType = EvidenceType.valueOf(explanation.getEvidenceType().toUpperCase());
+					EvidenceType evidenceType = EvidenceType.valueOf(explanation.getEvidenceType().toUpperCase(Locale.ROOT));
 					if (evidenceType == EvidenceType.TRIGGER) {
 						explanationPhrase.setEvidenceType(ExplanationPhrase.TRIGGER_EVIDENCE_TYPE);
 					} else if (evidenceType == EvidenceType.EXCLUSIVE) {
