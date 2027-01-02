@@ -147,6 +147,16 @@ public class SetDistributionTest extends ActionTestSupport {
 		assertEquals(50, ok("set_distribution", call.replace(", 49", "") + "]}").getJSONArray("states").length());
 	}
 
+	/** A width above the largest double gave a table with NaN and a success (#3852). */
+	@Test
+	public void aRangeTooWideToCalculateIsRefused() {
+		String before = ok("describe_network", null).toString();
+		String message = fails(ActionException.INVALID_TABLE, "set_distribution",
+				"{'node': 'Temperature', 'type': 'Real', 'bins': 4, 'distribution': 'uniform(-1.7e308, 1.7e308)'}").getMessage();
+		assertTrue(message, message.contains("too wide"));
+		assertEquals(before, ok("describe_network", null).toString());
+	}
+
 	/** The limit also counts for what the text brings, to the node itself and to a number above it. */
 	@Test
 	public void tooManyBinsInTheText() {
