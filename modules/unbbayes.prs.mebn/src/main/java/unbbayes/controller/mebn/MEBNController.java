@@ -8,6 +8,8 @@ import java.io.File;
 import java.io.IOException;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.EventObject;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -34,6 +36,7 @@ import unbbayes.draw.UShape;
 import unbbayes.gui.FileIcon;
 import unbbayes.gui.GraphAction;
 import unbbayes.gui.GraphPane;
+import unbbayes.gui.SaveFileChooser;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.gui.mebn.DescriptionPane;
 import unbbayes.gui.mebn.MEBNEditionPane;
@@ -45,6 +48,7 @@ import unbbayes.gui.mebn.cpt.CPTFrame;
 import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.cpt.ICPTFrameFactory;
 import unbbayes.gui.mebn.cpt.OpenTables;
+import unbbayes.gui.resources.GuiResources;
 import unbbayes.io.BaseIO;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
@@ -230,6 +234,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
+
+	/** The endings of the pictures that can be saved. */
+	private static final String[] PICTURE_ENDINGS = { "PNG", "JPG", "GIF", "BMP" };
 
 	private NumberFormat df;
 
@@ -2476,18 +2483,17 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	}
 
 	/**
-	 * Asks for a file and saves in it what a component paints.
+	 * Asks for a file and saves in it what a component paints. Asks before a file is replaced.
 	 *
 	 * @param comp the component, which doesn't have to be on the screen
 	 * @param size how large the picture is
 	 */
 	public void saveImage(Component comp, Dimension size) {
-		String images[] = { "PNG", "JPG", "GIF", "BMP" };
-		JFileChooser chooser = new JFileChooser(FileHistoryController.getInstance().getCurrentDirectory());
+		JFileChooser chooser = newPictureChooser(FileHistoryController.getInstance().getCurrentDirectory());
 		chooser.setMultiSelectionEnabled(false);
 
 		chooser.setFileView(new FileIcon(getScreen()));
-		chooser.addChoosableFileFilter(new SimpleFileFilter(images, resource.getString("imageFileFilter")));
+		chooser.addChoosableFileFilter(new SimpleFileFilter(PICTURE_ENDINGS, resource.getString("imageFileFilter")));
 
 		int opcao = chooser.showSaveDialog(getScreen());
 		if (opcao == JFileChooser.APPROVE_OPTION) {
@@ -2501,6 +2507,19 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			}
 
 		}
+	}
+
+	/** @return the file window of a picture, which asks before a file is replaced, naming the file that is written (#4587) */
+	static JFileChooser newPictureChooser(File folder) {
+		return new SaveFileChooser(folder, unbbayes.util.ResourceController.newInstance().getBundle(GuiResources.class.getName()),
+				chosen -> {
+					// the name that saveComponentAsImage of Core writes: without a dot it gets .png
+					File file = chosen.getName().contains(".") ? chosen : new File(chosen.getAbsolutePath() + ".png");
+					String name = file.getName().toUpperCase(Locale.ROOT);
+					// with another ending nothing is written, so there is nothing to ask
+					return file.isFile() && Arrays.stream(PICTURE_ENDINGS).anyMatch(name::endsWith) ? Collections.singletonList(file)
+							: Collections.emptyList();
+				});
 	}
 
 	/**
