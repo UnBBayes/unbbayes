@@ -454,6 +454,62 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 		}
 	}
 
+	/** Runs at the same time don't write into each other's result (#3810). */
+	@Test
+	public final void runsAtTheSameTimeKeepTheirOwnRows() throws Exception {
+		java.util.concurrent.ExecutorService threads = java.util.concurrent.Executors.newFixedThreadPool(4);
+		try {
+			java.util.List<java.util.concurrent.Callable<Void>> tasks = new java.util.ArrayList<java.util.concurrent.Callable<Void>>();
+			for (int thread = 0; thread < 4; thread++) {
+				final ProbabilisticNetwork net = net("D", "E", "D>E");
+				tasks.add(() -> {
+					for (int run = 0; run < 25; run++) {
+						java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+						CSVLikelihoodEvidenceTesting.getInstance(net,
+								new ByteArrayInputStream("D,E\nyes,0.9\nno,0.1\n".getBytes("UTF-8")), output).run();
+						String result = output.toString("UTF-8");
+						assertEquals(result, 3, result.split("\n").length);
+					}
+					return null;
+				});
+			}
+			for (java.util.concurrent.Future<Void> task : threads.invokeAll(tasks)) {
+				task.get();
+			}
+		} finally {
+			threads.shutdown();
+		}
+	}
+
+	/** A run that stops at a later row leaves no temporary file behind (#3810). */
+	@Test
+	public final void aFailedRunLeavesNoTemporaryFile() throws Exception {
+		final java.util.List<File> written = new java.util.ArrayList<File>();
+		CSVLikelihoodEvidenceTesting testing = new CSVLikelihoodEvidenceTesting() {
+			@Override
+			public void saveEvidence(File file, Graph graph) throws java.io.IOException {
+				if (!written.isEmpty()) {
+					throw new java.io.IOException("the second row fails");
+				}
+				super.saveEvidence(file, graph);
+				written.add(file);
+			}
+		};
+		testing.setNet(net("D", "E", "D>E"));
+		testing.setData(new ByteArrayInputStream("D,E\nyes,0.9\nno,0.1\n".getBytes("UTF-8")));
+		testing.setOutput(new java.io.ByteArrayOutputStream());
+
+		try {
+			testing.run();
+			fail();
+		} catch (java.io.UncheckedIOException e) {
+			assertEquals("the second row fails", e.getCause().getMessage());
+		}
+
+		assertEquals(1, written.size());
+		assertFalse(written.get(0).toString(), written.get(0).exists());
+	}
+
 	/** A cell without a number is no finding, not the number of the record before (#4282). */
 	@Test
 	public final void anEmptyCellKeepsNoNumberFromTheRecordBefore() throws Exception {
