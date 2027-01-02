@@ -35,6 +35,7 @@ public class Resources_ja extends ListResourceBundle {
 		{"InputNodeHasNoParents", "入力ノードに親は付けられません"},
 		{"InstanceOutputNodeHasNoParents", "インスタンスの出力ノードに親は付けられません"},
 		{"InstanceInputNodeHasNoMultipleParents", "インスタンスの入力ノードには多数の親を付けられません"},
+		{"sameNodeInTwoInputs", "コンパイルしませんでした。インスタンス {0} の入力 \"{1}\" と \"{2}\" の両方が、同じノード \"{3}\" に接続されています。\n1つのノードは、インスタンスの入力1つにだけ接続できます。どちらかの入力を別のノードに接続してください。"},
 		{"NoNodeIsParentOf2InstanceInput","同じノードは多数のインスタンス入力ノードに繋げられません"},
 		{"PleaseAddParentToInstanceInputNodes","入力ノードと繋げて下さい"},
 		{"PleaseAddChildToInstanceOutputNodes", "出力ノードと繋げて下さい"},

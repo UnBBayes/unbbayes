@@ -38,6 +38,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"instancesInCircle", "Não compilada: instâncias compartilham os nós em círculo, e isso não pode ser calculado.\nO nó {0} está em {1} e em {2},\nmas não é usado no caminho entre elas, em: {3}.\nColoque os nós dessas instâncias em uma só classe."},
 		{"partsNotConnected", "Não compilada: nem todas as partes da classe estão ligadas.\nO nó \"{2}\" ({3}) não tem ligação com o nó \"{0}\" ({1}).\nLigue as partes deles ou coloque-as em classes separadas."},
 		{"sameFullName", "Não compilada: dois nós teriam o mesmo nome, {0},\nporque um nó de uma instância recebe o nome dela na frente.\nSão {1} e {2}.\nDê outro nome a um deles ou à sua instância."},
+		{"sameNodeInTwoInputs", "Não compilada: na instância {0}, as entradas \"{1}\" e \"{2}\" estão ligadas ao mesmo nó, \"{3}\".\nUm nó só pode ser ligado a uma entrada de cada instância. Ligue uma das duas entradas a outro nó."},
 		{"NoNodeIsParentOf2InstanceInput","Um nó não deve ser pai de duas ou mais instâncias de Input"},
 		{"PleaseAddParentToInstanceInputNodes","Insira um arco a um nó de Input"},
 		{"PleaseAddChildToInstanceOutputNodes", "Insira um arco a um nó de Output"},
