@@ -1324,6 +1324,7 @@ public class GuiResources extends ListResourceBundle {
         {"nameEmpty","The name cannot be empty"},
         {"nameError","The name must be non-empty, and shall contain only letters, numbers, and underscores."},
         {"descriptionError","The description must have only letters, numbers, parenthesis, punctuations and spaces."}, 
+        {"descriptionTaken","Another node or a folder has this description. The file tells nodes in folders apart by it."},
         
         /* Resident Panel */
         {"stateEditionTip", "Edit States"}, 

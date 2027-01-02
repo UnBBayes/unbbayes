@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 
 import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshotTest;
 import unbbayes.prs.bn.PotentialTable;
@@ -134,6 +135,70 @@ public class UndoNodeEditsTest {
 		assertEquals(old, panel().getTxtDescription().getText());
 		pane.redo();
 		assertEquals("Smokes tobacco", smoker.getDescription());
+	}
+
+	/** A new description leaves the node in its folder, also in the saved file (#4331). */
+	@Test
+	public void testDescriptionKeepsFolder() throws Exception {
+		NodeHierarchy folders = net.getNodeHierarchy();
+		Node smoker = select("Smoker");
+		folders.getRoot().add("Habits").add(folders.findEntryOf(smoker));
+		String old = smoker.getDescription();
+
+		typeAndEnter(panel().getTxtDescription(), "Smokes tobacco");
+		assertEquals("Habits", folderAfterSaving("Smokes tobacco"));
+		pane.undo();
+		assertEquals("Habits", folderAfterSaving(old));
+		pane.redo();
+		assertEquals("Habits", folderAfterSaving("Smokes tobacco"));
+	}
+
+	/**
+	 * With folders, the file could not tell two nodes with one description apart, and Undo after a visit to the hierarchy pane
+	 * moved them (#4331). So the field refuses the description of another node, and the name of a folder.
+	 */
+	@Test
+	public void testDescriptionThatFoldersCannotTellApartIsRefused() throws Exception {
+		NodeHierarchy folders = net.getNodeHierarchy();
+		Node smoker = select("Smoker");
+		folders.getRoot().add("Habits").add(folders.findEntryOf(smoker));
+		String old = smoker.getDescription();
+
+		for (String taken : new String[] { net.getNode("Asia").getDescription(), "Habits" }) {
+			typeAndEnter(panel().getTxtDescription(), taken);
+			closeMessage();
+			assertEquals(old, smoker.getDescription());
+			assertFalse(pane.canUndo());
+		}
+		assertEquals("Habits", folderAfterSaving(old));
+	}
+
+	/** Lets the message come, which the field shows after the event, and closes it. The test runs on the event thread. */
+	private static void closeMessage() {
+		boolean[] closed = new boolean[1];
+		javax.swing.Timer closer = new javax.swing.Timer(50, e -> {
+			for (java.awt.Window each : java.awt.Window.getWindows()) {
+				if (each instanceof javax.swing.JDialog && each.isShowing()) {
+					each.dispose();
+					closed[0] = true;
+				}
+			}
+		});
+		closer.start();
+		EdtTestSupport.settle();
+		closer.stop();
+		assertTrue("a message says why", closed[0] || java.awt.GraphicsEnvironment.isHeadless()); // no dialogs without a display
+	}
+
+	/** @return the folder of Smoker after saving the network and opening the file again */
+	private String folderAfterSaving(String description) throws Exception {
+		File file = File.createTempFile("folders", ".net");
+		file.deleteOnExit();
+		new NetIO().save(file, net);
+		ProbabilisticNetwork opened = (ProbabilisticNetwork) new NetIO().load(file);
+		Node smoker = opened.getNode("Smoker");
+		assertEquals(description, smoker.getDescription());
+		return opened.getNodeHierarchy().findEntryOf(smoker).getParent().getLabel();
 	}
 
 	/**

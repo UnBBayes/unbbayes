@@ -87,6 +87,8 @@ import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.cpt.ITableFunction;
@@ -1523,13 +1525,39 @@ public class PNEditionPane extends JPanel {
 			refuse(txtDescription, resource.getString("descriptionError"), node.getDescription(), confirmed);
 			return;
 		}
+		if (!description.equals(node.getDescription()) && isTakenAmongFolders(node, description)) {
+			refuse(txtDescription, resource.getString("descriptionTaken"), node.getDescription(), confirmed);
+			return;
+		}
 		// one "Edit Description" undo step (issue #12)
 		netWindow.getGraphPane().recordingNodeEdit(node, "editDescriptionEdit", new Runnable() {
 			public void run() {
+				String oldDescription = node.getDescription();
 				node.setDescription(description);
+				// files link a node to its folder by the description (#4331)
+				if (controller != null && controller.getGraph() instanceof SingleEntityNetwork) {
+					((SingleEntityNetwork) controller.getGraph()).getNodeHierarchy().relabel(node, oldDescription);
+				}
 			}
 		});
 		redraw(node, confirmed);
+	}
+
+	/**
+	 * @return whether the network has folders, and another node or a folder has this description already. The file links nodes to
+	 *         folders by their descriptions, so it could not tell them apart, nor could Undo (#4331).
+	 */
+	private boolean isTakenAmongFolders(Node node, String description) {
+		if (controller == null || !(controller.getGraph() instanceof SingleEntityNetwork)) {
+			return false;
+		}
+		SingleEntityNetwork network = (SingleEntityNetwork) controller.getGraph();
+		NodeHierarchy folders = network.getNodeHierarchy();
+		if (folders.getRoot().getChildren().stream().allMatch(NodeHierarchy.Entry::isLeaf)) {
+			return false; // no folders: nothing to lose
+		}
+		return folders.hasFolder(description) || network.getNodes().stream()
+				.anyMatch(other -> other != node && description.equals(other.getDescription()));
 	}
 
 	/**
