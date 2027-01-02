@@ -213,15 +213,18 @@ public class ConstructionController {
 		/* Constructs the topology of the net */
 //		Date d = new Date();
 //		long time = d.getTime();
-		setFrameCursor(Cursor.WAIT_CURSOR);
-		if (ordenationController.getBootstrapNetwork() != null) {
-			// bootstrap averaging (#1863): the window already learned the averaged network; it becomes the
-			// parents, and the rest of the flow (structure step, parameters) is the same
-			BootstrapStructureRunner.applyTo(ordenationController.getBootstrapNetwork(), variables);
-		} else {
-			new AlgorithmController(variables, matrix, vector, caseNumber, pamp, compacted);
+		boolean learned = learnStructure(() -> {
+			if (ordenationController.getBootstrapNetwork() != null) {
+				// bootstrap averaging (#1863): the window already learned the averaged network; it becomes the
+				// parents, and the rest of the flow (structure step, parameters) is the same
+				BootstrapStructureRunner.applyTo(ordenationController.getBootstrapNetwork(), variables);
+			} else {
+				new AlgorithmController(variables, matrix, vector, caseNumber, pamp, compacted);
+			}
+		});
+		if (!learned) {
+			return;
 		}
-		setFrameCursor(Cursor.DEFAULT_CURSOR);
 //		Date d2 = new Date();
 //		long time1 = d2.getTime();
 //		long resul = time1 - time;
@@ -276,7 +279,10 @@ public class ConstructionController {
 		String[] pamp = ordenationController.getPamp();
 		variables = ordenationController.getVariables();
 		int classex = variables.indexOf(classVariable); // after the user may have reordered them (#3432)
-		new AlgorithmController(variables, matrix, vector, caseNumber, pamp, compacted, classex);
+		if (!learnStructure(() -> new AlgorithmController(variables, matrix, vector, caseNumber, pamp, compacted,
+				classex))) {
+			return;
+		}
 		
 		// following commented code was migrated to above AlgorithmController
 
@@ -675,6 +681,40 @@ public class ConstructionController {
 		}
 		return MessageFormat.format(getResource().getString("dataSetLoadError"),
 				(file == null) ? "" : file.getName(), cause);
+	}
+
+	/**
+	 * Runs a structure search under the wait cursor. A search that refuses the data, like one that would have to count
+	 * more combinations of states than an int holds (#5087), is reported with {@link #reportLearningError(Exception)}.
+	 *
+	 * @param search the search
+	 * @return false if it was refused: the variables then have no structure to go on with
+	 */
+	protected boolean learnStructure(Runnable search) {
+		setFrameCursor(Cursor.WAIT_CURSOR);
+		try {
+			search.run();
+			return true;
+		} catch (IllegalStateException e) {
+			reportLearningError(e);
+			return false;
+		} finally {
+			setFrameCursor(Cursor.DEFAULT_CURSOR);
+		}
+	}
+
+	/**
+	 * Reports that no network could be learned: logs the stack trace and shows the cause to the user. Subclasses (and
+	 * tests) may override it to report the error elsewhere.
+	 *
+	 * @param e the cause
+	 */
+	protected void reportLearningError(Exception e) {
+		LOGGER.log(Level.WARNING, "Could not learn the network", e);
+		setFrameCursor(Cursor.DEFAULT_CURSOR);
+		ResourceBundle resource = getResource();
+		JOptionPane.showMessageDialog(null, MessageFormat.format(resource.getString("learningError"), e.getMessage()),
+				resource.getString("learningErrorTitle"), JOptionPane.ERROR_MESSAGE);
 	}
 
 	/** Sets the cursor of the main window, if there is one (there is none in tests and batch use). */

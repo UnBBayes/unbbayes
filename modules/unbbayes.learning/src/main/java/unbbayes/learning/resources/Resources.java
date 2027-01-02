@@ -30,6 +30,8 @@ public class Resources extends ListResourceBundle {
 		{"supportedFileDescription","Learning data set (.txt)"},
 		{"outputNotSupported","Output operation is not supported by this component."},
 		{"dataSetLoadError","Could not read the data set {0}:\n{1}"},
+		{"learningErrorTitle","Learning: could not learn"},
+		{"learningError","The network could not be learned:\n{0}"},
 		{"dataSetLoadErrorTitle","Learning: data set error"},
 		{"k2OrderWarningTitle","K2 needs a variable order"},
 		{"k2OrderWarning","K2 will use the file's column order, which you haven't changed.\nOn the benchmark, K2 on a random variable order learned a network worse than one with no arcs\non four of five networks. Use the recommended learner (GES with BIC), or set the order\nwith Up and Down first?"},

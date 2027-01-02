@@ -30,6 +30,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"supportedFileDescription","Dados para aprendizagem (.txt)"},
 		{"outputNotSupported","Operações de saída não são oferecidos por este componente."},
 		{"dataSetLoadError","Não foi possível ler o conjunto de dados {0}:\n{1}"},
+		{"learningErrorTitle","Aprendizagem: não foi possível aprender"},
+		{"learningError","Não foi possível aprender a rede:\n{0}"},
 		{"dataSetLoadErrorTitle","Aprendizagem: erro no conjunto de dados"},
 		{"k2OrderWarningTitle","O K2 precisa de uma ordem das variáveis"},
 		{"k2OrderWarning","O K2 vai usar a ordem das colunas do arquivo, que você não alterou.\nNo benchmark, o K2 com uma ordem aleatória das variáveis aprendeu uma rede pior que uma rede sem arcos\nem quatro de cinco redes. Usar o algoritmo recomendado (GES com BIC) ou definir a ordem\ncom Subir e Descer antes?"},
